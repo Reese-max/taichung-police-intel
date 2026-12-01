@@ -57,7 +57,9 @@ class CollectionSlotDateTests(unittest.TestCase):
         prior_times = {item["stable_id"]: item["fetched_at"] for item in prior_feed["items"]}
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "source-status.json"
-            output.write_bytes((public / "source-status.json").read_bytes())
+            prior_status = json.loads((public / "source-status.json").read_text(encoding="utf-8"))
+            prior_status["latest_collection_run"] = None
+            output.write_text(json.dumps(prior_status), encoding="utf-8")
             (output.parent / "intelligence-feed.json").write_text(json.dumps(prior_feed))
             with mock.patch.object(collector, "datetime", wraps=datetime) as clock, mock.patch.object(
                 collector, "http_session"), mock.patch.object(collector, "collect_source", side_effect=OSError("offline")), mock.patch(

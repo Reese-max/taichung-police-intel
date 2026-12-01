@@ -2318,7 +2318,8 @@ def build_demo_status(output: Path, slot: str, slot_date: date, trigger: str) ->
     prior = json.loads(output.read_text(encoding="utf-8")) if output.exists() else None
     if prior and (prior.get("schema_version"), prior.get("mode")) != (1, "COMPETITION_DEMO"):
         raise ValueError("unsupported competition demo state")
-    prior_window = (prior or {}).get("latest_collection_run", {}).get("scheduled_for")
+    prior_run = (prior or {}).get("latest_collection_run")
+    prior_window = prior_run.get("scheduled_for") if isinstance(prior_run, dict) else None
     if prior_window and window_end < datetime.fromisoformat(prior_window):
         raise ValueError("collection window predates the current publication")
     prior_sources = {item["source_id"]: item for item in (prior or {}).get("sources", [])}
