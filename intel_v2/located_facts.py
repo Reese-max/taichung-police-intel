@@ -283,15 +283,17 @@ def extract_html_facts(document: dict[str, Any], body: bytes, rules: list[dict[s
     return facts
 
 
-def _pointer(payload: Any, pointer: str) -> Any:
+def _pointer(payload: Any, pointer: Any) -> Any:
     if pointer == "":
         return payload
-    if not pointer.startswith("/"):
+    if not isinstance(pointer, str) or not pointer.startswith("/") or re.search(r"~(?![01])", pointer):
         raise ValueError("JSON locator must be an RFC 6901 pointer")
     value = payload
     for token in pointer[1:].split("/"):
         token = token.replace("~1", "/").replace("~0", "~")
         if isinstance(value, list):
+            if not re.fullmatch(r"0|[1-9][0-9]*", token):
+                raise ValueError("JSON array index must be an RFC 6901 index")
             value = value[int(token)]
         elif isinstance(value, dict):
             value = value[token]
@@ -304,7 +306,7 @@ def extract_json_facts(document: dict[str, Any], body: bytes, rules: list[dict[s
     payload = json.loads(body.decode("utf-8"))
     facts = []
     for rule in rules:
-        pointer = str(rule.get("pointer") or "")
+        pointer = rule.get("pointer", "")
         try:
             raw_value = _pointer(payload, pointer)
         except (KeyError, IndexError, TypeError, ValueError):
@@ -421,7 +423,7 @@ def verify_fact(document: dict[str, Any], body: bytes, fact: dict[str, Any]) -> 
         valid = actual == locator.get("quote")
     elif locator.get("type") == "JSON_POINTER":
         try:
-            actual = _pointer(json.loads(body.decode("utf-8")), locator.get("pointer", ""))
+            actual = _pointer(json.loads(body.decode("utf-8")), locator.get("pointer"))
         except (KeyError, IndexError, TypeError, ValueError):
             return {"status": "REJECTED", "reason": "LOCATOR_MISMATCH", "fact_id": fact.get("fact_id")}
         valid = actual == locator.get("raw_value")
