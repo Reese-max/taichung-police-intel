@@ -337,6 +337,11 @@ def _resolve_event_time_bounds(arguments: dict[str, Any], server_now: datetime) 
                 raise ValueError(f"{name} must be an ISO-8601 date or timestamp") from error
             local_time = datetime.max.time() if end_of_day else datetime.min.time()
             local = datetime.combine(local_date, local_time, tzinfo=time_zone)
+            if end_of_day:
+                # An offset rollback can make the last local hour occur twice.
+                second_occurrence = local.replace(fold=1)
+                if second_occurrence.utcoffset() < local.utcoffset():
+                    local = second_occurrence
         else:
             try:
                 local = datetime.fromisoformat(raw.replace("Z", "+00:00"))

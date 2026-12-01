@@ -288,6 +288,13 @@ class QueryGatewayDomainTests(unittest.TestCase):
         self.assertEqual(query["time_resolution"], mcp["time_resolution"])
         self.assertEqual(query["time_resolution"]["resolved"]["time_to"], "9999-12-31T15:59:59.999999+00:00")
 
+    def test_event_end_of_day_includes_the_repeated_hour_on_clock_rollback(self):
+        result = self.gateway.execute("search_events", {
+            "time_to": "2026-04-04", "time_zone": "America/Santiago",
+        })
+        self.assertEqual(result["time_resolution"]["resolved"]["time_to"],
+                         "2026-04-05T03:59:59.999999+00:00")
+
     def test_event_bound_outside_representable_utc_fails_closed(self):
         for arguments in (
             {"time_from": "0001-01-01", "time_zone": "Asia/Taipei"},
