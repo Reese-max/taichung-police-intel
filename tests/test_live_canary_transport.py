@@ -6,6 +6,8 @@ from datetime import date
 import contextlib
 import io
 import json
+from hashlib import sha256
+import runpy
 import tempfile
 from unittest import mock
 
@@ -310,6 +312,41 @@ class ProposalDateTruthTests(unittest.TestCase):
 
 
 class PopulationBackgroundTests(unittest.TestCase):
+    def test_population_acceptance_checks_projection_without_claiming_original_bytes(self):
+        verify = runpy.run_path(str(ROOT / "scripts" / "verify-population-background.py"))
+        receipt = verify["verify_population"]()
+        self.assertEqual(receipt["district_count"], 29)
+        self.assertEqual(receipt["totals"]["population"], 2845909)
+        self.assertEqual(receipt["original_csv_validation"], "NOT_RUN")
+        self.assertFalse(receipt["production_active"])
+
+        published = json.loads(verify["PUBLISHED"].read_text(encoding="utf-8"))
+        published["districts"][0]["district_name"] = "changed"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sample.json"
+            path.write_text(json.dumps(published), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "differs from"):
+                verify["verify_population"](published_path=path)
+            raw = self.csv()
+            path.write_bytes(raw)
+            with self.assertRaisesRegex(ValueError, "CSV hash or byte count"):
+                verify["verify_population"](original_csv=path)
+
+            # Synthetic one-row contract exercises the raw replay independently.
+            sample = {
+                "source_receipt": {"csv_bytes": len(raw), "raw_csv_sha256": sha256(raw).hexdigest()},
+                "validation": {"national_row_count": 1},
+                "period": "112Y12M",
+                "county_code": "66000",
+                "districts": [{"district_code": "66000180", "district_name": "大雅區",
+                               "population": 100, "households": 30,
+                               "male_population": 40, "female_population": 60}],
+            }
+            verify["verify_original_csv"](path, sample)
+            sample["districts"][0]["households"] += 1
+            with self.assertRaisesRegex(ValueError, "district projection"):
+                verify["verify_original_csv"](path, sample)
+
     def csv(self, *, period="112Y12M", population="100", town_id="66000180", labels=True):
         from intel_v2.population_background import FIELDS, LABELS
 
