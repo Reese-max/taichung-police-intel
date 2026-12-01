@@ -192,6 +192,45 @@ class EntityRegistryTests(unittest.TestCase):
         self.assertIn("臺中警察局", audit["payload"]["after"]["entity"]["aliases"])
         er.validate_registry(changed)
 
+    def test_reviewed_manual_alias_evidence_is_bound_and_retained_after_revert(self):
+        evidence = {
+            "document_id": "fixture:official-notice",
+            "document_version_id": "fixture:official-notice-v1",
+            "evidence_locator": "paragraph:4",
+            "reason": "The notice identifies this alias.",
+            "review_decision": {
+                "status": "CONFIRMED",
+                "reviewer_type": "HUMAN",
+                **er.registry_receipt(self.registry),
+            },
+        }
+        kwargs = {"operator": "reviewer-1", "decided_at": "2026-09-21T10:00:00+08:00"}
+        for invalid in (
+            dict(evidence, evidence_locator=" "),
+            dict(evidence, review_decision=dict(evidence["review_decision"], status="PENDING")),
+            dict(evidence, review_decision=dict(evidence["review_decision"], reviewer_type="LLM")),
+            dict(evidence, review_decision=dict(evidence["review_decision"], registry_hash="a" * 64)),
+        ):
+            with self.subTest(evidence=invalid), self.assertRaisesRegex(ValueError, "review"):
+                er.correct_alias(self.registry, "agency:tc-police", "Reviewed alias", evidence=invalid, **kwargs)
+        self.assertEqual(er.resolve(self.registry, "agency", "Reviewed alias")["status"], "NO_MATCH")
+
+        changed = er.correct_alias(self.registry, "agency:tc-police", "Reviewed alias", evidence=evidence, **kwargs)
+        audit = changed["audit_history"][0]
+        self.assertEqual(audit["payload"]["evidence"], evidence)
+        self.assertEqual(audit["payload"]["after"]["entity"]["alias_evidence"][-1]["evidence"], evidence)
+        self.assertEqual(er.resolve(changed, "agency", "Reviewed alias")["entity_id"], "agency:tc-police")
+        with self.assertRaisesRegex(ValueError, "registry binding"):
+            er.revert_manual_change(changed, 1, evidence=evidence, **kwargs)
+
+        revert_evidence = dict(evidence, reason="Withdraw the alias mapping.", review_decision={
+            **evidence["review_decision"], **er.registry_receipt(changed),
+        })
+        reverted = er.revert_manual_change(changed, 1, evidence=revert_evidence, **kwargs)
+        self.assertEqual(reverted["audit_history"][0], audit)
+        self.assertEqual(reverted["audit_history"][1]["payload"]["evidence"], revert_evidence)
+        self.assertEqual(er.resolve(reverted, "agency", "Reviewed alias")["status"], "NO_MATCH")
+
     def test_manual_merge_retires_source_but_keeps_full_before_snapshot(self):
         registry = {
             "schema_version": 1,

@@ -70,6 +70,27 @@ def _audit_id(record: dict[str, Any]) -> str:
     return f"ENTITY-AUDIT-{hashlib.sha256(encoded).hexdigest()[:20].upper()}"
 
 
+def _validate_reviewed_evidence(evidence: dict[str, Any]) -> None:
+    fields = ("document_id", "document_version_id", "evidence_locator", "reason")
+    if set(evidence) != {*fields, "review_decision"} or any(
+        not isinstance(evidence[field], str) or not evidence[field].strip() for field in fields
+    ):
+        raise ValueError("review evidence requires document ID, version, locator and reason")
+    review = evidence["review_decision"]
+    if (
+        not isinstance(review, dict)
+        or set(review) != {"status", "reviewer_type", "registry_version", "registry_hash"}
+        or review["status"] != "CONFIRMED"
+        or review["reviewer_type"] != "HUMAN"
+        or type(review["registry_version"]) is not int
+        or review["registry_version"] < 1
+        or not isinstance(review["registry_hash"], str)
+        or len(review["registry_hash"]) != 64
+        or any(char not in "0123456789abcdef" for char in review["registry_hash"])
+    ):
+        raise ValueError("review evidence requires a confirmed human decision and registry binding")
+
+
 def _validate_audit_history(history: Any) -> None:
     if not isinstance(history, list):
         raise ValueError("audit_history must be an array")
@@ -90,6 +111,9 @@ def _validate_audit_history(history: Any) -> None:
                 raise ValueError("invalid entity revert sequence")
         if record.get("audit_id") != _audit_id(record):
             raise ValueError("entity audit hash mismatch")
+        evidence = record["payload"].get("evidence")
+        if isinstance(evidence, dict):
+            _validate_reviewed_evidence(evidence)
 
 
 def load_registry(path: Path = DEFAULT_REGISTRY) -> dict[str, Any]:
@@ -145,11 +169,14 @@ def validate_registry(registry: dict[str, Any]) -> None:
             not isinstance(item, dict)
             or not isinstance(item.get("alias"), str)
             or not item["alias"].strip()
-            or not isinstance(item.get("evidence"), str)
-            or not item["evidence"].strip()
+            or not (isinstance(item.get("evidence"), dict)
+                    or (isinstance(item.get("evidence"), str) and item["evidence"].strip()))
             for item in alias_evidence
         ):
             raise ValueError(f"alias_evidence must contain alias/evidence objects: {entity_id}")
+        for item in alias_evidence:
+            if isinstance(item["evidence"], dict):
+                _validate_reviewed_evidence(item["evidence"])
         names = [label, *aliases]
         for name in names:
             key = (kind, normalize(jurisdiction), event_date or "", normalize(name))
@@ -181,22 +208,28 @@ def _find_entity(registry: dict[str, Any], entity_id: str) -> dict[str, Any]:
 
 def _manual_change(
     registry: dict[str, Any],
+    result: dict[str, Any],
     action: str,
     operator: str,
     decided_at: Any,
     before: dict[str, Any],
     after: dict[str, Any],
-    evidence: str,
+    evidence: str | dict[str, Any],
 ) -> dict[str, Any]:
     if action not in MANUAL_ACTIONS:
         raise ValueError(f"unsupported manual action: {action}")
     if not isinstance(operator, str) or not operator.strip():
         raise ValueError("operator is required")
-    if not isinstance(evidence, str) or not evidence.strip():
+    if isinstance(evidence, dict):
+        _validate_reviewed_evidence(evidence)
+        review = evidence["review_decision"]
+        if any(review[key] != value for key, value in registry_receipt(registry).items()):
+            raise ValueError("review evidence registry binding mismatch")
+    elif isinstance(evidence, str) and evidence.strip():
+        evidence = evidence.strip()
+    else:
         raise ValueError("manual evidence is required")
     stamp = _stamp(decided_at)
-    validate_registry(registry)
-    result = copy.deepcopy(registry)
     record = {
         "sequence": len(result.get("audit_history", [])) + 1,
         "action": action,
@@ -205,7 +238,7 @@ def _manual_change(
         "payload": {
             "before": copy.deepcopy(before),
             "after": copy.deepcopy(after),
-            "evidence": evidence.strip(),
+            "evidence": copy.deepcopy(evidence),
         },
     }
     record["audit_id"] = _audit_id(record)
@@ -221,15 +254,14 @@ def correct_alias(
     entity_id: str,
     alias: str,
     *,
-    evidence: str,
+    evidence: str | dict[str, Any],
     operator: str,
     decided_at: Any,
 ) -> dict[str, Any]:
+    validate_registry(registry)
     entity = _find_entity(registry, entity_id)
     if not isinstance(alias, str) or not alias.strip():
         raise ValueError("alias is required")
-    if not isinstance(evidence, str) or not evidence.strip():
-        raise ValueError("manual evidence is required")
     normalized = normalize(alias)
     if normalized in {normalize(entity["canonical_label"]), *(normalize(item) for item in entity["aliases"])}:
         raise ValueError("alias already maps to entity")
@@ -237,9 +269,10 @@ def correct_alias(
     updated = _find_entity(result, entity_id)
     before = {"entity": copy.deepcopy(entity)}
     updated["aliases"].append(alias.strip())
-    updated.setdefault("alias_evidence", []).append({"alias": alias.strip(), "evidence": evidence.strip()})
+    alias_evidence = evidence.strip() if isinstance(evidence, str) else copy.deepcopy(evidence)
+    updated.setdefault("alias_evidence", []).append({"alias": alias.strip(), "evidence": alias_evidence})
     after = {"entity": copy.deepcopy(updated)}
-    return _manual_change(result, "CORRECTION", operator, decided_at, before, after, evidence)
+    return _manual_change(registry, result, "CORRECTION", operator, decided_at, before, after, evidence)
 
 
 def merge_entities(
@@ -247,7 +280,7 @@ def merge_entities(
     target_id: str,
     source_id: str,
     *,
-    evidence: str,
+    evidence: str | dict[str, Any],
     operator: str,
     decided_at: Any,
 ) -> dict[str, Any]:
@@ -291,7 +324,7 @@ def merge_entities(
     }
     if incoming_after:
         after["incoming_redirects"] = copy.deepcopy(incoming_after)
-    return _manual_change(result, "MERGE", operator, decided_at, before, after, evidence)
+    return _manual_change(registry, result, "MERGE", operator, decided_at, before, after, evidence)
 
 
 def split_entity(
@@ -299,7 +332,7 @@ def split_entity(
     entity_id: str,
     groups: list[dict[str, Any]],
     *,
-    evidence: str,
+    evidence: str | dict[str, Any],
     operator: str,
     decided_at: Any,
 ) -> dict[str, Any]:
@@ -365,7 +398,7 @@ def split_entity(
     }
     if incoming_after:
         after["incoming_redirects"] = copy.deepcopy(incoming_after)
-    return _manual_change(result, "SPLIT", operator, decided_at, before, after, evidence)
+    return _manual_change(registry, result, "SPLIT", operator, decided_at, before, after, evidence)
 
 
 def _entity_map(entities: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
@@ -376,7 +409,7 @@ def revert_manual_change(
     registry: dict[str, Any],
     audit_sequence: int,
     *,
-    evidence: str,
+    evidence: str | dict[str, Any],
     operator: str,
     decided_at: Any,
 ) -> dict[str, Any]:
@@ -481,6 +514,7 @@ def revert_manual_change(
         redirects.update(copy.deepcopy(incoming_before))
 
     return _manual_change(
+        registry,
         result,
         "REVERT",
         operator,
