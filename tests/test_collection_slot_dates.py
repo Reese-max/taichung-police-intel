@@ -13,24 +13,43 @@ import online_collect as collector
 
 class CollectionSlotDateTests(unittest.TestCase):
     def test_completion_and_source_checks_follow_the_actual_work_clock(self):
-        start = datetime(2026, 10, 6, 8, tzinfo=TZ)
+        start = datetime(2026, 12, 1, 18, 29, tzinfo=TZ)
         checks = [start + timedelta(minutes=index + 1) for index in range(len(collector.P0_SOURCES))]
         finished = checks[-1] + timedelta(minutes=2)
+        candidate = {"last_checked_at": checks[-1].isoformat(), "next_update_at": "2026-12-01T18:30:00+08:00"}
         collected = {"items": [], "source_health": "PASS", "window_completeness": "COMPLETE_ZERO",
                      "window_item_count": 0, "snapshot_item_count": 0, "snapshots": [], "manifest_sha256": "a" * 64}
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "source-status.json"
             with mock.patch.object(collector, "datetime", wraps=datetime) as clock, mock.patch.object(
                 collector, "http_session"), mock.patch.object(collector, "collect_source", return_value=collected), mock.patch(
-                "scripts.candidate_lane.collect_pages_candidate_lane", return_value=([], [], {})), contextlib.redirect_stdout(io.StringIO()):
+                "scripts.candidate_lane.collect_pages_candidate_lane", return_value=([candidate], [], {})), contextlib.redirect_stdout(io.StringIO()):
                 clock.now.side_effect = [start, *checks, finished]
-                result = collector.build_demo_status(output, "MORNING", start.date(), "manual")
+                result = collector.build_demo_status(output, "MORNING", start.date(), "schedule")
             self.assertEqual(result["latest_collection_run"]["started_at"], start.isoformat())
             self.assertEqual(result["latest_collection_run"]["finished_at"], finished.isoformat())
+            self.assertEqual(result["latest_collection_run"]["scheduled_for"], "2026-12-01T06:30:00+08:00")
             self.assertEqual([row["last_checked_at"] for row in result["sources"]], [value.isoformat() for value in checks])
             self.assertEqual([row["last_success_at"] for row in result["sources"]], [value.isoformat() for value in checks])
+            for row in [result, *result["sources"], *result["candidate_sources"]]:
+                self.assertEqual(row["next_update_at"], "2026-12-02T06:30:00+08:00")
             for name in ("source-status.json", "intelligence-feed.json", "intelligence-summary.json"):
                 self.assertEqual(json.loads((output.parent / name).read_text())["generated_at"], finished.isoformat())
+
+    def test_delayed_collection_cannot_replace_a_newer_window(self):
+        prior = json.dumps({"schema_version": 1, "mode": "COMPETITION_DEMO", "latest_collection_run": {
+            "scheduled_for": "2026-12-01T18:30:00+08:00",
+        }})
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "source-status.json"
+            output.write_text(prior, encoding="utf-8")
+            with mock.patch.object(collector, "datetime", wraps=datetime) as clock, mock.patch.object(
+                collector, "http_session", side_effect=AssertionError("collection must not start"),
+            ) as session, self.assertRaisesRegex(ValueError, "predates"):
+                clock.now.return_value = datetime(2026, 12, 1, 19, 7, tzinfo=TZ)
+                collector.build_demo_status(output, "MORNING", date(2026, 12, 1), "schedule")
+            session.assert_not_called()
+            self.assertEqual(output.read_text(encoding="utf-8"), prior)
 
     def test_failed_poll_keeps_the_original_retained_content_fetch_time(self):
         public = Path(collector.__file__).resolve().parent / "apps/web/public/data"
