@@ -74,8 +74,8 @@ def _retry_after(value: str | None) -> int | None:
 
 
 def _read_body(response: Any, max_body_bytes: int) -> bytes:
-    if int(response.status_code) == 206:
-        raise ValueError("PARTIAL_CONTENT")
+    if int(response.status_code) != 200 or _header(response, "Content-Range") is not None:
+        raise ValueError("INCOMPLETE_REPRESENTATION")
     declared = _header(response, "Content-Length")
     if declared is not None:
         try:
