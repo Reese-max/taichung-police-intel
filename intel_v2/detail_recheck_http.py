@@ -74,6 +74,8 @@ def _retry_after(value: str | None) -> int | None:
 
 
 def _read_body(response: Any, max_body_bytes: int) -> bytes:
+    if int(response.status_code) == 206:
+        raise ValueError("PARTIAL_CONTENT")
     declared = _header(response, "Content-Length")
     if declared is not None:
         try:
