@@ -30,7 +30,7 @@ if str(ROOT) not in sys.path:
 
 from intel_v2 import conversation, query_domain
 from intel_v2.entity_binding import registry_runtime
-from intel_v2.located_facts import validate_document_url
+from intel_v2.located_facts import is_json_pointer, validate_document_url
 from intel_v2.public_brief import project_public_brief, project_public_source
 
 QUERY_STORE_PATH = ROOT / "scripts" / "query-store.py"
@@ -372,9 +372,7 @@ def _valid_locator(locator: Any, raw_hash: str, text_hash: str) -> bool:
             and _nonempty_string(locator.get("quote"))
         )
     if locator.get("type") == "JSON_POINTER":
-        return isinstance(locator.get("pointer"), str) and (
-            locator["pointer"] == "" or locator["pointer"].startswith("/")
-        )
+        return is_json_pointer(locator.get("pointer"))
     return False
 
 

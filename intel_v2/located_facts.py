@@ -283,11 +283,20 @@ def extract_html_facts(document: dict[str, Any], body: bytes, rules: list[dict[s
     return facts
 
 
+def is_json_pointer(pointer: Any) -> bool:
+    """Check RFC 6901 syntax without resolving a pointer against a document."""
+    return (
+        isinstance(pointer, str)
+        and (pointer == "" or pointer.startswith("/"))
+        and not re.search(r"~(?![01])", pointer)
+    )
+
+
 def _pointer(payload: Any, pointer: Any) -> Any:
+    if not is_json_pointer(pointer):
+        raise ValueError("JSON locator must be an RFC 6901 pointer")
     if pointer == "":
         return payload
-    if not isinstance(pointer, str) or not pointer.startswith("/") or re.search(r"~(?![01])", pointer):
-        raise ValueError("JSON locator must be an RFC 6901 pointer")
     value = payload
     for token in pointer[1:].split("/"):
         token = token.replace("~1", "/").replace("~0", "~")
