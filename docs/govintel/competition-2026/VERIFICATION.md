@@ -1,5 +1,7 @@
 # GovIntel AI－驗證紀錄與未完成閘門
 
+依[現況](CURRENT_STATUS.md)核對十一月政策、Gateway 讀回及候選觀察。下方各節保留當時的驗證版本與適用範圍。
+
 ## 2026-10-16 #25 文件與可重播展示
 
 本次工作基於 admitted checkout `c629f82a8b16825d5d89c204c7035dcba500a9ac` 的本地差異；未重新發布。入口統一指向 [CURRENT_STATUS](CURRENT_STATUS.md) 的固定公開驗收基準，保留 10/7、10/6 與更早收據各自的原始版本，不把本次文件日期寫成正式部署時間。
