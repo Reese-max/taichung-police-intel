@@ -192,21 +192,27 @@ class EntityRegistryTests(unittest.TestCase):
         self.assertIn("臺中警察局", audit["payload"]["after"]["entity"]["aliases"])
         er.validate_registry(changed)
 
-    def test_reviewed_manual_alias_evidence_is_bound_and_retained_after_revert(self):
-        evidence = {
+    @staticmethod
+    def reviewed_evidence(registry, reason):
+        return {
             "document_id": "fixture:official-notice",
             "document_version_id": "fixture:official-notice-v1",
             "evidence_locator": "paragraph:4",
-            "reason": "The notice identifies this alias.",
+            "reason": reason,
             "review_decision": {
                 "status": "CONFIRMED",
                 "reviewer_type": "HUMAN",
-                **er.registry_receipt(self.registry),
+                **er.registry_receipt(registry),
             },
         }
+
+    def test_reviewed_manual_alias_evidence_is_bound_and_retained_after_revert(self):
+        evidence = self.reviewed_evidence(self.registry, "The notice identifies this alias.")
         kwargs = {"operator": "reviewer-1", "decided_at": "2026-09-21T10:00:00+08:00"}
         for invalid in (
             dict(evidence, evidence_locator=" "),
+            dict(evidence, review_decision=dict(evidence["review_decision"], registry_version=True)),
+            dict(evidence, review_decision=dict(evidence["review_decision"], registry_version=self.registry["registry_version"] + 1)),
             dict(evidence, review_decision=dict(evidence["review_decision"], status="PENDING")),
             dict(evidence, review_decision=dict(evidence["review_decision"], reviewer_type="LLM")),
             dict(evidence, review_decision=dict(evidence["review_decision"], registry_hash="a" * 64)),
@@ -218,6 +224,8 @@ class EntityRegistryTests(unittest.TestCase):
         changed = er.correct_alias(self.registry, "agency:tc-police", "Reviewed alias", evidence=evidence, **kwargs)
         audit = changed["audit_history"][0]
         self.assertEqual(audit["payload"]["evidence"], evidence)
+        self.assertIsNot(audit["payload"]["evidence"]["review_decision"], evidence["review_decision"])
+        self.assertEqual(er.registry_receipt(self.registry)["registry_hash"], evidence["review_decision"]["registry_hash"])
         self.assertEqual(audit["payload"]["after"]["entity"]["alias_evidence"][-1]["evidence"], evidence)
         self.assertEqual(er.resolve(changed, "agency", "Reviewed alias")["entity_id"], "agency:tc-police")
         with self.assertRaisesRegex(ValueError, "registry binding"):
@@ -240,17 +248,19 @@ class EntityRegistryTests(unittest.TestCase):
                 {"entity_id": "agency:b", "kind": "agency", "canonical_label": "乙局", "aliases": ["乙"], "jurisdiction": "臺中市", "status": "CONFIRMED", "evidence": "b"},
             ],
         }
+        evidence = self.reviewed_evidence(registry, "Confirm the two IDs identify the same agency.")
         changed = er.merge_entities(
             registry,
             "agency:a",
             "agency:b",
-            evidence="operator-note:merge-1",
+            evidence=evidence,
             operator="reviewer-1",
             decided_at="2026-09-21T10:01:00+08:00",
         )
         self.assertEqual(len(changed["entities"]), 1)
         self.assertEqual(er.resolve(changed, "agency", "乙局", "臺中市")["entity_id"], "agency:a")
         self.assertEqual(changed["audit_history"][0]["payload"]["before"]["source"]["evidence"], "b")
+        self.assertEqual(changed["audit_history"][0]["payload"]["evidence"], evidence)
         self.assertEqual(er.resolve_entity_id(changed, "agency:b")["redirect_entity_ids"], ["agency:a"])
 
     def test_manual_merge_redirect_can_be_reverted_without_losing_audit(self):
@@ -292,6 +302,7 @@ class EntityRegistryTests(unittest.TestCase):
 
     def test_manual_split_partitions_names_and_keeps_retired_snapshot(self):
         registry = self.small_registry()
+        evidence = self.reviewed_evidence(registry, "The notice identifies distinct roads.")
         changed = er.split_entity(
             registry,
             "location:demo",
@@ -299,7 +310,7 @@ class EntityRegistryTests(unittest.TestCase):
                 {"entity_id": "location:demo-a", "canonical_label": "甲路", "aliases": ["乙路"]},
                 {"entity_id": "location:demo-b", "canonical_label": "丙路", "aliases": []},
             ],
-            evidence="operator-note:split-1",
+            evidence=evidence,
             operator="reviewer-1",
             decided_at="2026-09-21T10:02:00+08:00",
         )
@@ -307,6 +318,7 @@ class EntityRegistryTests(unittest.TestCase):
         self.assertEqual(er.resolve(changed, "location", "乙路", "臺中市")["entity_id"], "location:demo-a")
         self.assertEqual(er.resolve_entity_id(changed, "location:demo")["redirect_entity_ids"], ["location:demo-a", "location:demo-b"])
         self.assertEqual(changed["audit_history"][0]["payload"]["before"]["entity"]["entity_id"], "location:demo")
+        self.assertEqual(changed["audit_history"][0]["payload"]["evidence"], evidence)
 
         reverted = er.revert_manual_change(
             changed,
@@ -332,6 +344,12 @@ class EntityRegistryTests(unittest.TestCase):
         changed["audit_history"][0]["payload"]["evidence"] = "tampered"
         with self.assertRaisesRegex(ValueError, "audit hash mismatch"):
             er.validate_registry(changed)
+        record = changed["audit_history"][0]
+        for invalid in (" ", None, 123, [], {}):
+            with self.subTest(evidence=invalid), self.assertRaisesRegex(ValueError, "evidence"):
+                record["payload"]["evidence"] = invalid
+                record["audit_id"] = er._audit_id(record)
+                er.validate_registry(changed)
 
     # Shipped-fixture regressions: the false positives the registry exists to
     # prevent must be present in the shipped data, not only in synthetic rows.

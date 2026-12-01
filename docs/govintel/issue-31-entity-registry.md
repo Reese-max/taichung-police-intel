@@ -105,7 +105,8 @@ containing `status: CONFIRMED`, `reviewer_type: HUMAN`, and the input registry's
 `registry_version` and `registry_hash`. All four operations verify this binding
 before returning a new registry. The audit preserves the evidence with the
 operator and decision time, and alias corrections also keep it on the alias.
-Earlier string evidence remains supported.
+Earlier non-empty string evidence remains supported. Loading a registry also
+checks that each audit record has valid evidence, even if its audit hash matches.
 
 - Original alias evidence is preserved, never deleted. A split must partition
   every original name, and each child keeps only the alias evidence for the

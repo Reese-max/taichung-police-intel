@@ -70,7 +70,11 @@ def _audit_id(record: dict[str, Any]) -> str:
     return f"ENTITY-AUDIT-{hashlib.sha256(encoded).hexdigest()[:20].upper()}"
 
 
-def _validate_reviewed_evidence(evidence: dict[str, Any]) -> None:
+def _validate_manual_evidence(evidence: Any) -> None:
+    if isinstance(evidence, str) and evidence.strip():
+        return
+    if not isinstance(evidence, dict):
+        raise ValueError("manual evidence is required")
     fields = ("document_id", "document_version_id", "evidence_locator", "reason")
     if set(evidence) != {*fields, "review_decision"} or any(
         not isinstance(evidence[field], str) or not evidence[field].strip() for field in fields
@@ -111,9 +115,7 @@ def _validate_audit_history(history: Any) -> None:
                 raise ValueError("invalid entity revert sequence")
         if record.get("audit_id") != _audit_id(record):
             raise ValueError("entity audit hash mismatch")
-        evidence = record["payload"].get("evidence")
-        if isinstance(evidence, dict):
-            _validate_reviewed_evidence(evidence)
+        _validate_manual_evidence(record["payload"].get("evidence"))
 
 
 def load_registry(path: Path = DEFAULT_REGISTRY) -> dict[str, Any]:
@@ -176,7 +178,7 @@ def validate_registry(registry: dict[str, Any]) -> None:
             raise ValueError(f"alias_evidence must contain alias/evidence objects: {entity_id}")
         for item in alias_evidence:
             if isinstance(item["evidence"], dict):
-                _validate_reviewed_evidence(item["evidence"])
+                _validate_manual_evidence(item["evidence"])
         names = [label, *aliases]
         for name in names:
             key = (kind, normalize(jurisdiction), event_date or "", normalize(name))
@@ -220,15 +222,13 @@ def _manual_change(
         raise ValueError(f"unsupported manual action: {action}")
     if not isinstance(operator, str) or not operator.strip():
         raise ValueError("operator is required")
+    _validate_manual_evidence(evidence)
     if isinstance(evidence, dict):
-        _validate_reviewed_evidence(evidence)
         review = evidence["review_decision"]
         if any(review[key] != value for key, value in registry_receipt(registry).items()):
             raise ValueError("review evidence registry binding mismatch")
-    elif isinstance(evidence, str) and evidence.strip():
-        evidence = evidence.strip()
     else:
-        raise ValueError("manual evidence is required")
+        evidence = evidence.strip()
     stamp = _stamp(decided_at)
     record = {
         "sequence": len(result.get("audit_history", [])) + 1,
