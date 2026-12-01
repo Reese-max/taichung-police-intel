@@ -68,12 +68,12 @@ Prepare a JSON inventory of versions from a fixed snapshot. For example, this fi
 }
 ```
 
-Use the canonical event and original document IDs. Versions of an original share its document ID. Resolve reposts to their canonical version and include it once. Use the date each version first became available for evaluation, in the same calendar time zone across the inventory. The planner rejects duplicate document/version keys and documents assigned to multiple events. It relies on the supplied IDs and dates; the study owner must verify event identity, version lineage and source permissions before freezing the inventory.
+Use only the fields shown above for schema version 1. Keep source permissions and other provenance with the source snapshot. Use the canonical event and original document IDs. Versions of an original share its document ID. Resolve reposts to their canonical version and include it once. Use the date each version first became available for evaluation, in the same calendar time zone across the inventory. The planner rejects duplicate document/version keys and documents assigned to multiple events. It relies on the supplied IDs and dates; the study owner must verify event identity, version lineage and source permissions before freezing the inventory.
 
 ```sh
 python -X utf8 scripts/plan-gold-holdout.py inventory.json --split-date 2026-09-30 --seed 33 --dev-events 12 --holdout-events 8 > sample-plan.json
 ```
 
-A dev event has all its version dates on or before the split date. A holdout event has all its version dates after it. The plan lists events with versions on both sides as exclusions. Within each split, sorting event IDs by SHA-256 of the JSON pair `[seed, event_id]` selects up to the requested count. The plan includes a canonical inventory hash, selected versions, separate event and document counts, and event shortfalls. Freeze the inventory, split date, seed and targets before opening holdout labels.
+A dev event has all its version dates on or before the split date. A holdout event has all its version dates after it. The plan lists events with versions on both sides as exclusions. Within each split, sorting event IDs by SHA-256 of the JSON pair `[seed, event_id]` selects up to the requested count. The plan includes a canonical inventory hash, selected versions, separate event and document counts, and event shortfalls. Exit code 0 means the plan was produced. Inspect each split's `event_shortfall` for any sampling gap before freezing the inventory, split date, seed and targets and opening holdout labels.
 
 `UNSCORED_HOLDOUT_PLAN` contains sampling metadata for human review. Keep any model-generated labels in a separate case file with `"label_status": "agent-draft"` on each such case. The scorer rejects these rows even when a reviewer field is present. Retain the human reviewers' independent decisions and adjudication history with the separately approved labels.

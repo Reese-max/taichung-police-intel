@@ -772,7 +772,8 @@ def _accuracy(count: int, denominator: int) -> dict[str, Any]:
 
 
 def reject_agent_draft(case: dict[str, Any]) -> None:
-    if case.get("label_status") == "agent-draft":
+    status = case.get("label_status")
+    if isinstance(status, str) and status.strip().casefold() == "agent-draft":
         raise ValueError(f"agent-draft cannot be scored: {case.get('case_id')}")
 
 

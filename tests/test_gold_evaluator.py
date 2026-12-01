@@ -184,12 +184,13 @@ class GoldEvaluatorTests(unittest.TestCase):
         manifest = {"dataset_id": "test-holdout", "dataset_type": "HUMAN_REVIEWED_HOLDOUT"}
         case = {
             **self.cases[0], "synthetic": False, "reviewer": "test-only-reviewer",
-            "label_status": "agent-draft",
         }
-        with self.assertRaisesRegex(ValueError, "agent-draft"):
-            ev.validate_cases([case], manifest)
-        with self.assertRaisesRegex(ValueError, "agent-draft"):
-            ev.evaluate(manifest, [case], {case["case_id"]: case["expected"]})
+        for status in ("agent-draft", "Agent-Draft", " agent-draft "):
+            case["label_status"] = status
+            with self.subTest(status=status, entry="validate"), self.assertRaisesRegex(ValueError, "agent-draft"):
+                ev.validate_cases([case], manifest)
+            with self.subTest(status=status, entry="evaluate"), self.assertRaisesRegex(ValueError, "agent-draft"):
+                ev.evaluate(manifest, [case], {case["case_id"]: case["expected"]})
 
     def test_synthetic_dataset_requires_explicit_true_case_labels(self):
         case = {**self.cases[0], "reviewer": "test-only-reviewer"}
