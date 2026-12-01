@@ -54,3 +54,26 @@ Canonical `v1` and `v6/commute-reopen-v1` remain frozen. `v2` is the explicitly 
 | Failed gates cannot justify a better-model claim | `--fail-on-regression` and `--require-promotion-gate`; synthetic data is never eligible for model promotion. |
 
 These are engineering checks, not closure of the later human-evaluation criteria. Rights-cleared official samples, two actual independent annotators, event/time-independent holdout, consenting participants, A/B/C and semantic-off comparisons remain unperformed. In particular, the frozen v6 manifest still records its cross-split version-chain limitation. No synthetic fixture or test-only reviewer in the admission regressions supplies those missing receipts.
+
+## Plan a holdout sample offline
+
+Prepare a JSON inventory of versions from a fixed snapshot. For example, this fictional inventory contains one version of one document:
+
+```json
+{
+  "schema_version": 1,
+  "versions": [
+    {"event_id": "EVENT-1", "document_id": "DOC-1", "version_id": "V1", "available_on": "2026-09-30"}
+  ]
+}
+```
+
+Use the canonical event and original document IDs. Versions of an original share its document ID. Resolve reposts to their canonical version and include it once. Use the date each version first became available for evaluation, in the same calendar time zone across the inventory. The planner rejects duplicate document/version keys and documents assigned to multiple events. It relies on the supplied IDs and dates; the study owner must verify event identity, version lineage and source permissions before freezing the inventory.
+
+```sh
+python -X utf8 scripts/plan-gold-holdout.py inventory.json --split-date 2026-09-30 --seed 33 --dev-events 12 --holdout-events 8 > sample-plan.json
+```
+
+A dev event has all its version dates on or before the split date. A holdout event has all its version dates after it. The plan lists events with versions on both sides as exclusions. Within each split, sorting event IDs by SHA-256 of the JSON pair `[seed, event_id]` selects up to the requested count. The plan includes a canonical inventory hash, selected versions, separate event and document counts, and event shortfalls. Freeze the inventory, split date, seed and targets before opening holdout labels.
+
+`UNSCORED_HOLDOUT_PLAN` contains sampling metadata for human review. Keep any model-generated labels in a separate case file with `"label_status": "agent-draft"` on each such case. The scorer rejects these rows even when a reviewer field is present. Retain the human reviewers' independent decisions and adjudication history with the separately approved labels.
