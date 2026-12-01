@@ -15,9 +15,9 @@ from zoneinfo import ZoneInfo
 TZ = ZoneInfo("Asia/Taipei")
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "docs" / "govintel" / "source-catalog.v2.json"
-GOOD_SCHEMA_STATUSES = {"NO_DRIFT", "ADDITIVE_COMPATIBLE"}
-GOOD_HEALTH_STATUSES = {"PASS", "DEGRADED"}
-GOOD_WINDOW_CLAIMS = {"COMPLETE_ZERO", "COMPLETE_WITH_ITEMS", "PARTIAL"}
+GOOD_SCHEMA_STATUSES = ("NO_DRIFT", "ADDITIVE_COMPATIBLE")
+GOOD_HEALTH_STATUSES = ("PASS", "DEGRADED")
+GOOD_WINDOW_CLAIMS = ("COMPLETE_ZERO", "COMPLETE_WITH_ITEMS", "PARTIAL")
 FIRE_SOURCE_ID = "S-031"
 
 
@@ -103,6 +103,8 @@ def validate_reports(
         except ValueError as exc:
             reasons.append(f"{path}: {exc}")
             local_day = None
+            if not isinstance(observed_at, str):
+                observed_at = None
         rows = report["sources"]
         raw_ids = [row.get("source_id") for row in rows if isinstance(row, dict)]
         ids = tuple(sorted(source_id for source_id in raw_ids if isinstance(source_id, str)))
@@ -206,7 +208,10 @@ def validate_reports(
         days = sorted({item["local_date"] for item in observations if item["local_date"]})
         valid_days = sorted({item["local_date"] for item in observations if item["valid"]})
         transport_days = sorted({item["local_date"] for item in observations if item["transport_success"]})
-        partial_days = sorted({item["local_date"] for item in observations if item["window_completeness"] == "PARTIAL"})
+        partial_days = sorted({
+            item["local_date"] for item in observations
+            if item["local_date"] and item["window_completeness"] == "PARTIAL"
+        })
         if len(valid_days) < required_days:
             reasons.append(f"{source_id}: only {len(valid_days)} valid observed days; need {required_days}")
         missing_days: list[str] = []

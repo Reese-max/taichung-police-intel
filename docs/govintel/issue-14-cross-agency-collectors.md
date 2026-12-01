@@ -6,7 +6,7 @@ observation receipt plus an explicit policy transition in
 
 ## Scope and status
 
-| Source | Catalog status | Adapter | Cadence |
+| Source | Catalog status | Adapter | Catalog interval |
 | --- | --- | --- | --- |
 | S-019 市政會議紀錄與專案報告 | 2026-11-17 退役 | 歷史 HTML 列表與詳頁 | — |
 | S-001 警察局警政新聞 | `AUDITED_EXISTING` | `collect_news_list` (HTML list + detail, pagination fallback) | 30 分鐘 |
@@ -46,7 +46,7 @@ configured for S-001 and S-032.
   incident receipt time.
 - The catalog row carries `public_usage_notice` and
   `retention_class: OFFICIAL_TRANSIENT_METADATA`; the canary report and the
-  published `candidate_sources` entry must echo them verbatim.
+  `candidate_catalog` entry in `source-status.json` must echo them verbatim.
 - `verify-candidate-observation-window.py` qualifies an S-031 observation day
   only when the notice and retention class match the current catalog and the
   collector reports `PARTIAL` coverage.

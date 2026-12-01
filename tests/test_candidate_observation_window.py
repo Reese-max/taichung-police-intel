@@ -173,6 +173,38 @@ class CandidateObservationWindowTests(unittest.TestCase):
         self.assertEqual(result["status"], "BLOCKED")
         self.assertTrue(any("source inventory changed" in reason for reason in result["reasons"]))
 
+    def test_malformed_receipt_does_not_abort_the_qualification_report(self):
+        source_ids = ("S-031",)
+        good = report(date(2026, 9, 15), source_ids=source_ids)
+        for field, value, reason in (
+            ("observed_at", 123, "observed_at must be an ISO timestamp"),
+            ("source_health", ["PASS"], "source health is not usable"),
+            ("collector_window_claim", {}, "invalid window claim"),
+            ("schema_contract", {"status": ["NO_DRIFT"]}, "schema requires review"),
+        ):
+            with self.subTest(field=field):
+                bad = report(date(2026, 9, 16), source_ids=source_ids)
+                target = bad if field == "observed_at" else bad["sources"][0]
+                target[field] = value
+                result = module.validate_reports(
+                    [("good.json", good), ("bad.json", bad)], required_days=2, required_source_ids=source_ids
+                )
+                self.assertEqual(result["status"], "BLOCKED")
+                self.assertIn(reason, " ".join(result["reasons"]))
+                self.assertEqual(result["sources"]["S-031"]["valid_observed_days"], ["2026-09-15"])
+
+    def test_missing_fire_catalog_guardrail_fails_closed(self):
+        source_ids = ("S-031",)
+        observed = report(date(2026, 9, 15), source_ids=source_ids)
+        with mock.patch.object(module, "CATALOG") as catalog:
+            catalog.read_text.return_value = json.dumps(
+                {"sources": [{**FIRE_SOURCE, "public_usage_notice": ""}]}
+            )
+            with self.assertRaisesRegex(ValueError, "catalog fire source lacks required guardrails"):
+                module.validate_reports(
+                    [("fire.json", observed)], required_days=1, required_source_ids=source_ids
+                )
+
     def test_unobserved_promotion_candidate_blocks_window(self):
         start = date(2026, 9, 15)
         observed = tuple(source_id for source_id in PROMOTION_IDS if source_id != "S-031")
