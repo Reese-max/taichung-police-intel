@@ -18,9 +18,16 @@ CATALOG = ROOT / "docs" / "govintel" / "source-catalog.v2.json"
 GOOD_SCHEMA_STATUSES = {"NO_DRIFT", "ADDITIVE_COMPATIBLE"}
 GOOD_HEALTH_STATUSES = {"PASS", "DEGRADED"}
 GOOD_WINDOW_CLAIMS = {"COMPLETE_ZERO", "COMPLETE_WITH_ITEMS", "PARTIAL"}
-# Transient public-safety feeds must always carry their usage disclaimer and
-# retention class so a promotion window can never drop the guardrail.
-USAGE_NOTICE_REQUIRED = {"S-031"}
+FIRE_SOURCE_ID = "S-031"
+
+
+def fire_guardrails() -> dict[str, str]:
+    catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
+    source = next((row for row in catalog["sources"] if row["source_id"] == FIRE_SOURCE_ID), {})
+    guardrails = {field: source.get(field) for field in ("public_usage_notice", "retention_class")}
+    if any(not isinstance(value, str) or not value.strip() for value in guardrails.values()):
+        raise ValueError("catalog fire source lacks required guardrails")
+    return guardrails
 
 
 def promotion_source_ids() -> tuple[str, ...]:
@@ -76,6 +83,7 @@ def validate_reports(
     required = (
         promotion_source_ids() if required_source_ids is None else tuple(required_source_ids)
     )
+    expected_fire_guardrails = None
 
     reasons: list[str] = []
     source_observations: dict[str, list[dict[str, Any]]] = {}
@@ -137,11 +145,16 @@ def validate_reports(
                 row_reasons.append("invalid window claim")
             if not isinstance(manifest, str) or not re.fullmatch(r"[0-9a-f]{64}", manifest):
                 row_reasons.append("invalid manifest")
-            if source_id in USAGE_NOTICE_REQUIRED:
-                if not isinstance(row.get("public_usage_notice"), str) or not row["public_usage_notice"].strip():
-                    row_reasons.append("missing required public usage notice")
-                if not isinstance(row.get("retention_class"), str) or not row["retention_class"].strip():
-                    row_reasons.append("missing required retention class")
+            guardrails_present = True
+            if source_id == FIRE_SOURCE_ID:
+                if expected_fire_guardrails is None:
+                    expected_fire_guardrails = fire_guardrails()
+                for field, approved_value in expected_fire_guardrails.items():
+                    if row.get(field) != approved_value:
+                        row_reasons.append(f"missing or mismatched required {field.replace('_', ' ')}")
+                        guardrails_present = False
+                if row.get("collector_window_claim") != "PARTIAL":
+                    row_reasons.append("fire live window claim must be PARTIAL")
             if schema.get("status") not in GOOD_SCHEMA_STATUSES or schema.get("review_required"):
                 row_reasons.append("schema requires review")
             reasons.extend(f"{path}:{source_id}: {reason}" for reason in row_reasons)
@@ -156,7 +169,7 @@ def validate_reports(
                 "local_date": local_day.isoformat() if local_day else None,
                 "valid": report_valid and not row_reasons and local_day is not None and clock_valid,
                 "transport_success": row.get("source_health") in GOOD_HEALTH_STATUSES and local_day is not None and clock_valid,
-                "guardrails_present": source_id not in USAGE_NOTICE_REQUIRED or bool(row.get("public_usage_notice") and row.get("retention_class")),
+                "guardrails_present": guardrails_present,
                 "source_health": row.get("source_health"),
                 "window_completeness": row.get("collector_window_claim"),
                 "schema_status": schema.get("status"),
@@ -239,6 +252,7 @@ def validate_reports(
 
 def self_check() -> None:
     required = promotion_source_ids()
+    guardrails = fire_guardrails() if FIRE_SOURCE_ID in required else {}
     reports = []
     for offset in range(7):
         day = date(2026, 9, 15) + timedelta(days=offset)
@@ -251,13 +265,12 @@ def self_check() -> None:
                 "promotion_eligible": False,
                 "coverage_independently_verified": False,
                 "source_health": "PASS",
-                "collector_window_claim": "PARTIAL" if source_id == "S-031" else "COMPLETE_WITH_ITEMS",
+                "collector_window_claim": "PARTIAL" if source_id == FIRE_SOURCE_ID else "COMPLETE_WITH_ITEMS",
                 "manifest_sha256": "a" * 64,
                 "schema_contract": {"status": "NO_DRIFT", "review_required": False},
             }
-            if source_id in USAGE_NOTICE_REQUIRED:
-                row["public_usage_notice"] = "僅供公共態勢感知，不作派遣或勤務指揮依據。"
-                row["retention_class"] = "OFFICIAL_TRANSIENT_METADATA"
+            if source_id == FIRE_SOURCE_ID:
+                row.update(guardrails)
             rows.append(row)
         reports.append((f"fixture-{offset}.json", {
             "observed_at": observed_at,

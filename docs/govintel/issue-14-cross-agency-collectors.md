@@ -1,7 +1,6 @@
 # #14 跨機關資料來源與增量 collector
 
-Five cross-agency sources ride the existing list-first collector under a daily
-bounded canary. None of them is production yet; promotion requires a seven-day
+The daily bounded canary observes S-001, S-032, and S-031. Promotion requires a seven-day
 observation receipt plus an explicit policy transition in
 `docs/govintel/source-policy.approved.json`.
 
@@ -9,15 +8,14 @@ observation receipt plus an explicit policy transition in
 
 | Source | Catalog status | Adapter | Cadence |
 | --- | --- | --- | --- |
-| S-019 市政會議紀錄與專案報告 | `AUDITED_EXISTING` | `collect_news_list` (HTML list + detail) | 30 分鐘 |
+| S-019 市政會議紀錄與專案報告 | 2026-11-17 退役 | 歷史 HTML 列表與詳頁 | — |
 | S-001 警察局警政新聞 | `AUDITED_EXISTING` | `collect_news_list` (HTML list + detail, pagination fallback) | 30 分鐘 |
 | S-032 交通局最新消息 | `VERIFIED_CANDIDATE` | `collect_news_list` (HTML list + detail) | 30 分鐘 |
-| S-033 新聞局市政新聞 | `VERIFIED_CANDIDATE` | `collect_news_list` (RSS list + detail) | 30 分鐘 |
+| S-033 新聞局市政新聞 | 2026-11-17 退役 | 歷史 RSS 列表與詳頁 | — |
 | S-031 消防局即時災情 | `VERIFIED_CANDIDATE` | `collect_fire_live` (live transient snapshot) | 10 分鐘 |
 
-All five remain `CANDIDATE` in the observation report and in the published
-`candidate_sources` block — never labelled production before the canary window
-passes.
+The three observed sources report `CANDIDATE`. The Pages candidate lane is
+configured for S-001 and S-032.
 
 ## Incremental collection contract
 
@@ -49,14 +47,16 @@ passes.
 - The catalog row carries `public_usage_notice` and
   `retention_class: OFFICIAL_TRANSIENT_METADATA`; the canary report and the
   published `candidate_sources` entry must echo them verbatim.
-- `verify-candidate-observation-window.py` blocks any S-031 window missing the
-  notice — the disclaimer cannot be dropped silently.
+- `verify-candidate-observation-window.py` qualifies an S-031 observation day
+  only when the notice and retention class match the current catalog and the
+  collector reports `PARTIAL` coverage.
 
 ## Observation and promotion
 
-- `.github/workflows/candidate-source-observation.yml` runs all five candidates
-  daily (`15 2 * * *` UTC) with the bounded session and uploads each report as
-  an artifact. `actions/cache` carries `item_state` between runs.
+- `.github/workflows/candidate-source-observation.yml` schedules the three
+  candidates daily (`15 2 * * *` UTC) and uploads each report as an artifact.
+  S-001 runs on the self-hosted Taiwan runner. `actions/cache` carries
+  `item_state` between runs.
 - `verify-candidate-observation-window.py --input <report.json>` (repeatable)
   confirms seven continuous days per source; `promotion_eligible` stays
   `false` in every receipt — promotion is a separate explicit catalog change
