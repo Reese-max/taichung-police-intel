@@ -778,6 +778,32 @@ class SystemHealthTests(unittest.TestCase):
         self.assertEqual(metrics["verify_to_publish_ms"], 420000)
         self.assertEqual(metrics["publish_to_visible_ms"], 60000)
 
+    def test_latency_keeps_mixed_publication_receipts_unmeasured(self):
+        collection = stage("publication", "collection", "SUCCESS",
+                           ended_at="2026-09-11T08:00:00+08:00", generation_id="collection-1")
+        validation = stage("publication", "canonical_validation", "SUCCESS",
+                           ended_at="2026-09-11T08:05:00+08:00", generation_id="collection-1",
+                           downstream_hash="a" * 64)
+        deploy = stage("publication", "deployment", "SUCCESS",
+                       ended_at="2026-09-11T08:12:00+08:00", generation_id="publication-2",
+                       upstream_hash="a" * 64, downstream_hash="b" * 64)
+        visible = stage("publication", "public_http_verification", "SUCCESS",
+                        ended_at="2026-09-11T08:13:00+08:00", generation_id="publication-2",
+                        upstream_hash="b" * 64)
+
+        for verify, metric, expected in (
+            (visible, "publish_to_visible_ms", 60000),
+            (dict(visible, upstream_hash="c" * 64), "publish_to_visible_ms", None),
+            (dict(visible, generation_id="publication-1", upstream_hash=None), "publish_to_visible_ms", None),
+        ):
+            with self.subTest(verify=verify):
+                result = health.build_health([collection, validation, deploy, verify])
+                self.assertEqual(result["latency_metrics"]["detect_to_verify_ms"], 300000)
+                self.assertEqual(result["latency_metrics"]["verify_to_publish_ms"], 420000)
+                self.assertEqual(result["latency_metrics"][metric], expected)
+                self.assertEqual(result["slo"]["metrics"]["publish_to_public_visible_ms"]["measured"],
+                                 expected is not None)
+
     def test_non_success_stage_times_do_not_measure_successful_latency(self):
         stages = [
             stage("publication", "collection", "SUCCESS", ended_at="2026-09-11T08:00:00+08:00"),
