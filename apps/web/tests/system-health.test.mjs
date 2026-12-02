@@ -178,7 +178,7 @@ test("dashboard renders the stage model, SLO metrics and upstream state", async 
   assert.match(source, /v2-stage-model/);
   assert.match(source, /v2-slo-metrics/);
   assert.match(source, /v2-upstream-operating-state/);
-  assert.match(source, /不覆蓋 GovIntel 自身健康/);
+  assert.match(source, /不覆蓋議政雷達自身健康/);
   // The unknown-safe rendering must come from the tested helper, not a local copy.
   assert.match(source, /from "\.\.\/lib\/system-health-view\.mjs"/);
   assert.match(source, /stageModelEntries\(health\)/);
