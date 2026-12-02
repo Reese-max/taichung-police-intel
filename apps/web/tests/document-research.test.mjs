@@ -100,7 +100,7 @@ test('every synthesis call separately reserves budget and critic sees original p
     assert.equal(JSON.stringify(body).includes(docs.documents[0].text), false); return Response.json({ allowed: true });
   } };
   const result = await worker.executeResearch(snapshot, input('synthesis'), docs.env, request(), async (_url, options) => {
-    calls++; assert.equal(admitted, calls); assert.equal(options.redirect, 'error');
+    calls++; assert.equal(admitted, calls); assert.equal(options.redirect, 'manual');
     const payload = JSON.parse(JSON.parse(options.body).messages[1].content); passages.push(payload.passages);
     return completion(calls === 1 ? supportedProducer(payload) : supportedCritic(payload));
   });

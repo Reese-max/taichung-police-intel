@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { buildSearchUrl, validateNationalResponse, errorMessage, KIND_LABELS, JURISDICTIONS } from "../../lib/national-search.js";
+import { buildSearchUrl, buildAskUrl, buildFeedUrl, validateNationalResponse, validateAskResponse, errorMessage, KIND_LABELS, JURISDICTIONS } from "../../lib/national-search.js";
 import "./national.css";
 
 const GATEWAY = (process.env.NEXT_PUBLIC_QUERY_GATEWAY_URL || "").trim();
@@ -9,6 +9,7 @@ const EMPTY = { q: "", jurisdiction: "", kind: "", from: "", to: "" };
 
 export default function NationalPage() {
   const [draft, setDraft] = useState(EMPTY);
+  const [question, setQuestion] = useState("");
   const [results, setResults] = useState(null);
   const [state, setState] = useState("idle");
   const [error, setError] = useState("");
@@ -48,9 +49,35 @@ export default function NationalPage() {
     }
   }
 
+  async function ask() {
+    if (!GATEWAY || !question.trim()) return;
+    const request = ++sequence.current;
+    setState("loading"); setError(""); setResults(null);
+    try {
+      const response = await fetch(buildAskUrl(GATEWAY), {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question }), cache: "no-store", signal: AbortSignal.timeout(12000),
+      });
+      let json;
+      try { json = await response.json(); }
+      catch { throw Object.assign(new Error(), { status: response.status, code: "INVALID_RESPONSE" }); }
+      if (!response.ok) throw Object.assign(new Error(), { status: response.status, code: json?.error });
+      const data = validateAskResponse(json);
+      if (sequence.current !== request) return;
+      const filters = Object.fromEntries(Object.keys(EMPTY).map(key => [key, data.filters[key] || ""]));
+      setDraft(filters);
+      setResults({ ...data, filters, next_cursor: null });
+      setState("ready");
+    } catch (reason) {
+      if (sequence.current !== request) return;
+      setError(errorMessage(reason.status, reason.name === "TimeoutError" ? "TIMEOUT" : reason.code || reason.name));
+      setState("error");
+    }
+  }
+
   function clear() {
     sequence.current += 1;
-    setDraft(EMPTY); setResults(null); setError(""); setState("idle");
+    setDraft(EMPTY); setQuestion(""); setResults(null); setError(""); setState("idle");
     keyword.current?.focus();
   }
 
@@ -70,12 +97,26 @@ export default function NationalPage() {
         : results ? (results.records.length ? `${results.total === undefined ? "" : `共 ${results.total_capped ? "超過 " : ""}${results.total.toLocaleString("zh-TW")} 筆，`}已載入 ${results.records.length} 筆資料。${results.next_cursor ? "可載入更多。" : "已顯示全部搜尋結果。"}` : "沒有符合條件的資料，請調整條件後再試。")
           : "輸入條件後按搜尋；留白可瀏覽目前已收錄的來源資訊。";
   const kinds = [["", "全部"], ...Object.entries(KIND_LABELS)];
+  let feedUrl = "";
+  try { if (GATEWAY) feedUrl = buildFeedUrl(GATEWAY, draft); } catch { /* Invalid conditions cannot form a feed URL. */ }
+  const fallbackReasons = {
+    DISABLED: "AI 解析功能未啟用", KEY_MISSING: "AI 解析服務尚未設定",
+    DAILY_BUDGET_EXCEEDED: "今日 AI 解析額度已用完", PARSER_UNAVAILABLE: "AI 解析服務暫時無法使用",
+  };
 
   return <main className="national-page" aria-labelledby="national-title">
     <header className="national-header">
       <h1 id="national-title">全國資料</h1>
       <p>查找議案、質詢、採購與開放資料，回到官方原頁核對。</p>
     </header>
+
+    <form className="national-form" onSubmit={event => { event.preventDefault(); ask(); }}>
+      <div className="pq-field">
+        <label htmlFor="national-question">用一句話問</label>
+        <input id="national-question" value={question} onChange={event => setQuestion(event.target.value)} placeholder="例如：高雄市議會最近關於監視器的議案" maxLength={200} required />
+      </div>
+      <button className="pq-btn-primary" type="submit" disabled={!GATEWAY || state === "loading" || !question.trim()}>提問</button>
+    </form>
 
     <form className="national-form" onSubmit={event => { event.preventDefault(); search(); }}>
       <div className="national-primary-fields">
@@ -127,6 +168,9 @@ export default function NationalPage() {
       <div className="national-status" role="status" aria-live="polite" aria-atomic="true">
         <p>{status}</p>
         {searchConditions && <p className="national-search-conditions">搜尋條件：{searchConditions}</p>}
+        {feedUrl && <p><a href={feedUrl}>訂閱這個搜尋（RSS）</a></p>}
+        {results?.parser && <p>{results.parser.kind === "llm" ? "AI 解析（MiniMax-M2.7）" : `規則解析${results.parser.fallback_reason ? `（${fallbackReasons[results.parser.fallback_reason] || "AI 解析暫時無法使用"}）` : ""}`}</p>}
+        {results?.notice !== undefined && <p>{results.notice}</p>}
         {changed && <p>條件已修改，請重新搜尋；「載入更多」仍沿用上次搜尋條件。</p>}
         {state === "error" && results && <p>目前保留先前結果，可按「載入更多」重試。</p>}
       </div>

@@ -92,7 +92,7 @@ test("home frame keeps historical interface separate from public routes", async 
   assert.ok(childrenIndex > legacyIndex, "historical home children remain inside the collapsed section");
   assert.match(source, /\) : children}/, "other routes must be visible outside historical details");
   assert.match(layout, /GovIntelFrame/);
-  assert.match(source, /GovIntel AI/);
+  assert.match(source, /議政雷達/);
 });
 
 test("V2 dashboard is police-first, Top 3 capped, and evidence-bound", async () => {
@@ -130,7 +130,7 @@ test("candidate sources are labelled as inactive observations with official evid
   assert.match(source, /SOURCE_NAMES\[source\.source_id\]/);
 });
 
-test("Ask GovIntel is a bounded shared-gateway entry rather than a fake chatbot", async () => {
+test("議政雷達 chat is a bounded shared-gateway entry rather than a fake chatbot", async () => {
   const [dashboard, panel] = await Promise.all([
     readFile(componentUrl, "utf8"),
     readFile(queryGatewayUrl, "utf8"),

@@ -11,6 +11,7 @@ import hashlib
 import json
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
 
 NPA_11307_URL = "https://data.gov.tw/dataset/11307"
@@ -238,6 +239,22 @@ def parse_fraud_effectiveness_rows(rows: list[dict[str, Any]], *, observed_at: s
     return result
 
 
+def _domain_hostname(value: str) -> str:
+    has_authority = value.startswith("//") or re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://", value)
+    parts = urlsplit(value if has_authority else f"//{value}")
+    hostname = (parts.hostname or "").removesuffix(".")
+    authority = re.fullmatch(r"(\[[^][]+\]|[^:@%\[\]\\]+)(?::[0-9]*)?", parts.netloc)
+    if (
+        not hostname
+        or parts.scheme not in ("", "http", "https")
+        or authority is None
+        or re.search(r"[\s\x00-\x1f\x7f]", value)
+        or parts.port == 0
+    ):
+        raise ValueError("165 domain must identify an HTTP(S) hostname")
+    return f"[{hostname}]" if authority[1].startswith("[") else hostname
+
+
 def parse_165_records(rows: list[dict[str, Any]], *, dataset_id: str) -> list[dict[str, Any]]:
     """Normalize 165 family records without treating them as local case counts."""
     if not isinstance(rows, list):
@@ -254,8 +271,10 @@ def parse_165_records(rows: list[dict[str, Any]], *, dataset_id: str) -> list[di
         content = _required_text(row, "content", "發布內容") if rumor else _text(row, "content", "發布內容") or ""
         published_at = _required_text(row, "published_at", "發布時間") if rumor else _text(row, "published_at", "發布時間")
         domain = _text(row, "domain", "網域") if rumor else _required_text(row, "domain", "網域")
-        domain_key = re.sub(r"^https?://", "", domain.lower()).rstrip("/") if domain else ""
-        dedupe_key = f"domain:{domain_key}" if domain_key else f"text:{_digest({'title': title, 'content': content}, 20)}"
+        dedupe_key = (
+            f"domain:{_domain_hostname(domain)}" if domain
+            else f"text:{_digest({'title': title, 'content': content}, 20)}"
+        )
         result.append(
             {
                 "record_type": "FRAUD_REFERENCE",

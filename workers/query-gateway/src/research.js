@@ -99,13 +99,13 @@ async function requestProviderJson(body, env, request, fetchImpl) {
     // or source data is sent to this service; absence/denial never falls back.
     if (controller.signal.aborted) throw new ResearchError("PROVIDER_UNAVAILABLE", "研究請求已取消。", 408);
     const admission = await untilAbort(env.RESEARCH_ADMISSION.fetch(new Request("https://research-admission/authorize", {
-      method: "POST", redirect: "error", signal: controller.signal, headers: { "Content-Type": "application/json",
+      method: "POST", redirect: "manual", signal: controller.signal, headers: { "Content-Type": "application/json",
         ...(request.headers.has("CF-Access-Jwt-Assertion") ? { "CF-Access-Jwt-Assertion": request.headers.get("CF-Access-Jwt-Assertion") } : {}) },
       body: JSON.stringify({ operation: "govintel-research", provider: "MiniMax", model: MODEL, max_completion_tokens: RESEARCH_LIMITS.completionTokens, max_input_tokens: RESEARCH_LIMITS.inputBytes }),
     })), controller.signal);
     if (!admission.ok || (await readBoundedJson(admission, 1024, { signal: controller.signal })).allowed !== true) throw new ResearchError("ADMISSION_DENIED", "研究服務尚未取得存取或用量許可。", 403);
     if (controller.signal.aborted) throw new ResearchError("PROVIDER_UNAVAILABLE", "研究請求已取消。", 408);
-    const response = await untilAbort(fetchImpl(ENDPOINT, { method: "POST", redirect: "error", signal: controller.signal,
+    const response = await untilAbort(fetchImpl(ENDPOINT, { method: "POST", redirect: "manual", signal: controller.signal,
       headers: { "Authorization": `Bearer ${env.MINIMAX_API_KEY}`, "Content-Type": "application/json" },
       body,
     }), controller.signal);
