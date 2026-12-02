@@ -41,9 +41,9 @@ test("AI disclosure facts stay in sync with query gateway configuration", () => 
   assert.ok(page.includes(`ipDailyCalls: "${ipDailyCalls}"`));
   assert.equal(model, "MiniMax-M2.7");
   assert.ok(page.includes(`model: "${model}"`));
-  assert.match(page, /NATIONAL_ASK_DAILY_CALLS/);
-  assert.match(page, /NATIONAL_ASK_IP_DAILY_CALLS/);
-  assert.match(page, /RESEARCH_ENABLED=false/);
+  assert.ok(page.includes("全站每日最多 {ASK_DISCLOSURE.dailyCalls} 次，每個 IP 每日最多 {ASK_DISCLOSURE.ipDailyCalls} 次。"));
+  assert.ok(page.includes("公開研究的模型功能目前關閉，因此本頁不把這些功能描述為可使用功能。"));
+  assert.doesNotMatch(page, /NATIONAL_ASK_DAILY_CALLS|NATIONAL_ASK_IP_DAILY_CALLS|RESEARCH_ENABLED=false/);
   assert.match(page, /模型不決定資料類型；類型由你在搜尋表單選擇/);
   assert.match(page, /官方紀錄本身不會由 AI 生成或改寫/);
   assert.match(page, /模型關閉、太慢、超過每日額度或找不到結果時，系統改用規則解析/);
