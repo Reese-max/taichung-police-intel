@@ -555,6 +555,20 @@ def archive_decision(record: dict[str, Any], *, policy: dict[str, Any] | None = 
             "reason": f"{governance['class_id']}/{governance['layer']} may enter the public evidence archive as a projection"}
 
 
+def check_feed_archive(item: dict[str, Any], source_id: str, record_id: str, *,
+                       policy: dict[str, Any]) -> None:
+    """Check both collector envelopes before projection discards governance markers."""
+    records = [item]
+    if isinstance(item.get("payload"), dict):
+        records.append({**item, **item["payload"]})
+    for record in records:
+        decision = archive_decision(
+            {**record, "record_id": record_id, "source_id": source_id},
+            policy=policy, layer="publication")
+        if decision["decision"] != "ARCHIVE":
+            raise ValueError(f"record is not allowed into the public archive: {decision['reason']}")
+
+
 def project_public_record(record: dict[str, Any], *, policy: dict[str, Any] | None = None,
                           class_id: str | None = None,
                           layer: str | None = None) -> dict[str, Any]:

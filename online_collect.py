@@ -1970,16 +1970,7 @@ def canary() -> None:
 
 
 def check_feed_archive(item: dict, source_id: str, record_id: str) -> None:
-    # Check both envelopes before projecting away any governance markers.
-    records = [item]
-    if isinstance(item.get("payload"), dict):
-        records.append({**item, **item["payload"]})
-    for record in records:
-        decision = RETENTION.archive_decision(
-            {**record, "record_id": record_id, "source_id": source_id},
-            policy=RETENTION_POLICY, layer="publication")
-        if decision["decision"] != "ARCHIVE":
-            raise ValueError(f"record is not allowed into the public archive: {decision['reason']}")
+    RETENTION.check_feed_archive(item, source_id, record_id, policy=RETENTION_POLICY)
 
 
 def project_feed_item(
