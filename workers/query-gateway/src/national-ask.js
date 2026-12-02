@@ -106,13 +106,25 @@ async function parseWithModel(question, day, env) {
           { role: "user", content: question },
         ] }) });
       if (!response.ok) throw new Error(`MODEL_HTTP_${response.status}`);
-      const payload = await readBoundedJson(response, 32768, { signal: controller.signal, timeoutMs: 10000 });
+      const redact = text => stripThinking(text).split(env.MINIMAX_API_KEY).join("[redacted]")
+        .split(question).join("[redacted]").replace(/[\r\n\u2028\u2029]+/g, " ").slice(0, 200);
+      // An oversized or non-JSON body is invalid output too: keep a copy so its start can still be logged.
+      const raw = response.clone();
+      let payload;
+      try { payload = await readBoundedJson(response, 32768, { signal: controller.signal, timeoutMs: 10000 }); }
+      catch (error) {
+        if (error?.code !== "TIMEOUT") {
+          const reader = raw.body?.getReader();
+          const first = reader ? await reader.read().catch(() => ({})) : {};
+          void reader?.cancel().catch(() => {});
+          error.modelSnippet = redact(new TextDecoder().decode(first.value ?? new Uint8Array()));
+        }
+        throw error;
+      }
       const content = payload?.choices?.[0]?.message?.content;
       try { return validateFilters(content); }
       catch (error) {
-        const snippet = stripThinking(content).split(env.MINIMAX_API_KEY).join("[redacted]")
-          .split(question).join("[redacted]").replace(/[\r\n\u2028\u2029]+/g, " ").slice(0, 200);
-        error.modelSnippet = snippet;
+        error.modelSnippet = redact(content);
         throw error;
       }
     })(), timeout]);

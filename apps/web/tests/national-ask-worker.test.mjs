@@ -122,6 +122,15 @@ test("national ask rules and model failures retain precise, private fallback rea
     assert.ok(diagnostic.split(" reply: ")[1].length <= 200);
     globalThis.fetch = async () => Response.json({ choices: [{ message: { content: "{".repeat(30000) } }] });
     assert.equal((await request("test")).parser.fallback_reason, "MODEL_OUTPUT_INVALID");
+    // A 200 body that is not JSON, or is over the size bound, is invalid output and still logs its start.
+    for (const body of ["provider says: not json", `{"choices":"${"y".repeat(40000)}"}`]) {
+      globalThis.fetch = async () => new Response(body, { status: 200 });
+      const before = logs.length;
+      assert.equal((await request("交通")).parser.fallback_reason, "MODEL_OUTPUT_INVALID");
+      assert.equal(logs.length, before + 1);
+      assert.ok(logs.at(-1).includes(" reply: ") && logs.at(-1).split(" reply: ")[1].length > 0 && logs.at(-1).split(" reply: ")[1].length <= 200, logs.at(-1));
+      assert.ok(logs.at(-1).includes(body.slice(0, 12)));
+    }
     globalThis.fetch = async () => new Response("unavailable", { status: 429 });
     assert.equal((await request("交通")).parser.fallback_reason, "MODEL_HTTP_429");
     globalThis.fetch = async () => Response.json({ choices: [{ message: { content: '前言 {"q":"交通","extra":1} {"q":"交通"}' } }] });
