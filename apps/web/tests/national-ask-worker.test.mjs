@@ -107,6 +107,80 @@ test("national ask cleans model keywords and retries empty model searches with r
 });
 
 
+test("national ask removes question filler in rules and model keywords", async () => {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(await readFile(new URL("../../../national/schema.sql", import.meta.url), "utf8"));
+  sqlite.exec("INSERT INTO sources VALUES ('s','p','a',NULL,'r','METADATA_ONLY','l','r','h','t')");
+  const insert = sqlite.prepare("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class) VALUES (?, 's', 'bill', ?, ?, ?, '2026-01-01', 'https://example.org', 't', 'h', 'METADATA_ONLY')");
+  insert.run(1, "立法院", "1", "詐騙");
+  insert.run(2, "高雄市", "2", "酒駕");
+  insert.run(3, "臺北市", "3", "警察局");
+  insert.run(4, "臺北市", "4", "和平");
+  insert.run(5, "臺北市", "5", "或者");
+  insert.run(6, "臺北市", "6", "對話");
+  insert.run(7, "臺北市", "7", "為什麼");
+  const db = { prepare(sql) {
+    const statement = sqlite.prepare(sql);
+    const wrap = values => ({ run: async () => statement.run(...values), first: async () => statement.get(...values) ?? null,
+      all: async () => ({ success: true, results: statement.all(...values) }) });
+    return { ...wrap([]), bind: (...values) => wrap(values) };
+  } };
+  const env = { NATIONAL_DB: db, NATIONAL_ASK_ENABLED: "false", MINIMAX_API_KEY: "secret", NATIONAL_ASK_DAILY_CALLS: "100", NATIONAL_ASK_IP_DAILY_CALLS: "100" };
+  const cases = [
+    ["最近一個月立法院跟詐騙有關的提案", "一個月跟詐騙", "立法院", "詐騙", 1],
+    ["高雄市議會最近對酒駕的質詢", "對酒駕", "高雄市", "酒駕", 2],
+    ["台北市有沒有警察局的採購案", "有沒有警察局採購案", "臺北市", "警察局", 3],
+    ["今年臺北市哪些警察局採購", "今年哪些警察局採購", "臺北市", "警察局", 3],
+    ["過去一個月臺北市警察局的採購案嗎？", "過去一個月警察局採購案嗎？", "臺北市", "警察局", 3],
+    ["今年度臺北市警察局標案", "今年度警察局標案", "臺北市", "警察局", 3],
+  ];
+  let modelFilters;
+  const originalFetch = globalThis.fetch, originalError = console.error;
+  globalThis.fetch = async () => Response.json({ choices: [{ message: { content: JSON.stringify(modelFilters) } }] });
+  console.error = () => {};
+  const request = async question => (await worker.fetch(new Request("https://gateway.example/national/ask", {
+    method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": "192.0.2.126" }, body: JSON.stringify({ question }),
+  }), env)).json();
+  try {
+    for (const filler of ["最近", "近期", "一個月", "這個月", "本月", "上個月", "一週", "一周", "今年", "去年", "本年度", "跟", "對", "和", "與", "及", "或", "有沒有", "有哪些", "哪些", "是否", "什麼"]) {
+      assert.deepEqual((await request(`臺北市${filler}警察局嗎`)).filters, { jurisdiction: "臺北市", q: "警察局" });
+    }
+    for (const type of ["採購案", "採購", "標案", "質詢", "提案", "議案", "草案"]) {
+      assert.deepEqual((await request(`臺北市警察局${type}？`)).filters, { jurisdiction: "臺北市", q: "警察局" });
+    }
+    assert.deepEqual((await request("臺北市採購法")).filters, { jurisdiction: "臺北市", q: "採購法" });
+    for (const [question, modelQ, jurisdiction, q, id] of cases) {
+      env.NATIONAL_ASK_ENABLED = "false";
+      let result = await request(question);
+      assert.deepEqual(result.filters, { jurisdiction, q });
+      assert.deepEqual(result.records.map(row => row.id), [id]);
+      env.NATIONAL_ASK_ENABLED = "true";
+      modelFilters = { q: modelQ, jurisdiction };
+      result = await request(question);
+      assert.equal(result.parser.kind, "llm");
+      assert.deepEqual(result.filters, { q, jurisdiction });
+      assert.deepEqual(result.records.map(row => row.id), [id]);
+      modelFilters.from = "2030-01-01";
+      result = await request(question);
+      assert.deepEqual(result.parser, { kind: "rules", fallback_reason: "MODEL_NO_RESULTS" });
+      assert.deepEqual(result.filters, { jurisdiction, q });
+      assert.deepEqual(result.records.map(row => row.id), [id]);
+    }
+    for (const [q, id] of [["和平", 4], ["或者", 5], ["對話", 6], ["為什麼", 7]]) {
+      env.NATIONAL_ASK_ENABLED = "false";
+      let result = await request(`臺北市${q}`);
+      assert.deepEqual(result.filters, { jurisdiction: "臺北市", q });
+      assert.deepEqual(result.records.map(row => row.id), [id]);
+      env.NATIONAL_ASK_ENABLED = "true";
+      modelFilters = { q, jurisdiction: "臺北市" };
+      result = await request(`臺北市${q}`);
+      assert.equal(result.parser.kind, "llm");
+      assert.deepEqual(result.filters, { q, jurisdiction: "臺北市" });
+      assert.deepEqual(result.records.map(row => row.id), [id]);
+    }
+  } finally { globalThis.fetch = originalFetch; console.error = originalError; sqlite.close(); }
+});
+
 test("national ask rules and model failures retain precise, private fallback reasons", async () => {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(await readFile(new URL("../../../national/schema.sql", import.meta.url), "utf8"));
@@ -135,6 +209,8 @@ test("national ask rules and model failures retain precise, private fallback rea
       ["基隆議案交通", { jurisdiction: "基隆市", q: "交通" }],
       ["立法院相關交通議案", { jurisdiction: "立法院", q: "交通" }],
       ["全國交通", { jurisdiction: "全國", q: "交通" }],
+      // Document-type words are dropped as whole words anywhere, not only at the start or the end.
+      ["臺北市警察局質詢交通", { jurisdiction: "臺北市", q: "警察局交通" }],
     ]) assert.deepEqual((await request(question)).filters, expected);
     assert.deepEqual((await request("臺中市議會關於監視器的議案")).records.map(row => row.id), [1]);
     sqlite.exec("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class) VALUES (2,'s','bill','臺中市','2','交通{改善}','2026-01-01','https://example.org/2','t','h','METADATA_ONLY')");
