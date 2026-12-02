@@ -806,7 +806,8 @@ def build_health(
 
 
 
-def _source_coverage(sources: Any, required_source_ids: set[str]) -> tuple[list[dict[str, Any]], bool]:
+def source_coverage(sources: Any, required_source_ids: set[str]) -> tuple[list[dict[str, Any]], bool]:
+    """Return source rows and whether they cover the policy's exact source set."""
     if not isinstance(sources, list) or not sources or any(not isinstance(source, dict) for source in sources):
         return [], False
     source_ids = [source.get("source_id") for source in sources]
@@ -822,7 +823,7 @@ def parse_aware_time(value: Any) -> datetime | None:
 
 
 def aggregate_last_success_at(sources: list[dict[str, Any]], required_source_ids: set[str] | None = None) -> str | None:
-    if required_source_ids is not None and not _source_coverage(sources, required_source_ids)[1]:
+    if required_source_ids is not None and not source_coverage(sources, required_source_ids)[1]:
         return None
     values = [source.get("last_success_at") for source in sources]
     parsed = [parse_aware_time(value) for value in values]
@@ -915,7 +916,7 @@ def current_publication_stages(
     run = status.get("latest_collection_run") if isinstance(status.get("latest_collection_run"), dict) else {}
     run_id = run.get("collection_run_id")
     run_status = run.get("status")
-    sources, exact_coverage = _source_coverage(status.get("sources"), required_source_ids)
+    sources, exact_coverage = source_coverage(status.get("sources"), required_source_ids)
     freshness_states = {
         normalize_source_freshness(source.get("freshness_status"), source_policy)
         for source in sources

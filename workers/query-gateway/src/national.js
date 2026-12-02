@@ -6,16 +6,27 @@ const positiveId = value => /^[1-9]\d*$/.test(String(value)) && Number.isSafeInt
 const validDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 
-export function encodeCursor(row) {
-  return btoa(JSON.stringify({ date: row.event_date, id: row.id })).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+function encodeBase64Url(value) {
+  return btoa(JSON.stringify(value)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
 
-function decodeCursor(value) {
+export function encodeCursor(row) {
+  return encodeBase64Url({ date: row.event_date, id: row.id });
+}
+
+export function encodeRecentCursor(row) {
+  return encodeBase64Url({ sort: "recent", id: row.id });
+}
+
+function decodeCursor(value, sortRecent) {
   if (!/^[A-Za-z0-9_-]{1,256}$/.test(value)) throw new Error("invalid cursor");
   const cursor = JSON.parse(atob(value.replaceAll("-", "+").replaceAll("_", "/")));
-  if (!cursor || Object.keys(cursor).sort().join(",") !== "date,id"
-      || typeof cursor.id !== "number" || !positiveId(cursor.id)
-      || (cursor.date !== null && !validDate(cursor.date))) throw new Error("invalid cursor");
+  if (!cursor || typeof cursor !== "object" || Array.isArray(cursor)
+      || typeof cursor.id !== "number" || !positiveId(cursor.id)) throw new Error("invalid cursor");
+  const keys = Object.keys(cursor).sort().join(",");
+  if (sortRecent) {
+    if (keys !== "id,sort" || cursor.sort !== "recent") throw new Error("invalid cursor");
+  } else if (keys !== "date,id" || (cursor.date !== null && !validDate(cursor.date))) throw new Error("invalid cursor");
   return cursor;
 }
 
@@ -70,15 +81,17 @@ function searchQuery(params, feed = false) {
   const sortValues = feed ? [] : params.getAll("sort");
   if (sortValues.length > 1 || (sortValues.length === 1 && sortValues[0] !== "recent")) throw new Error("invalid sort");
   const sortRecent = sortValues.length === 1;
-  if (sortRecent && params.has("cursor")) throw new Error("invalid sort cursor");
   if (feed) return { sql: `SELECT r.id,r.title,r.official_url,r.fetched_at,r.event_date,r.jurisdiction,r.kind,r.case_number FROM records r${conditions.length ? " WHERE " + conditions.join(" AND ") : ""} ORDER BY r.id DESC LIMIT 50`, values };
   const count = [...q].length >= 3 && !params.has("cursor") ? {
     sql: `SELECT COUNT(*) AS total FROM (SELECT 1 FROM records r WHERE ${conditions.join(" AND ")} LIMIT ${TOTAL_CAP + 1})`,
     values: [...values] } : null;
   if (params.has("cursor")) {
-    const cursor = decodeCursor(params.get("cursor"));
-    // SQLite DESC puts null dates last; retain undated rows on every page.
-    if (cursor.date === null) {
+    const cursor = decodeCursor(params.get("cursor"), sortRecent);
+    if (sortRecent) {
+      conditions.push("r.id < ?");
+      values.push(cursor.id);
+    } else if (cursor.date === null) {
+      // SQLite DESC puts null dates last; retain undated rows on every page.
       conditions.push("(r.event_date IS NULL AND r.id < ?)");
       values.push(cursor.id);
     } else {
@@ -147,8 +160,8 @@ export async function handleNational(request, env, responseJson) {
       // The total is optional; a failed count must not fail the search itself.
       try { total = (await env.NATIONAL_DB.prepare(query.count.sql).bind(...query.count.values).first())?.total; } catch { total = undefined; }
     }
-    return reply({ records: rows.map(project), next_cursor: !query.sortRecent && result.results.length > query.limit
-      ? encodeCursor(rows.at(-1)) : null,
+    return reply({ records: rows.map(project), next_cursor: result.results.length > query.limit
+      ? (query.sortRecent ? encodeRecentCursor(rows.at(-1)) : encodeCursor(rows.at(-1))) : null,
       ...(Number.isSafeInteger(total) && total >= 0 ? { total: Math.min(total, TOTAL_CAP), total_capped: total > TOTAL_CAP } : {}) }, 200);
   } catch {
     return reply({ error: "NATIONAL_STORE_UNAVAILABLE" }, 503);

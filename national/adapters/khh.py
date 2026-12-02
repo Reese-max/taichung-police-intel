@@ -41,8 +41,6 @@ class KhhAdapter(SnapshotAdapter):
             if len(counts) < 9:
                 raise ValueError("invalid KHH statistics columns")
             meetings[cells[0].text()] = sum(counts)
-        if not meetings:
-            raise ValueError("missing KHH statistics meetings")
         return meetings
 
     @staticmethod
@@ -97,8 +95,12 @@ class KhhAdapter(SnapshotAdapter):
         if not terms or len(terms) > 100:
             raise ValueError("missing KHH terms")
         pages = []
+        found_meetings = False
         for term in terms:
             meetings = self._meetings(Document(self.read(stats_url + "?" + urlencode({"session_code": term}))))
+            if not meetings:
+                continue
+            found_meetings = True
             doc = Document(self.read(entry))
             doc = self._post(entry, doc, **{"__EVENTTARGET": PREFIX + "ddlSession",
                                           PREFIX + "ddlPeriod": term[:2], PREFIX + "ddlSession": term})
@@ -130,4 +132,6 @@ class KhhAdapter(SnapshotAdapter):
                         raise ValueError(f"KHH_COUNT_MISMATCH meeting={meeting} tab={tab} got={len(found)} expected={expected}")
                     records.extend(found)
                 pages.append((meeting, records))
+        if not found_meetings:
+            raise ValueError("missing KHH statistics meetings")
         return pages

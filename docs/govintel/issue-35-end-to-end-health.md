@@ -117,6 +117,12 @@ reports UNKNOWN rather than `0 ms`.
 action to `deployment` with `DEPLOY_ACTION_FAILED`. The original phase outcomes stay
 under `phase_results`; collection and canonical-validation outcomes are unchanged.
 
+The runtime receipt measures collection success, stale and partial source ratios
+from its verified publication state. Measurement requires the exact active source
+set and a collection phase that succeeded or reused the saved publication state.
+Invalid or incomplete evidence keeps the ratios UNKNOWN. These ratios describe
+one publication snapshot. Longer observation windows require live receipts.
+
 ## Offline acceptance and remaining evidence
 
 Run the regression suites with Git Bash:
