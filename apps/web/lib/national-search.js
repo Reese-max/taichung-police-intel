@@ -53,7 +53,6 @@ export function buildSearchUrl(base, filters = {}, cursor = null) {
   if (url.searchParams.has("from") && url.searchParams.has("to")
     && url.searchParams.get("from") > url.searchParams.get("to")) fail("INVALID_ARGUMENTS");
   if (!validCursor(cursor)) fail("INVALID_ARGUMENTS");
-  if (cursor !== null && url.searchParams.has("sort")) fail("INVALID_ARGUMENTS");
   if (cursor !== null) url.searchParams.set("cursor", cursor);
   url.searchParams.set("limit", "20");
   return url.href;
