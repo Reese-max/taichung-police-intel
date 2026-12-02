@@ -44,6 +44,32 @@ export function buildSearchUrl(base, filters = {}, cursor = null) {
   return url.href;
 }
 
+export function buildAskUrl(base) {
+  const url = new URL(buildSearchUrl(base));
+  url.pathname = url.pathname.replace(/\/search$/, "/ask");
+  url.search = "";
+  return url.href;
+}
+
+export function buildFeedUrl(base, filters = {}) {
+  const url = new URL(buildSearchUrl(base, filters));
+  url.pathname = url.pathname.replace(/\/search$/, "/feed.xml");
+  url.searchParams.delete("limit");
+  return url.href;
+}
+
+export function validateAskResponse(json) {
+  if (!json || !json.parser || typeof json.parser !== "object" || Array.isArray(json.parser)
+    || !["llm", "rules"].includes(json.parser.kind)
+    || (json.parser.model !== undefined && typeof json.parser.model !== "string")
+    || (json.parser.fallback_reason !== undefined && typeof json.parser.fallback_reason !== "string")
+    || !json.filters || typeof json.filters !== "object" || Array.isArray(json.filters)
+    || Object.values(json.filters).some(value => typeof value !== "string")
+    || typeof json.notice !== "string") fail("INVALID_RESPONSE");
+  const { records } = validateNationalResponse({ records: json.records, next_cursor: null });
+  return { parser: json.parser, filters: json.filters, records, notice: json.notice };
+}
+
 export function validateNationalResponse(json) {
   if (!json || !Array.isArray(json.records) || !validCursor(json.next_cursor)) fail("INVALID_RESPONSE");
   const records = json.records.map(row => {

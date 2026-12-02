@@ -340,7 +340,7 @@ export function projectLocalReview(state, items) {
 function reviewMarkdown(state) {
   const valid = validateLocalReview(state);
   const lines = [
-    "# GovIntel AI 本機 Review Inbox 覆核紀錄",
+    "# 議政雷達 本機 Review Inbox 覆核紀錄",
     "",
     "> 僅保存於本機瀏覽器；不會修改 canonical state、原始文件或公開發布物。",
     "",
