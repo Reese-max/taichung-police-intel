@@ -32,8 +32,8 @@ export default function GovIntelFrame({ children }) {
       <a className="govintel-skip" href="#govintel-content">跳至主要內容</a>
       <header className={`govintel-header${normalized === "/national" ? " national-header" : ""}`}>
         <Link href="/" className="govintel-brand">
-          <strong>GovIntel AI</strong>
-          <span>公共資訊查詢與個人化追蹤</span>
+          <strong>議政雷達</strong>
+          <span>議會、立法院與採購官方資訊查詢與追蹤</span>
         </Link>
         <nav aria-label="主要導覽">
           {destinations.map(([href, label]) => (

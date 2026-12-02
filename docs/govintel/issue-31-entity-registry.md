@@ -99,6 +99,15 @@ and an append-only `audit_history` entry hashed from
 records; a seeded fixture revision changes content and version without an audit
 entry. The input registry is never mutated.
 
+For a documented decision, pass an `evidence` object with `document_id`,
+`document_version_id`, `evidence_locator`, `reason`, and a `review_decision`
+containing `status: CONFIRMED`, `reviewer_type: HUMAN`, and the input registry's
+`registry_version` and `registry_hash`. All four operations verify this binding
+before returning a new registry. The audit preserves the evidence with the
+operator and decision time, and alias corrections also keep it on the alias.
+Earlier non-empty string evidence remains supported. Loading a registry also
+checks that each audit record has valid evidence, even if its audit hash matches.
+
 - Original alias evidence is preserved, never deleted. A split must partition
   every original name, and each child keeps only the alias evidence for the
   names it claims.
