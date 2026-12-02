@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import gateway from "../workers/query-gateway/src/index.js";
 import { encodeCursor } from "../workers/query-gateway/src/national.js";
@@ -147,4 +148,45 @@ test("full-text first page adds a capped total; short keywords and later pages d
     assert.equal(db.calls.length, 1);
     assert.equal("total" in body, false);
   }
+});
+
+test("topic=police filters search and feed through stored police ids and combines with other filters", async () => {
+  const sqlite = new DatabaseSync(":memory:");
+  try {
+    sqlite.exec(`CREATE TABLE records (
+      id INTEGER PRIMARY KEY, source_id TEXT, kind TEXT, jurisdiction TEXT, external_id TEXT,
+      title TEXT, case_number TEXT, event_date TEXT, authority TEXT, official_url TEXT,
+      provider_url TEXT, license TEXT, rights_class TEXT, fetched_at TEXT,
+      proposer TEXT, cosigners TEXT, committee TEXT, outcome TEXT
+    ); CREATE TABLE police_records (record_id INTEGER PRIMARY KEY);`);
+    const insert = sqlite.prepare("INSERT INTO records VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+    for (const [id, title, kind] of [[1, "警察勤務議案", "bill"], [2, "一般用品採購", "award"], [3, "治安會報", "bill_gov"]]) {
+      insert.run(id, "N-TEST", kind, "全國", String(id), title, null, "2026-12-01", null,
+        "https://example.org/" + id, null, null, "METADATA_ONLY", "2026-12-01T00:00:00Z", null, null, null, null);
+    }
+    sqlite.prepare("INSERT INTO police_records VALUES (?)").run(1);
+    sqlite.prepare("INSERT INTO police_records VALUES (?)").run(3);
+    const db = { prepare: sql => ({ bind: (...values) => ({
+      all: async () => ({ success: true, results: sqlite.prepare(sql).all(...values) }),
+      first: async () => sqlite.prepare(sql).get(...values) ?? null,
+    }) }) };
+
+    const search = await request("/national/search?topic=police&kind=bill&sort=recent", db);
+    assert.equal(search.status, 200);
+    assert.deepEqual((await search.json()).records.map(row => row.id), [1]);
+
+    const feed = await request("/national/feed.xml?topic=police", db);
+    assert.equal(feed.status, 200);
+    const body = await feed.text();
+    assert.deepEqual([...body.matchAll(/<guid isPermaLink="false">national-(\d+)<\/guid>/g)].map(match => Number(match[1])), [3, 1]);
+  } finally { sqlite.close(); }
+});
+
+test("invalid, empty, and repeated topic values return 400 before querying", async () => {
+  const db = fakeDB();
+  for (const path of ["/national/search?topic=traffic", "/national/search?topic=", "/national/search?topic=police&topic=police",
+    "/national/search?topic=police&topic=traffic", "/national/feed.xml?topic=traffic", "/national/feed.xml?topic="]) {
+    assert.equal((await request(path, db)).status, 400, path);
+  }
+  assert.equal(db.calls.length, 0);
 });

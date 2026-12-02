@@ -86,3 +86,22 @@ CREATE TABLE IF NOT EXISTS runs (
   cursor_after TEXT,
   error TEXT
 );
+
+CREATE TABLE IF NOT EXISTS police_terms (
+  term TEXT PRIMARY KEY
+);
+CREATE TABLE IF NOT EXISTS police_records (
+  record_id INTEGER PRIMARY KEY
+);
+CREATE TRIGGER IF NOT EXISTS police_records_ai AFTER INSERT ON records BEGIN
+  INSERT OR IGNORE INTO police_records(record_id)
+    SELECT new.id WHERE EXISTS (SELECT 1 FROM police_terms WHERE instr(new.title, term) > 0);
+END;
+CREATE TRIGGER IF NOT EXISTS police_records_au AFTER UPDATE OF title ON records BEGIN
+  DELETE FROM police_records WHERE record_id = old.id;
+  INSERT OR IGNORE INTO police_records(record_id)
+    SELECT new.id WHERE EXISTS (SELECT 1 FROM police_terms WHERE instr(new.title, term) > 0);
+END;
+CREATE TRIGGER IF NOT EXISTS police_records_ad AFTER DELETE ON records BEGIN
+  DELETE FROM police_records WHERE record_id = old.id;
+END;

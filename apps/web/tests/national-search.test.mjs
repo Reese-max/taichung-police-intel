@@ -41,6 +41,16 @@ test("search URL omits empty/unknown filters, encodes text, and fixes page size"
   assert.throws(() => buildSearchUrl("https://gateway.example/", { sort: "recent" }, "next_A-1"), { code: "INVALID_ARGUMENTS" });
 });
 
+test("topic accepts only police, drops empty values, and is shared with feed URLs", () => {
+  for (const build of [buildSearchUrl, buildFeedUrl]) {
+    const url = new URL(build("https://gateway.example/", { topic: "police" }));
+    assert.equal(url.searchParams.get("topic"), "police");
+    for (const topic of ["", " "]) assert.equal(new URL(build("https://gateway.example/", { topic })).searchParams.has("topic"), false);
+    for (const topic of ["traffic", "POLICE", 1]) assert.throws(() => build("https://gateway.example/", { topic }), { code: "INVALID_ARGUMENTS" });
+  }
+  assert.equal(new URL(buildFeedUrl("https://gateway.example/", { topic: "police" })).pathname, "/national/feed.xml");
+});
+
 test("date and query validation rejects impossible dates and reversed ranges", () => {
   for (const from of ["2026-2-01", "2026-02-29", "2026-04-31", "2026-13-01", "2026-01-01T00:00:00Z"]) {
     assert.throws(() => buildSearchUrl("https://gateway.example", { from }), { code: "INVALID_ARGUMENTS" });

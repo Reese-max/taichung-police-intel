@@ -56,6 +56,19 @@ test("add normalizes filters, baselines seen ids, rejects invalid input, and nev
   }
 });
 
+test("a topic-only police watch is valid, labeled, and rejects other topics", () => {
+  const now = new Date("2026-12-03T00:00:00.000Z");
+  const state = addNationalWatch(emptyNationalWatches(), { topic: " police " }, now);
+  assert.deepEqual(state.watches[0].filters, { topic: "police" });
+  assert.equal(nationalWatchLabel(state.watches[0]), "主題：警政相關");
+  assert.throws(() => addNationalWatch(emptyNationalWatches(), { topic: "traffic" }, now), /topic|追蹤/);
+  const stored = memoryStorage({ [NATIONAL_WATCH_STORAGE_KEY]: JSON.stringify({
+    schema_version: 1,
+    watches: [{ id: "watch-1", filters: { topic: "traffic" }, created_at: now.toISOString(), last_seen_id: 0 }],
+  }) });
+  assert.throws(() => loadNationalWatches(stored), /全國追蹤資料格式不正確/);
+});
+
 test("the same normalized filters are tracked only once and at most twenty watches are kept", () => {
   const now = new Date("2026-12-02T00:00:00.000Z");
   let state = addNationalWatch(emptyNationalWatches(), { q: " 交通 ", kind: "" }, now);

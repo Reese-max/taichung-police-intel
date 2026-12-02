@@ -7,7 +7,7 @@ import "./national.css";
 
 const GATEWAY = (process.env.NEXT_PUBLIC_QUERY_GATEWAY_URL || "").trim();
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || "";
-const EMPTY = { q: "", jurisdiction: "", kind: "", from: "", to: "" };
+const EMPTY = { q: "", jurisdiction: "", kind: "", from: "", to: "", topic: "" };
 
 export default function NationalPage() {
   const [draft, setDraft] = useState(EMPTY);
@@ -22,7 +22,7 @@ export default function NationalPage() {
   const keyword = useRef(null);
   useEffect(() => () => { sequence.current += 1; }, []);
 
-  const watchable = Boolean(results && ["q", "jurisdiction", "kind"].some(key => results.filters[key]?.trim()));
+  const watchable = Boolean(results && ["q", "jurisdiction", "kind", "topic"].some(key => results.filters[key]?.trim()));
   useEffect(() => {
     setWatchNotice(null);
     if (!watchable) { setAlreadyTracked(false); return; }
@@ -120,6 +120,7 @@ export default function NationalPage() {
     results.filters.q ? `關鍵字「${results.filters.q}」` : "關鍵字不限",
     `縣市／機關：${results.filters.jurisdiction || "全國"}`,
     `類型：${KIND_LABELS[results.filters.kind] || "全部"}`,
+    `主題：${results.filters.topic === "police" ? "警政相關" : "不限"}`,
     results.filters.from || results.filters.to
       ? `日期：${results.filters.from || "不限"}～${results.filters.to || "不限"}`
       : "日期不限",
@@ -191,6 +192,13 @@ export default function NationalPage() {
           <div className="pq-field"><label htmlFor="national-to">日期迄日</label><input id="national-to" type="date" min={draft.from || undefined} {...field("to")} /></div>
         </div>
         <button className="national-clear-mobile" type="button" onClick={clear}>清除</button>
+      </div>
+      <div className="national-topic-filter">
+        <label className="national-topic-check">
+          <input type="checkbox" aria-describedby="national-topic-help" checked={draft.topic === "police"} onChange={event => setDraft(previous => ({ ...previous, topic: event.target.checked ? "police" : "" }))} />
+          <span>只看警政相關</span>
+        </label>
+        <small id="national-topic-help">依標題關鍵詞判斷，可能漏列或誤列</small>
       </div>
       <div className="national-type-group" role="group" aria-label="類型">
         <span className="national-type-label">類型</span>

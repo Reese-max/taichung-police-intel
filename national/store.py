@@ -11,6 +11,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = Path(__file__).with_name("schema.sql")
+POLICE_TERMS = Path(__file__).with_name("police-terms.json")
 # Reserve the audit row and its primary-key index, separately from ingestion totals.
 RUN_WRITE_RESERVE = 2
 
@@ -30,6 +31,14 @@ def sql_value(value):
     return "CAST(X'" + value.encode("utf-8").hex() + "' AS TEXT)"
 
 
+def police_terms():
+    data = json.loads(POLICE_TERMS.read_text(encoding="utf-8"))
+    terms = data.get("terms") if data.get("version") == 1 else None
+    if not isinstance(terms, list) or any(not isinstance(term, str) or not term for term in terms) or len(set(terms)) != len(terms):
+        raise ValueError("invalid police terms")
+    return terms
+
+
 class Store:
     def apply_schema(self):
         columns = {row["name"] for row in self.query("PRAGMA table_info(records)")}
@@ -43,7 +52,19 @@ class Store:
                         # Another sync may have added the column after our PRAGMA.
                         if column not in {row["name"] for row in self.query("PRAGMA table_info(records)")}:
                             raise
-        return written + self.execute_batch(SCHEMA.read_text(encoding="utf-8"))
+        written += self.execute_batch(SCHEMA.read_text(encoding="utf-8"))
+        terms = police_terms()
+        stored = {row["term"] for row in self.query("SELECT term FROM police_terms")}
+        if stored == set(terms):
+            return written
+        statements = ["DELETE FROM police_terms;", "DELETE FROM police_records;"]
+        if terms:
+            statements.append("INSERT INTO police_terms(term) VALUES "
+                              + ",".join("(" + sql_value(term) + ")" for term in terms) + ";")
+            conditions = " OR ".join("instr(title, " + sql_value(term) + ") > 0" for term in terms)
+            statements.append("INSERT OR IGNORE INTO police_records(record_id) SELECT id FROM records WHERE "
+                              + conditions + ";")
+        return written + self.execute_batch("\n".join(statements))
 
     def existing_hashes(self, source_id, external_ids):
         found = {}

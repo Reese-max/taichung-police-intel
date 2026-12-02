@@ -36,6 +36,14 @@ export function buildSearchUrl(base, filters = {}, cursor = null) {
     } else if (value.length > (key === "q" ? 1000 : 100) || value.includes("\0")) fail("INVALID_ARGUMENTS");
     url.searchParams.set(key, value);
   }
+  if (filters.topic != null && filters.topic !== "") {
+    if (typeof filters.topic !== "string") fail("INVALID_ARGUMENTS");
+    const topic = filters.topic.trim();
+    if (topic) {
+      if (topic !== "police") fail("INVALID_ARGUMENTS");
+      url.searchParams.set("topic", "police");
+    }
+  }
   if (filters.sort != null && filters.sort !== "") {
     if (typeof filters.sort !== "string") fail("INVALID_ARGUMENTS");
     // Exact value only: the gateway accepts sort=recent and nothing else, so do not normalize.
