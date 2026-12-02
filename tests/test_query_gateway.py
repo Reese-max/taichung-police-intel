@@ -10,7 +10,7 @@ from unittest import mock
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 import unittest
-from governed_policy_fixture import make_governed_policy_fixture, load_fixture_module, bind_checked_in_publication
+from tests.governed_policy_fixture import make_governed_policy_fixture, load_fixture_module, bind_checked_in_publication
 from pathlib import Path
 
 from intel_v2.located_facts import acquire_document, build_bundle, confirm_facts
@@ -35,7 +35,7 @@ class QueryGatewayTests(unittest.TestCase):
 
     @staticmethod
     def located_bundle(status="CONFIRMED_OFFICIAL", source_id="S-028",
-                       source_url="https://data.gov.tw/api/v2/rest/dataset/88147"):
+                       source_url="https://data.gov.tw/api/v2/rest/dataset/88147", *, pointer="/result/title"):
         document = {
             "schema_version": 1,
             "document_id": "DOC-LOCATED-1",
@@ -54,7 +54,7 @@ class QueryGatewayTests(unittest.TestCase):
         }
         locator = {
             "type": "JSON_POINTER",
-            "pointer": "/result/title",
+            "pointer": pointer,
             "raw_value": "臺中市受理刑事案件",
             "document_sha256": document["raw_bytes_sha256"],
             "text_sha256": document["extracted_text_sha256"],
@@ -900,6 +900,11 @@ class QueryGatewayTests(unittest.TestCase):
         snapshot["located_facts"] = bundle
         with self.assertRaisesRegex(ValueError, "receipt hash mismatch"):
             gateway_module.QueryGateway(snapshot=snapshot)
+
+    def test_located_facts_bundle_rejects_invalid_pointer_with_matching_hashes(self):
+        bundle = self.located_bundle(pointer="/literal~2")
+        with self.assertRaisesRegex(ValueError, "fact locator"):
+            gateway_module.validate_located_facts_bundle(bundle, {"S-028"})
 
     def test_located_facts_hash_bindings_are_fail_closed(self):
         snapshot = gateway_module.load_snapshot()

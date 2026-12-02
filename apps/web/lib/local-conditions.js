@@ -336,7 +336,7 @@ export function exportLocalConditions(state, format = "json") {
   const valid = validateLocalConditions(state);
   if (format === "markdown") {
     const lines = [
-      "# GovIntel AI 本機條件追蹤紀錄",
+      "# 議政雷達 本機條件追蹤紀錄",
       "",
       "> 僅保存於本機瀏覽器；不會上傳到任何伺服器。",
       "",
