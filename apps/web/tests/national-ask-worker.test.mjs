@@ -131,6 +131,8 @@ test("national ask removes question filler in rules and model keywords", async (
     ["高雄市議會最近對酒駕的質詢", "對酒駕", "高雄市", "酒駕", 2],
     ["台北市有沒有警察局的採購案", "有沒有警察局採購案", "臺北市", "警察局", 3],
     ["今年臺北市哪些警察局採購", "今年哪些警察局採購", "臺北市", "警察局", 3],
+    ["過去一個月臺北市警察局的採購案嗎？", "過去一個月警察局採購案嗎？", "臺北市", "警察局", 3],
+    ["今年度臺北市警察局標案", "今年度警察局標案", "臺北市", "警察局", 3],
   ];
   let modelFilters;
   const originalFetch = globalThis.fetch, originalError = console.error;
