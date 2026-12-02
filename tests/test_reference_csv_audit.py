@@ -77,6 +77,34 @@ class ReferenceCsvAuditTests(unittest.TestCase):
         text = ','.join(m.HEADERS['CTX-165']) + '\n11513,fictional.invalid,fictional,fictional,fictional\n'
         self.assertEqual(self.run_audit(text, 'CTX-165')['invalid_period_rows'], 1)
 
+    def test_police_directory_audits_rows_without_inventing_period_or_crs(self):
+        schema = '中文單位名稱,英文單位名稱,郵遞區號,地址,電話,POINT_X,POINT_Y\n'
+        row = '測試機關,Fictional Unit,123,測試地址,0000,200000,2600000\n'
+        correction = '測試機關,Fictional Unit,123,測試地址,0001,200000,not-a-number\n'
+        missing = '另一機關,Other Unit,123,另一地址,,201000,2601000\n'
+        result = self.run_audit(schema + row + row + correction + missing, 'S-037')
+
+        self.assertEqual(result['data_rows'], 4)
+        self.assertEqual(result['duplicate_full_data_rows'], 1)
+        self.assertEqual(result['duplicate_name_address_rows'], 2)
+        self.assertEqual(result['empty_cells_by_field']['電話'], 1)
+        self.assertEqual(result['invalid_coordinate_rows'], 1)
+        self.assertEqual(result['quarantined_rows'], 2)
+        self.assertEqual(result['quality_status'], 'QUALITY_ISSUES')
+        self.assertEqual(result['resource_period'], 'UNKNOWN')
+        self.assertEqual(result['coordinate_reference_system'], 'UNKNOWN')
+        self.assertEqual(result['coordinate_validation'], 'NOT_RUN')
+        self.assertEqual(result['business_scope_completeness'], 'NOT_VERIFIED')
+        self.assertFalse(result['production_active'])
+        self.assertFalse(result['model_transmission_allowed'])
+        self.assertNotIn('Fictional Unit', json.dumps(result))
+
+    def test_police_directory_rejects_changed_schema(self):
+        changed = '中文單位名稱,英文單位名稱,郵遞區號,地址,電話,Longitude,Latitude\n'
+        row = '測試機關,Fictional Unit,123,測試地址,0000,121,24\n'
+        with self.assertRaisesRegex(ValueError, 'schema changed'):
+            self.run_audit(changed + row, 'S-037')
+
     def test_empty_and_oversized_rejected(self):
         old = m.MAX_BYTES
         m.MAX_BYTES = 1

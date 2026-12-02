@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "source_id": "S-037",
+  "dataset_id": "5958",
+  "observed_at": "2026-12-03T06:59:17.254039+08:00",
+  "catalog": {
+    "url": "https://data.gov.tw/dataset/5958",
+    "download_url_provenance": "OFFICIAL_CATALOG_RESOURCE_LINK",
+    "metadata_updated_at": "2026-11-06T15:54:00+08:00",
+    "direct_http_status": 403,
+    "declared_license": "政府資料開放授權條款-第1版"
+  },
+  "native_metadata_url": "https://www.tgos.tw/MDE/MetaData/CRUD/ViewMetaData?GUID=49351b88-cd5e-44ab-8c09-6b3d7464c53d&VIEW_TYPE=only&SOURCE=1",
+  "archive": {
+    "url": "https://www.tgos.tw/tgos/VirtualDir/Product/9927eb8a-efed-40c0-8bc4-83121ad6834a/1151106.zip",
+    "resource_id": "9927eb8a-efed-40c0-8bc4-83121ad6834a",
+    "version_label": "1151106",
+    "http_status": 200,
+    "bytes": 61973,
+    "sha256": "e56259c2b86adfb4282a9646ec384d2aae89b5a3f6c7cb1aa14fdf220642a874",
+    "manifest": {
+      "member": "manifest.csv",
+      "sha256": "d3ac38a3109988e1119168a9a55cdb0817ae253fb02f964a2926c757733b6e69",
+      "schema_declared": false
+    },
+    "csv": {
+      "member": "PoliceAddress1_1151106.csv",
+      "bytes": 195263,
+      "sha256": "ac252a02b84c3de9ed3c491f342570ff9e9be8eb379f858ca90812b9860cb5ba",
+      "encoding": "UTF-8",
+      "bom": true
+    }
+  },
+  "official_sample": {
+    "url": "https://www.police.taichung.gov.tw/wufeng/home.jsp?id=24&parentpath=0%2C2%2C18",
+    "http_status": 200,
+    "page_sha256": "c22f462003704edfdf87edb7140dec622ebd671c15cbca70c41ed9e09e0a9950",
+    "unit": "萬豐派出所",
+    "district": "臺中市霧峰區",
+    "phone_matches_after_normalization": true,
+    "archive_street_number": "161",
+    "official_page_street_number": "157",
+    "address_review": "MISMATCH_REQUIRES_AUTHORITY_CONFIRMATION"
+  },
+  "use_status": "PARTIAL",
+  "outstanding": [
+    "OFFICIAL_CRS_UNITS_AND_AXIS_ORDER",
+    "AUTHORITATIVE_ADDRESS_RECONCILIATION",
+    "ADMINISTRATIVE_DISTRICT_AND_AGENCY_TYPE_MAPPING",
+    "SOURCE_USAGE_APPROVAL",
+    "HUMAN_EVALUATION"
+  ],
+  "structural_audit": {
+    "schema_version": 1,
+    "source_id": "S-037",
+    "resource_sha256": "ac252a02b84c3de9ed3c491f342570ff9e9be8eb379f858ca90812b9860cb5ba",
+    "resource_bytes": 195263,
+    "data_rows": 1688,
+    "description_rows": 0,
+    "empty_cells": 0,
+    "duplicate_full_data_rows": 0,
+    "quality_status": "CONTRACT_CHECKS_PASS",
+    "business_scope_completeness": "NOT_VERIFIED",
+    "rights_review": "PENDING",
+    "production_active": false,
+    "identity_semantics": "NOT_VERIFIED",
+    "row_identity_semantics": "EXACT_DECODED_FIELDS_ONLY",
+    "business_identity": "UNKNOWN",
+    "disposition_scope": "STRUCTURAL_CONTRACT_ONLY_NOT_PRODUCTION_USABILITY",
+    "candidate_unreviewed_rows": 1688,
+    "candidate_unique_full_rows": 1688,
+    "candidate_duplicate_full_rows": 0,
+    "quarantined_rows": 0,
+    "quarantine_reason_rows": {},
+    "duplicate_groups": 0,
+    "multiplicity_retained": true,
+    "original_bytes_modified": false,
+    "model_transmission_allowed": false,
+    "row_hash_index_anonymization_approved": false,
+    "empty_cells_by_field": {
+      "中文單位名稱": 0,
+      "英文單位名稱": 0,
+      "郵遞區號": 0,
+      "地址": 0,
+      "電話": 0,
+      "POINT_X": 0,
+      "POINT_Y": 0
+    },
+    "duplicate_name_address_rows": 0,
+    "invalid_coordinate_rows": 0,
+    "resource_period": "UNKNOWN",
+    "coordinate_reference_system": "UNKNOWN",
+    "coordinate_validation": "NOT_RUN"
+  }
+}

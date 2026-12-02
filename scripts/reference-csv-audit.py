@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit actual S036/CTX165 original CSV bytes locally; never promote or emit rows."""
+"""Audit original reference CSV bytes locally; never promote or emit rows."""
 import argparse
 from collections import Counter
 import csv
@@ -17,6 +17,7 @@ MAX_BYTES = 64 * 1024 * 1024
 HEADERS = {
     'S-036': ['actStTime', 'actEndTime', 'actCategory', 'placeOrRoute', 'authorities'],
     'CTX-165': ['民國年月', '網域', '網站性質', '法律依據', '聲請單位'],
+    'S-037': ['中文單位名稱', '英文單位名稱', '郵遞區號', '地址', '電話', 'POINT_X', 'POINT_Y'],
 }
 ASSEMBLY_LABELS = ['活動開始時間', '活動結束時間', '活動類別', '集會處所或遊行路線', '主管機關']
 
@@ -52,6 +53,9 @@ def audit(body, *, source_id, expected_sha256, include_disposition_index=False):
     dispositions = []
     group_positions = {}
     periods = Counter()
+    police_directory = source_id == 'S-037'
+    directory_keys = Counter()
+    missing_fields = Counter()
     earliest = latest = None
     invalid_times = end_before = empty = invalid_periods = count = quarantined = 0
     for position, row in enumerate(reader):
@@ -81,12 +85,20 @@ def audit(body, *, source_id, expected_sha256, include_disposition_index=False):
             except ValueError:
                 invalid_times += 1
                 row_reasons.append('INVALID_LOCAL_TIME')
-        else:
+        elif source_id == 'CTX-165':
             if not re.fullmatch(r'\d{3}(?:0[1-9]|1[0-2])', row[0]) or int(row[0][:3]) == 0:
                 invalid_periods += 1
                 row_reasons.append('INVALID_ROC_PERIOD')
             else:
                 periods[row[0]] += 1
+        elif police_directory:
+            missing_fields.update(field for field, value in zip(HEADERS[source_id], row) if not value.strip())
+            name_address = (row[0].strip(), row[3].strip())
+            if all(name_address):
+                directory_keys[row_sha256(name_address)] += 1
+            points = (value.strip() for value in row[-2:])
+            if any(value and not re.fullmatch(r'-?[0-9]+(?:\.[0-9]+)?', value) for value in points):
+                row_reasons.append('INVALID_COORDINATE_VALUE')
         if row_reasons:
             quarantined += 1
             reasons.update(row_reasons)
@@ -102,11 +114,14 @@ def audit(body, *, source_id, expected_sha256, include_disposition_index=False):
     if count == 0:
         raise ValueError('no actual data rows')
     duplicates = sum(value - 1 for value in seen.values())
+    invalid_coordinate_rows = reasons['INVALID_COORDINATE_VALUE']
+    duplicate_directory_rows = sum(n - 1 for n in directory_keys.values())
     result = {
         'schema_version': 1, 'source_id': source_id, 'resource_sha256': actual,
         'resource_bytes': len(body), 'data_rows': count, 'description_rows': description,
         'empty_cells': empty, 'duplicate_full_data_rows': duplicates,
-        'quality_status': 'QUALITY_ISSUES' if (empty or duplicates or invalid_times or end_before or invalid_periods) else 'CONTRACT_CHECKS_PASS',
+        'quality_status': 'QUALITY_ISSUES' if (empty or duplicates or invalid_times or end_before or invalid_periods
+                                               or invalid_coordinate_rows or duplicate_directory_rows) else 'CONTRACT_CHECKS_PASS',
         'business_scope_completeness': 'NOT_VERIFIED', 'rights_review': 'PENDING',
         'production_active': False, 'identity_semantics': 'NOT_VERIFIED',
         'row_identity_semantics': 'EXACT_DECODED_FIELDS_ONLY',
@@ -127,10 +142,19 @@ def audit(body, *, source_id, expected_sha256, include_disposition_index=False):
                       first_start=earliest.isoformat() if earliest else None,
                       last_start=latest.isoformat() if latest else None,
                       source_timezone='UNKNOWN', time_comparison_scope='SOURCE_LOCAL_STRINGS_ONLY')
-    else:
+    elif source_id == 'CTX-165':
         result.update(invalid_period_rows=invalid_periods, observed_roc_periods=sorted(periods),
                       period_rows=dict(sorted(periods.items())), local_case_count_allowed=False,
                       domain_identity_validation='NOT_RUN')
+    elif police_directory:
+        result.update(
+            empty_cells_by_field={field: missing_fields[field] for field in HEADERS[source_id]},
+            duplicate_name_address_rows=duplicate_directory_rows,
+            invalid_coordinate_rows=invalid_coordinate_rows,
+            resource_period='UNKNOWN',
+            coordinate_reference_system='UNKNOWN',
+            coordinate_validation='NOT_RUN',
+        )
     if include_disposition_index:
         result['private_disposition_index'] = {
             'schema_version': 1, 'source_id': source_id,
