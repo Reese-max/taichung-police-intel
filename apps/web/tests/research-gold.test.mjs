@@ -175,7 +175,7 @@ for (const row of cases) test(`${row.case_id} ${row.description}`, async () => {
   const mockFetch = async (url, options) => {
     modelCalls++;
     assert.equal(url, 'https://api.minimax.io/v1/chat/completions');
-    assert.equal(options.redirect, 'error');
+    assert.equal(options.redirect, 'manual');
     assert.equal(options.headers.Authorization, 'Bearer OFFLINE_FAKE_GOLD_KEY');
     assert.ok(Buffer.byteLength(options.body) <= RESEARCH_LIMITS.inputBytes);
     assert.equal(options.body.includes('OFFLINE_FAKE_GOLD_KEY'), false);
