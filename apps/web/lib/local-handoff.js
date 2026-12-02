@@ -456,7 +456,7 @@ export function localHandoffReviewWarnings(state, handoff = latestHandoff(state)
 export function handoffMarkdown(handoff, warnings = []) {
   if (!handoff) throw new Error("尚未確認交班版本");
   const lines = [
-    `# GovIntel AI 本機交班摘要 v${handoff.brief_version}`,
+    `# 議政雷達 本機交班摘要 v${handoff.brief_version}`,
     "",
     `- brief_id: \`${handoff.brief_id}\``,
     `- generated_at: \`${handoff.generated_at}\``,
