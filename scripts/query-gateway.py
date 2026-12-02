@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from collections import deque
 from contextlib import contextmanager
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 import hashlib
 import importlib.util
 import json
@@ -335,10 +335,13 @@ def _resolve_event_time_bounds(arguments: dict[str, Any], server_now: datetime) 
                 local_date = date.fromisoformat(raw)
             except ValueError as error:
                 raise ValueError(f"{name} must be an ISO-8601 date or timestamp") from error
-            local = datetime.combine(local_date, datetime.min.time(), tzinfo=time_zone)
+            local_time = datetime.max.time() if end_of_day else datetime.min.time()
+            local = datetime.combine(local_date, local_time, tzinfo=time_zone)
             if end_of_day:
-                next_day = local_date + timedelta(days=1)
-                local = datetime.combine(next_day, datetime.min.time(), tzinfo=time_zone) - timedelta(microseconds=1)
+                # An offset rollback can make the last local hour occur twice.
+                second_occurrence = local.replace(fold=1)
+                if second_occurrence.utcoffset() < local.utcoffset():
+                    local = second_occurrence
         else:
             try:
                 local = datetime.fromisoformat(raw.replace("Z", "+00:00"))
@@ -346,7 +349,10 @@ def _resolve_event_time_bounds(arguments: dict[str, Any], server_now: datetime) 
                 raise ValueError(f"{name} must be an ISO-8601 date or timestamp") from error
             if local.tzinfo is None:
                 raise ValueError(f"{name} timestamp must include a timezone")
-        normalized[name] = local.astimezone(timezone.utc).isoformat()
+        try:
+            normalized[name] = local.astimezone(timezone.utc).isoformat()
+        except OverflowError as error:
+            raise ValueError(f"{name} is outside the supported UTC range") from error
         resolved[name] = normalized[name]
     return resolved, {
         "schema_version": 1,

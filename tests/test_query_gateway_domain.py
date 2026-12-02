@@ -6,7 +6,7 @@ import subprocess
 import sys
 import unittest
 import tempfile
-from governed_policy_fixture import (
+from tests.governed_policy_fixture import (
     make_governed_policy_fixture,
     make_legacy_policy_fixture,
     load_fixture_module,
@@ -15,7 +15,7 @@ from governed_policy_fixture import (
 
 from intel_v2.entity_binding import registry_runtime
 from intel_v2.discovery_adapter import ingest_feed
-from test_public_event_fusion import document
+from tests.test_public_event_fusion import document
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -275,6 +275,41 @@ class QueryGatewayDomainTests(unittest.TestCase):
         self.assertEqual(query["time_resolution"]["resolved"]["time_from"], "2026-09-19T16:00:00+00:00")
         self.assertEqual(query["time_resolution"]["resolved"]["time_to"], "2026-09-20T15:59:59.999999+00:00")
         self.assertEqual(query["time_resolution"]["server_clock"], "2026-09-21T09:00:00+00:00")
+
+    def test_last_calendar_date_is_an_inclusive_event_bound(self):
+        arguments = {"time_to": "9999-12-31", "time_zone": "Asia/Taipei"}
+        query = self.gateway.execute("search_events", arguments)
+        mcp = gateway_module.dispatch_mcp(self.gateway, {
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": "search_events", "arguments": arguments},
+        })["result"]["structuredContent"]
+        self.assertEqual(query["event_ids"], ["PE-DOMAIN-1"])
+        self.assertEqual(query["event_ids"], mcp["event_ids"])
+        self.assertEqual(query["time_resolution"], mcp["time_resolution"])
+        self.assertEqual(query["time_resolution"]["resolved"]["time_to"], "9999-12-31T15:59:59.999999+00:00")
+
+    def test_event_end_of_day_includes_the_repeated_hour_on_clock_rollback(self):
+        result = self.gateway.execute("search_events", {
+            "time_to": "2026-04-04", "time_zone": "America/Santiago",
+        })
+        self.assertEqual(result["time_resolution"]["resolved"]["time_to"],
+                         "2026-04-05T03:59:59.999999+00:00")
+
+    def test_event_bound_outside_representable_utc_fails_closed(self):
+        for arguments in (
+            {"time_from": "0001-01-01", "time_zone": "Asia/Taipei"},
+            {"time_to": "9999-12-31", "time_zone": "America/New_York"},
+        ):
+            with self.subTest(arguments=arguments):
+                with self.assertRaises(gateway_module.GatewayError) as error:
+                    self.gateway.execute("search_events", arguments)
+                self.assertEqual(error.exception.code, "INVALID_ARGUMENTS")
+                mcp = gateway_module.dispatch_mcp(self.gateway, {
+                    "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                    "params": {"name": "search_events", "arguments": arguments},
+                })["result"]
+                self.assertTrue(mcp["isError"])
+                self.assertEqual(json.loads(mcp["content"][0]["text"])["error"]["code"], "INVALID_ARGUMENTS")
 
     def test_invalid_event_timezone_fails_closed(self):
         with self.assertRaisesRegex(gateway_module.GatewayError, "IANA timezone"):
