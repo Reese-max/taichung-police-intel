@@ -154,6 +154,32 @@ class W2bTests(unittest.TestCase):
         self.assertEqual(posts[3]["DataPager4$ctl02$txtPageSize"], "500")
         self.assertEqual(posts[3]["DataPager4$ctl02$txtCurrentPage"], "1")
 
+    def test_khh_empty_sessions_are_skipped_unless_all_empty(self):
+        stats = fixture("khh-stats.html").decode()
+        row = re.search(r'<tr><td align="center" data-title="會期">.*?</tr>', stats, re.S)[0]
+        empty = stats.replace(row, "").encode()
+        linked = stats.replace(
+            '<a href="/System/Proposal/Statistics.aspx?session_code=0704">第4屆</a>',
+            '<a href="/System/Proposal/Statistics.aspx?session_code=0705">第5屆</a>'
+            '<a href="/System/Proposal/Statistics.aspx?session_code=0704">第4屆</a>').encode()
+        replay = [("GET", "Statistics.aspx", linked),
+                  ("GET", "session_code=0705", empty),
+                  *steps("KHH")[1:]]
+        run, session = self.run_load("KHH", replay)
+        self.assertEqual((run["status"], run["changed"]), ("OK", 3), run)
+        self.assertFalse(session.steps)
+        rows = self.store.query("SELECT external_id FROM records WHERE source_id='N-COUNCIL-KHH' ORDER BY id")
+        self.assertEqual([r["external_id"] for r in rows], ["khh:145223", "khh:145296", "khh:145342"])
+
+        replay = [("GET", "Statistics.aspx", linked),
+                  ("GET", "session_code=0705", empty),
+                  ("GET", "session_code=0704", empty)]
+        run, session = self.run_load("KHH", replay)
+        self.assertEqual(run["status"], "ERROR")
+        self.assertIn("missing KHH statistics meetings", run["error"])
+        self.assertFalse(session.steps)
+        self.assertFalse(any(method == "POST" for method, _, _ in session.calls))
+
     def test_khh_missing_state_and_wrong_count_fail(self):
         for token in (b"__VIEWSTATE", b"__EVENTVALIDATION"):
             replay = steps("KHH")
