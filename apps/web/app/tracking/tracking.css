@@ -26,3 +26,33 @@
 .lc-panel pre { max-height: 500px; overflow: auto; padding: .8rem; background: #f1f5f8; white-space: pre-wrap; }
 .lc-panel summary { cursor: pointer; padding: .6rem 0; }
 @media (max-width: 600px) { .lc-form { grid-template-columns: 1fr; } .lc-panel { padding: 1.2rem .8rem; } .lc-panel h2 { font-size: 1.25rem; } }
+
+.nw-panel { max-width: 1080px; margin: 0 auto; padding: 2rem 1.25rem 0; color: #dbe8f2; }
+.nw-panel header { max-width: 760px; }
+.nw-panel h2 { margin: .4rem 0 1rem; font-size: clamp(1.55rem, 3.5vw, 2.2rem); }
+.nw-panel h3 { margin: 0; font-size: 1.05rem; line-height: 1.45; }
+.nw-panel p { line-height: 1.7; }
+.nw-panel a { color: #8bd6ff; text-decoration: underline; text-underline-offset: 3px; }
+.nw-panel button { min-width: 44px; min-height: 44px; padding: .55rem .75rem; border: 1px solid #b5c5d2; border-radius: 6px; font: inherit; color: #142c3d; background: #eaf1f5; cursor: pointer; }
+.nw-panel button:disabled { opacity: .5; cursor: default; }
+.nw-panel button:focus-visible, .nw-panel a:focus-visible { outline: 3px solid #287caf; outline-offset: 2px; }
+.nw-empty { margin: 1.2rem 0 0; }
+.nw-watch { margin: .9rem 0; padding: 1.1rem; border: 1px solid #ccd8e0; border-radius: 8px; color: #162535; background: white; overflow-wrap: anywhere; }
+.nw-watch a { color: #155477; }
+.nw-watch-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .8rem; flex-wrap: wrap; }
+.nw-watch-head small { display: block; margin-top: .25rem; color: #475d6e; line-height: 1.5; }
+.nw-rss { display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
+.nw-new-count { margin: .8rem 0 .4rem; color: #155477; font-weight: 700; }
+.nw-error { padding: .8rem; border-left: 4px solid #b32934; background: #fff0f1; color: #5a1e24; }
+.nw-record-list { margin: .5rem 0 0; padding: 0; list-style: none; }
+.nw-record-list li { display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding: .75rem 0; border-top: 1px solid #d9e2e8; }
+.nw-record-main { display: grid; gap: .2rem; min-width: 0; }
+.nw-record-main span, .nw-unverified { color: #475d6e; font-size: .9rem; line-height: 1.5; }
+.nw-record-list a { display: inline-flex; align-items: center; flex: none; min-height: 44px; }
+.nw-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .7rem; margin-top: .9rem; }
+.nw-actions .nw-primary { border-color: #23578b; color: white; background: #23578b; font-weight: 700; }
+@media (max-width: 600px) {
+  .nw-panel { padding: 1.2rem .8rem 0; }
+  .nw-record-list li { align-items: flex-start; flex-direction: column; gap: .2rem; }
+  .nw-actions button { flex: 1 1 auto; }
+}
