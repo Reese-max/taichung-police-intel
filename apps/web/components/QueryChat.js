@@ -36,7 +36,7 @@ export default function QueryChat({ endpoint, releaseContext }) {
   const summary = response ? summarizeChat(response.chat) : null;
   const gaps = summary?.gaps.length ? summary.gaps : response?.source_gaps || [];
   return <section className="pq-panel pq-chat" aria-labelledby="pq-chat-title">
-    <h2 id="pq-chat-title">Ask GovIntel · 對話查詢</h2>
+    <h2 id="pq-chat-title">問議政雷達 · 對話查詢</h2>
     <p>以自然語言查詢並縮小地區、時間或事件。能力依伺服器核准資料而定；對話條件只保留在本頁，重新整理即清除。</p>
     <div className="pq-actions" aria-label="對話快速查詢">{CHAT_QUICK_ACTIONS.map(action => <button key={action.id} type="button" disabled={busy} onClick={() => run({ quickAction: action.id })}>{action.label}</button>)}</div>
     <fieldset className="pq-assist" disabled={busy}>

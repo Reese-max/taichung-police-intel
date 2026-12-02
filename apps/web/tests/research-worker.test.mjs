@@ -38,8 +38,9 @@ test('bounded response parser cancels oversized and rejects malformed provider b
 test('offline adapter uses fixed provider URL, no redirects, bounded output, one call, and isolated credential', async () => {
   let calls = 0;
   const ids = await selectResearchSources(parseResearchInput(input), [source], env(), request(), async (url, options) => {
+    if (options.redirect === 'error') throw new TypeError('Invalid redirect value');
     calls++;
-    assert.equal(url, 'https://api.minimax.io/v1/chat/completions'); assert.equal(options.redirect, 'error');
+    assert.equal(url, 'https://api.minimax.io/v1/chat/completions'); assert.equal(options.redirect, 'manual');
     assert.equal(options.headers.Authorization, 'Bearer OFFLINE_FAKE_KEY');
     const body = JSON.parse(options.body); assert.equal(body.model, 'MiniMax-M2.7');
     assert.equal(body.max_completion_tokens, RESEARCH_LIMITS.completionTokens); assert.equal(body.stream, false); assert.equal(body.tools, undefined);
@@ -55,7 +56,7 @@ test('offline adapter rejects invented/duplicate citations, prose, tool calls an
 });
 test('admission denial/malformed reply or absent sources never sends model traffic', async () => {
   let calls = 0; const noFetch = async () => { calls++; throw new Error('unexpected'); };
-  for (const admission of [Response.json({ allowed: false }), Response.json({ allowed: 'true' }), new Response('broken')]) {
+  for (const admission of [Response.json({ allowed: false }), Response.json({ allowed: 'true' }), new Response('broken'), new Response(null, { status: 302, headers: { Location: 'https://attacker.invalid/' } })]) {
     await assert.rejects(selectResearchSources(parseResearchInput(input), [source], { ...env(), RESEARCH_ADMISSION: { fetch: async () => admission } }, request(), noFetch));
   }
   await assert.rejects(selectResearchSources(parseResearchInput(input), [], env(), request(), noFetch));
@@ -65,6 +66,7 @@ test('upstream errors never reflect credentials or provider body and never retry
   let calls = 0;
   await assert.rejects(selectResearchSources(parseResearchInput(input), [source], env(), request(), async () => { calls++; return new Response('OFFLINE_FAKE_KEY SECRET_PROVIDER_TEXT', { status: 429 }); }), error => error.code === 'PROVIDER_UNAVAILABLE' && !error.message.includes('SECRET') && !error.message.includes('FAKE_KEY'));
   assert.equal(calls, 1);
+  await assert.rejects(selectResearchSources(parseResearchInput(input), [source], env(), request(), async () => new Response(null, { status: 302, headers: { Location: 'https://attacker.invalid/' } })), error => error.code === 'PROVIDER_UNAVAILABLE');
 });
 test('current governed publication admits formal metadata', async () => {
   const root = new URL('../public/data/', import.meta.url);
@@ -187,7 +189,8 @@ test('offline HTTP research route requires release identity and retains origin/b
 }));
 test('admission request forbids redirects and reserves both input and output bounds without prompt data', async () => {
   const config = { ...env(), RESEARCH_ADMISSION: { fetch: async req => {
-    assert.equal(req.redirect, 'error');
+    if (req.redirect === 'error') throw new TypeError('Invalid redirect value');
+    assert.equal(req.redirect, 'manual');
     const body = await req.json(); assert.equal(body.max_input_tokens, RESEARCH_LIMITS.inputBytes); assert.equal(body.max_completion_tokens, RESEARCH_LIMITS.completionTokens);
     assert.equal(JSON.stringify(body).includes(input.question), false); assert.equal(JSON.stringify(body).includes(source.title), false);
     return Response.json({ allowed: false });
