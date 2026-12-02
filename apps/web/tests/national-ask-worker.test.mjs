@@ -115,6 +115,10 @@ test("national ask removes question filler in rules and model keywords", async (
   insert.run(1, "立法院", "1", "詐騙");
   insert.run(2, "高雄市", "2", "酒駕");
   insert.run(3, "臺北市", "3", "警察局");
+  insert.run(4, "臺北市", "4", "和平");
+  insert.run(5, "臺北市", "5", "或者");
+  insert.run(6, "臺北市", "6", "對話");
+  insert.run(7, "臺北市", "7", "為什麼");
   const db = { prepare(sql) {
     const statement = sqlite.prepare(sql);
     const wrap = values => ({ run: async () => statement.run(...values), first: async () => statement.get(...values) ?? null,
@@ -158,6 +162,18 @@ test("national ask removes question filler in rules and model keywords", async (
       result = await request(question);
       assert.deepEqual(result.parser, { kind: "rules", fallback_reason: "MODEL_NO_RESULTS" });
       assert.deepEqual(result.filters, { jurisdiction, q });
+      assert.deepEqual(result.records.map(row => row.id), [id]);
+    }
+    for (const [q, id] of [["和平", 4], ["或者", 5], ["對話", 6], ["為什麼", 7]]) {
+      env.NATIONAL_ASK_ENABLED = "false";
+      let result = await request(`臺北市${q}`);
+      assert.deepEqual(result.filters, { jurisdiction: "臺北市", q });
+      assert.deepEqual(result.records.map(row => row.id), [id]);
+      env.NATIONAL_ASK_ENABLED = "true";
+      modelFilters = { q, jurisdiction: "臺北市" };
+      result = await request(`臺北市${q}`);
+      assert.equal(result.parser.kind, "llm");
+      assert.deepEqual(result.filters, { q, jurisdiction: "臺北市" });
       assert.deepEqual(result.records.map(row => row.id), [id]);
     }
   } finally { globalThis.fetch = originalFetch; console.error = originalError; sqlite.close(); }
