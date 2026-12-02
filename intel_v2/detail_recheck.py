@@ -262,7 +262,7 @@ def classify_observation(
             before=previous,
             retry_after_seconds=min(retry, 86400) if retry is not None else None,
         )
-    if (status_code != 304 and (status_code < 200 or status_code >= 300)) or observation.get("available") is False:
+    if status_code not in {200, 304} or observation.get("available") is False:
         return _terminal("UNAVAILABLE", observed, before=previous)
 
     if status_code == 304:

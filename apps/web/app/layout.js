@@ -6,7 +6,7 @@ import GovIntelFrame from "../components/GovIntelFrame.js";
 
 
 export const metadata = {
-  title: "GovIntel AI－公共資訊查詢與個人化追蹤平台",
+  title: "議政雷達－議會、立法院與採購官方資訊查詢與追蹤",
   description: "查詢官方公開資訊，保存自己選擇的追蹤條件，核對公告變動、原文與資料涵蓋限制。",
 };
 

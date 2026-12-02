@@ -45,9 +45,9 @@ function commitState(next) {
 function modeSelect(id) { return `<label class="small" for="${id}"><span class="hide">資料模式</span><select class="mode-select" id="${id}" aria-label="資料模式"><option value="demo" ${route.mode==='demo'?'selected':''}>合成互動示例</option><option value="snapshot" ${route.mode==='snapshot'?'selected':''}>本站保存快照</option></select></label>`; }
 function frame(body, title, subtitle, action='') {
   const menu = VIEWS.map((v,i) => nav(v,`${icon(icons[i])}<span>${labels[i]}</span>`,`class="nav-link" ${route.view===v?'aria-current="page"':''}`)).join('');
-  return `<aside class="sidebar"><div class="brand"><span class="brand-mark">${icon('shield')}</span>GovIntel</div><p class="tagline">公共情報・證據工作台</p><hr><div class="nav-label">工作空間</div><nav class="nav-list" aria-label="主要導覽">${menu}</nav><div class="sidebar-bottom"><div class="policy-card"><strong>${icon('shield')}只使用公開資料</strong>不含案件個資、110 或<br>內部勤務資訊。</div><p class="sidebar-foot">介面預覽 / FIGMA V1.1</p></div></aside>
+  return `<aside class="sidebar"><div class="brand"><span class="brand-mark">${icon('shield')}</span>議政雷達</div><p class="tagline">公共情報・證據工作台</p><hr><div class="nav-label">工作空間</div><nav class="nav-list" aria-label="主要導覽">${menu}</nav><div class="sidebar-bottom"><div class="policy-card"><strong>${icon('shield')}只使用公開資料</strong>不含案件個資、110 或<br>內部勤務資訊。</div><p class="sidebar-foot">介面預覽 / FIGMA V1.1</p></div></aside>
   <div class="shell"><header class="topbar"><div class="breadcrumb"><span class="muted">臺中公開資訊</span><span class="muted">/</span><strong>${labels[VIEWS.indexOf(route.view)]}</strong></div><div class="top-actions">${badge(route.mode==='demo'?'互動原型・合成示例資料':'保存快照・非即時核對',route.mode==='demo'?'review':'neutral')}${modeSelect('desktop-mode')}<span class="avatar" aria-hidden="true">公</span></div></header>
-  <header class="mobile-header"><div class="brand"><span class="brand-mark">${icon('shield')}</span>GovIntel</div>${modeSelect('mobile-mode')}</header>
+  <header class="mobile-header"><div class="brand"><span class="brand-mark">${icon('shield')}</span>議政雷達</div>${modeSelect('mobile-mode')}</header>
   <main id="main-content" tabindex="-1" class="view-${route.view}"><div class="page-heading"><div><h1 id="page-title">${e(title)}</h1><p class="subtitle">${e(subtitle)}</p></div>${action}</div>
   ${storageError && route.mode==='demo'?notice(e(storageError),'error',`<button data-action="reset">重設示例</button>`):''}
   ${route.mode==='demo' && demo.scenario==='stale'?notice('目前為過期情境示例；可讀歷史內容，但不能確認為現在有效。','error'):''}${body}<footer class="footer"><div><span>${route.mode==='demo'?'所有事件、來源、時間與數量皆為合成示例；非官方資訊或勤務指令。':'保存快照不代表此刻政府網站狀態；文件收錄時間不等於事件發生時間。'}</span><a href="../../">返回既有情報首頁 ${icon('external')}</a></div></footer></main></div>
@@ -62,7 +62,7 @@ function overview() {
   ${DEMO_EVENTS.slice(1).map(ev=>`<article class="card compact-card"><div>${badge(ev.tag==='市政'?'示例附件新增':'示例反詐提醒',ev.tag==='市政'?'verified':'teal')}<h3>${e(ev.title)}</h3><p class="muted small">${e(ev.summary)}</p></div>${eventLink(ev.id,`${icon('chevron')}<span class="hide">查看${e(ev.title)}</span>`,'icon-btn')}</article>`).join('')}</div></section>
   <aside class="stack aside-stack"><section class="card"><div class="section-title"><h2>持續追蹤</h2>${badge(`${demo.watched.length}`)}</div>${demo.watched.length?demo.watched.map(id=>`<div class="tracking-row"><span>待核對</span>${eventLink(id,e(DEMO_EVENTS.find(v=>v.id===id).title),'')}</div>`).join(''):'<p class="muted small">尚未加入追蹤。可從事件頁加入示例。</p>'}<div class="tracking-row"><span>版本提醒</span><strong>${demo.saved.length?'已保存示例 v2；v1 仍保留':'交班稿 v1：1 個引用受影響'}</strong></div>${nav('handoff','前往追蹤與交班 →','class="text-btn"')}</section>
   <section class="card tinted"><h2>外部新聞訊號</h2><p class="small">尚待官方確認・2 筆合成示例</p><p>媒體提及活動可能調整接駁安排</p><p class="small">Taiwan Intel Dashboard → 媒體來源<br>僅作發現線索，不作官方結論。</p><button class="text-btn" data-action="discovery">查看未確認訊號 →</button></section>
-  <section class="card callout"><h2>${icon('chat')} 直接問 GovIntel</h2><p class="small">先用示例資料體驗搜尋與版本追問。</p>${nav('ask','開啟對話式搜尋 →','class="text-btn"')}</section></aside></div>`, '先看真正需要你處理的事。','把跨機關公告整理成異動與待核對事項，讓每個結論都能回到證據。');
+  <section class="card callout"><h2>${icon('chat')} 直接問議政雷達</h2><p class="small">先用示例資料體驗搜尋與版本追問。</p>${nav('ask','開啟對話式搜尋 →','class="text-btn"')}</section></aside></div>`, '先看真正需要你處理的事。','把跨機關公告整理成異動與待核對事項，讓每個結論都能回到證據。');
 }
 function ask() {
   const results = searchDemo(query, category);
@@ -70,7 +70,7 @@ function ask() {
   <div class="columns"><section class="card chat-card"><div class="chat-header">${badge('目前對話・本機示例')}<button class="text-btn" data-action="clear-query">清除條件</button></div>
   <div class="toolbar" aria-label="示例分類">${['全部','交通','市政','反詐'].map(c=>`<button class="chip" data-action="category" data-value="${c}" aria-pressed="${category===c}">${c}</button>`).join('')}</div>
   <div class="user-message">${query?`搜尋「${e(query)}」`:'查看全部示例資料'}</div>
-  <div class="assistant-message"><div class="assistant-title">${icon('shield')} GovIntel ${badge('示例資料搜尋','teal')}</div>
+  <div class="assistant-message"><div class="assistant-title">${icon('shield')} 議政雷達 ${badge('示例資料搜尋','teal')}</div>
   ${results.length?`<h3>找到 ${results.length} 筆示例；資料限制與來源狀態一起保留。</h3>${results.map(ev=>`<button class="answer-result" data-action="open-event" data-id="${ev.id}"><span><strong>${e(ev.title)}</strong><small>${e(ev.id==='demo-activity'?`活動 18:00｜道路管制 ${isAligned()?'16:00':'16:00 / 17:00 待核對'}`:ev.summary)}</small></span>${icon('chevron')}</button>`).join('')}`:`<div class="empty-state">${icon('search')}<h2>示例資料中沒有符合的結果</h2><p>目前只搜尋這 3 筆合成示例，不代表真實世界沒有相關事件。</p><button class="btn secondary" data-action="clear-query">清除條件並查看示例</button></div>`}
   ${results.some(v=>v.id==='demo-activity')?`<div class="row"><button class="text-btn" data-action="followup">這場活動的公告改了什麼？ →</button></div>`:''}
   ${followup && results.some(v=>v.id==='demo-activity')?`<div class="notice info"><p><strong>示例公告的管制開始時間由 17:00 改為 16:00。</strong><br>${isAligned()?'兩份示例公告目前記載一致。':'另一份示例公告仍記載 17:00，需要重新核對。'}<br>資料沒有說明原因，不自行加上「因豪雨」。</p></div>${sourceButton('demo-police:v2','查看此句的示例原文','第 4 段・版本 v2')}`:''}</div>
@@ -111,7 +111,7 @@ function sources() {
 }
 function connections() {
   return frame(`${notice('正式 AI／MCP 端點尚未提供。本頁是介面與資料邊界說明，不會連接帳號。')}
-  <div class="columns"><section class="card stack"><div class="row between"><h2>GovIntel Evidence MCP</h2>${badge('尚未提供')}</div><p>未來由 Web 對話與 MCP 共用 Query Gateway，避免兩個入口產生不同資料版本。</p><div class="code-card">Web 對話 ─┐\n          ├─ 共用查詢核心 ─ 公開資料／證據／來源狀態\nMCP 工具 ─┘\n\n模式：唯讀・公開資料\n端點：尚未部署（不產生假的連線網址）</div><h3>第一階段工具範圍（規劃）</h3>${['搜尋已收錄資料','取得已發布摘要','取得來源健康狀態'].map(t=>`<div class="row between"><span>${t}</span>${badge('規劃中')}</div>`).join('')}${button('連接端點尚未提供','unavailable','disabled')}<p class="small muted">不要求輸入 API key；不提供事件確認、發布、刪除或勤務指令。</p></section><aside class="stack aside-stack"><section class="card"><h2>回答始終攜帶</h2><p class="muted">資料版本、來源定位、最後核對時間、未確認與衝突狀態、查詢涵蓋限制。</p></section><section class="card"><h2>連線失敗也能查證</h2><p class="muted">對話服務中止，不會讓既有靜態情報頁失效。</p><a class="text-btn" href="../../">返回原有情報頁 →</a></section><section class="card"><h2>設計與實作分開</h2><p class="muted small">本預覽不是已部署 MCP，也沒有執行 AI 語意驗證。外部 AI 如何編排答案，不能由此頁保證。</p></section></aside></div>`, '讓資料進入你的 AI 工作流程。','共用一份資料與證據；不同入口，不建立不同事實。');
+  <div class="columns"><section class="card stack"><div class="row between"><h2>議政雷達 Evidence MCP</h2>${badge('尚未提供')}</div><p>未來由 Web 對話與 MCP 共用 Query Gateway，避免兩個入口產生不同資料版本。</p><div class="code-card">Web 對話 ─┐\n          ├─ 共用查詢核心 ─ 公開資料／證據／來源狀態\nMCP 工具 ─┘\n\n模式：唯讀・公開資料\n端點：尚未部署（不產生假的連線網址）</div><h3>第一階段工具範圍（規劃）</h3>${['搜尋已收錄資料','取得已發布摘要','取得來源健康狀態'].map(t=>`<div class="row between"><span>${t}</span>${badge('規劃中')}</div>`).join('')}${button('連接端點尚未提供','unavailable','disabled')}<p class="small muted">不要求輸入 API key；不提供事件確認、發布、刪除或勤務指令。</p></section><aside class="stack aside-stack"><section class="card"><h2>回答始終攜帶</h2><p class="muted">資料版本、來源定位、最後核對時間、未確認與衝突狀態、查詢涵蓋限制。</p></section><section class="card"><h2>連線失敗也能查證</h2><p class="muted">對話服務中止，不會讓既有靜態情報頁失效。</p><a class="text-btn" href="../../">返回原有情報頁 →</a></section><section class="card"><h2>設計與實作分開</h2><p class="muted small">本預覽不是已部署 MCP，也沒有執行 AI 語意驗證。外部 AI 如何編排答案，不能由此頁保證。</p></section></aside></div>`, '讓資料進入你的 AI 工作流程。','共用一份資料與證據；不同入口，不建立不同事實。');
 }
 function unavailable() {
   return frame(`${notice('保存快照模式不使用合成事件，不會在讀取失敗時自動切成示例。','info')}<section class="empty-state">${icon('plug')}<h2>此能力尚未接入保存快照</h2><p>目前可查看收錄文件與來源狀態；正式對話、事件融合、交班寫入及 MCP 端點尚未接線。這不是查詢後的零筆結果。</p><div class="row between">${nav('overview','查看保存快照','class="btn secondary"')}<button class="btn" data-action="demo-mode">改用合成互動示例</button></div></section>`,labels[VIEWS.indexOf(route.view)],'能力尚未提供，與來源沒有資料是不同狀態。');
@@ -129,7 +129,7 @@ function snapshotView() {
 function render(focus=false) {
   const pages = {overview,ask,event:eventView,handoff,sources,connections};
   root.innerHTML = route.mode==='snapshot'?snapshotView():pages[route.view]();
-  document.title = `${labels[VIEWS.indexOf(route.view)]}｜GovIntel 互動預覽`;
+  document.title = `${labels[VIEWS.indexOf(route.view)]}｜議政雷達 互動預覽`;
   if (focus) document.querySelector('#main-content').focus({preventScroll:true});
 }
 async function refreshSnapshot() {

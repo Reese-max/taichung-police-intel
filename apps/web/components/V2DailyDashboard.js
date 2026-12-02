@@ -306,7 +306,7 @@ function SystemHealthSummary({ health, localReview, onDecision, onFeedback, onEx
           <p className="v2-health-note" data-testid="v2-upstream-operating-state">
             上游 Dashboard 狀態：{upstreamOperatingStateLabel(health)}
             {health.upstream.generation_id && ` · ${health.upstream.generation_id}`}
-            {` · 只反映上游事實，不覆蓋 GovIntel 自身健康`}
+            {` · 只反映上游事實，不覆蓋議政雷達自身健康`}
           </p>
         )}
         {health.operator_summary && (
