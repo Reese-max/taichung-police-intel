@@ -6,7 +6,7 @@
 
 對應送件 v6 **p1、p7、p10**。補件已有收妥確認，但提案更名未被接受；原報名完整題名、是否需要換封面／重新提供仍待官方確認。這是報名一致性與資格核對，不能以 repository 名稱、提案單位或補件收件推定符合全部參賽條件。
 
-10/6 已取得官方原始文件：[公告](https://www.moi.gov.tw/News_Content.aspx?n=9&s=340581&sms=9009)、[辦理計畫](https://ws.moi.gov.tw/Download.ashx?n=MjAyNuOAjOWFp%2BaUv%2Bm7keWuouadvuOAjea0u%2BWLlei%2BpueQhuioiOeVqy5wZGY%3D&u=LzAwMS9VcGxvYWQvNDAwL3JlbGZpbGUvOTAwOS8zNDA1ODEvMzYyMTcwNWMtZTkyNi00Zjc2LWE5YzktODhjZjk5OWYxOWUxLnBkZg%3D%3D)、[構想書範例](https://ws.moi.gov.tw/Download.ashx?n=QUnlsI7lhaXmpa3li5nmh4nnlKjpoZjmma%2Fmp4vmg7Pmm7jnr4TkvosucGRm&u=LzAwMS9VcGxvYWQvNDAwL3JlbGZpbGUvOTAwOS8zNDA1ODEvMDRjMmQ3YTEtYmFkMC00ZDQ4LThiYWEtZmRjZTE4YjNiYzVmLnBkZg%3D%3D)。
+10/6 已取得內政部公告（案號 `340581`）、[辦理計畫](https://ws.moi.gov.tw/Download.ashx?n=MjAyNuOAjOWFp%2BaUv%2Bm7keWuouadvuOAjea0u%2BWLlei%2BpueQhuioiOeVqy5wZGY%3D&u=LzAwMS9VcGxvYWQvNDAwL3JlbGZpbGUvOTAwOS8zNDA1ODEvMzYyMTcwNWMtZTkyNi00Zjc2LWE5YzktODhjZjk5OWYxOWUxLnBkZg%3D%3D)及[構想書範例](https://ws.moi.gov.tw/Download.ashx?n=QUnlsI7lhaXmpa3li5nmh4nnlKjpoZjmma%2Fmp4vmg7Pmm7jnr4TkvosucGRm&u=LzAwMS9VcGxvYWQvNDAwL3JlbGZpbGUvOTAwOS8zNDA1ODEvMDRjMmQ3YTEtYmFkMC00ZDQ4LThiYWEtZmRjZTE4YjNiYzVmLnBkZg%3D%3D)。2026-12-02 重查時，原公告網址導向內政部首頁。上列兩份官方 PDF 仍可讀，公告原網址保留於[歷史連結收據](document-link-readback-20261016.json)。
 
 - 辦理計畫 p3：團隊 **1–5 人**，代表人須為內政部及所屬機關／國家住宅及都市更新中心同仁，另指定聯絡人。
 - 公告對資料使用寫「或」，辦理計畫 p2 寫內政大數據「與」內政部業務單位至少一個公開資料集；適用要求需要主辦確認。v6 現有安排是 D1＋D2，不能由本單自行認定放寬條件。

@@ -4,9 +4,13 @@
 
 文件核對日：2026-10-16（Asia/Taipei），checkout `c629f82a8b16825d5d89c204c7035dcba500a9ac`。公開驗收引用固定為 2026-10-07 的 `main@b6a602580fddf8b4a634dbdf64fc255678495412` 與 [發布 run 37615111747](https://github.com/Reese-max/taichung-police-intel/actions/runs/37615111747)。[PR #177 驗收包](closure-20261007-pr177/README.md)保存三個必要 CI job、精確樹、匿名五檔、Gateway 與 15 項正式 Chromium 結果。這份紀錄只代表其實際查核時間；後續程式修復或蒐集另留 receipt。本次文件核對不把此 checkout 或今天公開站重新認證為該版本。10/6 的 [歷史包](closure-20261006/README.md)保留原版本與限制。
 
-**程式已發布，正式來源查詢仍 `RIGHTS_BLOCKED`。** `deployment_verified=true` 與 `production_verified=false` 同時成立：發布與受限拒答通過，逐來源正式權利尚未准入；不是已能返回核准官方內容的正值查詢。原始 v6 的 85%／90%／30%、20 事件／60 文件及 3–5 位試用者仍是計畫，沒有模型／真人效益結果。
+**2026-10-07 正式收據。** 發布與受限拒答通過，記錄 `deployment_verified=true`、`production_verified=false` 與 `RIGHTS_BLOCKED`。原始 v6 的 85%／90%／30%、20 事件／60 文件及 3–5 位試用者仍是目標，正式語意 AI 效益與真人比較為 `NOT_RUN`。
 
-**2026-11-13 擁有者決定（2026-11-15 已經由 #242 合併；尚無正式環境驗收收據）。** 專案擁有者決定放寬來源權利規定，變更在 PR [#237](https://github.com/Reese-max/taichung-police-intel/pull/237)、[#238](https://github.com/Reese-max/taichung-police-intel/pull/238)、[#239](https://github.com/Reese-max/taichung-police-intel/pull/239)，三者一併經由 [#242](https://github.com/Reese-max/taichung-police-intel/pull/242)（`17629c2`）合併。repo 內的核准政策為 governed schema 2，四個現行正式來源的 `formal_admission` 為 `ADMITTED`，權利狀態標為 `OWNER_ASSERTED_PERMISSION`／`OWNER_DECISION_TERMS_NOT_VERIFIED`：這是擁有者主張，不是逐來源條款查核或法律判斷，現行四個來源均屬臺中市議會，其網站未提供開放宣告。公開範圍仍只有 metadata 與連結；全文、摘錄與模型傳輸未開放，provider 仍停用。上方 `RIGHTS_BLOCKED` 是 2026-10-07 固定正式收據的結果，在重新部署並完成正式環境驗收之前仍是正式環境的已驗證狀態。2026-11-20 以匿名方式讀取一次正式環境 query gateway（`code_sha` `8e9cf24`），回報 `formal_admission: ADMITTED`、沒有權利受阻的來源；這只是一次讀回，不是已驗收的重新部署收據。
+**2026-11-13 擁有者決定，11-15 經 [#242](https://github.com/Reese-max/taichung-police-intel/pull/242) 合併。** [核准政策](../source-policy.approved.json)為 governed schema 2。四個臺中市議會 active 來源的權利標示為 `OWNER_ASSERTED_PERMISSION`／`OWNER_DECISION_TERMS_NOT_VERIFIED`。這是擁有者主張，逐來源條款仍待查核。公開範圍只有中繼資料與連結。全文、摘錄與模型傳輸維持停用，provider 為 `DISABLED`。
+
+**2026-11-20 Gateway 匿名讀回。** `code_sha` 為 `8e9cf24`，回報 `formal_admission: ADMITTED`，沒有權利受阻的來源。此次觀察只覆蓋單次讀回，重新部署完整驗收與正式核准原文正值流程仍待留證。
+
+**2026-11-26 維運觀察。** [正式發布、schema drift 與候選進度](../NEXT_STEPS_2026-11-20.md#進度更新2026-11-26)記錄 #20 的 S-001 轉交恢復及 11/26 三個候選同輪觀測成功。候選准入與 #20 的其他故障路徑仍須逐項驗收。
 
 產品／構想書工作題名為 **GovIntel AI－公共資訊查詢與個人化追蹤平台**。主辦已確認收妥補件、未接受更名；原報名完整題名、代表資格與封面指示仍待確認。不能把產品工作題名當已核准的正式報名題名。
 
@@ -16,28 +20,28 @@
 
 | Claim | Status | Evidence／限制 |
 |---|---|---|
-| 五來源 publication／metadata 查詢 | `PRODUCTION_ACTIVE` | [五檔 hash](closure-20261007-pr177/production-bytes.json)、[Gateway](closure-20261007-pr177/production-query.json)；來源仍 PARTIAL，legacy active 不等於權利准入。 |
+| 2026-10-07 五來源 publication／metadata 查詢 | `PRODUCTION_ACTIVE` | [五檔 hash](closure-20261007-pr177/production-bytes.json)、[Gateway](closure-20261007-pr177/production-query.json)；當時來源為 `PARTIAL`，最新 active 集合見上方政策。 |
 | 公開查詢／同瀏覽器條件追蹤 | `PRODUCTION_ACTIVE` | [正式 browser](closure-20261007-pr177/production-browser.json)；僅保存、修改、刷新、取消、清除等受限流程，不含關站推播／跨裝置。 |
-| 新聞／市政／交通／消防 collector | `CANDIDATE_CANARY` | [來源矩陣](DATA_SOURCE_MATRIX.md)、[原始觀察窗口](../source-reviews/2026-10-06/candidate-window-actual.json)；程式已合併不等於 source promotion。 |
+| 警政／交通／消防候選 collector | `CANDIDATE_CANARY` | [來源矩陣](DATA_SOURCE_MATRIX.md)列 S-001／S-032／S-031；市政 S-033 已退役，仍可查[原始觀察窗口](../source-reviews/2026-10-06/candidate-window-actual.json)。 |
 | Twinkle hybrid | `DESIGN_ONLY` | [策略與 overlay](../TWINKLE_HYBRID_SOURCES.md)；未成為已驗收 runtime，鏡像不增加獨立佐證。 |
 | latest-information loop | `IMPLEMENTED_NOT_PRODUCTION` | [同 checkout verifier](../../../scripts/verify-current-checkout.py)可重播版本／缺口契約；完整即時官方內容閉環待 #21／#161。 |
 | PublicEvent 事件融合 | `IMPLEMENTED_NOT_PRODUCTION` | [fixture](../../../apps/web/public/data/public-event-demo.json)、[self-check](../../../scripts/public-event-fusion.py)；`FIXTURE_ONLY`，不代表 live 多機關覆蓋。 |
-| scheduled publishing 的剩餘恢復驗收 #20 | `BLOCKED` | [固定發布 run](https://github.com/Reese-max/taichung-police-intel/actions/runs/37615111747)、[upload drill](closure-20261006/alert-drill.json)；實際 deploy／source／public mismatch 恢復仍需逐項收據。 |
-| 正式核准原文正值查詢／AI／真人效果 | `BLOCKED` | [驗收清單](ACCEPTANCE_CHECKLIST.md)：`RIGHTS_BLOCKED`／provider `DISABLED`，保留集與真人方法 `NOT_RUN`；85%／90%／30% 是目標。 |
+| scheduled publishing 的剩餘恢復驗收 #20 | `BLOCKED` | [upload drill](closure-20261006/alert-drill.json)、[S-001 轉交恢復的發布 run](https://github.com/Reese-max/taichung-police-intel/actions/runs/45636541837)。完整 deploy／source／public mismatch 恢復仍需逐項收據。 |
+| 正式核准原文正值查詢／AI／真人效果 | `BLOCKED` | [驗收清單](ACCEPTANCE_CHECKLIST.md)列原文正值流程與 provider 的剩餘條件。保留集與真人方法 `NOT_RUN`。 |
 
 ## 能力與證據細節
 
 | 項目 | 現況 | 實際證據及限制 |
 |---|---|---|
-| Pages／Worker／metadata 查詢 | 已發布、受限拒答通過 | [query receipt](closure-20261007-pr177/production-query.json)：release／hash 綁定，正式准入 `UNKNOWN`；不回傳未核准內容，也不把空結果稱為世界沒有事件。 |
+| Pages／Worker／metadata 查詢 | 固定正式收據及後續讀回 | [10/7 查詢收據](closure-20261007-pr177/production-query.json)保存 release／hash 綁定與受限拒答。11/20 單次讀回回報中繼資料與連結准入。 |
 | 公開查詢／來源狀態 | 已發布並驗收受限流程 | [browser receipt](closure-20261007-pr177/production-browser.json)：可見條件、五來源狀態、修訂／未知日期、LKG 與取得失敗。正式正值結果及原文閉環仍待 [#161](https://github.com/Reese-max/taichung-police-intel/issues/161)。 |
 | 同瀏覽器條件追蹤 | 保存、修改、刷新、取消、清除通過 | 真實正式頁面操作；來源不足時 `baseline_complete=false`，沒有真實官方新版本／明文解除的完整成功情境。不含關站推播、跨裝置帳號或真人成效。 |
 | 合成道路 v1→v2→v3 | 可離線重播 | [必要 CI 樹綁定](closure-20261006/ci-tree-binding.json)：有限合成 UI 22 項、loopback runtime 28 項；結束日延長、時段不變、已讀、取消與明文解除不是正式即時公告。 |
-| 研究／文件／摘要 | 已發布、provider 停用 | 正式 browser 核對 `RIGHTS_BLOCKED`、`provider_transmission_attempted=false`；未送未准入資料給模型。文件及 synthesis 的正值能力仍需權利與正式原件驗收。 |
+| 研究／文件／摘要 | 已發布、provider 停用 | [10/7 browser 收據](closure-20261007-pr177/production-browser.json)保留 `RIGHTS_BLOCKED` 與 `provider_transmission_attempted=false`。文件及 synthesis 的正值能力仍需權利與正式原件驗收。 |
 | D1 歷史人口／戶數背景 | 固定樣本取得、正式 UI 值通過 | 112Y12M／2023-12、全國 368 記錄／臺中 29 區；西屯 235,441 人／94,971 戶。不是目前人口、人潮、管轄或 AI 效益；來源 promotion／真人理解另驗。 |
 | D2 警察機關名錄 | 原始資源受阻 | dataset 5958 metadata 可讀，原檔／native TGOS 403；資料列、列數、CRS 未核對。不得以中繼資料成功或 POINT_X/Y 字樣代替資料取得。 |
-| 四類候選來源 | 尚未 promotion | 10/6 日期化資格窗口：S-032／S-033 各 7 有效日；S-031 1 日；S-001 0 日。10/7 新觀察另留證，同日批次不累加，資格依各自窗口重新核對。日數不替代權利、獨立完整性與欄位核對；S-019 不是 v6 首期四類。 |
-| 發布告警與恢復 | 真實 upload drill 通過 | [drill receipt](closure-20261006/alert-drill.json)：實際 artifact 失敗→成功，通知送達 #20 並核對 body hash。尚未驗真實 Pages／Worker deploy 失敗、source recovery 或真人閱讀。 |
+| 現行候選來源 | 尚未 promotion | S-001／S-032／S-031 在 [11/26 排程](https://github.com/Reese-max/taichung-police-intel/actions/runs/45806095299)為 `OBSERVED`。有效日窗口、權利、獨立完整性與欄位仍各自核對。 |
+| 發布告警與恢復 | upload drill、S-001 轉交恢復有收據 | [隔離演練](closure-20261006/alert-drill.json)保存 #20 通知及 body hash；11 月維運紀錄另留實際轉交恢復。真實 Pages／Worker deploy 失敗、其他來源恢復與真人閱讀仍待驗。 |
 | 資料問題回報 | 正式入口已驗收 | 固定 GitHub 表單連結，不帶查詢／追蹤資料；使用者自行提交。維運接案人員、處理時限與完成更正案例仍未確認。 |
 | 語意 AI／真人比較 | 正式評測未執行 | 12 合成開發題調整 prompt 後 11/12→12/12 是診斷；沒有獨立保留集、真人 A/B/C、訪談或採用成果。 |
 | 工時、負荷、成本、作品權利 | 已補可核對清冊，仍待輸入 | [資源觀察](closure-20261006/resource-observation.json)、[依賴宣告授權](closure-20261006/dependency-license-inventory.json)、[新舊差異](OLD_VS_NEW.md)。沒有發票、尖峰負載、真實工時、作品權利人同意或官方創新比例認定。 |
@@ -68,4 +72,4 @@ S001 [13:46 UTC 原入口檢查](../s001-original-availability-20261007T1346.jso
 
 [晚間手動蒐集](closure-20261006/evening-collection.json)的 S-029 已恢復可讀與 PASS，但官方 7/24 日期仍 STALE，其他日期缺口不變。Pages 五檔 hash 通過；初次 Gateway 檢查 503 令該 run failure，稍後完整匿名 verifier 已通過並另留 receipt。S-019 只有本次 contract probe 可讀，不自動成為七日資格；S-001 仍令 schema drift BLOCKED。上方晨間收據保留，正式 browser 15 項不改標為新的晚間 generation。
 
-10/6 22:06 Asia/Taipei 的[新一輪真實 canary](closure-20261006/current-candidate-observation.json)已獨立留證：S-019 有第一個有效當地日；S-031 仍只有同一天的 1 日，重跑不增加日數。S-032／33 仍需權利及獨立完整性，S-001 失敗；全部未 promotion。較早七日窗口及其失敗不改寫，S-019 至少還需六個未來實際有效日。
+10/6 22:06 Asia/Taipei 的[真實 canary](closure-20261006/current-candidate-observation.json)記錄 S-019 第一個有效當地日與 S-031 同一天的 1 日。當時 S-032／S-033 尚缺權利與獨立完整性，S-001 失敗，全部未 promotion。S-019／S-033 已於 11/17 退役，原始窗口保留供回查。
