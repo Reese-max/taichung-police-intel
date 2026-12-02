@@ -437,6 +437,31 @@ class NpaSourceInventoryTests(unittest.TestCase):
         rumor = adapters.parse_165_records(self.fixture["rumors"], dataset_id="38262")
         self.assertEqual(rumor[0]["local_case_count_allowed"], False)
 
+    def test_165_domains_dedupe_by_hostname_across_dataset_paths(self):
+        old = adapters.parse_165_records(
+            [{"網域": "HTTPS://FRAUD.EXAMPLE.INVALID.:443/promo?ref=1"}], dataset_id="160055"
+        )
+        current = adapters.parse_165_records(
+            [{"網域": "fraud.example.invalid"}, {"網域": "//other.fraud.example.invalid/path"}],
+            dataset_id="176455",
+        )
+        merged = adapters.dedupe_165_records([*old, *current])
+        self.assertEqual([row["dedupe_key"] for row in merged], [
+            "domain:fraud.example.invalid", "domain:other.fraud.example.invalid",
+        ])
+        self.assertEqual(merged[0]["dataset_ids"], ["160055", "176455"])
+        self.assertEqual(merged[0]["superseded_by_source_id"], "CTX-165")
+        self.assertEqual(merged[0]["domain"], "HTTPS://FRAUD.EXAMPLE.INVALID.:443/promo?ref=1")
+
+    def test_165_domains_reject_urls_without_an_unambiguous_hostname(self):
+        for value in (
+            "https:///path", "https://a.invalid@b.invalid/", "ftp://a.invalid",
+            "a.invalid:wrong", "https://[2001:db8::1]a.invalid/",
+        ):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    adapters.parse_165_records([{"網域": value}], dataset_id="176455")
+
     def test_local_and_national_accident_paths_make_one_event(self):
         def accident(source_id):
             return {
