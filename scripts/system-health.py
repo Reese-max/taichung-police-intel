@@ -603,23 +603,38 @@ CHAIN_TIMESTAMP_SOURCES = {
 }
 
 
-def chain_timestamps(stages: list[dict[str, Any]], timestamps: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Derive the latency chain from real stage receipts.
-
-    `source_published_at` has no stage, so it is never synthesised here; a source
-    without a published timestamp keeps source→detect latency UNKNOWN.
-    """
-    receipts = {stage.get("stage"): stage for stage in stages if isinstance(stage, dict)}
+def chain_latency_metrics(
+    stages: list[dict[str, Any]], timestamps: dict[str, Any] | None = None
+) -> dict[str, int | None]:
+    """Measure successive publication stages with compatible receipts."""
+    receipts = {row["stage"]: row for row in stages if row["lane"] == "publication"}
+    endpoints: dict[str, dict[str, Any]] = {}
     times = dict(timestamps or {})
     for key, candidates in CHAIN_TIMESTAMP_SOURCES.items():
         # A reported verifier owns this endpoint even when it failed or has no
         # clock; a later validation must not hide that missing evidence.
         receipt = next((receipts[name] for name in candidates if name in receipts), {})
         if receipt:
+            endpoints[key] = receipt
             times[key] = receipt.get("ended_at") if receipt.get("outcome") == "SUCCESS" else None
-        else:
-            times.setdefault(key, None)
-    return times
+
+    def measure(start: str, end: str) -> int | None:
+        upstream, downstream = endpoints.get(start, {}), endpoints.get(end, {})
+        before_hash, after_hash = upstream.get("downstream_hash"), downstream.get("upstream_hash")
+        before_generation, after_generation = upstream.get("generation_id"), downstream.get("generation_id")
+        if before_hash and after_hash:
+            if before_hash != after_hash:
+                return None
+        elif before_generation and after_generation and before_generation != after_generation:
+            return None
+        return latency_ms(times.get(start), times.get(end))
+
+    return {
+        "source_to_detect_ms": measure("source_published_at", "detected_at"),
+        "detect_to_verify_ms": measure("detected_at", "verified_at"),
+        "verify_to_publish_ms": measure("verified_at", "published_at"),
+        "publish_to_visible_ms": measure("published_at", "public_visible_at"),
+    }
 
 
 def max_stage_time(stages: list[dict[str, Any]]) -> str | None:
@@ -768,13 +783,7 @@ def build_health(
         # already supplied one keeps its own measurement.
         stages = list(stages) + [upstream_operating_state_stage(extra.get("upstream_receipt"))]
         lanes = {lane: lane_health(lane, [row for row in stages if row["lane"] == lane]) for lane in sorted(VALID_LANES)}
-    times = chain_timestamps(stages, timestamps)
-    metrics = {
-        "source_to_detect_ms": latency_ms(times.get("source_published_at"), times.get("detected_at")),
-        "detect_to_verify_ms": latency_ms(times.get("detected_at"), times.get("verified_at")),
-        "verify_to_publish_ms": latency_ms(times.get("verified_at"), times.get("published_at")),
-        "publish_to_visible_ms": latency_ms(times.get("published_at"), times.get("public_visible_at")),
-    }
+    metrics = chain_latency_metrics(stages, timestamps)
     normalized_stages = [
         normalize_stage(stage)
         for stage in sorted(stages, key=lambda row: (row["lane"], row["stage"]))
