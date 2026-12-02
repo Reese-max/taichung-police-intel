@@ -34,9 +34,14 @@ function rulesFilters(question) {
     台北: "臺北市", 臺北: "臺北市", 台北市: "臺北市", 臺北市: "臺北市",
     台南: "臺南市", 臺南: "臺南市", 台南市: "臺南市", 臺南市: "臺南市",
     高雄: "高雄市", 高雄市: "高雄市", 基隆: "基隆市", 基隆市: "基隆市", 立法院: "立法院", 全國: "全國" })[match[0]];
-  const q = (match ? question.replace(match[0], "") : question)
-    .replace(/與(?=.{0,50}有關)/g, "")
-    .replace(/我想找|市議會|議會|關於|有關|相關|最近|請問|查詢|議案|提案|質詢|的/g, "")
+  const text = (match ? question.replace(match[0], "") : question)
+    .replace(/我想找|市議會|議會|關於|有關|相關|(?:最近|近期|近|過去)?(?:一個月|這個月|本月|上個月|一週|一周|這週|這周|本週|本周|上週|上周)|最近|近期|今年度|去年度|本年度|今年|去年|請問|查詢|的/g, "");
+  const words = Array.from(new Intl.Segmenter("zh-Hant", { granularity: "word" }).segment(text), item => item.segment);
+  const q = words.filter((word, i) => !/^(?:跟|對|和|與|及|或|有沒有|有哪些|哪些|是否|什麼|嗎)$/.test(word)
+      && !(word === "有" && words[i + 1] === "哪些")
+      && !/^(?:質詢|提案|議案)$/.test(word))
+    .join("")
+    .replace(/(?:採購案|採購|標案|質詢|提案|議案|草案)(?=[\s，。！？、,.!?：:]*$)/g, "")
     .replace(/^[\s，。！？、,.!?：:]+|[\s，。！？、,.!?：:]+$/g, "").trim();
   return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}) };
 }
