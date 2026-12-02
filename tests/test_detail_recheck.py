@@ -759,6 +759,22 @@ class AttachmentContentRecheckTests(unittest.TestCase):
                 self.assertEqual(result["request_count"], 2)
                 self.assertTrue(all(response.closed for response in responses))
 
+    def test_retry_after_http_date_controls_document_and_attachment_backoff(self):
+        retry_at = "Mon, 21 Sep 2026 06:00:00 GMT"
+        for attachment in (False, True):
+            with self.subTest(attachment=attachment):
+                limited = FakeHTTPResponse(429, url=self.pdf if attachment else self.url,
+                    headers={"Retry-After": retry_at})
+                responses = (FakeHTTPResponse(304), limited) if attachment else (limited,)
+                result, session = self.fetch(self.previous(2), *responses)
+                classification = result["classification"]
+                self.assertEqual(classification["status"], "DEFERRED")
+                self.assertEqual(classification["retry_after_seconds"], 7200)
+                self.assertEqual(len(session.calls), len(responses))
+                state = record_recheck_budget(empty_budget_state(), classification,
+                    now=NOW, request_count=result["request_count"])
+                self.assertEqual(state["deferred_until"], "2026-09-21T14:00:00+08:00")
+
     def test_redirects_and_sizes_use_the_same_transport_bounds(self):
         cases = (
             ([FakeHTTPResponse(302, headers={"Location": "https://evil.test/a.pdf"})], {}, 2),
