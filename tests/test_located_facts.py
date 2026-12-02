@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import copy
+import json
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from intel_v2.located_facts import acquire_document, build_bundle, confirm_facts, extract_json_facts, validate_document_url, verify_fact
 
@@ -51,6 +53,36 @@ class LocatedFactsTests(unittest.TestCase):
         self.assertEqual(facts[0]["raw_value"], "1,234")
         self.assertEqual(facts[0]["normalized_value"], 1234)
         self.assertEqual(verify_fact(document, body, facts[0])["status"], "PASS")
+
+    def test_json_document_rejects_duplicate_members_at_any_depth(self):
+        url = "https://data.gov.tw/dataset/88147"
+        inputs = (
+            b'{"count":1,"count":2}',
+            rb'{"event":{"count":1,"\u0063ount":2}}',
+        )
+        for body in inputs:
+            with self.subTest(body=body):
+                with self.assertRaisesRegex(ValueError, "duplicate object keys"):
+                    acquire_document(source_id="S-028", requested_url=url, final_url=url,
+                        body=body, content_type="application/json", fetched_at=STAMP)
+
+    def test_duplicate_json_members_reject_legacy_locators_and_confirmation(self):
+        body = b'{"event":{"count":1,"count":2}}'
+        url = "https://data.gov.tw/dataset/88147"
+        permissive_loads = json.loads
+        with patch("intel_v2.located_facts.json.loads", side_effect=lambda value, **_: permissive_loads(value)):
+            document = acquire_document(source_id="S-028", requested_url=url, final_url=url,
+                body=body, content_type="application/json", fetched_at=STAMP)
+            bundle = build_bundle(document, body, [
+                {"subject_id": "dataset:A", "predicate": "count", "pointer": "/event/count"},
+            ])
+        fact, = bundle["facts"]
+        self.assertEqual(fact["raw_value"], 2)
+        with self.assertRaisesRegex(ValueError, "duplicate object keys"):
+            extract_json_facts(document, body, [{"subject_id": "dataset:A", "predicate": "count", "pointer": "/event/count"}])
+        self.assertEqual(verify_fact(document, body, fact)["reason"], "TEXT_INVALID")
+        with self.assertRaisesRegex(ValueError, "fact locator verification failed"):
+            confirm_facts(bundle, body, [fact["fact_id"]], reviewer_ref="synthetic-review", verified_at=STAMP)
 
     def test_json_locators_follow_rfc_6901_without_python_index_aliases(self):
         body = '{"items": ["first", "last"], "01": "key", "a~b/c": "escaped", "literal~2": "invalid"}'.encode("utf-8")

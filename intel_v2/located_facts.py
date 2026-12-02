@@ -39,9 +39,22 @@ class _Text(HTMLParser):
         self.parts.append(data)
 
 
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("JSON document contains duplicate object keys")
+        result[key] = value
+    return result
+
+
+def _parse_json_document(body: bytes) -> Any:
+    return json.loads(body.decode("utf-8"), object_pairs_hook=_unique_json_object)
+
+
 def normalized_text(body: bytes, content_type: str) -> str:
     if "json" in content_type.lower():
-        return json.dumps(json.loads(body.decode("utf-8")), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        return json.dumps(_parse_json_document(body), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     parser = _Text()
     parser.feed(body.decode("utf-8", errors="replace"))
     return " ".join(" ".join(parser.parts).split())
@@ -312,7 +325,7 @@ def _pointer(payload: Any, pointer: Any) -> Any:
 
 
 def extract_json_facts(document: dict[str, Any], body: bytes, rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    payload = json.loads(body.decode("utf-8"))
+    payload = _parse_json_document(body)
     facts = []
     for rule in rules:
         pointer = rule.get("pointer", "")
@@ -432,7 +445,7 @@ def verify_fact(document: dict[str, Any], body: bytes, fact: dict[str, Any]) -> 
         valid = actual == locator.get("quote")
     elif locator.get("type") == "JSON_POINTER":
         try:
-            actual = _pointer(json.loads(body.decode("utf-8")), locator.get("pointer"))
+            actual = _pointer(_parse_json_document(body), locator.get("pointer"))
         except (KeyError, IndexError, TypeError, ValueError):
             return {"status": "REJECTED", "reason": "LOCATOR_MISMATCH", "fact_id": fact.get("fact_id")}
         valid = actual == locator.get("raw_value")
