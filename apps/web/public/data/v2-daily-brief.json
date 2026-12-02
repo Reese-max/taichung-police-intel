@@ -30,8 +30,8 @@
   ],
   "baseline_established_at": "2026-08-27T12:13:22+08:00",
   "candidate_source_context": {
-    "collection_run_id": "CR-DEMO-20261130-MORNING-SCHEDULE",
-    "generated_at": "2026-11-30T11:39:58+08:00",
+    "collection_run_id": "CR-DEMO-20261202-MORNING-SCHEDULE",
+    "generated_at": "2026-12-03T01:45:55+08:00",
     "integration_status": "CANDIDATE",
     "items": [
       {
@@ -83,6 +83,36 @@
         "change_type": "CANDIDATE_OBSERVATION",
         "eligibility": "INELIGIBLE_CANDIDATE",
         "integration_status": "CANDIDATE",
+        "official_url": "https://www.traffic.taichung.gov.tw/news/index-1.asp?Parser=9,4,20,,,,21985",
+        "promotion_eligible": false,
+        "published_at": "2026-12-01T00:00:00+08:00",
+        "source_health": "PASS",
+        "source_id": "S-032",
+        "source_name": "臺中市政府交通局最新消息",
+        "stable_id": "FEED-S-032-24bab384e40c22a7",
+        "stable_key": "21985",
+        "title": "停好車就來玩！中市第二市場停車場12/5「小石光親子市集」歡樂登場",
+        "window_completeness": "PARTIAL"
+      },
+      {
+        "change_type": "CANDIDATE_OBSERVATION",
+        "eligibility": "INELIGIBLE_CANDIDATE",
+        "integration_status": "CANDIDATE",
+        "official_url": "https://www.traffic.taichung.gov.tw/news/index-1.asp?Parser=9,4,20,,,,21980",
+        "promotion_eligible": false,
+        "published_at": "2026-11-30T00:00:00+08:00",
+        "source_health": "PASS",
+        "source_id": "S-032",
+        "source_name": "臺中市政府交通局最新消息",
+        "stable_id": "FEED-S-032-071b40bf78e4146a",
+        "stable_key": "21980",
+        "title": "全國第一！中市YouBike站點突破1857站 單日騎乘8.4萬人次創新高",
+        "window_completeness": "PARTIAL"
+      },
+      {
+        "change_type": "CANDIDATE_OBSERVATION",
+        "eligibility": "INELIGIBLE_CANDIDATE",
+        "integration_status": "CANDIDATE",
         "official_url": "https://www.traffic.taichung.gov.tw/news/index-1.asp?Parser=9,4,20,,,,21976",
         "promotion_eligible": false,
         "published_at": "2026-11-28T00:00:00+08:00",
@@ -125,7 +155,7 @@
         "window_completeness": "PARTIAL"
       },
       {
-        "change_type": "CANDIDATE_OBSERVATION",
+        "change_type": "LKG",
         "eligibility": "INELIGIBLE_CANDIDATE",
         "integration_status": "CANDIDATE",
         "official_url": "https://www.traffic.taichung.gov.tw/news/index-1.asp?Parser=9,4,20,,,,21953",
@@ -140,7 +170,7 @@
         "window_completeness": "PARTIAL"
       },
       {
-        "change_type": "CANDIDATE_OBSERVATION",
+        "change_type": "LKG",
         "eligibility": "INELIGIBLE_CANDIDATE",
         "integration_status": "CANDIDATE",
         "official_url": "https://www.traffic.taichung.gov.tw/news/index-1.asp?Parser=9,4,20,,,,21952",
@@ -782,7 +812,7 @@
           "NO_LAST_KNOWN_GOOD",
           "VERY_STALE_DATA"
         ],
-        "last_checked_at": "2026-11-30T11:39:54+08:00",
+        "last_checked_at": "2026-12-03T01:45:47+08:00",
         "pagination": {
           "complete": false,
           "page_limit": 4,
@@ -804,7 +834,7 @@
           "NO_LAST_KNOWN_GOOD",
           "VERY_STALE_DATA"
         ],
-        "last_checked_at": "2026-11-30T11:39:58+08:00",
+        "last_checked_at": "2026-12-03T01:45:55+08:00",
         "pagination": {
           "complete": false,
           "page_limit": 4,
@@ -820,7 +850,7 @@
       }
     ]
   },
-  "generated_at": "2026-11-30T11:39:58+08:00",
+  "generated_at": "2026-12-03T01:45:55+08:00",
   "generator_version": 2,
   "mode": "V2_SHADOW",
   "other_changes": [],
@@ -910,12 +940,12 @@
   ],
   "schema_version": 1,
   "snapshot_complete": false,
-  "source_collection_run_id": "CR-DEMO-20261130-MORNING-SCHEDULE",
+  "source_collection_run_id": "CR-DEMO-20261202-MORNING-SCHEDULE",
   "source_health": {
     "failed_count": 0,
-    "gap_count": 4,
+    "gap_count": 5,
     "pass_count": 4,
-    "stale_count": 2,
+    "stale_count": 3,
     "status": "PARTIAL"
   },
   "source_policy": {
@@ -931,7 +961,7 @@
     "policy_version": 3,
     "retention_policy_hash": "18809f223924adaa70b3015768717f0c36a76ab7e26bb660f2fa9c0479529727"
   },
-  "source_status_generated_at": "2026-11-30T11:39:58+08:00",
+  "source_status_generated_at": "2026-12-03T01:45:55+08:00",
   "status_message": "本期未偵測到可確認的新增或修正；歷史資料保留於資料庫。",
   "tracking_items": []
 }
