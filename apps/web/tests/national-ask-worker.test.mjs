@@ -209,6 +209,8 @@ test("national ask rules and model failures retain precise, private fallback rea
       ["基隆議案交通", { jurisdiction: "基隆市", q: "交通" }],
       ["立法院相關交通議案", { jurisdiction: "立法院", q: "交通" }],
       ["全國交通", { jurisdiction: "全國", q: "交通" }],
+      // Document-type words are dropped as whole words anywhere, not only at the start or the end.
+      ["臺北市警察局質詢交通", { jurisdiction: "臺北市", q: "警察局交通" }],
     ]) assert.deepEqual((await request(question)).filters, expected);
     assert.deepEqual((await request("臺中市議會關於監視器的議案")).records.map(row => row.id), [1]);
     sqlite.exec("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class) VALUES (2,'s','bill','臺中市','2','交通{改善}','2026-01-01','https://example.org/2','t','h','METADATA_ONLY')");

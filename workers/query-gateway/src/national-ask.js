@@ -39,7 +39,7 @@ function rulesFilters(question) {
   const words = Array.from(new Intl.Segmenter("zh-Hant", { granularity: "word" }).segment(text), item => item.segment);
   const q = words.filter((word, i) => !/^(?:跟|對|和|與|及|或|有沒有|有哪些|哪些|是否|什麼|嗎)$/.test(word)
       && !(word === "有" && words[i + 1] === "哪些")
-      && !(i === 0 && /^(?:質詢|提案|議案)$/.test(word)))
+      && !/^(?:質詢|提案|議案)$/.test(word))
     .join("")
     .replace(/(?:採購案|採購|標案|質詢|提案|議案|草案)(?=[\s，。！？、,.!?：:]*$)/g, "")
     .replace(/^[\s，。！？、,.!?：:]+|[\s，。！？、,.!?：:]+$/g, "").trim();
