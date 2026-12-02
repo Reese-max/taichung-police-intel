@@ -253,7 +253,9 @@ export default function NationalPage() {
                 </dl>
                 {row.official_url ? <a className="national-official" href={row.official_url} target="_blank" rel="noreferrer" aria-label={`開啟官方原頁（另開視窗）：${row.title || "標題未提供"}`}>查看官方來源</a> : <p className="national-unverified">官方連結無法驗證</p>}
               </div>
-              {row.event_date && <time className="national-result-date" dateTime={row.event_date} aria-label={`日期：${row.event_date}`}>{row.event_date}</time>}
+              {row.event_date
+                ? <time className="national-result-date" dateTime={row.event_date} aria-label={`日期：${row.event_date}`}>{row.event_date}</time>
+                : <span className="national-result-date">官方未提供日期</span>}
             </article>
           </li>;
         })}

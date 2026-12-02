@@ -19,8 +19,8 @@ export async function fetchAllUnseenNationalRecords(watch, gateway, { fetchImpl 
   for (;;) {
     const page = await fetchSearch(buildSearchUrl(gateway, { ...watch.filters, sort: "recent" }, cursor), fetchImpl, signal);
     for (const row of unseenRecords(watch, page.records)) found.set(row.id, row);
-    const oldestRecentId = page.records.at(-1)?.id ?? 0;
-    if (oldestRecentId <= watch.last_seen_id || !page.next_cursor) break;
+    const oldestRecentId = page.records.at(-1)?.id;
+    if ((oldestRecentId !== undefined && oldestRecentId <= watch.last_seen_id) || !page.next_cursor) break;
     if (seenCursors.has(page.next_cursor)) throw Object.assign(new Error(), { code: "INVALID_RESPONSE" });
     seenCursors.add(page.next_cursor);
     cursor = page.next_cursor;
