@@ -56,7 +56,7 @@ test('offline adapter rejects invented/duplicate citations, prose, tool calls an
 });
 test('admission denial/malformed reply or absent sources never sends model traffic', async () => {
   let calls = 0; const noFetch = async () => { calls++; throw new Error('unexpected'); };
-  for (const admission of [Response.json({ allowed: false }), Response.json({ allowed: 'true' }), new Response('broken')]) {
+  for (const admission of [Response.json({ allowed: false }), Response.json({ allowed: 'true' }), new Response('broken'), new Response(null, { status: 302, headers: { Location: 'https://attacker.invalid/' } })]) {
     await assert.rejects(selectResearchSources(parseResearchInput(input), [source], { ...env(), RESEARCH_ADMISSION: { fetch: async () => admission } }, request(), noFetch));
   }
   await assert.rejects(selectResearchSources(parseResearchInput(input), [], env(), request(), noFetch));
@@ -189,7 +189,8 @@ test('offline HTTP research route requires release identity and retains origin/b
 }));
 test('admission request forbids redirects and reserves both input and output bounds without prompt data', async () => {
   const config = { ...env(), RESEARCH_ADMISSION: { fetch: async req => {
-    assert.equal(req.redirect, 'error');
+    if (req.redirect === 'error') throw new TypeError('Invalid redirect value');
+    assert.equal(req.redirect, 'manual');
     const body = await req.json(); assert.equal(body.max_input_tokens, RESEARCH_LIMITS.inputBytes); assert.equal(body.max_completion_tokens, RESEARCH_LIMITS.completionTokens);
     assert.equal(JSON.stringify(body).includes(input.question), false); assert.equal(JSON.stringify(body).includes(source.title), false);
     return Response.json({ allowed: false });
