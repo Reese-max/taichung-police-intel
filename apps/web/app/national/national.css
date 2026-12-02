@@ -58,6 +58,11 @@
 .national-status { min-width: 0; }
 .national-status p, .national-notice { margin: 3px 0; }
 .national-search-conditions { color: #b9c5ce; font-size: .82rem; }
+.national-watch-save { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.national-watch-save button { padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); background: var(--surface-solid); }
+.national-watch-save span { color: var(--text-muted); font-size: .84rem; }
+.national-watch-save a { display: inline-flex; align-items: center; min-height: 44px; margin-left: 2px; color: var(--text); text-underline-offset: 3px; }
+.national-watch-save .national-watch-error { color: #ffb4ab; }
 .national-notice { flex: 0 1 42%; color: #b9c5ce; font-size: .78rem; }
 .national-notice summary { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; cursor: pointer; line-height: 1.5; }
 .national-notice summary span:last-child { flex: none; color: #d2dce3; text-decoration: underline; text-underline-offset: 3px; }

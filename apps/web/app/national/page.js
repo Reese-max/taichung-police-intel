@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { buildSearchUrl, buildAskUrl, buildFeedUrl, validateNationalResponse, validateAskResponse, errorMessage, KIND_LABELS, JURISDICTIONS } from "../../lib/national-search.js";
+import { addNationalWatch, loadNationalWatches, saveNationalWatches } from "../../lib/national-watches.js";
 import "./national.css";
 
 const GATEWAY = (process.env.NEXT_PUBLIC_QUERY_GATEWAY_URL || "").trim();
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const EMPTY = { q: "", jurisdiction: "", kind: "", from: "", to: "" };
 
 export default function NationalPage() {
@@ -14,9 +16,23 @@ export default function NationalPage() {
   const [state, setState] = useState("idle");
   const [error, setError] = useState("");
   const [datesOpen, setDatesOpen] = useState(false);
+  const [watchNotice, setWatchNotice] = useState(null);
+  const [alreadyTracked, setAlreadyTracked] = useState(false);
   const sequence = useRef(0);
   const keyword = useRef(null);
   useEffect(() => () => { sequence.current += 1; }, []);
+
+  const watchable = Boolean(results && ["q", "jurisdiction", "kind"].some(key => results.filters[key]?.trim()));
+  useEffect(() => {
+    setWatchNotice(null);
+    if (!watchable) { setAlreadyTracked(false); return; }
+    try {
+      const current = loadNationalWatches(window.localStorage);
+      setAlreadyTracked(addNationalWatch(current, results.filters, new Date(), []) === current);
+    } catch {
+      setAlreadyTracked(false);
+    }
+  }, [results, watchable]);
 
   async function search(cursor = null) {
     if (!GATEWAY) return;
@@ -79,6 +95,24 @@ export default function NationalPage() {
     sequence.current += 1;
     setDraft(EMPTY); setQuestion(""); setResults(null); setError(""); setState("idle");
     keyword.current?.focus();
+  }
+
+  function saveWatch() {
+    if (!results || !watchable) return;
+    try {
+      const current = loadNationalWatches(window.localStorage);
+      const next = addNationalWatch(current, results.filters, new Date(), results.records);
+      if (next === current) {
+        setAlreadyTracked(true);
+        setWatchNotice({ text: "這個搜尋已在我的追蹤中。", error: false });
+        return;
+      }
+      saveNationalWatches(next, window.localStorage);
+      setAlreadyTracked(true);
+      setWatchNotice({ text: "已加入我的追蹤。", error: false });
+    } catch (failure) {
+      setWatchNotice({ text: failure.message || "無法保存這筆追蹤。", error: true });
+    }
   }
 
   const changed = results && Object.keys(EMPTY).some(key => draft[key] !== results.filters[key]);
@@ -169,6 +203,12 @@ export default function NationalPage() {
         <p>{status}</p>
         {searchConditions && <p className="national-search-conditions">搜尋條件：{searchConditions}</p>}
         {feedUrl && <p><a href={feedUrl}>訂閱這個搜尋（RSS）</a></p>}
+        {watchable && <p className="national-watch-save">
+          <button type="button" onClick={saveWatch}>加入我的追蹤</button>
+          {(watchNotice || alreadyTracked) && <span className={watchNotice?.error ? "national-watch-error" : undefined}>
+            {watchNotice?.text || "這個搜尋已在我的追蹤中。"} <a href={`${BASE_PATH}/tracking/`}>查看我的追蹤</a>
+          </span>}
+        </p>}
         {results?.parser && <p>{results.parser.kind === "llm" ? "AI 解析（MiniMax-M2.7）" : `規則解析${results.parser.fallback_reason ? `（${fallbackReasons[results.parser.fallback_reason] || "AI 解析暫時無法使用"}）` : ""}`}</p>}
         {results?.notice !== undefined && <p>{results.notice}</p>}
         {changed && <p>條件已修改，請重新搜尋；「載入更多」仍沿用上次搜尋條件。</p>}

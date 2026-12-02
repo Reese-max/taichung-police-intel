@@ -62,6 +62,10 @@ function searchQuery(params, feed = false) {
     }
   }
   if (params.has("from") && params.has("to") && params.get("from") > params.get("to")) throw new Error("invalid range");
+  const sortValues = feed ? [] : params.getAll("sort");
+  if (sortValues.length > 1 || (sortValues.length === 1 && sortValues[0] !== "recent")) throw new Error("invalid sort");
+  const sortRecent = sortValues.length === 1;
+  if (sortRecent && params.has("cursor")) throw new Error("invalid sort cursor");
   if (feed) return { sql: `SELECT r.id,r.title,r.official_url,r.fetched_at,r.event_date,r.jurisdiction,r.kind,r.case_number FROM records r${conditions.length ? " WHERE " + conditions.join(" AND ") : ""} ORDER BY r.id DESC LIMIT 50`, values };
   const count = [...q].length >= 3 && !params.has("cursor") ? {
     sql: `SELECT COUNT(*) AS total FROM (SELECT 1 FROM records r WHERE ${conditions.join(" AND ")} LIMIT ${TOTAL_CAP + 1})`,
@@ -81,7 +85,7 @@ function searchQuery(params, feed = false) {
   if (!/^\d+$/.test(rawLimit) || !Number.isSafeInteger(Number(rawLimit)) || Number(rawLimit) < 1) throw new Error("invalid limit");
   const limit = Math.min(50, Number(rawLimit));
   values.push(limit + 1);
-  return { sql: `SELECT ${SELECT} FROM records r${conditions.length ? " WHERE " + conditions.join(" AND ") : ""} ORDER BY r.event_date DESC,r.id DESC LIMIT ?`, values, limit, count };
+  return { sql: `SELECT ${SELECT} FROM records r${conditions.length ? " WHERE " + conditions.join(" AND ") : ""} ORDER BY ${sortRecent ? "r.id DESC" : "r.event_date DESC,r.id DESC"} LIMIT ?`, values, limit, count, sortRecent };
 }
 
 const xml = value => String(value ?? "").replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[char]);
@@ -138,7 +142,7 @@ export async function handleNational(request, env, responseJson) {
       // The total is optional; a failed count must not fail the search itself.
       try { total = (await env.NATIONAL_DB.prepare(query.count.sql).bind(...query.count.values).first())?.total; } catch { total = undefined; }
     }
-    return reply({ records: rows.map(project), next_cursor: result.results.length > query.limit
+    return reply({ records: rows.map(project), next_cursor: !query.sortRecent && result.results.length > query.limit
       ? encodeCursor(rows.at(-1)) : null,
       ...(Number.isSafeInteger(total) && total >= 0 ? { total: Math.min(total, TOTAL_CAP), total_capped: total > TOTAL_CAP } : {}) }, 200);
   } catch {
