@@ -68,6 +68,30 @@ def statistic():
     }
 
 
+class QueryDateBoundTests(unittest.TestCase):
+    def test_date_bounds_resolve_across_offset_gaps(self):
+        now = datetime(2026, 9, 21, 9, 0, tzinfo=timezone.utc)
+        for bound, value, zone, expected in (
+            ("time_to", "2025-03-29", "America/Nuuk", "2025-03-30T00:59:59.999999+00:00"),
+            ("time_from", "2025-09-07", "America/Santiago", "2025-09-07T04:00:00+00:00"),
+        ):
+            with self.subTest(bound=bound, value=value, zone=zone):
+                arguments = {bound: value, "time_zone": zone}
+                resolved, receipt = gateway_module._resolve_event_time_bounds(arguments, now)
+                self.assertEqual(resolved[bound], expected)
+                self.assertEqual(receipt["resolved"][bound], expected)
+
+    def test_skipped_local_calendar_date_is_rejected(self):
+        now = datetime(2026, 9, 21, 9, 0, tzinfo=timezone.utc)
+        for bound in ("time_from", "time_to"):
+            with self.subTest(bound=bound):
+                with self.assertRaisesRegex(ValueError, 'does not occur'):
+                    gateway_module._resolve_event_time_bounds({
+                        bound: "2011-12-30",
+                        "time_zone": "Pacific/Apia",
+                    }, now)
+
+
 class QueryGatewayDomainTests(unittest.TestCase):
     def setUp(self):
         global gateway_module
