@@ -19,6 +19,8 @@ test("national ask validates, reserves budget, parses and searches official reco
   const originalFetch = globalThis.fetch;
   let calls = 0, content = '前言 <think>reasoning</think> ```json\n{"q":"交通","jurisdiction":"臺中市","from":"2026-01-01"}\n``` 後記';
   globalThis.fetch = async (url, options) => {
+    if (options.redirect === "error") throw new TypeError("Invalid redirect value");
+    assert.equal(options.redirect, "manual");
     calls++;
     assert.equal(url, "https://api.minimax.io/v1/chat/completions");
     const body = JSON.parse(options.body);
@@ -132,6 +134,15 @@ test("national ask rules and model failures retain precise, private fallback rea
       assert.ok(logs.at(-1).includes(" reply: ") && logs.at(-1).split(" reply: ")[1].length > 0 && logs.at(-1).split(" reply: ")[1].length <= 200, logs.at(-1));
       assert.ok(logs.at(-1).includes(body.slice(0, 12)));
     }
+    globalThis.fetch = async (_url, options) => {
+      if (options.redirect === "error") throw new TypeError("Invalid redirect value");
+      assert.equal(options.redirect, "manual");
+      return new Response(null, { status: 302, headers: { Location: "https://attacker.invalid/" } });
+    };
+    assert.equal((await request("test")).parser.fallback_reason, "MODEL_HTTP_302");
+    globalThis.fetch = async () => { throw new TypeError("network failed: secret test"); };
+    assert.equal((await request("test")).parser.fallback_reason, "MODEL_FETCH_ERROR");
+    assert.ok(logs.at(-1).includes("TypeError: network failed: [redacted] [redacted]"));
     globalThis.fetch = async () => new Response("unavailable", { status: 429 });
     assert.equal((await request("交通")).parser.fallback_reason, "MODEL_HTTP_429");
     globalThis.fetch = async () => Response.json({ choices: [{ message: { content: '前言 {"q":"交通","extra":1} {"q":"交通"}' } }] });

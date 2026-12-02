@@ -105,7 +105,7 @@ async function requestProviderJson(body, env, request, fetchImpl) {
     })), controller.signal);
     if (!admission.ok || (await readBoundedJson(admission, 1024, { signal: controller.signal })).allowed !== true) throw new ResearchError("ADMISSION_DENIED", "研究服務尚未取得存取或用量許可。", 403);
     if (controller.signal.aborted) throw new ResearchError("PROVIDER_UNAVAILABLE", "研究請求已取消。", 408);
-    const response = await untilAbort(fetchImpl(ENDPOINT, { method: "POST", redirect: "error", signal: controller.signal,
+    const response = await untilAbort(fetchImpl(ENDPOINT, { method: "POST", redirect: "manual", signal: controller.signal,
       headers: { "Authorization": `Bearer ${env.MINIMAX_API_KEY}`, "Content-Type": "application/json" },
       body,
     }), controller.signal);
