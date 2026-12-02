@@ -1,0 +1,210 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { DatabaseSync } from "node:sqlite";
+import test from "node:test";
+import worker from "../../../workers/query-gateway/src/index.js";
+
+test("national ask validates, reserves budget, parses and searches official records", async () => {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(await readFile(new URL("../../../national/schema.sql", import.meta.url), "utf8"));
+  sqlite.exec("INSERT INTO sources VALUES ('s','p','a',NULL,'r','METADATA_ONLY','l','r','h','t')");
+  const insert = sqlite.prepare("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class) VALUES (?, 's', 'bill', ?, ?, ?, ?, ?, 't', 'h', 'METADATA_ONLY')");
+  insert.run(1, "臺中市", "1", "交通改善", "2026-01-01", "https://example.org/1");
+  insert.run(2, "臺中市", "2", "交通改善", "2026-02-01", "https://example.org/2");
+  const db = { prepare(sql) { const statement = sqlite.prepare(sql); const wrap = values => ({
+    run: async () => statement.run(...values), first: async () => statement.get(...values) ?? null,
+    all: async () => ({ success: true, results: statement.all(...values) }),
+  }); return { ...wrap([]), bind: (...values) => wrap(values) }; } };
+  const env = { NATIONAL_DB: db, NATIONAL_ASK_ENABLED: "true", MINIMAX_API_KEY: "secret", NATIONAL_ASK_DAILY_CALLS: "3", NATIONAL_ASK_IP_DAILY_CALLS: "2" };
+  const originalFetch = globalThis.fetch;
+  let calls = 0, content = '前言 <think>reasoning</think> ```json\n{"q":"交通","jurisdiction":"臺中市","from":"2026-01-01"}\n``` 後記';
+  globalThis.fetch = async (url, options) => {
+    if (options.redirect === "error") throw new TypeError("Invalid redirect value");
+    assert.equal(options.redirect, "manual");
+    calls++;
+    assert.equal(url, "https://api.minimax.io/v1/chat/completions");
+    const body = JSON.parse(options.body);
+    assert.equal(body.model, "MiniMax-M2.7");
+    assert.equal(body.temperature, 0);
+    assert.ok(body.max_tokens >= 1024);
+    assert.equal(body.messages[1].content, "交通");
+    assert.equal(body.messages.length, 2);
+    return Response.json({ choices: [{ message: { content } }] });
+  };
+  const request = (question, ip = "192.0.2.1", method = "POST") => worker.fetch(new Request("https://gateway.example/national/ask", {
+    method, headers: { "CF-Connecting-IP": ip, "Content-Type": "application/json" }, ...(method === "POST" ? { body: JSON.stringify({ question }) } : {}),
+  }), env);
+  try {
+    assert.equal((await request("A123456789")).status, 400);
+    assert.equal((await request(" ")).status, 400);
+    assert.equal((await request("交通", "ip", "GET")).status, 404);
+    assert.equal(calls, 0);
+    const result = await (await request("交通")).json();
+    assert.deepEqual(result.parser, { kind: "llm", model: "MiniMax-M2.7" });
+    assert.deepEqual(result.records.map(row => row.id), [2, 1]);
+    assert.equal(result.records[0].official_url, "https://example.org/2");
+    assert.equal(result.filters.jurisdiction, "臺中市");
+    content = '{"q":"交通","from":"2026-02-30"}';
+    assert.equal((await (await request("交通")).json()).parser.fallback_reason, "MODEL_OUTPUT_INVALID");
+    assert.equal((await (await request("交通")).json()).parser.fallback_reason, "DAILY_BUDGET_EXCEEDED");
+    content = '{"q":"交通","jurisdiction":"其他"}';
+    const other = await (await request("交通", "192.0.2.2")).json();
+    assert.deepEqual(other.filters, { q: "交通" });
+    assert.equal((await (await request("交通", "192.0.2.3")).json()).parser.fallback_reason, "DAILY_BUDGET_EXCEEDED");
+    assert.equal(calls, 3);
+    const rows = sqlite.prepare("SELECT * FROM national_ask_budget").all();
+    assert.equal(rows.reduce((sum, row) => sum + row.calls, 0), 3);
+    assert.ok(rows.every(row => /^[a-f0-9]{64}$/.test(row.client_hash)));
+    delete env.MINIMAX_API_KEY;
+    assert.equal((await (await request("交通", "192.0.2.4")).json()).parser.fallback_reason, "KEY_MISSING");
+  } finally { globalThis.fetch = originalFetch; sqlite.close(); }
+});
+
+test("national ask cleans model keywords and retries empty model searches with rules", async () => {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(await readFile(new URL("../../../national/schema.sql", import.meta.url), "utf8"));
+  sqlite.exec("INSERT INTO sources VALUES ('s','p','a',NULL,'r','METADATA_ONLY','l','r','h','t')");
+  sqlite.exec("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class) VALUES (1,'s','bill','臺中市','1','監視器設置','2026-01-01','https://example.org/1','t','h','METADATA_ONLY'), (2,'s','bill','立法院','2','詐騙防制','2026-02-01','https://example.org/2','t','h','METADATA_ONLY')");
+  const db = { prepare(sql) {
+    const statement = sqlite.prepare(sql);
+    const wrap = values => ({ run: async () => statement.run(...values), first: async () => statement.get(...values) ?? null,
+      all: async () => ({ success: true, results: statement.all(...values) }) });
+    return { ...wrap([]), bind: (...values) => wrap(values) };
+  } };
+  const env = { NATIONAL_DB: db, NATIONAL_ASK_ENABLED: "true", MINIMAX_API_KEY: "secret", NATIONAL_ASK_DAILY_CALLS: "10", NATIONAL_ASK_IP_DAILY_CALLS: "10" };
+  let filters;
+  const originalFetch = globalThis.fetch, originalError = console.error, logs = [];
+  console.error = (...args) => logs.push(args.join(" "));
+  globalThis.fetch = async (_url, options) => {
+    assert.match(JSON.parse(options.body).messages[0].content, /核心關鍵字/);
+    return Response.json({ choices: [{ message: { content: JSON.stringify(filters) } }] });
+  };
+  const request = async question => (await worker.fetch(new Request("https://gateway.example/national/ask", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }),
+  }), env)).json();
+  try {
+    filters = { q: "臺中市議會 監視器 議案", jurisdiction: "臺中市", from: "2026-01-01", to: "2026-12-31" };
+    let result = await request("臺中市監視器");
+    assert.deepEqual(result.filters, { q: "監視器", jurisdiction: "臺中市", from: "2026-01-01", to: "2026-12-31" });
+    assert.equal(result.parser.kind, "llm");
+    assert.deepEqual(result.records.map(row => row.id), [1]);
+    filters = { q: "立法院 與詐騙有關的提案", jurisdiction: "立法院" };
+    result = await request("立法院與詐騙有關的提案");
+    assert.deepEqual(result.filters, { q: "詐騙", jurisdiction: "立法院" });
+    assert.equal(result.parser.kind, "llm");
+    assert.deepEqual(result.records.map(row => row.id), [2]);
+    filters = { q: "監視器", jurisdiction: "臺北市", from: "2026-01-01" };
+    result = await request("臺中市議會監視器議案");
+    assert.deepEqual(result.parser, { kind: "rules", fallback_reason: "MODEL_NO_RESULTS" });
+    assert.deepEqual(result.filters, { jurisdiction: "臺中市", q: "監視器" });
+    assert.deepEqual(result.records.map(row => row.id), [1]);
+    assert.ok(logs.at(-1).includes("MODEL_NO_RESULTS"));
+    filters = { q: "不存在的資料" };
+    result = await request("不存在的資料");
+    assert.deepEqual(result.parser, { kind: "rules", fallback_reason: "MODEL_NO_RESULTS" });
+    assert.deepEqual(result.records, []);
+  } finally { globalThis.fetch = originalFetch; console.error = originalError; sqlite.close(); }
+});
+
+
+test("national ask rules and model failures retain precise, private fallback reasons", async () => {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(await readFile(new URL("../../../national/schema.sql", import.meta.url), "utf8"));
+  sqlite.exec("INSERT INTO sources VALUES ('s','p','a',NULL,'r','METADATA_ONLY','l','r','h','t')");
+  sqlite.exec("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class) VALUES (1,'s','bill','臺中市','1','監視器設置','2026-01-01','https://example.org/1','t','h','METADATA_ONLY')");
+  const db = { prepare(sql) {
+    const statement = sqlite.prepare(sql);
+    const wrap = values => ({ run: async () => statement.run(...values), first: async () => statement.get(...values) ?? null,
+      all: async () => ({ success: true, results: statement.all(...values) }) });
+    return { ...wrap([]), bind: (...values) => wrap(values) };
+  } };
+  const env = { NATIONAL_DB: db, NATIONAL_ASK_ENABLED: "false", MINIMAX_API_KEY: "secret", NATIONAL_ASK_DAILY_CALLS: "100", NATIONAL_ASK_IP_DAILY_CALLS: "100" };
+  const request = async question => (await worker.fetch(new Request("https://gateway.example/national/ask", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }),
+  }), env)).json();
+  const originalFetch = globalThis.fetch, originalError = console.error, originalTimeout = globalThis.setTimeout;
+  const logs = [];
+  console.error = (...args) => logs.push(args.join(" "));
+  try {
+    for (const [question, expected] of [
+      ["臺中市議會關於監視器的議案", { jurisdiction: "臺中市", q: "監視器" }],
+      ["台中最近有關監視器的提案", { jurisdiction: "臺中市", q: "監視器" }],
+      ["請問台北市議會的議案", { jurisdiction: "臺北市" }],
+      ["高雄質詢交通", { jurisdiction: "高雄市", q: "交通" }],
+      ["台南提案交通", { jurisdiction: "臺南市", q: "交通" }],
+      ["基隆議案交通", { jurisdiction: "基隆市", q: "交通" }],
+      ["立法院相關交通議案", { jurisdiction: "立法院", q: "交通" }],
+      ["全國交通", { jurisdiction: "全國", q: "交通" }],
+    ]) assert.deepEqual((await request(question)).filters, expected);
+    assert.deepEqual((await request("臺中市議會關於監視器的議案")).records.map(row => row.id), [1]);
+    sqlite.exec("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class) VALUES (2,'s','bill','臺中市','2','交通{改善}','2026-01-01','https://example.org/2','t','h','METADATA_ONLY')");
+    env.NATIONAL_ASK_ENABLED = "true";
+    for (const content of [
+      'Format: {JSON}. Result: {"q":"交通"}',
+      'Unclosed { prose. Result: {"q":"交通"}',
+      '<think>{"q":"ignored"}</think> ```json\n{"q":"交通{改善}"}\n```',
+    ]) {
+      globalThis.fetch = async () => Response.json({ choices: [{ message: { content } }] });
+      const result = await request("交通");
+      assert.equal(result.parser.kind, "llm");
+      assert.equal(result.filters.q, content.includes("改善") ? "交通{改善}" : "交通");
+    }
+    for (const value of [null, ""]) {
+      const content = JSON.stringify({ q: "交通", jurisdiction: value, from: value, to: value, extra: "ignored" });
+      globalThis.fetch = async () => Response.json({ choices: [{ message: { content } }] });
+      const result = await request("交通");
+      assert.equal(result.parser.kind, "llm");
+      assert.deepEqual(result.filters, { q: "交通" });
+    }
+    for (const content of ['{"q":""}', '{"q":"交通","from":"2026-02-30"}',
+      '{"q":"交通","from":"2026-02-01","to":"2026-01-01"}', '{"q":"交通","to":false}']) {
+      globalThis.fetch = async () => Response.json({ choices: [{ message: { content } }] });
+      assert.equal((await request("交通")).parser.fallback_reason, "MODEL_OUTPUT_INVALID");
+    }
+    globalThis.fetch = async () => Response.json({ choices: [{ message: { content: `<think>private reasoning</think> invalid secret 交通 ${"x".repeat(300)}` } }] });
+    const previousLogs = logs.length;
+    assert.equal((await request("交通")).parser.fallback_reason, "MODEL_OUTPUT_INVALID");
+    assert.equal(logs.length, previousLogs + 1);
+    const diagnostic = logs.at(-1);
+    assert.ok(diagnostic.includes("invalid [redacted] [redacted]"));
+    assert.ok(!diagnostic.includes("private reasoning") && !diagnostic.includes("<think>"));
+    assert.ok(diagnostic.split(" reply: ")[1].length <= 200);
+    globalThis.fetch = async () => Response.json({ choices: [{ message: { content: "{".repeat(30000) } }] });
+    assert.equal((await request("test")).parser.fallback_reason, "MODEL_OUTPUT_INVALID");
+    // A 200 body that is not JSON, is over the size bound, or is JSON without a string reply (a provider error
+    // envelope) is invalid output and still logs its start.
+    for (const body of ["provider says: not json", `{"choices":"${"y".repeat(40000)}"}`, '{"base_resp":{"status_code":1008,"status_msg":"insufficient balance"}}']) {
+      globalThis.fetch = async () => new Response(body, { status: 200 });
+      const before = logs.length;
+      assert.equal((await request("交通")).parser.fallback_reason, "MODEL_OUTPUT_INVALID");
+      assert.equal(logs.length, before + 1);
+      assert.ok(logs.at(-1).includes(" reply: ") && logs.at(-1).split(" reply: ")[1].length > 0 && logs.at(-1).split(" reply: ")[1].length <= 200, logs.at(-1));
+      assert.ok(logs.at(-1).includes(body.slice(0, 12)));
+    }
+    globalThis.fetch = async (_url, options) => {
+      if (options.redirect === "error") throw new TypeError("Invalid redirect value");
+      assert.equal(options.redirect, "manual");
+      return new Response(null, { status: 302, headers: { Location: "https://attacker.invalid/" } });
+    };
+    assert.equal((await request("test")).parser.fallback_reason, "MODEL_HTTP_302");
+    globalThis.fetch = async () => { throw new TypeError("network failed: secret test"); };
+    assert.equal((await request("test")).parser.fallback_reason, "MODEL_FETCH_ERROR");
+    assert.ok(logs.at(-1).includes("TypeError: network failed: [redacted] [redacted]"));
+    globalThis.fetch = async () => new Response("unavailable", { status: 429 });
+    assert.equal((await request("交通")).parser.fallback_reason, "MODEL_HTTP_429");
+    globalThis.fetch = async () => Response.json({ choices: [{ message: { content: '前言 {"q":"交通","extra":1} {"q":"交通"}' } }] });
+    assert.deepEqual((await request("交通")).filters, { q: "交通" });
+    globalThis.fetch = () => new Promise(() => {});
+    globalThis.setTimeout = (fn, ms, ...args) => originalTimeout(fn, ms === 10000 ? 0 : ms, ...args);
+    assert.equal((await request("交通")).parser.fallback_reason, "MODEL_TIMEOUT");
+    globalThis.setTimeout = originalTimeout;
+    env.NATIONAL_DB = { prepare(sql) { if (sql.includes("national_ask_budget")) throw new Error("secret 交通"); return db.prepare(sql); } };
+    assert.equal((await request("交通")).parser.fallback_reason, "BUDGET_STORE_ERROR");
+    for (const reason of ["DISABLED", "MODEL_HTTP_429", "MODEL_OUTPUT_INVALID", "MODEL_TIMEOUT", "BUDGET_STORE_ERROR"]) {
+      assert.ok(logs.some(line => line.includes(reason)));
+    }
+    assert.ok(logs.every(line => !line.includes("secret") && !line.includes("交通")));
+  } finally {
+    globalThis.fetch = originalFetch; console.error = originalError; globalThis.setTimeout = originalTimeout; sqlite.close();
+  }
+});
