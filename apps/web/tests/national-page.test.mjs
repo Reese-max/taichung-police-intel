@@ -17,6 +17,9 @@ test("national page keeps accessible responsive search and source links", () => 
   assert.match(page, /aria-label=\{`開啟官方原頁（另開視窗）/);
   assert.match(page, /官方連結無法驗證/);
   assert.match(page, /maxLength=\{1000\}/);
+  assert.match(page, /只看警政相關/);
+  assert.match(page, /依標題關鍵詞判斷，可能漏列或誤列/);
+  assert.match(css, /\.national-topic-check\s*\{[^}]*min-height:\s*44px/);
   assert.match(page, /max=\{draft\.to \|\| undefined\}/);
   assert.match(page, /min=\{draft\.from \|\| undefined\}/);
   assert.doesNotMatch(page + css, /linear-gradient|emoji/);

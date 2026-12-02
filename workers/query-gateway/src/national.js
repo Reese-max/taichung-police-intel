@@ -41,6 +41,11 @@ function searchQuery(params, feed = false) {
       values.push(value);
     }
   }
+  if (params.has("topic")) {
+    const topics = params.getAll("topic");
+    if (topics.length !== 1 || topics[0] !== "police") throw new Error("invalid topic");
+    conditions.push("r.id IN (SELECT record_id FROM police_records)");
+  }
   if (params.has("proposer")) {
     const proposer = params.get("proposer").trim();
     if (!proposer || proposer.length > 50 || proposer.includes("\0")) throw new Error("invalid proposer");
@@ -91,7 +96,7 @@ function searchQuery(params, feed = false) {
 const xml = value => String(value ?? "").replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[char]);
 
 function feedXml(rows, url) {
-  const filters = ["q", "jurisdiction", "kind", "source_id", "proposer", "from", "to"]
+  const filters = ["q", "jurisdiction", "kind", "source_id", "proposer", "topic", "from", "to"]
     .filter(key => url.searchParams.get(key)?.trim())
     .map(key => key === "proposer" ? "proposer: 已啟用" : `${key}: ${url.searchParams.get(key).trim()}`);
   const items = rows.slice(0, 50).map(row => {
