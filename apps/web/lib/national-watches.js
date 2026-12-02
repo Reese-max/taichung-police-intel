@@ -53,6 +53,7 @@ function validateState(state) {
   if (!state || typeof state !== "object" || Array.isArray(state)) invalid();
   if (Object.keys(state).sort().join(",") !== "schema_version,watches") invalid();
   if (state.schema_version !== 1 || !Array.isArray(state.watches)) invalid();
+  if (state.watches.length > WATCH_LIMIT) invalid("全國追蹤最多保存 20 筆，儲存的資料超過上限。");
   const ids = new Set();
   for (const watch of state.watches) {
     validateWatch(watch);

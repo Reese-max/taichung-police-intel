@@ -67,6 +67,10 @@ test("the same normalized filters are tracked only once and at most twenty watch
   }
   assert.equal(state.watches.length, 20);
   assert.throws(() => addNationalWatch(state, { q: "第 21 筆" }, now), /20/);
+  // A stored state over the limit (edited by hand or an older build) is rejected on load and on save.
+  const over = { ...state, watches: [...state.watches, { ...state.watches[0], id: "extra-21", filters: { q: "第 21 筆" } }] };
+  assert.throws(() => loadNationalWatches(memoryStorage({ [NATIONAL_WATCH_STORAGE_KEY]: JSON.stringify(over) })), /20/);
+  assert.throws(() => saveNationalWatches(over, memoryStorage({})), /20/);
 });
 
 test("remove, unseen comparison, and mark seen are immutable and never move backwards", () => {

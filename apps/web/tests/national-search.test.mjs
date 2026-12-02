@@ -33,9 +33,9 @@ test("search URL omits empty/unknown filters, encodes text, and fixes page size"
   assert.deepEqual(Object.fromEntries(url.searchParams), { q: "警察 & 消防", jurisdiction: "臺中市", kind: "bill", limit: "20" });
   assert.equal(buildSearchUrl("http://localhost:8787", {}), "http://localhost:8787/national/search?limit=20");
   assert.equal(new URL(buildSearchUrl("https://gateway.example/", {}, "next_A-1")).searchParams.get("cursor"), "next_A-1");
-  const recent = new URL(buildSearchUrl("https://gateway.example/", { q: "交通", sort: " recent " }));
+  const recent = new URL(buildSearchUrl("https://gateway.example/", { q: "交通", sort: "recent" }));
   assert.equal(recent.searchParams.get("sort"), "recent");
-  for (const sort of ["newest", "old", "recently", 1]) {
+  for (const sort of ["newest", "old", "recently", 1, " recent ", " "]) {
     assert.throws(() => buildSearchUrl("https://gateway.example/", { sort }), { code: "INVALID_ARGUMENTS" });
   }
   assert.throws(() => buildSearchUrl("https://gateway.example/", { sort: "recent" }, "next_A-1"), { code: "INVALID_ARGUMENTS" });

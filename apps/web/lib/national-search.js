@@ -38,9 +38,9 @@ export function buildSearchUrl(base, filters = {}, cursor = null) {
   }
   if (filters.sort != null && filters.sort !== "") {
     if (typeof filters.sort !== "string") fail("INVALID_ARGUMENTS");
-    const sort = filters.sort.trim();
-    if (sort && sort !== "recent") fail("INVALID_ARGUMENTS");
-    if (sort) url.searchParams.set("sort", sort);
+    // Exact value only: the gateway accepts sort=recent and nothing else, so do not normalize.
+    if (filters.sort !== "recent") fail("INVALID_ARGUMENTS");
+    url.searchParams.set("sort", "recent");
   }
   if (url.searchParams.has("from") && url.searchParams.has("to")
     && url.searchParams.get("from") > url.searchParams.get("to")) fail("INVALID_ARGUMENTS");
