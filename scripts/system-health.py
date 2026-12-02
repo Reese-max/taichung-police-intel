@@ -64,7 +64,7 @@ STAGE_MODEL: tuple[dict[str, Any], ...] = (
         "lane": "discovery",
         "stage": "upstream_operating_state",
         "order": 20,
-        "description": "上游 Dashboard operating state（只反映上游，不覆蓋 GovIntel 自身健康）",
+        "description": "上游 Dashboard operating state（只反映上游，不覆蓋議政雷達自身健康）",
         "measures": ["upstream_operating_state", "upstream_current"],
     },
     {
@@ -360,7 +360,7 @@ def upstream_context(receipt: Any = None) -> dict[str, Any]:
         "upstream_current": stage.get("upstream_current", False),
         "generation_id": stage.get("generation_id"),
         "overrides_govintel_health": False,
-        "note": "上游 operating state 只反映上游事實，不覆蓋 GovIntel 自身健康判定。",
+        "note": "上游 operating state 只反映上游事實，不覆蓋議政雷達自身健康判定。",
     }
 
 
