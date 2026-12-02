@@ -130,7 +130,7 @@ test("candidate sources are labelled as inactive observations with official evid
   assert.match(source, /SOURCE_NAMES\[source\.source_id\]/);
 });
 
-test("Ask GovIntel is a bounded shared-gateway entry rather than a fake chatbot", async () => {
+test("議政雷達 chat is a bounded shared-gateway entry rather than a fake chatbot", async () => {
   const [dashboard, panel] = await Promise.all([
     readFile(componentUrl, "utf8"),
     readFile(queryGatewayUrl, "utf8"),

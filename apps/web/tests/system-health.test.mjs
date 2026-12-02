@@ -159,7 +159,7 @@ test("receipt publishes measurement-only SLO fields that stay unknown when unpro
   assert.equal(health.latency_metrics.publish_to_visible_ms, null);
 });
 
-test("upstream operating state is reported without overriding GovIntel health", async () => {
+test("upstream operating state is reported without overriding 議政雷達 health", async () => {
   const health = JSON.parse(await readFile(healthUrl, "utf8"));
   assert.ok(["ACTIVE", "DEGRADED", "RESTORING", "PAUSED", "UNKNOWN"].includes(health.upstream?.upstream_operating_state));
   assert.equal(health.upstream.overrides_govintel_health, false);
