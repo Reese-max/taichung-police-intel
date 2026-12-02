@@ -37,6 +37,15 @@ TDD 指令：`python -X utf8 -m unittest discover -s tests -p test_reference_res
 - 期別防切：官方查詢頁 JSON open service 回傳的是 114Y12M，與 112Y12M 不符，不以此覆蓋固定歷史 CSV（`alternate_service_warning`）；validator 對 `period !== "112Y12M"`、總和變動、`production_active` 提升皆fail closed
 - 測試：`apps/web/tests/population-background.test.mjs`（2 項通過）、`tests/test_live_canary_transport.py::PopulationBackgroundTests`（3 項通過）
 
+### 重跑 D1 驗收
+
+```sh
+python -X utf8 scripts/verify-population-background.py
+python -X utf8 scripts/verify-population-background.py --published /path/to/published.json --original-csv /path/to/SEGIS.csv
+```
+
+預設比對網站快照、固定歷史樣本與取得紀錄，重算各區彙總並輸出 JSON 收據。有正式網站快照的本機副本時，可用 `--published` 核對它。提供原始 CSV 時，另核對位元組數、SHA-256、期別、全國列數及臺中逐區投影。收據中 `original_csv_validation=NOT_RUN` 表示本次只有快照證據；提供錯誤原件或不同快照時，指令以 exit 2 結束。權利與正式用途仍依 #39 驗收。
+
 ## D2：各縣(市)警察(分)局暨所屬分駐(派出)所地址資料（資源未取得，無法驗收）
 
 - 來源 ID：dataset 5958，`各縣(市)警察(分)局暨所屬分駐(派出)所地址資料`
