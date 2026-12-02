@@ -124,7 +124,8 @@ async function parseWithModel(question, day, env) {
       const content = payload?.choices?.[0]?.message?.content;
       try { return validateFilters(content); }
       catch (error) {
-        error.modelSnippet = redact(content);
+        // No string reply (e.g. a provider error envelope such as base_resp): log the start of the whole JSON instead.
+        error.modelSnippet = redact(typeof content === "string" ? content : JSON.stringify(payload) ?? "");
         throw error;
       }
     })(), timeout]);

@@ -122,8 +122,9 @@ test("national ask rules and model failures retain precise, private fallback rea
     assert.ok(diagnostic.split(" reply: ")[1].length <= 200);
     globalThis.fetch = async () => Response.json({ choices: [{ message: { content: "{".repeat(30000) } }] });
     assert.equal((await request("test")).parser.fallback_reason, "MODEL_OUTPUT_INVALID");
-    // A 200 body that is not JSON, or is over the size bound, is invalid output and still logs its start.
-    for (const body of ["provider says: not json", `{"choices":"${"y".repeat(40000)}"}`]) {
+    // A 200 body that is not JSON, is over the size bound, or is JSON without a string reply (a provider error
+    // envelope) is invalid output and still logs its start.
+    for (const body of ["provider says: not json", `{"choices":"${"y".repeat(40000)}"}`, '{"base_resp":{"status_code":1008,"status_msg":"insufficient balance"}}']) {
       globalThis.fetch = async () => new Response(body, { status: 200 });
       const before = logs.length;
       assert.equal((await request("交通")).parser.fallback_reason, "MODEL_OUTPUT_INVALID");
