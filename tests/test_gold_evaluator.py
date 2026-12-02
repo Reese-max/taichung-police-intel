@@ -180,6 +180,18 @@ class GoldEvaluatorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "reviewer"):
             ev.validate_cases([case])
 
+    def test_agent_draft_cannot_be_scored_even_with_a_reviewer(self):
+        manifest = {"dataset_id": "test-holdout", "dataset_type": "HUMAN_REVIEWED_HOLDOUT"}
+        case = {
+            **self.cases[0], "synthetic": False, "reviewer": "test-only-reviewer",
+        }
+        for status in ("agent-draft", "Agent-Draft", " agent-draft "):
+            case["label_status"] = status
+            with self.subTest(status=status, entry="validate"), self.assertRaisesRegex(ValueError, "agent-draft"):
+                ev.validate_cases([case], manifest)
+            with self.subTest(status=status, entry="evaluate"), self.assertRaisesRegex(ValueError, "agent-draft"):
+                ev.evaluate(manifest, [case], {case["case_id"]: case["expected"]})
+
     def test_synthetic_dataset_requires_explicit_true_case_labels(self):
         case = {**self.cases[0], "reviewer": "test-only-reviewer"}
         for label in (False, None, "true", 1):
@@ -672,6 +684,66 @@ class RegressionHarnessTests(unittest.TestCase):
         }
         with self.assertRaisesRegex(ValueError, "reviewer"):
             ev.validate_cases([bad_entry], manifest)
+
+class HoldoutSamplingTests(unittest.TestCase):
+    def run_plan(self, rows, schema_version=1):
+        with tempfile.TemporaryDirectory() as directory:
+            inventory = Path(directory) / "inventory.json"
+            inventory.write_text(json.dumps({"schema_version": schema_version, "versions": rows}), encoding="utf-8")
+            return subprocess.run(
+                [sys.executable, "-X", "utf8", str(ROOT / "scripts/plan-gold-holdout.py"),
+                 str(inventory), "--split-date", "2026-09-30", "--seed", "33",
+                 "--dev-events", "2", "--holdout-events", "1"],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+
+    def test_seeded_sampling_keeps_events_and_versions_together_across_cutoff(self):
+        rows = [
+            {"event_id": event, "document_id": document, "version_id": version, "available_on": day}
+            for event, document, version, day in [
+                ("dev", "A", "1", "2026-09-28"),
+                ("dev", "A", "2", "2026-09-30"),
+                ("crossing", "B", "1", "2026-09-29"),
+                ("crossing", "B", "2", "2026-10-01"),
+                ("held-first", "C", "1", "2026-10-02"),
+                ("held-second", "D", "1", "2026-10-03"),
+            ]
+        ]
+        first = self.run_plan(rows)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        second = self.run_plan(rows[::-1])
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(first.stdout, second.stdout)
+        plan = json.loads(first.stdout)
+        self.assertEqual(plan["dataset_type"], "UNSCORED_HOLDOUT_PLAN")
+        self.assertEqual(plan["cross_cutoff_event_ids"], ["crossing"])
+        self.assertEqual(plan["split_date"], "2026-09-30")
+        self.assertEqual(plan["seed"], 33)
+        dev, holdout = plan["splits"]["dev"], plan["splits"]["holdout"]
+        self.assertEqual(dev["event_ids"], ["dev"])
+        self.assertEqual(dev["versions"], rows[:2])
+        self.assertEqual(dev["document_count"], 1)
+        self.assertEqual(dev["version_count"], 2)
+        self.assertEqual(dev["event_shortfall"], 1)
+        self.assertEqual(holdout["eligible_event_count"], 2)
+        self.assertEqual(len(holdout["event_ids"]), 1)
+        self.assertIn(holdout["event_ids"][0], {"held-first", "held-second"})
+
+    def test_sampling_rejects_ambiguous_or_labelled_inventory(self):
+        row = {"event_id": "event", "document_id": "doc", "version_id": "v1", "available_on": "2026-09-29"}
+        for rows, schema_version, error in (
+            ([row, row], 1, "duplicate document version"),
+            ([row, {**row, "version_id": "v2", "event_id": "other"}], 1, "multiple events"),
+            ([{**row, "available_on": "2026-09-31"}], 1, "available_on"),
+            ([{**row, "expected": {"same_event": True}}], 1, "inventory fields"),
+            ([row], True, "schema_version"),
+        ):
+            with self.subTest(error=error):
+                result = self.run_plan(rows, schema_version=schema_version)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertIn(error, result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
