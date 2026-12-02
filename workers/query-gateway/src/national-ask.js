@@ -42,21 +42,36 @@ function rulesFilters(question) {
 
 function firstObject(content) {
   if (typeof content !== "string") throw new Error("invalid output");
-  content = content.replace(/<think>[\s\S]*?<\/think>/gi, "");
-  for (let start = content.indexOf("{"); start !== -1; start = content.indexOf("{", start + 1)) {
-    let depth = 0, quoted = false, escaped = false;
-    for (let i = start; i < content.length; i++) {
-      const char = content[i];
-      if (quoted) {
-        if (escaped) escaped = false;
-        else if (char === "\\") escaped = true;
-        else if (char === '"') quoted = false;
-      } else if (char === '"') quoted = true;
-      else if (char === "{") depth++;
-      else if (char === "}" && --depth === 0) {
-        const candidate = content.slice(start, i + 1);
-        try { JSON.parse(candidate); return candidate; } catch { break; }
-      }
+  const lower = content.toLowerCase();
+  let cleaned = "", position = 0;
+  while (position < content.length) {
+    const open = lower.indexOf("<think>", position);
+    if (open === -1) break;
+    const close = lower.indexOf("</think>", open + 7);
+    if (close === -1) break;
+    cleaned += content.slice(position, open);
+    position = close + 8;
+  }
+  content = cleaned + content.slice(position);
+  let start = -1, depth = 0, quoted = false, escaped = false, awaitingKey = false;
+  for (let i = 0; i < content.length; i++) {
+    const char = content[i];
+    if (start === -1) {
+      if (char === "{") { start = i; depth = 1; awaitingKey = true; }
+    } else if (awaitingKey) {
+      if (/\s/.test(char)) continue;
+      if (char === '"') { quoted = true; awaitingKey = false; }
+      else if (char === "}") return content.slice(start, i + 1);
+      else { start = char === "{" ? i : -1; depth = 1; }
+    } else if (quoted) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') quoted = false;
+    } else if (char === '"') quoted = true;
+    else if (char === "{") depth++;
+    else if (char === "}" && --depth === 0) {
+      const candidate = content.slice(start, i + 1);
+      try { JSON.parse(candidate); return candidate; } catch { start = -1; }
     }
   }
   throw new Error("invalid output");

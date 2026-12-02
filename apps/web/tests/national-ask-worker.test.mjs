@@ -100,6 +100,8 @@ test("national ask rules and model failures retain precise, private fallback rea
       assert.equal(result.parser.kind, "llm");
       assert.equal(result.filters.q, content.includes("改善") ? "交通{改善}" : "交通");
     }
+    globalThis.fetch = async () => Response.json({ choices: [{ message: { content: "{".repeat(30000) } }] });
+    assert.equal((await request("test")).parser.fallback_reason, "MODEL_OUTPUT_INVALID");
     globalThis.fetch = async () => new Response("unavailable", { status: 429 });
     assert.equal((await request("交通")).parser.fallback_reason, "MODEL_HTTP_429");
     globalThis.fetch = async () => Response.json({ choices: [{ message: { content: '前言 {"q":"交通","extra":1} {"q":"交通"}' } }] });
