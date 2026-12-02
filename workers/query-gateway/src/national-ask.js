@@ -43,17 +43,21 @@ function rulesFilters(question) {
 function firstObject(content) {
   if (typeof content !== "string") throw new Error("invalid output");
   content = content.replace(/<think>[\s\S]*?<\/think>/gi, "");
-  const start = content.indexOf("{");
-  let depth = 0, quoted = false, escaped = false;
-  for (let i = start; start >= 0 && i < content.length; i++) {
-    const char = content[i];
-    if (quoted) {
-      if (escaped) escaped = false;
-      else if (char === "\\") escaped = true;
-      else if (char === '"') quoted = false;
-    } else if (char === '"') quoted = true;
-    else if (char === "{") depth++;
-    else if (char === "}" && --depth === 0) return content.slice(start, i + 1);
+  for (let start = content.indexOf("{"); start !== -1; start = content.indexOf("{", start + 1)) {
+    let depth = 0, quoted = false, escaped = false;
+    for (let i = start; i < content.length; i++) {
+      const char = content[i];
+      if (quoted) {
+        if (escaped) escaped = false;
+        else if (char === "\\") escaped = true;
+        else if (char === '"') quoted = false;
+      } else if (char === '"') quoted = true;
+      else if (char === "{") depth++;
+      else if (char === "}" && --depth === 0) {
+        const candidate = content.slice(start, i + 1);
+        try { JSON.parse(candidate); return candidate; } catch { break; }
+      }
+    }
   }
   throw new Error("invalid output");
 }

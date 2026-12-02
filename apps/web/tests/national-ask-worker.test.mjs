@@ -90,6 +90,16 @@ test("national ask rules and model failures retain precise, private fallback rea
     ]) assert.deepEqual((await request(question)).filters, expected);
     assert.deepEqual((await request("臺中市議會關於監視器的議案")).records.map(row => row.id), [1]);
     env.NATIONAL_ASK_ENABLED = "true";
+    for (const content of [
+      'Format: {JSON}. Result: {"q":"交通"}',
+      'Unclosed { prose. Result: {"q":"交通"}',
+      '<think>{"q":"ignored"}</think> ```json\n{"q":"交通{改善}"}\n```',
+    ]) {
+      globalThis.fetch = async () => Response.json({ choices: [{ message: { content } }] });
+      const result = await request("交通");
+      assert.equal(result.parser.kind, "llm");
+      assert.equal(result.filters.q, content.includes("改善") ? "交通{改善}" : "交通");
+    }
     globalThis.fetch = async () => new Response("unavailable", { status: 429 });
     assert.equal((await request("交通")).parser.fallback_reason, "MODEL_HTTP_429");
     globalThis.fetch = async () => Response.json({ choices: [{ message: { content: '前言 {"q":"交通","extra":1} {"q":"交通"}' } }] });
