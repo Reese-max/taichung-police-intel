@@ -40,8 +40,8 @@ function rulesFilters(question) {
   return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}) };
 }
 
-function firstObject(content) {
-  if (typeof content !== "string") throw new Error("invalid output");
+function stripThinking(content) {
+  if (typeof content !== "string") return "";
   const lower = content.toLowerCase();
   let cleaned = "", position = 0;
   while (position < content.length) {
@@ -52,7 +52,12 @@ function firstObject(content) {
     cleaned += content.slice(position, open);
     position = close + 8;
   }
-  content = cleaned + content.slice(position);
+  return cleaned + content.slice(position);
+}
+
+function firstObject(content) {
+  if (typeof content !== "string") throw new Error("invalid output");
+  content = stripThinking(content);
   let start = -1, depth = 0, quoted = false, escaped = false, awaitingKey = false;
   for (let i = 0; i < content.length; i++) {
     const char = content[i];
@@ -79,7 +84,8 @@ function firstObject(content) {
 
 function validateFilters(content) {
   const data = JSON.parse(firstObject(content));
-  if (!data || typeof data !== "object" || Array.isArray(data) || Object.keys(data).some(key => !["q", "jurisdiction", "from", "to"].includes(key))
+  for (const key of ["jurisdiction", "from", "to"]) if (data?.[key] === null || data?.[key] === "") delete data[key];
+  if (!data || typeof data !== "object" || Array.isArray(data)
     || typeof data.q !== "string" || !data.q.trim() || data.q.trim().length > 50 || data.q.includes("\0")
     || (data.from !== undefined && !validDate(data.from)) || (data.to !== undefined && !validDate(data.to))
     || (data.from && data.to && data.from > data.to)) throw new Error("invalid output");
@@ -100,8 +106,28 @@ async function parseWithModel(question, day, env) {
           { role: "user", content: question },
         ] }) });
       if (!response.ok) throw new Error(`MODEL_HTTP_${response.status}`);
-      const payload = await readBoundedJson(response, 32768, { signal: controller.signal, timeoutMs: 10000 });
-      return validateFilters(payload?.choices?.[0]?.message?.content);
+      const redact = text => stripThinking(text).split(env.MINIMAX_API_KEY).join("[redacted]")
+        .split(question).join("[redacted]").replace(/[\r\n\u2028\u2029]+/g, " ").slice(0, 200);
+      // An oversized or non-JSON body is invalid output too: keep a copy so its start can still be logged.
+      const raw = response.clone();
+      let payload;
+      try { payload = await readBoundedJson(response, 32768, { signal: controller.signal, timeoutMs: 10000 }); }
+      catch (error) {
+        if (error?.code !== "TIMEOUT") {
+          const reader = raw.body?.getReader();
+          const first = reader ? await reader.read().catch(() => ({})) : {};
+          void reader?.cancel().catch(() => {});
+          error.modelSnippet = redact(new TextDecoder().decode(first.value ?? new Uint8Array()));
+        }
+        throw error;
+      }
+      const content = payload?.choices?.[0]?.message?.content;
+      try { return validateFilters(content); }
+      catch (error) {
+        // No string reply (e.g. a provider error envelope such as base_resp): log the start of the whole JSON instead.
+        error.modelSnippet = redact(typeof content === "string" ? content : JSON.stringify(payload) ?? "");
+        throw error;
+      }
     })(), timeout]);
   } finally { clearTimeout(timer); }
 }
@@ -117,7 +143,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     question = parseResearchInput({ question: body.question.trim(), public_data_only: true }).question;
   } catch (error) { return reply({ error: error.code === "INPUT_RESTRICTED" ? "INPUT_RESTRICTED" : "INVALID_ARGUMENTS" }, 400); }
 
-  let filters = rulesFilters(question), parser = { kind: "rules" };
+  let filters = rulesFilters(question), parser = { kind: "rules" }, modelSnippet;
   if (env.NATIONAL_ASK_ENABLED !== "true") parser.fallback_reason = "DISABLED";
   else if (typeof env.MINIMAX_API_KEY !== "string" || !env.MINIMAX_API_KEY.trim()) parser.fallback_reason = "KEY_MISSING";
   else {
@@ -129,12 +155,13 @@ export async function handleNationalAsk(request, env, responseJson) {
     else if (reserved) {
       try { filters = await parseWithModel(question, day, env); parser = { kind: "llm", model: MODEL }; }
       catch (error) {
+        modelSnippet = error?.modelSnippet;
         parser.fallback_reason = /^MODEL_HTTP_\d{3}$/.test(error?.message) ? error.message
           : error?.message === "MODEL_TIMEOUT" || error?.name === "AbortError" || error?.code === "TIMEOUT" ? "MODEL_TIMEOUT" : "MODEL_OUTPUT_INVALID";
       }
     }
   }
-  if (parser.fallback_reason) console.error(`national ask fallback: ${parser.fallback_reason}`);
+  if (parser.fallback_reason) console.error(`national ask fallback: ${parser.fallback_reason}${modelSnippet !== undefined ? ` reply: ${modelSnippet}` : ""}`);
   const url = new URL("/national/search", request.url);
   for (const [key, value] of Object.entries(filters)) url.searchParams.set(key, value);
   url.searchParams.set("limit", "20");

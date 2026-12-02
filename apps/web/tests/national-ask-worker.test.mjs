@@ -100,12 +100,42 @@ test("national ask rules and model failures retain precise, private fallback rea
       assert.equal(result.parser.kind, "llm");
       assert.equal(result.filters.q, content.includes("改善") ? "交通{改善}" : "交通");
     }
+    for (const value of [null, ""]) {
+      const content = JSON.stringify({ q: "交通", jurisdiction: value, from: value, to: value, extra: "ignored" });
+      globalThis.fetch = async () => Response.json({ choices: [{ message: { content } }] });
+      const result = await request("交通");
+      assert.equal(result.parser.kind, "llm");
+      assert.deepEqual(result.filters, { q: "交通" });
+    }
+    for (const content of ['{"q":""}', '{"q":"交通","from":"2026-02-30"}',
+      '{"q":"交通","from":"2026-02-01","to":"2026-01-01"}', '{"q":"交通","to":false}']) {
+      globalThis.fetch = async () => Response.json({ choices: [{ message: { content } }] });
+      assert.equal((await request("交通")).parser.fallback_reason, "MODEL_OUTPUT_INVALID");
+    }
+    globalThis.fetch = async () => Response.json({ choices: [{ message: { content: `<think>private reasoning</think> invalid secret 交通 ${"x".repeat(300)}` } }] });
+    const previousLogs = logs.length;
+    assert.equal((await request("交通")).parser.fallback_reason, "MODEL_OUTPUT_INVALID");
+    assert.equal(logs.length, previousLogs + 1);
+    const diagnostic = logs.at(-1);
+    assert.ok(diagnostic.includes("invalid [redacted] [redacted]"));
+    assert.ok(!diagnostic.includes("private reasoning") && !diagnostic.includes("<think>"));
+    assert.ok(diagnostic.split(" reply: ")[1].length <= 200);
     globalThis.fetch = async () => Response.json({ choices: [{ message: { content: "{".repeat(30000) } }] });
     assert.equal((await request("test")).parser.fallback_reason, "MODEL_OUTPUT_INVALID");
+    // A 200 body that is not JSON, is over the size bound, or is JSON without a string reply (a provider error
+    // envelope) is invalid output and still logs its start.
+    for (const body of ["provider says: not json", `{"choices":"${"y".repeat(40000)}"}`, '{"base_resp":{"status_code":1008,"status_msg":"insufficient balance"}}']) {
+      globalThis.fetch = async () => new Response(body, { status: 200 });
+      const before = logs.length;
+      assert.equal((await request("交通")).parser.fallback_reason, "MODEL_OUTPUT_INVALID");
+      assert.equal(logs.length, before + 1);
+      assert.ok(logs.at(-1).includes(" reply: ") && logs.at(-1).split(" reply: ")[1].length > 0 && logs.at(-1).split(" reply: ")[1].length <= 200, logs.at(-1));
+      assert.ok(logs.at(-1).includes(body.slice(0, 12)));
+    }
     globalThis.fetch = async () => new Response("unavailable", { status: 429 });
     assert.equal((await request("交通")).parser.fallback_reason, "MODEL_HTTP_429");
     globalThis.fetch = async () => Response.json({ choices: [{ message: { content: '前言 {"q":"交通","extra":1} {"q":"交通"}' } }] });
-    assert.equal((await request("交通")).parser.fallback_reason, "MODEL_OUTPUT_INVALID");
+    assert.deepEqual((await request("交通")).filters, { q: "交通" });
     globalThis.fetch = () => new Promise(() => {});
     globalThis.setTimeout = (fn, ms, ...args) => originalTimeout(fn, ms === 10000 ? 0 : ms, ...args);
     assert.equal((await request("交通")).parser.fallback_reason, "MODEL_TIMEOUT");
