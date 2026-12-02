@@ -1,0 +1,115 @@
+name: Live canary
+
+on:
+  schedule:
+    - cron: "10 23 * * *"
+    - cron: "10 5 * * *"
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: Public site base URL
+        required: false
+        type: string
+      gateway_url:
+        description: Query gateway base URL
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: live-canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked browser tooling
+        run: npm ci
+
+      - name: Install matching Chromium and system libraries
+        run: node node_modules/playwright-core/cli.js install --with-deps chromium
+
+      - name: Run live canary
+        env:
+          CANARY_BASE_URL: ${{ inputs.base_url || 'https://reese-max.github.io/taichung-police-intel/' }}
+          CANARY_GATEWAY_URL: ${{ inputs.gateway_url || vars.QUERY_GATEWAY_URL }}
+        run: node scripts/live-canary.mjs --base-url "$CANARY_BASE_URL" --gateway-url "$CANARY_GATEWAY_URL" --report canary.json
+
+      - name: Upload canary report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: live-canary-${{ github.run_id }}-${{ github.run_attempt }}
+          path: canary.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Open or update the alert issue
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh label create live-canary --force --description "線上巡檢失敗通知" --color D73A4A
+          failures="$RUNNER_TEMP/live-canary-failures.txt"
+          node <<'NODE' > "$failures"
+          const fs = require("node:fs");
+          try {
+            const report = JSON.parse(fs.readFileSync("canary.json", "utf8"));
+            const failed = (report.checks || []).filter((check) => !check.ok);
+            if (failed.length === 0) console.log("- 巡檢失敗，但報告沒有列出失敗檢查");
+            for (const check of failed) console.log(`- ${check.name}: ${check.detail}`);
+          } catch {
+            console.log("- 巡檢報告缺失或無法讀取");
+          }
+          NODE
+          body="$RUNNER_TEMP/live-canary-issue.md"
+          {
+            echo "線上巡檢發現異常。"
+            echo
+            echo "失敗檢查："
+            cat "$failures"
+            echo
+            echo "執行紀錄：$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > "$body"
+          issue_number="$(gh issue list --label live-canary --state open --limit 1 --json number --jq '.[0].number // empty')"
+          if [[ -n "$issue_number" ]]; then
+            gh issue comment "$issue_number" --body-file "$body"
+          else
+            gh issue create --title "線上巡檢失敗" --label live-canary --body-file "$body"
+          fi
+
+      - name: Close a recovered alert issue
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          issue_number="$(gh issue list --label live-canary --state open --limit 1 --json number --jq '.[0].number // empty')"
+          if [[ -n "$issue_number" ]]; then
+            body="$RUNNER_TEMP/live-canary-recovered.md"
+            {
+              echo "已恢復正常。"
+              echo
+              echo "執行紀錄：$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            } > "$body"
+            gh issue comment "$issue_number" --body-file "$body"
+            gh issue close "$issue_number"
+          fi
