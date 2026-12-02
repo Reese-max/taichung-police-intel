@@ -12,6 +12,7 @@
 .national-header > p, .national-page small, .national-result-meta dt, .national-kind { color: var(--text-muted); }
 .national-header > p { margin: 0; }
 .national-form { display: grid; gap: 12px; }
+.national-form + .national-form { margin-top: 16px; }
 .national-primary-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .national-form .pq-field { display: grid; align-content: start; gap: 5px; min-width: 0; }
 .national-form input, .national-form select {

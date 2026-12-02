@@ -54,9 +54,9 @@ export default function AboutPage() {
         <li><strong>一句話提問只做篩選。</strong>/national/ 的一句話查詢會把問題送到 {ASK_DISCLOSURE.model}，只把句子轉成搜尋條件：關鍵字、縣市／機關和日期。模型不決定資料類型；類型由你在搜尋表單選擇。</li>
         <li><strong>紀錄不是 AI 內容。</strong>搜尋結果來自官方來源，官方紀錄本身不會由 AI 生成或改寫；請由每筆紀錄的官方連結核對原文。</li>
         <li><strong>AI 不可用就退回規則。</strong>模型關閉、太慢、超過每日額度或找不到結果時，系統改用規則解析同一句問題，搜尋頁會標明這次用的是 AI 解析還是規則解析。</li>
-        <li><strong>有每日上限。</strong><code>NATIONAL_ASK_DAILY_CALLS</code> 全站每日 {ASK_DISCLOSURE.dailyCalls} 次，<code>NATIONAL_ASK_IP_DAILY_CALLS</code> 每個 IP 每日 {ASK_DISCLOSURE.ipDailyCalls} 次。</li>
+        <li><strong>有每日上限。</strong>全站每日最多 {ASK_DISCLOSURE.dailyCalls} 次，每個 IP 每日最多 {ASK_DISCLOSURE.ipDailyCalls} 次。</li>
         <li><strong>不要放個人資料。</strong>問題會送到模型服務解析，請勿輸入姓名、身分證字號、電話、地址或其他個人資料。</li>
-        <li><strong>關閉中的功能不算上線。</strong>查詢閘道目前設定 <code>RESEARCH_ENABLED=false</code>，因此本頁不把公開研究中的模型功能描述為可使用功能。</li>
+        <li><strong>關閉中的功能不算上線。</strong>公開研究的模型功能目前關閉，因此本頁不把這些功能描述為可使用功能。</li>
       </ul>
     </section>
 
