@@ -21,7 +21,7 @@
 
 ## 日期與六週交付草案
 
-官方時程於 2026-10-14 回查[內政部公告](https://www.moi.gov.tw/News_Content.aspx?n=9&s=340581&sms=9009)及其[辦理計畫](https://ws.moi.gov.tw/Download.ashx?n=MjAyNuOAjOWFp%2BaUv%2Bm7keWuouadvuOAjea0u%2BWLlei%2BpueQhuioiOeVqy5wZGY%3D&u=LzAwMS9VcGxvYWQvNDAwL3JlbGZpbGUvOTAwOS8zNDA1ODEvMzYyMTcwNWMtZTkyNi00Zjc2LWE5YzktODhjZjk5OWYxOWUxLnBkZg%3D%3D)第 1–2 頁：報名 2026-09-11～09-30、初選 10-01～10-12、實作營 10-14～10-30 擇三日、工作坊 11-05～11-13 擇一日、決選 2026-11-23～11-27 擇一日、頒獎 12 月中旬。主辦保留調整權，決選的具體時間／地點另行通知；本次沒有取得團隊後續通知或晉級確認。這是公告窗口，不是團隊實際日程。
+官方時程於 2026-10-14 回查內政部公告及其[辦理計畫](https://ws.moi.gov.tw/Download.ashx?n=MjAyNuOAjOWFp%2BaUv%2Bm7keWuouadvuOAjea0u%2BWLlei%2BpueQhuioiOeVqy5wZGY%3D&u=LzAwMS9VcGxvYWQvNDAwL3JlbGZpbGUvOTAwOS8zNDA1ODEvMzYyMTcwNWMtZTkyNi00Zjc2LWE5YzktODhjZjk5OWYxOWUxLnBkZg%3D%3D)第 1–2 頁：報名 2026-09-11～09-30、初選 10-01～10-12、實作營 10-14～10-30 擇三日、工作坊 11-05～11-13 擇一日、決選 2026-11-23～11-27 擇一日、頒獎 12 月中旬。主辦保留調整權，決選的具體時間／地點另行通知；本次沒有取得團隊後續通知或晉級確認。這是公告窗口，不是團隊實際日程。原公告網址的後續狀態見[報名核對紀錄](registration-verification-20261006.md)。
 
 | 待確認日期輸入 | 值 | 確認角色／證據 |
 |---|---|---|

@@ -21,7 +21,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory apps/web/out
 
 說明使用者想知道「測試路 A 到 B 路口的工程何時結束」，並希望下次開站看見工期是否延長。這是合成道路及公告，不代表真實道路安全或已取得的正式四類來源。
 
-讀[CURRENT_STATUS](CURRENT_STATUS.md)：核准 baseline 為五來源；v6 query／tracking／eval PR 已合併到 main，受限正式部署已驗，正式權利准入與真人成效仍待驗收。新功能演示若來自本地，螢幕先標版本與`SYNTHETIC`／`OFFLINE_REPLAY`。
+讀[現況](CURRENT_STATUS.md)，辨識 10/7 的五來源受限正式收據、現行四個 active 來源，以及 11/20 的 Gateway 中繼資料／連結讀回。正式核准原文查詢與真人成效仍各自待驗。畫面標示本地 checkout 版本與 `SYNTHETIC`／`OFFLINE_REPLAY`。
 
 ## 0:35–1:25 查詢與保存條件
 
@@ -43,7 +43,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory apps/web/out
 
 ## 3:15–4:00 證據與缺口
 
-展示[固定日期化 receipt 與五種狀態](CURRENT_STATUS.md)及[驗收清單](ACCEPTANCE_CHECKLIST.md)。10/7 的五檔 hash／Gateway 通過，但來源仍 `PARTIAL`；S-029 在該收據已 PASS／STALE，不沿用 Oct 4 失敗狀態冒稱今天現況。四類候選未正式准入，正式原文正值查詢 `RIGHTS_BLOCKED`。
+展示[各次正式查詢收據](CURRENT_STATUS.md)與[驗收清單](ACCEPTANCE_CHECKLIST.md)。10/7 五檔 hash／Gateway 一致，來源為 `PARTIAL`、查詢為 `RIGHTS_BLOCKED`，S-029 當時為 PASS／STALE，11/17 已退役。11/20 單次讀回為中繼資料與連結准入。完整正式原文查詢驗收仍待留證。
 
 在 query 的 D1 卡片切換臺中 29 區，核對 112 年 12 月（2023-12）人口／戶數、原始 CSV hash 與官方來源；這是已核對歷史樣本，未 promotion，不能算現況人口／人潮。D2 官方 resource 403，不能以未核對名錄或座標補畫成功。
 

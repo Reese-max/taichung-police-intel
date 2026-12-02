@@ -1,6 +1,6 @@
 # GovIntel AI－首期驗收清單
 
-核對日：2026-10-07。每項完成須有固定 code/data/policy／版本、實際操作與 receipt；[PR #177 固定驗收包](closure-20261007-pr177/README.md)與 [10/6 歷史包](closure-20261006/README.md)各自保留原始版本。本地、CI、匿名正式回讀、合成與真人證據分開；下列工程勾選不自動通過完整產品／參賽 gate。
+歷史工程核對日：2026-10-07。每項完成須有固定 code/data/policy／版本、實際操作與 receipt。[PR #177 固定驗收包](closure-20261007-pr177/README.md)與 [10/6 歷史包](closure-20261006/README.md)保留原始版本。[現況頁](CURRENT_STATUS.md)另列十一月政策與讀回。完整產品／參賽驗收所需證據列於下方。
 
 ## 已完成的工程與受限正式驗收
 

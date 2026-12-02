@@ -5,7 +5,7 @@
 ## 已部署公開基礎
 
 ```text
-五個核准官方來源 → Python collector／source policy
+核准官方來源集合 → Python collector／source policy
                           │ health／coverage／LKG／版本與hash
                           ▼
               同generation publication bundle
