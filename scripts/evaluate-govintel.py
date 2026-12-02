@@ -551,6 +551,7 @@ def validate_cases(cases: list[dict[str, Any]], manifest: dict[str, Any] | None 
     split_counts = {split: 0 for split in required_splits}
     for case in cases:
         case_id = case.get("case_id")
+        reject_agent_draft(case)
         task = case.get("task")
         if not isinstance(case_id, str) or not case_id:
             raise ValueError("case_id missing")
@@ -769,6 +770,13 @@ def _accuracy(count: int, denominator: int) -> dict[str, Any]:
     return {"denominator": denominator, "correct": count, "accuracy": safe_ratio(count, denominator)}
 
 
+
+def reject_agent_draft(case: dict[str, Any]) -> None:
+    status = case.get("label_status")
+    if isinstance(status, str) and status.strip().casefold() == "agent-draft":
+        raise ValueError(f"agent-draft cannot be scored: {case.get('case_id')}")
+
+
 def evaluate(manifest: dict[str, Any], cases: list[dict[str, Any]], predictions: dict[str, dict[str, Any]]) -> dict[str, Any]:
     case_ids = {case["case_id"] for case in cases}
     unknown_predictions = sorted(set(predictions) - case_ids)
@@ -806,6 +814,7 @@ def evaluate(manifest: dict[str, Any], cases: list[dict[str, Any]], predictions:
     explicit_ranks = []
 
     for case in cases:
+        reject_agent_draft(case)
         case_id = case["case_id"]
         prediction = predictions.get(case_id)
         if prediction is None:

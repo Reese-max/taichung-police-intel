@@ -346,7 +346,9 @@ def migrate_bundle(bundle: dict[str, Any], *, target_version: int = TARGET_SCHEM
     return (None if errors else migrated), report
 
 
-def replay_publication(payload: dict[str, Any]) -> dict[str, Any]:
+def replay_publication(payload: dict[str, Any], *,
+                       excluded_records: frozenset[tuple[str, str]] = frozenset()) -> dict[str, Any]:
+    """Replay with optional disposition keys supplied by the trusted caller."""
     if not isinstance(payload, dict) or not isinstance(payload.get("feed"), dict):
         raise ValueError("replay input must contain feed")
     semantics_path = ROOT / "intel_v2" / "semantics.py"
@@ -360,9 +362,19 @@ def replay_publication(payload: dict[str, Any]) -> dict[str, Any]:
     observed_at = payload.get("observed_at") or feed.get("generated_at")
     if not observed_at:
         raise ValueError("replay requires observed_at or feed.generated_at")
-    current = [semantics.feed_item_to_version(item, observed_at) for item in feed.get("items", [])]
+    current = [
+        semantics.feed_item_to_version(item, observed_at)
+        for item in feed.get("items", [])
+        if not excluded_records or (item.get("source_id"), item.get("stable_id")) not in excluded_records
+    ]
+    previous = payload.get("previous_state")
+    if previous and excluded_records:
+        previous = {**previous, "items": {
+            identity: item for identity, item in previous.get("items", {}).items()
+            if (item["source_id"], item["stable_key"]) not in excluded_records
+        }}
     state, events = semantics.compare_snapshot(
-        payload.get("previous_state"),
+        previous,
         current,
         observed_at,
         snapshot_complete=payload.get("snapshot_complete", True),
@@ -384,6 +396,8 @@ def replay_publication(payload: dict[str, Any]) -> dict[str, Any]:
         "manual_state_strategy": MANUAL_STATE_STRATEGY,
         "manual_state_reapply_plan": manual_state_reapply_plan(manual),
     }
+    if excluded_records:
+        receipt["retention_dispositions_sha256"] = sha256(sorted(excluded_records))
     return {"state": state, "events": event_rows, "replay_receipt": receipt, **manual}
 
 

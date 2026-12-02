@@ -1970,16 +1970,7 @@ def canary() -> None:
 
 
 def check_feed_archive(item: dict, source_id: str, record_id: str) -> None:
-    # Check both envelopes before projecting away any governance markers.
-    records = [item]
-    if isinstance(item.get("payload"), dict):
-        records.append({**item, **item["payload"]})
-    for record in records:
-        decision = RETENTION.archive_decision(
-            {**record, "record_id": record_id, "source_id": source_id},
-            policy=RETENTION_POLICY, layer="publication")
-        if decision["decision"] != "ARCHIVE":
-            raise ValueError(f"record is not allowed into the public archive: {decision['reason']}")
+    RETENTION.check_feed_archive(item, source_id, record_id, policy=RETENTION_POLICY)
 
 
 def project_feed_item(
@@ -2314,9 +2305,14 @@ def build_demo_status(output: Path, slot: str, slot_date: date, trigger: str) ->
     now = datetime.now(TZ)
     # Refuse a future completed window before reading state or making requests.
     slot_date = resolve_collection_date(slot, trigger, slot_date, now=now)
+    window_end = scheduled_time(slot_date, slot)
     prior = json.loads(output.read_text(encoding="utf-8")) if output.exists() else None
     if prior and (prior.get("schema_version"), prior.get("mode")) != (1, "COMPETITION_DEMO"):
         raise ValueError("unsupported competition demo state")
+    prior_run = (prior or {}).get("latest_collection_run")
+    prior_window = prior_run.get("scheduled_for") if isinstance(prior_run, dict) else None
+    if prior_window and window_end < datetime.fromisoformat(prior_window):
+        raise ValueError("collection window predates the current publication")
     prior_sources = {item["source_id"]: item for item in (prior or {}).get("sources", [])}
 
     # Load prior feed for change detection
@@ -2328,7 +2324,6 @@ def build_demo_status(output: Path, slot: str, slot_date: date, trigger: str) ->
 
     session = http_session()
     catalog = catalog_rows()
-    window_end = scheduled_time(slot_date, slot)
     window_start = window_end - timedelta(days=7)
     next_at = next_update(slot_date, slot)
     source_status = []
@@ -2553,6 +2548,18 @@ def build_demo_status(output: Path, slot: str, slot_date: date, trigger: str) ->
         for row in source_status + candidate_status
     ):
         raise ValueError("collection clock moved backwards")
+
+    # A late run keeps its nominal window but can miss the next scheduled update.
+    if datetime.fromisoformat(next_at) <= finished_at:
+        today = finished_at.date()
+        upcoming = (
+            scheduled_time(today, "MORNING"),
+            scheduled_time(today, "EVENING"),
+            scheduled_time(today + timedelta(days=1), "MORNING"),
+        )
+        next_at = timestamp(next(due for due in upcoming if due > finished_at))
+        for row in source_status + candidate_status:
+            row["next_update_at"] = next_at
 
     failed = sum(item["result"] == "FAILED" for item in source_status)
     partial = sum(item["result"] == "PARTIAL" for item in source_status)
