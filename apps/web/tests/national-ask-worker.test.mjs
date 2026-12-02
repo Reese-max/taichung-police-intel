@@ -160,10 +160,11 @@ test("national ask removes question filler in rules and model keywords", async (
       assert.equal(result.parser.kind, "llm");
       assert.deepEqual(result.filters, { q, jurisdiction });
       assert.deepEqual(result.records.map(row => row.id), [id]);
-      modelFilters.from = "2030-01-01";
+      modelFilters = { q: modelQ, jurisdiction, from: "2030-01-01" };
       result = await request(question);
-      assert.deepEqual(result.parser, { kind: "rules", fallback_reason: "MODEL_NO_RESULTS" });
-      assert.deepEqual(result.filters, { jurisdiction, q });
+      assert.equal(result.parser.kind, "llm");
+      assert.deepEqual(result.filters, { q, jurisdiction });
+      assert.ok(result.notice.includes("日期"));
       assert.deepEqual(result.records.map(row => row.id), [id]);
     }
     for (const [q, id] of [["和平", 4], ["或者", 5], ["對話", 6], ["為什麼", 7]]) {
@@ -283,4 +284,50 @@ test("national ask rules and model failures retain precise, private fallback rea
   } finally {
     globalThis.fetch = originalFetch; console.error = originalError; globalThis.setTimeout = originalTimeout; sqlite.close();
   }
+});
+
+test("national ask retries without dates when model filters with dates find no records", async () => {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(await readFile(new URL("../../../national/schema.sql", import.meta.url), "utf8"));
+  sqlite.exec("INSERT INTO sources VALUES ('s','p','a',NULL,'r','METADATA_ONLY','l','r','h','t')");
+  sqlite.exec("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class) VALUES (1,'s','bill','臺中市','1','監視器設置','2026-01-01','https://example.org/1','t','h','METADATA_ONLY')");
+  sqlite.exec("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class) VALUES (2,'s','bill','立法院','2','詐騙防制',NULL,'https://example.org/2','t','h','METADATA_ONLY')");
+  const db = { prepare(sql) {
+    const statement = sqlite.prepare(sql);
+    const wrap = values => ({ run: async () => statement.run(...values), first: async () => statement.get(...values) ?? null,
+      all: async () => ({ success: true, results: statement.all(...values) }) });
+    return { ...wrap([]), bind: (...values) => wrap(values) };
+  } };
+  const env = { NATIONAL_DB: db, NATIONAL_ASK_ENABLED: "true", MINIMAX_API_KEY: "secret", NATIONAL_ASK_DAILY_CALLS: "10", NATIONAL_ASK_IP_DAILY_CALLS: "10" };
+  let modelFilters;
+  const originalFetch = globalThis.fetch, originalError = console.error;
+  globalThis.fetch = async (_url, options) => {
+    assert.match(JSON.parse(options.body).messages[0].content, /核心關鍵字/);
+    return Response.json({ choices: [{ message: { content: JSON.stringify(modelFilters) } }] });
+  };
+  console.error = () => {};
+  const request = async question => (await worker.fetch(new Request("https://gateway.example/national/ask", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }),
+  }), env)).json();
+  try {
+    modelFilters = { q: "監視器", jurisdiction: "臺中市", from: "2026-01-01", to: "2026-12-31" };
+    let result = await request("臺中市監視器");
+    assert.equal(result.parser.kind, "llm");
+    assert.deepEqual(result.filters, { q: "監視器", jurisdiction: "臺中市", from: "2026-01-01", to: "2026-12-31" });
+    assert.deepEqual(result.records.map(row => row.id), [1]);
+    assert.ok(!result.notice.includes("日期"));
+
+    modelFilters = { q: "詐騙", jurisdiction: "立法院", from: "2030-01-01" };
+    result = await request("立法院詐騙");
+    assert.equal(result.parser.kind, "llm");
+    assert.deepEqual(result.filters, { q: "詐騙", jurisdiction: "立法院" });
+    assert.ok(result.notice.includes("日期"));
+    assert.deepEqual(result.records.map(row => row.id), [2]);
+
+    modelFilters = { q: "不存在", jurisdiction: "立法院", from: "2030-01-01" };
+    result = await request("立法院不存在");
+    assert.deepEqual(result.parser, { kind: "rules", fallback_reason: "MODEL_NO_RESULTS" });
+    assert.deepEqual(result.filters, { q: "不存在", jurisdiction: "立法院" });
+    assert.deepEqual(result.records, []);
+  } finally { globalThis.fetch = originalFetch; console.error = originalError; sqlite.close(); }
 });

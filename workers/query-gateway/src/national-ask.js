@@ -188,7 +188,24 @@ export async function handleNationalAsk(request, env, responseJson) {
   let search = await searchWith(filters);
   if (!search.ok) return search;
   let result = await search.json();
-  if (parser.kind === "llm" && result.records.length === 0) {
+  let notice = "篩選條件可能由 AI（MiniMax-M2.7）解析；每筆紀錄均為官方來源資料，請透過官方連結查證。";
+  if (parser.kind === "llm" && result.records.length === 0 && (filters.from !== undefined || filters.to !== undefined)) {
+    const retryFilters = { q: filters.q, ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}) };
+    search = await searchWith(retryFilters);
+    if (!search.ok) return search;
+    result = await search.json();
+    if (result.records.length > 0) {
+      filters = retryFilters;
+      notice += " 因許多紀錄缺少日期，已捨棄日期範圍重試。";
+    } else {
+      filters = rulesFilters(question);
+      parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS" };
+      console.error("national ask fallback: MODEL_NO_RESULTS");
+      search = await searchWith(filters);
+      if (!search.ok) return search;
+      result = await search.json();
+    }
+  } else if (parser.kind === "llm" && result.records.length === 0) {
     filters = rulesFilters(question);
     parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS" };
     console.error("national ask fallback: MODEL_NO_RESULTS");
@@ -196,5 +213,5 @@ export async function handleNationalAsk(request, env, responseJson) {
     if (!search.ok) return search;
     result = await search.json();
   }
-  return reply({ parser, filters, records: result.records, notice: "篩選條件可能由 AI（MiniMax-M2.7）解析；每筆紀錄均為官方來源資料，請透過官方連結查證。" }, 200);
+  return reply({ parser, filters, records: result.records, notice }, 200);
 }
