@@ -92,7 +92,7 @@ test("home frame keeps historical interface separate from public routes", async 
   assert.ok(childrenIndex > legacyIndex, "historical home children remain inside the collapsed section");
   assert.match(source, /\) : children}/, "other routes must be visible outside historical details");
   assert.match(layout, /GovIntelFrame/);
-  assert.match(source, /GovIntel AI/);
+  assert.match(source, /議政雷達/);
 });
 
 test("V2 dashboard is police-first, Top 3 capped, and evidence-bound", async () => {

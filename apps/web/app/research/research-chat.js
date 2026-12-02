@@ -150,7 +150,7 @@ export default function ResearchChat({ publicationGeneration }) {
   }
 
   return <main className="research-page" aria-labelledby="research-title">
-    <header className="research-header"><div><p className="research-eyebrow">GovIntel AI · 公開資料研究</p><h1 id="research-title">帶著問題，回到官方來源</h1><p>用對話查找公開索引、核准文件摘錄，或另行選擇綜合研究草稿。每一輪保留來源、資料時間與限制；能力依伺服器資料與權利核准狀態而定。</p></div><span className="research-header-tag">研究 MVP</span></header>
+    <header className="research-header"><div><p className="research-eyebrow">議政雷達 · 公開資料研究</p><h1 id="research-title">帶著問題，回到官方來源</h1><p>用對話查找公開索引、核准文件摘錄，或另行選擇綜合研究草稿。每一輪保留來源、資料時間與限制；能力依伺服器資料與權利核准狀態而定。</p></div><span className="research-header-tag">研究 MVP</span></header>
     <div className="research-layout"><div className="research-workspace">
       <section className="research-conversation" aria-labelledby="research-conversation-title">
         <div className="research-section-heading"><h2 id="research-conversation-title">這次研究</h2><button type="button" className="research-reset" onClick={reset} disabled={!turns.length && !draft && !consent && mode === "metadata"}>開始新對話</button></div>
@@ -168,7 +168,7 @@ export default function ResearchChat({ publicationGeneration }) {
         </select><p className="research-small" id="research-mode-note">{MODE_NOTES[mode]}</p></div>
         <div className="research-composer-heading"><label htmlFor="research-question">{turns.length ? "繼續追問" : "輸入研究問題"}</label><span id="research-count">{mode === "metadata" ? `${draft.length} / ${RESEARCH_QUESTION_LIMIT} 字` : `${new TextEncoder().encode(draft).byteLength} / 512 位元組`}</span></div>
         <textarea id="research-question" ref={input} value={draft} onChange={event => { setDraft(event.target.value); setConsent(false); setFormError(""); }} maxLength={RESEARCH_QUESTION_LIMIT} rows={3} disabled={busy} placeholder="例如：查找交通管制相關的官方公告" aria-describedby="research-input-note research-count research-mode-note" />
-        <p className="research-small" id="research-input-note">問題與最近 4 個已完成的使用者問題會傳到 GovIntel Gateway。文件摘錄模式不呼叫模型；其餘模式須啟用模型並通過對應資料權利與用量審查，才會將問題及核准資料送至 MiniMax。請勿輸入個資、內部勤務或未公開資料。</p>
+        <p className="research-small" id="research-input-note">問題與最近 4 個已完成的使用者問題會傳到 議政雷達查詢服務。文件摘錄模式不呼叫模型；其餘模式須啟用模型並通過對應資料權利與用量審查，才會將問題及核准資料送至 MiniMax。請勿輸入個資、內部勤務或未公開資料。</p>
         <label className="research-consent"><input type="checkbox" checked={consent} onChange={event => { setConsent(event.target.checked); setFormError(""); }} disabled={busy} /><span>僅輸入公開且不含個資的問題</span></label>
         {formError && <p className="research-form-error" role="alert">{formError}</p>}
         <div className="research-composer-actions"><p>對話僅保留在此頁，離開或重整即清除</p>{busy ? <button type="button" className="research-secondary" onClick={stop}>停止等待</button> : <button type="submit" className="research-primary" disabled={!consent || !draft.trim()}>送出研究問題 <span aria-hidden="true">↑</span></button>}</div>
