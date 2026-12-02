@@ -151,5 +151,5 @@ node --test apps/web/tests/retention-rehearsal.test.mjs
 
 - S-031 測到期前、七日整、七日後與缺稽核連結。S-004 測暫時 404、明確撤回，以及同來源另一筆資料維持有效。
 - 演練在記憶體 SQLite 先寫入處置紀錄，再逐層將兩筆目標的副本失效。收據記錄 UTC、政策／輸入雜湊、各層前後雜湊、下架原因、原始版本與不含正文的稽核連結。中途失敗時讀取仍受處置紀錄約束，續作後重跑為零寫入。
-- 舊快照、LKG 與合成備份經同一處置紀錄及 collector 公開閘門，再交給 Query Store、保存政策索引與 #36 重播。撤回文件保留 `SOURCE_NO_LONGER_AVAILABLE` 與 `SOURCE_NO_LONGER_AVAILABLE_REPLAY_PARTIAL`，已到期原件明記 `RAW_SNAPSHOT_EXPIRED`。
+- 舊快照、LKG 與合成備份經 collector 公開閘門依來源及紀錄識別篩選，再交給 Query Store 與保存政策索引。#36 重播直接接收舊狀態與舊 feed，在比對前套用同一份處置紀錄，並將處置摘要寫入收據。撤回文件保留 `SOURCE_NO_LONGER_AVAILABLE` 與 `SOURCE_NO_LONGER_AVAILABLE_REPLAY_PARTIAL`，已到期原件明記 `RAW_SNAPSHOT_EXPIRED`。
 - 正式原件、備份保留期與還原流程、CDN／Pages 失效、程序重啟後的續作，以及匿名准入與拒絕查詢仍待正式環境驗收。正式資源與用途須經擁有者或受委託覆核者核准。
