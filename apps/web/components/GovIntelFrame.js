@@ -13,6 +13,7 @@ const destinations = [
   ["/tracking/", "我的追蹤"],
   ["/live/", "會議導航"],
   ["/sources/", "來源狀態"],
+  ["/about/", "關於"],
 ];
 
 export default function GovIntelFrame({ children }) {
