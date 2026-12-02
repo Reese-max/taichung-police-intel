@@ -64,7 +64,7 @@ def query_readiness(env: Mapping[str, str]) -> tuple[str | None, bool]:
     return "VERIFICATION_FAILED", False
 
 
-def publication_data(env: Mapping[str, str], evidence: Path) -> dict:
+def publication_data(env: Mapping[str, str], evidence: Path) -> tuple[dict, dict]:
     """Read data only from this run's artifact; never restore or execute it.
 
     The checkpoint digest binds all eight state files, not a reused collection
@@ -106,10 +106,15 @@ def publication_data(env: Mapping[str, str], evidence: Path) -> dict:
     data_status = health.lane_health("publication", stages + [
         {"stage": name, "outcome": "SUCCESS"} for name in ("deployment", "public_http_verification")])
     collection = next(row for row in stages if row["stage"] == "collection")
-    return {"status": data_status, "verification": "VERIFIED", "stages": stages,
-            "generation_id": expected, "collection_run_id": collection.get("generation_id"),
-            "source_gaps": collection.get("source_warnings", []),
-            "system_health_sha256": system_hash}
+    receipt = {"status": data_status, "verification": "VERIFIED", "stages": stages,
+               "generation_id": expected, "collection_run_id": collection.get("generation_id"),
+               "source_gaps": collection.get("source_warnings", []),
+               "system_health_sha256": system_hash}
+    sources, exact_coverage = health.source_coverage(status.get("sources"), set(policy["active_source_ids"]))
+    context = {}
+    if exact_coverage and collection["outcome"] != "FAILED":
+        context = {"sources": sources, "source_policy": health.load_source_policy()}
+    return receipt, context
 
 
 def runtime_health(env: Mapping[str, str], *, observed_at: str | None = None,
@@ -169,13 +174,16 @@ def runtime_health(env: Mapping[str, str], *, observed_at: str | None = None,
               "QUERY_RUNTIME_NOT_VERIFIED" if query_verify != "success" else None),
     ]
     data = {"status": "UNKNOWN", "verification": "UNVERIFIED", "source_gaps": []}
+    health_context = {}
     # Legacy library callers can still inspect CI stages. The workflow always
     # requires bound evidence; missing artifacts must produce an unknown lane.
     if data_evidence is not None or env.get("DATA_EVIDENCE_REQUIRED") == "true":
         try:
             if data_evidence is None:
                 raise ValueError("DATA_RECEIPT_MISSING")
-            data = publication_data(env, data_evidence)
+            data, data_context = publication_data(env, data_evidence)
+            if collect in {"success", "skipped"}:
+                health_context = data_context
             replacements = {row["stage"]: row for row in data["stages"]}
             stages = [replacements.get(row["stage"], row)
                       if row["outcome"] in {"SUCCESS", "SKIPPED"} else row for row in stages]
@@ -202,7 +210,7 @@ def runtime_health(env: Mapping[str, str], *, observed_at: str | None = None,
         if not production_verified:
             formal["error_class"] = "RIGHTS_BLOCKED" if readiness == "RIGHTS_BLOCKED" else "QUERY_READINESS_NOT_VERIFIED"
         stages.append(formal)
-    health = load_system_health().build_health(stages)
+    health = load_system_health().build_health(stages, context=health_context)
     health.update({
         "kind": "GOVINTEL_RUNTIME_HEALTH_RECEIPT",
         "observed_at": observed_at,
