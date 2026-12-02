@@ -7,7 +7,7 @@ import "./national.css";
 
 const GATEWAY = (process.env.NEXT_PUBLIC_QUERY_GATEWAY_URL || "").trim();
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || "";
-const EMPTY = { q: "", jurisdiction: "", kind: "", from: "", to: "", topic: "" };
+const EMPTY = { q: "", jurisdiction: "", kind: "", from: "", to: "", topic: "", sort: "" };
 
 export default function NationalPage() {
   const [draft, setDraft] = useState(EMPTY);
@@ -121,6 +121,7 @@ export default function NationalPage() {
     `縣市／機關：${results.filters.jurisdiction || "全國"}`,
     `類型：${KIND_LABELS[results.filters.kind] || "全部"}`,
     `主題：${results.filters.topic === "police" ? "警政相關" : "不限"}`,
+    `排序：${results.filters.sort === "recent" ? "最新收錄" : "依日期"}`,
     results.filters.from || results.filters.to
       ? `日期：${results.filters.from || "不限"}～${results.filters.to || "不限"}`
       : "日期不限",
@@ -190,6 +191,13 @@ export default function NationalPage() {
         <div id="national-date-fields" className={`national-date-fields${datesOpen ? " is-open" : ""}`}>
           <div className="pq-field"><label htmlFor="national-from">日期起日</label><input id="national-from" type="date" max={draft.to || undefined} {...field("from")} /></div>
           <div className="pq-field"><label htmlFor="national-to">日期迄日</label><input id="national-to" type="date" min={draft.from || undefined} {...field("to")} /></div>
+        </div>
+        <div className="pq-field national-sort">
+          <label htmlFor="national-sort">排序</label>
+          <select id="national-sort" {...field("sort")}>
+            <option value="">依日期</option>
+            <option value="recent">最新收錄</option>
+          </select>
         </div>
         <button className="national-clear-mobile" type="button" onClick={clear}>清除</button>
       </div>

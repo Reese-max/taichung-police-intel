@@ -22,6 +22,7 @@ function normalizeFilters(filters) {
   if (!filters || typeof filters !== "object" || Array.isArray(filters)) invalid("全國追蹤條件格式不正確。");
   const values = {};
   for (const [key, raw] of Object.entries(filters)) {
+    if (key === "sort") continue;
     if (!FILTER_KEYS.includes(key)) invalid(`全國追蹤條件格式不正確：不支援「${key}」。`);
     if (typeof raw !== "string") invalid(`全國追蹤條件格式不正確：「${key}」必須是字串。`);
     values[key] = raw.trim();
