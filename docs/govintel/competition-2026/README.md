@@ -4,11 +4,11 @@
 
 **首期任務：查公告 → 保存自己選擇的地區／議題／路段條件 → 再次開站看有原文依據的變更。**
 
-公開查詢與同瀏覽器追蹤已合併發布；2026-10-07 PR #177 的匿名五檔 hash、Gateway 綁定與 15 項正式 browser 通過。正式來源正值查詢仍 RIGHTS_BLOCKED，模型／真人效果另需驗收。個人追蹤在同一瀏覽器保存；開站或重新整理才比對，不含關站背景推播或跨裝置帳號。
+2026-10-07 的公開查詢與同瀏覽器追蹤已通過受限正式驗收，當時的查詢收據為 `RIGHTS_BLOCKED`。2026-11-20 的一次 Gateway 匿名讀回顯示 `ADMITTED`，範圍是中繼資料與連結。正式核准原文查詢、重新部署完整驗收、語意 AI 與真人成效仍待各自留證。個人追蹤在同一瀏覽器保存，開站或重新整理時比對。
 
 ## 3–5 分鐘檢視
 
-1. 讀[現況](CURRENT_STATUS.md)與[資料來源矩陣](DATA_SOURCE_MATRIX.md)：published 不等於 fresh，四類候選不等於 active。
+1. 讀[現況](CURRENT_STATUS.md)與[資料來源矩陣](DATA_SOURCE_MATRIX.md)，核對 active、候選、資料期別與各次正式查核的範圍。
 2. 依[展示腳本](DEMO_SCRIPT.md)看「道路工程 v1 → 延長 v2 → 明文解除 v3」，固定測試資料明示 synthetic／offline。
 3. 看[v6 頁次對照](PROPOSAL_MAPPING.md)與[驗收清單](ACCEPTANCE_CHECKLIST.md)，確認還缺哪些能力與證據。
 4. 看[評測協定](EVALUATION.md)：A 官方人工、B 同範圍搜尋加一般摘要、C GovIntel、相同介面語意 AI 關閉消融，目標與結果分開。
@@ -18,10 +18,10 @@
 
 - [2026-10-07 PR #177 固定驗收包](closure-20261007-pr177/README.md)保存三個必要 CI job、匿名五檔、Gateway 與 15 項正式 browser；後續修復另留 receipt。
 - [2026-10-06 驗收包](closure-20261006/README.md)固定已發布 `5e2298c…`、release、checkpoint、資料 generation、policy／hash 與 browser；本地、CI、正式發布及真人各自留證。
-- D1 固定 112Y12M 官方 CSV 與臺中 29 區已核對，正式 UI 值通過；不是目前人口或真人用途效益。D2 原檔 403、資料列／CRS 未驗證。
-- 真實隔離 artifact 失敗→恢復通知已送達 #20，API 回讀 body hash 一致；正式 source/deploy recovery、raw purge、負載與成本仍需逐項留證。
-- 四類候選未 promotion；交通／市政 7 有效日、消防 1 日、警政 0 日，權利及獨立完整性另驗。沒有每日新增 100–200 筆證據。
-- 免費模型只完成 12 合成開發題診斷；官方保留集、語意 off 與真人 A/B/C 未執行，85%／90%／30% 仍是目標。
+- D1 固定 112Y12M 官方 CSV 與臺中 29 區的歷史值已核對，正式 UI 值通過。D2 的既有收據記錄原檔 403，資料列與 CRS 仍待驗證。
+- #20 已有隔離 artifact 及 S-001 轉交的恢復證據，剩餘情境見[限制](LIMITATIONS_AND_SAFETY.md)。Raw purge、負載與成本各自待驗。
+- S-001／S-032／S-031 是三個現行候選。S-033 已退役，七日窗口留在[歷史收據](../source-reviews/2026-10-06/candidate-window-actual.json)。見 [11/26 觀測進度](../NEXT_STEPS_2026-11-20.md#進度更新2026-11-26)。
+- [免費模型診斷](model-diagnostic-20261006/README.md)涵蓋同一組 12 題合成開發題。官方保留集、語意 off 與真人 A/B/C 未執行，85%／90%／30% 仍是目標。
 - v6／補件寄送完成；10/5 主辦確認補件收妥、未接受更名，原題名及代表資格仍待核對。
 
 ## 文件索引

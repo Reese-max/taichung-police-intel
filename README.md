@@ -1,22 +1,20 @@
 # GovIntel AI－公共資訊查詢與個人化追蹤平台
 
-**2026-11-17 退役：** 擁有者決定移除 S-019、S-029、S-033、S-034：前兩者憑證 hostname mismatch 且只剩公告頁，S-033 回傳公告 HTML 而非 RSS，S-034 網域 NXDOMAIN、替代網域同路徑 502。現行 active 為 S-004／S-006／S-007／S-009；候選觀察為 S-001／S-032／S-031，Pages 候選為 S-001／S-032。這次只重建現行發布投影，保留原收集時間；下列日期化歷史收據不改寫，未重新連網收集、未部署驗證。
-
 **Current proposal:** GovIntel AI－公共資訊查詢與個人化追蹤平台 (plan v6, 2026-10-01). The former `Taichung Police Public Intelligence` name and its Kiro competition package are historical provenance.
 
-**First-phase task:** help people query public notices, save their chosen area, topic, road or keywords in the same browser, and see supported changes when reopening the site. The deployed baseline remains the five-source Taichung council／government evidence journey. Public query and personal tracking are deployed; formal content admission and measured benefit require separate evidence.
+**First-phase task:** help people query public notices, save their chosen area, topic, road or keywords in the same browser, and see supported changes when reopening the site. Start with the [four-minute judge path](./docs/govintel/competition-2026/JUDGE_PATH.md) or the [2026 competition entry](./docs/govintel/competition-2026/README.md).
 
-## Current GovIntel state (2026-10-16 document review)
+## Current GovIntel state and dated evidence
 
-The [competition entry](./docs/govintel/competition-2026/README.md), [current status and fixed claim statuses](./docs/govintel/competition-2026/CURRENT_STATUS.md) and [dated acceptance bundle](./docs/govintel/competition-2026/closure-20261007-pr177/README.md) distinguish deployment, data admission, model quality and human results. This local document review uses checkout `c629f82a8b16825d5d89c204c7035dcba500a9ac`; the preserved public acceptance baseline is `b6a602580fddf8b4a634dbdf64fc255678495412` (2026-10-07). It is a dated receipt, not a claim that this checkout or today's public deployment has been accepted.
+**Source policy, 2026-11-17.** The approved active set is S-004／S-006／S-007／S-009. S-001／S-032／S-031 are under observation, with S-001／S-032 shown as Pages candidates. S-019／S-029／S-033／S-034 were retired. See the [source matrix](./docs/govintel/competition-2026/DATA_SOURCE_MATRIX.md) and [claim/evidence table](./docs/govintel/competition-2026/CURRENT_STATUS.md).
 
-Public query and browser-only tracking have dated deployment acceptance. The pinned baseline has anonymous five-file hash readback, Pages/Worker binding and 15 actual Chromium production checks. Its formal source admission is **RIGHTS_BLOCKED**: `deployment_verified=true` and `production_verified=false`. Correct refusals do not establish a positive official-content query or semantic AI benefit. [#20](https://github.com/Reese-max/taichung-police-intel/issues/20) still needs the recovery evidence listed in [current limitations](./docs/govintel/competition-2026/LIMITATIONS_AND_SAFETY.md); successful scheduled publication alone does not close it.
+**Deployment receipt, 2026-10-07.** The [PR #177 acceptance bundle](./docs/govintel/competition-2026/closure-20261007-pr177/README.md) for `b6a602580fddf8b4a634dbdf64fc255678495412` covers the five-source publication snapshot, five public file hashes, Pages/Worker binding, and 15 Chromium checks for public query and same-browser tracking. It records **RIGHTS_BLOCKED**, `deployment_verified=true` and `production_verified=false`. The 2026-10-16 document review used checkout `c629f82a8b16825d5d89c204c7035dcba500a9ac`.
 
-**Owner decision, 2026-11-13 (merged 2026-11-15 in #242; no accepted production receipt yet).** The project owner decided to relax the source rights rules in PRs [#237](https://github.com/Reese-max/taichung-police-intel/pull/237), [#238](https://github.com/Reese-max/taichung-police-intel/pull/238) and [#239](https://github.com/Reese-max/taichung-police-intel/pull/239), merged together through [#242](https://github.com/Reese-max/taichung-police-intel/pull/242) (`17629c2`). The approved policy in this repository is governed schema 2 and `formal_admission` for the four current active sources is `ADMITTED`, labelled `OWNER_ASSERTED_PERMISSION` / `OWNER_DECISION_TERMS_NOT_VERIFIED`: an owner assertion, not a per-source terms review or a legal determination; all four current sources belong to the Taichung City Council, whose site publishes no open-data declaration. Public output stays metadata and links only; full text, excerpts and model transmission remain off and the provider stays disabled. The **RIGHTS_BLOCKED** receipt above is the pinned 2026-10-07 production result and remains the verified production state until a redeploy is accepted. A single anonymous read of the production query gateway on 2026-11-20 (`code_sha` `8e9cf24`) reported `formal_admission: ADMITTED` with no rights-blocked sources; that is one readback, not an accepted redeploy receipt.
+**Policy and gateway readback, November 2026.** [PR #242](https://github.com/Reese-max/taichung-police-intel/pull/242) merged the owner-asserted metadata/link policy. An anonymous gateway readback on 2026-11-20 (`8e9cf24`) reported `formal_admission: ADMITTED`. Full text, excerpts and model transmission remain disabled. Acceptance for official-content queries and the changed deployment still requires separate evidence. See [current status](./docs/govintel/competition-2026/CURRENT_STATUS.md) for the scope of each receipt.
 
-D1's fixed 112Y12M/2023-12 CSV and all 29 Taichung districts are verified; production UI values are accepted as historical background. D2 metadata is readable, but its official resource bytes return 403; records and CRS remain unknown. Police/traffic/city/fire candidates are unpromoted; seven valid observation days alone do not approve rights or independent coverage.
+D1's fixed 112Y12M/2023-12 CSV and all 29 Taichung districts are verified as historical background. The D2 receipt records readable metadata and HTTP 403 for the official resource; its records and CRS remain unverified.
 
-A real isolated artifact packaging failure and upload recovery both delivered comments to existing Issue #20, with API body-hash readback. Production source/deploy recovery, raw purge, load/cost measurements, formal positive queries, independent human holdout and consented A/B/C trials remain separate open gates in [#62](https://github.com/Reese-max/taichung-police-intel/issues/62).
+[Issue #20](https://github.com/Reese-max/taichung-police-intel/issues/20) has an isolated artifact failure/recovery receipt and a later S-001 relay recovery. Remaining deploy, source and public snapshot mismatch recovery checks are listed under [current limitations](./docs/govintel/competition-2026/LIMITATIONS_AND_SAFETY.md). Raw purge, load/cost, formal positive queries and consented A/B/C trials remain open in [#62](https://github.com/Reese-max/taichung-police-intel/issues/62).
 
 The organizer confirmed supplement receipt on October 5 and did not accept renaming. Original registration title, representative eligibility, dataset requirements and team/IP approvals still need actual evidence. Do not claim 100–200 new items/day or turn the proposal's 85%/90%/30% goals into results.
 
@@ -37,7 +35,7 @@ The organizer confirmed supplement receipt on October 5 and did not accept renam
 
 1. Read the [current status and claim/evidence table](./docs/govintel/competition-2026/CURRENT_STATUS.md).
 2. Follow the [3–5 minute judge path](./docs/govintel/competition-2026/JUDGE_PATH.md) using the current build and `FIXTURE_ONLY` receipts.
-3. In the deployed site or a pinned offline replay, open `/public-query/`, `/tracking/` and `/sources/`; query the synthetic road, inspect its revisions, save conditions and reopen the same browser. The query page also exposes D1's fixed 2023-12 district background. The [public demo](https://reese-max.github.io/taichung-police-intel/) is verified for its dated constrained flow; synthetic replay is explicitly labelled.
+3. Use the [loopback replay script](./docs/govintel/competition-2026/DEMO_SCRIPT.md) to query the synthetic road, inspect its revisions, save conditions and reopen tracking in the same browser. Use the [public demo](https://reese-max.github.io/taichung-police-intel/) to view the public interface and its published source snapshot.
 4. Read the [old-vs-new delta](./docs/govintel/competition-2026/OLD_VS_NEW.md), [evaluation results boundary](./docs/govintel/competition-2026/EVALUATION.md), and [limitations／safety](./docs/govintel/competition-2026/LIMITATIONS_AND_SAFETY.md).
 
 ## Historical boundary
@@ -53,7 +51,7 @@ The public baseline preserves council preparation and evidence navigation. Plan 
 ## What works
 
 - A focused council-preparation brief for a police policy user.
-- Five baseline official-source adapters with isolated failure handling.
+- Official-source adapters with isolated failure handling. See the [approved active set](./docs/govintel/competition-2026/DATA_SOURCE_MATRIX.md).
 - Source health kept separate from date-window completeness.
 - Public source-status snapshots require a non-empty, identified source set; malformed or empty snapshots fail closed as `UNKNOWN` instead of rendering a blank status view.
 - Intelligence-gap reasons instead of silently turning collection failure into zero results.

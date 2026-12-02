@@ -48,4 +48,4 @@ python3 -X utf8 scripts/verify-source-policy-integration.py --self-check
 
 ## 2026-10-06 免費模型合成開發題診斷
 
-[原始紀錄](model-diagnostic-20261006/README.md)固定 MiMo-v2.6-flash-free、prompt、12 合成題、輸出及診斷 receipt。第一次可用 prompt 為 11/12，調整後在同一批開發題為 12/12；初次 free-tier 403 與工具 ASK 拒絕均保留，實際外部工具呼叫為 0。沒有獨立保留集、官方樣本語意成效、真人計時或服務總費用結果。正式 provider 維持停用／RIGHTS_BLOCKED，工程診斷不改寫本頁目標。
+[原始紀錄](model-diagnostic-20261006/README.md)固定 MiMo-v2.6-flash-free、prompt、12 合成題、輸出及診斷 receipt。第一次可用 prompt 為 11/12，調整後在同一批開發題為 12/12；初次 free-tier 403 與工具 ASK 拒絕均保留，實際外部工具呼叫為 0。沒有獨立保留集、官方樣本語意成效、真人計時或服務總費用結果。正式 provider 維持停用，正式範圍見[現況](CURRENT_STATUS.md)。

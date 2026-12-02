@@ -13,7 +13,7 @@ npm run check
 
 Node20+、Python3.11+；離線基礎不需 APIkey、付費模型或資料庫。某些完整 runtime 檢查另有依賴時，以其實際退出碼／receipt 為準。
 
-2026-10-16 的 Windows／Python 3.11 執行有 POSIX、符號連結權限及 pinned PDF parser 環境失敗；完整 gate 未通過。靜態 build、文件檢查、合成 replay 與有限 Chromium 操作各自的結果見 [VERIFICATION](VERIFICATION.md)，不以單一通過項代替完整 gate。
+2026-10-16 的 Windows／Python 3.11 完整 gate 曾因 POSIX、符號連結權限及 PDF parser 環境失敗，原始結果保留在 [VERIFICATION](VERIFICATION.md)。[11/26 維運紀錄](../NEXT_STEPS_2026-11-20.md#進度更新2026-11-26)另有依 `requirements.txt` 安裝後的 Windows／Python 3.12 測試結果。靜態 build、文件、合成重播與 Chromium 操作各自留證。
 
 ## 可重播的核心
 
