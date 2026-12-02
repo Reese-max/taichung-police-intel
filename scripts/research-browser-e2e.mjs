@@ -89,7 +89,7 @@ try {
   await page.waitForURL(url => url.origin === origin && url.pathname.replace(/\/$/, "") === "/research");
   await page.getByRole("heading", { name: "帶著問題，回到官方來源" }).waitFor();
   assert.equal(await page.getByRole("navigation", { name: "主要導覽" }).getByRole("link", { name: "公開研究", exact: true }).count(), 1);
-  assert.equal(await page.getByRole("link", { name: "Ask GovIntel", exact: true }).count(), 0);
+  assert.equal(await page.getByRole("link", { name: "問議政雷達", exact: true }).count(), 0);
   checks.push("legacy /ask alias replaces navigation into the single /research entry");
   await page.getByRole("heading", { name: "帶著問題，回到官方來源" }).waitFor();
   const checkbox = page.getByRole("checkbox", { name: "僅輸入公開且不含個資的問題" });
