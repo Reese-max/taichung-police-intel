@@ -52,6 +52,28 @@ class LocatedFactsTests(unittest.TestCase):
         self.assertEqual(facts[0]["normalized_value"], 1234)
         self.assertEqual(verify_fact(document, body, facts[0])["status"], "PASS")
 
+    def test_json_locators_follow_rfc_6901_without_python_index_aliases(self):
+        body = '{"items": ["first", "last"], "01": "key", "a~b/c": "escaped", "literal~2": "invalid"}'.encode("utf-8")
+        url = "https://data.gov.tw/dataset/88147"
+        document = acquire_document(source_id="S-028", requested_url=url, final_url=url,
+            body=body, content_type="application/json", fetched_at=STAMP)
+        rule = {"subject_id": "dataset:A", "predicate": "label"}
+        for pointer in ("/items/-1", "/items/+1", "/items/01", "/items/ 1", "/items/１", "/literal~2", None, False, 1):
+            with self.subTest(pointer=pointer):
+                self.assertEqual(extract_json_facts(document, body, [dict(rule, pointer=pointer)]), [])
+
+        for pointer, expected in (
+            ("/items/1", "last"), ("/01", "key"), ("/a~0b~1c", "escaped"), ("/literal~02", "invalid"),
+        ):
+            with self.subTest(pointer=pointer):
+                fact, = extract_json_facts(document, body, [dict(rule, pointer=pointer)])
+                self.assertEqual(fact["raw_value"], expected)
+                self.assertEqual(verify_fact(document, body, fact)["status"], "PASS")
+
+        fact, = extract_json_facts(document, body, [dict(rule, pointer="/items/1")])
+        fact["locator"]["pointer"] = "/items/-1"
+        self.assertEqual(verify_fact(document, body, fact)["reason"], "LOCATOR_MISMATCH")
+
     def test_ambiguous_text_stays_needs_review_and_missing_date_is_null(self):
         body = "<p>時間 18:00</p><p>時間 18:00</p>".encode("utf-8")
         document = self.html_document(body)

@@ -91,7 +91,12 @@ for example the checked-in snapshot has no deployment or public HTTP receipt, so
 
 ## Latency chain
 
-`chain_timestamps()` derives the chain from successful stage `ended_at` values only.
+`chain_latency_metrics()` derives the chain from successful publication-stage
+`ended_at` values. A hop with both a downstream hash and the next stage's upstream
+hash requires those hashes to agree. This lets a matching artifact connect
+stages that use different generation IDs. Without both hashes, conflicting
+generation IDs keep the hop UNKNOWN. Existing timestamp-only receipts can still
+describe a hop when they carry no conflicting linkage.
 Failed, partial, stale, unknown and skipped stages keep their timestamps in the
 receipt for diagnosis but cannot establish a successful latency endpoint. A reported
 fusion verifier owns its endpoint even when it has no successful completion time;

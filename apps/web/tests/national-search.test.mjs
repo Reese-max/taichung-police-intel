@@ -1,7 +1,29 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { buildSearchUrl, validateNationalResponse, errorMessage, KIND_LABELS, JURISDICTIONS } from "../lib/national-search.js";
+import { buildSearchUrl, buildAskUrl, buildFeedUrl, validateNationalResponse, validateAskResponse, errorMessage, KIND_LABELS, JURISDICTIONS } from "../lib/national-search.js";
+
+test("ask and feed URLs share gateway and filter validation", () => {
+  assert.equal(buildAskUrl("https://gateway.example/query/"), "https://gateway.example/national/ask");
+  const url = new URL(buildFeedUrl("https://gateway.example/query/", { q: "  監視器  ", kind: "bill", from: "2026-01-01", cursor: "ignored", limit: 99 }));
+  assert.equal(url.pathname, "/national/feed.xml");
+  assert.deepEqual(Object.fromEntries(url.searchParams), { q: "監視器", kind: "bill", from: "2026-01-01" });
+  for (const base of ["http://remote.example", "https://user:pass@example.com", "https://example.com?x=1"]) {
+    assert.throws(() => buildAskUrl(base), { code: "INVALID_GATEWAY" });
+    assert.throws(() => buildFeedUrl(base), { code: "INVALID_GATEWAY" });
+  }
+  assert.throws(() => buildFeedUrl("https://gateway.example", { from: "2026-02-30" }), { code: "INVALID_ARGUMENTS" });
+});
+
+test("ask response checks parser, filters, notice and the same public record projection", () => {
+  const json = { parser: { kind: "rules", fallback_reason: "DISABLED" }, filters: { q: "監視器" }, records: [{ id: 1, title: "案", full_text: "private" }], notice: "請查證" };
+  const result = validateAskResponse(json);
+  assert.deepEqual(result.records, validateNationalResponse({ records: json.records, next_cursor: null }).records);
+  assert.equal(result.notice, "請查證");
+  for (const bad of [{ parser: { kind: "other" } }, { parser: [] }, { parser: { kind: "llm", model: 1 } }, { filters: [] }, { filters: { q: 1 } }, { records: [{ id: 0 }] }, { notice: null }]) {
+    assert.throws(() => validateAskResponse({ ...json, ...bad }), { code: "INVALID_RESPONSE" });
+  }
+});
 
 test("search URL omits empty/unknown filters, encodes text, and fixes page size", () => {
   const url = new URL(buildSearchUrl("https://gateway.example/query/", {

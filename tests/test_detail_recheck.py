@@ -135,6 +135,16 @@ class DetailRecheckTests(unittest.TestCase):
         self.assertTrue(result["attachment_recheck_required"])
         self.assertFalse(result["review_required"])
 
+    def test_non_200_body_status_cannot_create_a_document_version(self):
+        for status in (202, 204, 205, 206):
+            with self.subTest(status=status):
+                observation = {"status_code": status, "body_sha256": "d" * 64,
+                    "normalized_text_sha256": "e" * 64, "attachments": []}
+                result = classify_observation(BEFORE, observation, observed_at=NOW)
+                self.assertEqual(result["status"], "UNAVAILABLE")
+                self.assertIsNone(result["after"])
+                self.assertFalse(result["review_required"])
+
     def test_failure_preserves_last_known_good_and_does_not_cancel_event(self):
         result = classify_observation(
             BEFORE,
@@ -562,6 +572,27 @@ class DetailRecheckHTTPTests(unittest.TestCase):
         self.assertTrue(result["classification"]["attachment_recheck_required"])
         self.assertEqual(session.calls[0][1]["headers"]["If-None-Match"], '"old"')
 
+    def test_incomplete_detail_does_not_replace_last_known_good(self):
+        for status, body, headers in (
+            (206, b"Control 16:00", {"Content-Range": "bytes 0-12/90"}),
+            (204, b"", {}),
+            (200, b"Control 16:00", {"Content-Range": "bytes 0-12/90"}),
+        ):
+            with self.subTest(status=status, headers=headers):
+                response = FakeHTTPResponse(status, body, headers=headers)
+                result = recheck_detail(FakeHTTPSession(response), "https://official.test/detail", BEFORE,
+                    observed_at=NOW, allowed_hosts={"official.test"}, include_body=True)
+
+                self.assertEqual(result["http_status"], status)
+                self.assertNotIn("response_body", result)
+                classification = result["classification"]
+                self.assertEqual(classification["status"], "UNAVAILABLE")
+                self.assertIsNone(classification["after"])
+                self.assertEqual(classification["before"]["document_version_id"], BEFORE["document_version_id"])
+                self.assertFalse(classification["review_required"])
+                self.assertFalse(classification["event_cancelled"])
+                self.assertTrue(response.closed)
+
     def test_deferred_and_transport_bounds_fail_closed(self):
         deferred = recheck_detail(
             FakeHTTPSession(FakeHTTPResponse(429, headers={"Retry-After": "120"})),
@@ -692,6 +723,26 @@ class AttachmentContentRecheckTests(unittest.TestCase):
         self.assertTrue(result["classification"]["attachment_recheck_required"])
         self.assertEqual(result["observation"]["attachments"][1:],
             sorted(previous["attachments"][1:], key=lambda row: row["attachment_id"]))
+
+    def test_incomplete_attachment_does_not_replace_last_known_good(self):
+        for status, body, headers in (
+            (206, b"part", {"Content-Range": "bytes 0-3/20"}),
+            (204, b"", {}),
+            (200, b"part", {"Content-Range": "bytes 0-3/20"}),
+        ):
+            with self.subTest(status=status, headers=headers):
+                previous = self.previous()
+                response = FakeHTTPResponse(status, body, url=self.pdf, headers=headers)
+                result, _ = self.fetch(previous, FakeHTTPResponse(body=self.body), response)
+
+                self.assertEqual(result["request_count"], 2)
+                self.assertFalse(result["observation"]["attachments_checked"])
+                self.assertEqual(result["observation"]["attachment_checks"][0]["status_code"], status)
+                self.assertEqual(result["classification"]["after"]["attachments"],
+                    [dict(previous["attachments"][0], last_attempted_at=NOW)])
+                self.assertTrue(result["classification"]["attachment_recheck_required"])
+                self.assertFalse(result["classification"]["review_required"])
+                self.assertTrue(response.closed)
 
     def test_attachment_errors_preserve_lkg_and_retry_after(self):
         for status in (429, 500, 503):

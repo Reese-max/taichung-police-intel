@@ -16,6 +16,7 @@ spec.loader.exec_module(module)
 
 CATALOG = json.loads((ROOT / "docs" / "govintel" / "source-catalog.v2.json").read_text(encoding="utf-8"))
 PROMOTION_IDS = tuple(CATALOG["promotion_plan"])
+FIRE_SOURCE = next(row for row in CATALOG["sources"] if row["source_id"] == "S-031")
 WORKFLOW = ROOT / ".github" / "workflows" / "candidate-source-observation.yml"
 
 
@@ -33,8 +34,8 @@ def report(day: date, *, source_ids=PROMOTION_IDS, failed_count=0, notice=True):
             "schema_contract": {"status": "NO_DRIFT", "review_required": False},
         }
         if source_id == "S-031" and notice:
-            row["public_usage_notice"] = "僅供公共態勢感知，不作派遣或勤務指揮依據。"
-            row["retention_class"] = "OFFICIAL_TRANSIENT_METADATA"
+            row["public_usage_notice"] = FIRE_SOURCE["public_usage_notice"]
+            row["retention_class"] = FIRE_SOURCE["retention_class"]
         rows.append(row)
     return {
         "observed_at": f"{day.isoformat()}T10:00:00+08:00",
@@ -143,6 +144,26 @@ class CandidateObservationWindowTests(unittest.TestCase):
         self.assertFalse(result["sources"]["S-031"]["window_complete"])
         self.assertTrue(any("usage notice" in reason for reason in result["reasons"]))
 
+    def test_fire_observation_requires_catalog_guardrails_and_partial_coverage(self):
+        for field, wrong_value, reason in (
+            ("public_usage_notice", "可作派遣依據", "usage notice"),
+            ("retention_class", "PERMANENT", "retention class"),
+            ("collector_window_claim", "COMPLETE_ZERO", "must be PARTIAL"),
+            ("collector_window_claim", "COMPLETE_WITH_ITEMS", "must be PARTIAL"),
+        ):
+            with self.subTest(field=field, value=wrong_value):
+                observed = report(date(2026, 9, 15), source_ids=("S-031",))
+                observed["sources"][0][field] = wrong_value
+                result = module.validate_reports(
+                    [("fire.json", observed)], required_days=1, required_source_ids=("S-031",)
+                )
+                fire = result["sources"]["S-031"]
+                self.assertEqual(result["status"], "BLOCKED")
+                self.assertIn(reason, " ".join(result["reasons"]))
+                self.assertEqual(fire["valid_observed_days"], [])
+                if field != "collector_window_claim":
+                    self.assertEqual(fire["missing_guardrail_days"], ["2026-09-15"])
+
     def test_source_inventory_change_blocks(self):
         start = date(2026, 9, 15)
         result = module.validate_reports([
@@ -151,6 +172,38 @@ class CandidateObservationWindowTests(unittest.TestCase):
         ])
         self.assertEqual(result["status"], "BLOCKED")
         self.assertTrue(any("source inventory changed" in reason for reason in result["reasons"]))
+
+    def test_malformed_receipt_does_not_abort_the_qualification_report(self):
+        source_ids = ("S-031",)
+        good = report(date(2026, 9, 15), source_ids=source_ids)
+        for field, value, reason in (
+            ("observed_at", 123, "observed_at must be an ISO timestamp"),
+            ("source_health", ["PASS"], "source health is not usable"),
+            ("collector_window_claim", {}, "invalid window claim"),
+            ("schema_contract", {"status": ["NO_DRIFT"]}, "schema requires review"),
+        ):
+            with self.subTest(field=field):
+                bad = report(date(2026, 9, 16), source_ids=source_ids)
+                target = bad if field == "observed_at" else bad["sources"][0]
+                target[field] = value
+                result = module.validate_reports(
+                    [("good.json", good), ("bad.json", bad)], required_days=2, required_source_ids=source_ids
+                )
+                self.assertEqual(result["status"], "BLOCKED")
+                self.assertIn(reason, " ".join(result["reasons"]))
+                self.assertEqual(result["sources"]["S-031"]["valid_observed_days"], ["2026-09-15"])
+
+    def test_missing_fire_catalog_guardrail_fails_closed(self):
+        source_ids = ("S-031",)
+        observed = report(date(2026, 9, 15), source_ids=source_ids)
+        with mock.patch.object(module, "CATALOG") as catalog:
+            catalog.read_text.return_value = json.dumps(
+                {"sources": [{**FIRE_SOURCE, "public_usage_notice": ""}]}
+            )
+            with self.assertRaisesRegex(ValueError, "catalog fire source lacks required guardrails"):
+                module.validate_reports(
+                    [("fire.json", observed)], required_days=1, required_source_ids=source_ids
+                )
 
     def test_unobserved_promotion_candidate_blocks_window(self):
         start = date(2026, 9, 15)

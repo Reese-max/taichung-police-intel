@@ -191,9 +191,9 @@ test("every COPY.zh value is a non-empty string", () => {
   }
 });
 
-test("legacy site headers use the current GovIntel brand", () => {
-  assert.equal(COPY.en.site_kicker, "GovIntel AI");
-  assert.equal(COPY.zh.site_kicker, "GovIntel AI");
+test("legacy site headers use the current 議政雷達 brand", () => {
+  assert.equal(COPY.en.site_kicker, "議政雷達");
+  assert.equal(COPY.zh.site_kicker, "議政雷達");
 });
 
 // ── Language toggle labels ─────────────────────────────────────────────────────
