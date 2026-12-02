@@ -313,6 +313,27 @@ def _valid_timestamp(value: Any) -> bool:
     return parsed.tzinfo is not None
 
 
+def _utc_date_bound(local: datetime, end_of_day: bool) -> datetime:
+    # For a repeated wall-clock bound, take the earliest start or latest end.
+    earlier, later = sorted(local.replace(fold=fold).astimezone(timezone.utc) for fold in (0, 1))
+    bound, other = (later, earlier) if end_of_day else (earlier, later)
+    day, zone = local.date(), local.tzinfo
+    if bound.astimezone(zone).date() == day:
+        return bound
+    if other.astimezone(zone).date() != day:
+        raise ValueError(f"{day} does not occur in {zone}")
+
+    # A forward jump crosses this bound. Locate the first or last instant
+    # belonging to the requested day between the two UTC projections.
+    while abs(bound - other) > datetime.resolution:
+        midpoint = other + (bound - other) // 2
+        if midpoint.astimezone(zone).date() == day:
+            other = midpoint
+        else:
+            bound = midpoint
+    return other
+
+
 def _resolve_event_time_bounds(arguments: dict[str, Any], server_now: datetime) -> tuple[dict[str, Any], dict[str, Any] | None]:
     time_zone_name = arguments.get("time_zone") or DEFAULT_QUERY_TIMEZONE
     try:
@@ -330,18 +351,14 @@ def _resolve_event_time_bounds(arguments: dict[str, Any], server_now: datetime) 
         if raw is None:
             continue
         requested[name] = raw
-        if len(raw) == 10:
+        date_only = len(raw) == 10
+        if date_only:
             try:
                 local_date = date.fromisoformat(raw)
             except ValueError as error:
                 raise ValueError(f"{name} must be an ISO-8601 date or timestamp") from error
             local_time = datetime.max.time() if end_of_day else datetime.min.time()
             local = datetime.combine(local_date, local_time, tzinfo=time_zone)
-            if end_of_day:
-                # An offset rollback can make the last local hour occur twice.
-                second_occurrence = local.replace(fold=1)
-                if second_occurrence.utcoffset() < local.utcoffset():
-                    local = second_occurrence
         else:
             try:
                 local = datetime.fromisoformat(raw.replace("Z", "+00:00"))
@@ -350,7 +367,8 @@ def _resolve_event_time_bounds(arguments: dict[str, Any], server_now: datetime) 
             if local.tzinfo is None:
                 raise ValueError(f"{name} timestamp must include a timezone")
         try:
-            normalized[name] = local.astimezone(timezone.utc).isoformat()
+            utc = _utc_date_bound(local, end_of_day) if date_only else local.astimezone(timezone.utc)
+            normalized[name] = utc.isoformat()
         except OverflowError as error:
             raise ValueError(f"{name} is outside the supported UTC range") from error
         resolved[name] = normalized[name]
