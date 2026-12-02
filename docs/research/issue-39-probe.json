@@ -1,0 +1,390 @@
+{
+  "active_source_ids": [
+    "S-004",
+    "S-006",
+    "S-007",
+    "S-009"
+  ],
+  "active_rights": {
+    "S-004": {
+      "archive_eligibility": "EVIDENCE_ARCHIVE",
+      "canonical_retention_class": "PROVENANCE_HISTORY",
+      "canonical_retention_window": {
+        "expired_action": "KEEP_AUDIT_LINKAGE",
+        "max_age_days": null
+      },
+      "class_id": "OFFICIAL_METADATA_LINK",
+      "data_types": [
+        "OFFICIAL_HTML_PDF_ATTACHMENT"
+      ],
+      "excerpt_allowed": false,
+      "file_sha256": "8fe0ca4ca63ee6b332fedf985dda08df3f2022273625602fdf8f36761edbaf13",
+      "full_text_allowed": false,
+      "may_claim_open_permission": false,
+      "path": "docs/govintel/retention-rights-policy.v1.json",
+      "policy_hash": "18809f223924adaa70b3015768717f0c36a76ab7e26bb660f2fa9c0479529727",
+      "policy_version": 4,
+      "public_fields": [
+        "source_id",
+        "source_name",
+        "title",
+        "official_url",
+        "published_at",
+        "data_as_of",
+        "fetched_at",
+        "freshness_status",
+        "change_type",
+        "evidence_count",
+        "content_sha256"
+      ],
+      "public_projection": "METADATA_LINK_ONLY",
+      "raw_retention_class": "SOURCE_TERMS_REVIEW",
+      "raw_retention_window": {
+        "expired_action": "REVIEW_REQUIRED",
+        "max_age_days": null
+      },
+      "review_required": false,
+      "rights_status": "OWNER_ASSERTED_PERMISSION",
+      "sensitive_default": false,
+      "terms_status": "OWNER_DECISION_TERMS_NOT_VERIFIED",
+      "terms_url": "https://www.tccc.gov.tw/wb_download13.asp?uno=&cno=49",
+      "withdrawal_behavior": "KEEP_HASH_MARK_SOURCE_UNAVAILABLE",
+      "withdrawal_projection": "SOURCE_NO_LONGER_AVAILABLE"
+    },
+    "S-006": {
+      "archive_eligibility": "EVIDENCE_ARCHIVE",
+      "canonical_retention_class": "PROVENANCE_HISTORY",
+      "canonical_retention_window": {
+        "expired_action": "KEEP_AUDIT_LINKAGE",
+        "max_age_days": null
+      },
+      "class_id": "OFFICIAL_METADATA_LINK",
+      "data_types": [
+        "OFFICIAL_HTML_PDF_ATTACHMENT"
+      ],
+      "excerpt_allowed": false,
+      "file_sha256": "8fe0ca4ca63ee6b332fedf985dda08df3f2022273625602fdf8f36761edbaf13",
+      "full_text_allowed": false,
+      "may_claim_open_permission": false,
+      "path": "docs/govintel/retention-rights-policy.v1.json",
+      "policy_hash": "18809f223924adaa70b3015768717f0c36a76ab7e26bb660f2fa9c0479529727",
+      "policy_version": 4,
+      "public_fields": [
+        "source_id",
+        "source_name",
+        "title",
+        "official_url",
+        "published_at",
+        "data_as_of",
+        "fetched_at",
+        "freshness_status",
+        "change_type",
+        "evidence_count",
+        "content_sha256"
+      ],
+      "public_projection": "METADATA_LINK_ONLY",
+      "raw_retention_class": "SOURCE_TERMS_REVIEW",
+      "raw_retention_window": {
+        "expired_action": "REVIEW_REQUIRED",
+        "max_age_days": null
+      },
+      "review_required": false,
+      "rights_status": "OWNER_ASSERTED_PERMISSION",
+      "sensitive_default": false,
+      "terms_status": "OWNER_DECISION_TERMS_NOT_VERIFIED",
+      "terms_url": "https://www.tccc.gov.tw/wb_download13.asp?uno=&cno=50",
+      "withdrawal_behavior": "KEEP_HASH_MARK_SOURCE_UNAVAILABLE",
+      "withdrawal_projection": "SOURCE_NO_LONGER_AVAILABLE"
+    },
+    "S-007": {
+      "archive_eligibility": "EVIDENCE_ARCHIVE",
+      "canonical_retention_class": "PROVENANCE_HISTORY",
+      "canonical_retention_window": {
+        "expired_action": "KEEP_AUDIT_LINKAGE",
+        "max_age_days": null
+      },
+      "class_id": "OFFICIAL_METADATA_LINK",
+      "data_types": [
+        "OFFICIAL_HTML_PDF_ATTACHMENT"
+      ],
+      "excerpt_allowed": false,
+      "file_sha256": "8fe0ca4ca63ee6b332fedf985dda08df3f2022273625602fdf8f36761edbaf13",
+      "full_text_allowed": false,
+      "may_claim_open_permission": false,
+      "path": "docs/govintel/retention-rights-policy.v1.json",
+      "policy_hash": "18809f223924adaa70b3015768717f0c36a76ab7e26bb660f2fa9c0479529727",
+      "policy_version": 4,
+      "public_fields": [
+        "source_id",
+        "source_name",
+        "title",
+        "official_url",
+        "published_at",
+        "data_as_of",
+        "fetched_at",
+        "freshness_status",
+        "change_type",
+        "evidence_count",
+        "content_sha256"
+      ],
+      "public_projection": "METADATA_LINK_ONLY",
+      "raw_retention_class": "SOURCE_TERMS_REVIEW",
+      "raw_retention_window": {
+        "expired_action": "REVIEW_REQUIRED",
+        "max_age_days": null
+      },
+      "review_required": false,
+      "rights_status": "OWNER_ASSERTED_PERMISSION",
+      "sensitive_default": false,
+      "terms_status": "OWNER_DECISION_TERMS_NOT_VERIFIED",
+      "terms_url": "https://yishi.tccc.gov.tw/api/ProceedingsBackWeb/FrontList",
+      "withdrawal_behavior": "KEEP_HASH_MARK_SOURCE_UNAVAILABLE",
+      "withdrawal_projection": "SOURCE_NO_LONGER_AVAILABLE"
+    },
+    "S-009": {
+      "archive_eligibility": "EVIDENCE_ARCHIVE",
+      "canonical_retention_class": "PROVENANCE_HISTORY",
+      "canonical_retention_window": {
+        "expired_action": "KEEP_AUDIT_LINKAGE",
+        "max_age_days": null
+      },
+      "class_id": "OFFICIAL_METADATA_LINK",
+      "data_types": [
+        "OFFICIAL_HTML_PDF_ATTACHMENT"
+      ],
+      "excerpt_allowed": false,
+      "file_sha256": "8fe0ca4ca63ee6b332fedf985dda08df3f2022273625602fdf8f36761edbaf13",
+      "full_text_allowed": false,
+      "may_claim_open_permission": false,
+      "path": "docs/govintel/retention-rights-policy.v1.json",
+      "policy_hash": "18809f223924adaa70b3015768717f0c36a76ab7e26bb660f2fa9c0479529727",
+      "policy_version": 4,
+      "public_fields": [
+        "source_id",
+        "source_name",
+        "title",
+        "official_url",
+        "published_at",
+        "data_as_of",
+        "fetched_at",
+        "freshness_status",
+        "change_type",
+        "evidence_count",
+        "content_sha256"
+      ],
+      "public_projection": "METADATA_LINK_ONLY",
+      "raw_retention_class": "SOURCE_TERMS_REVIEW",
+      "raw_retention_window": {
+        "expired_action": "REVIEW_REQUIRED",
+        "max_age_days": null
+      },
+      "review_required": false,
+      "rights_status": "OWNER_ASSERTED_PERMISSION",
+      "sensitive_default": false,
+      "terms_status": "OWNER_DECISION_TERMS_NOT_VERIFIED",
+      "terms_url": "https://yishi.tccc.gov.tw/api/Proposal/FrontList",
+      "withdrawal_behavior": "KEEP_HASH_MARK_SOURCE_UNAVAILABLE",
+      "withdrawal_projection": "SOURCE_NO_LONGER_AVAILABLE"
+    }
+  },
+  "formal_admission": {
+    "status": "ADMITTED",
+    "reason": null,
+    "governance_hash": "0c665cbd4bbb6cbeac930043b07e4e894f0a386a0aa79874670b29e85e9e405b",
+    "blocked_sources": [],
+    "per_source": {}
+  },
+  "policy_version": 4,
+  "source_reviews_count": 0,
+  "expiry_receipt": {
+    "schema_version": 1,
+    "receipt_type": "RETENTION_EXPIRY_DRY_RUN",
+    "dry_run": true,
+    "observed_at": "2026-09-21T00:00:00+00:00",
+    "policy_version": 4,
+    "policy_hash": "18809f223924adaa70b3015768717f0c36a76ab7e26bb660f2fa9c0479529727",
+    "replay_evidence_fields": [
+      "content_sha256",
+      "created_at",
+      "locator",
+      "official_url",
+      "source_snapshot_ref",
+      "updated_at"
+    ],
+    "records": [
+      {
+        "record_id": "synthetic-1",
+        "source_id": "S-031",
+        "layer": "raw_snapshot",
+        "retention_class": "SHORT_LIVED_SOURCE_TERMS_REVIEW",
+        "rights_status": "OWNER_ASSERTED_PERMISSION",
+        "captured_at": "2026-09-01T00:00:00+00:00",
+        "expires_at": "2026-09-08T00:00:00+00:00",
+        "status": "EXPIRED",
+        "action": "PURGE_RAW_KEEP_AUDIT",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "audit_refs": [
+          "SYNTHETIC-AUDIT-1"
+        ],
+        "replay_required": false,
+        "replay_status": "NOT_REQUIRED",
+        "replay_limitation": null,
+        "replay_missing_fields": [],
+        "overridden_expired_action": null,
+        "source_available": true
+      },
+      {
+        "record_id": "synthetic-without-audit",
+        "source_id": "S-031",
+        "layer": "raw_snapshot",
+        "retention_class": "SHORT_LIVED_SOURCE_TERMS_REVIEW",
+        "rights_status": "OWNER_ASSERTED_PERMISSION",
+        "captured_at": "2026-09-01T00:00:00+00:00",
+        "expires_at": "2026-09-08T00:00:00+00:00",
+        "status": "BLOCKED",
+        "action": "BLOCKED_NO_AUDIT_LINKAGE",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "audit_refs": [],
+        "replay_required": false,
+        "replay_status": "NOT_REQUIRED",
+        "replay_limitation": null,
+        "replay_missing_fields": [],
+        "overridden_expired_action": null,
+        "source_available": true
+      },
+      {
+        "record_id": "synthetic-removed-replay",
+        "source_id": "S-031",
+        "layer": "raw_snapshot",
+        "retention_class": "SHORT_LIVED_SOURCE_TERMS_REVIEW",
+        "rights_status": "OWNER_ASSERTED_PERMISSION",
+        "captured_at": "2026-09-01T00:00:00+00:00",
+        "expires_at": "2026-09-08T00:00:00+00:00",
+        "status": "EXPIRED",
+        "action": "KEEP_AUDIT_LINKAGE",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "audit_refs": [
+          "SYNTHETIC-AUDIT-1"
+        ],
+        "replay_required": true,
+        "replay_status": "LIMITED",
+        "replay_limitation": "SOURCE_NO_LONGER_AVAILABLE_REPLAY_PARTIAL",
+        "replay_missing_fields": [],
+        "overridden_expired_action": "PURGE_RAW_KEEP_AUDIT",
+        "source_available": false
+      },
+      {
+        "record_id": "synthetic-no-numeric-ttl",
+        "source_id": "S-004",
+        "layer": "raw_snapshot",
+        "retention_class": "SOURCE_TERMS_REVIEW",
+        "rights_status": "OWNER_ASSERTED_PERMISSION",
+        "captured_at": "2026-09-01T00:00:00+00:00",
+        "expires_at": null,
+        "status": "RETAINED",
+        "action": "RETAIN",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "audit_refs": [
+          "SYNTHETIC-AUDIT-1"
+        ],
+        "replay_required": false,
+        "replay_status": "NOT_REQUIRED",
+        "replay_limitation": null,
+        "replay_missing_fields": [],
+        "overridden_expired_action": null,
+        "source_available": true
+      }
+    ],
+    "counts": {
+      "total": 4,
+      "retained": 1,
+      "expired": 2,
+      "blocked": 1,
+      "replay_preserved": 0,
+      "replay_limited": 1,
+      "replay_blocked": 0
+    },
+    "receipt_sha256": "9e1c5be52bcd527ccc0e7614af60293f5ca8a4759c91b37b813acc9a1d0437f9"
+  },
+  "withdrawn_projection": {
+    "record_id": "synthetic-1",
+    "source_id": "S-004",
+    "class_id": "OFFICIAL_METADATA_LINK",
+    "layer": "canonical_event",
+    "data_types": [
+      "OFFICIAL_HTML_PDF_ATTACHMENT"
+    ],
+    "public_projection": "METADATA_LINK_ONLY",
+    "layer_public_projection": "METADATA_LINK_ONLY",
+    "rights_status": "OWNER_ASSERTED_PERMISSION",
+    "terms_status": "OWNER_DECISION_TERMS_NOT_VERIFIED",
+    "terms_url": "https://www.tccc.gov.tw/wb_download13.asp?uno=&cno=49",
+    "catalog_hash": "e301a29664700b6e4b31d52d835dd7a0b97a6bac93c6187fa49e6efed3f27231",
+    "review_required": false,
+    "archive_eligibility": "EVIDENCE_ARCHIVE",
+    "layer_archive_eligibility": "EVIDENCE_ARCHIVE",
+    "withdrawal_behavior": "KEEP_HASH_MARK_SOURCE_UNAVAILABLE",
+    "withdrawal_projection": "SOURCE_NO_LONGER_AVAILABLE",
+    "source_availability": "SOURCE_NO_LONGER_AVAILABLE",
+    "currently_available": false,
+    "projected_fields": {
+      "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "official_url": "https://example.invalid/source"
+    },
+    "dropped_fields": [
+      "audit_refs"
+    ],
+    "projection_hash": "856e093fed79df0fa6282b5336a752751b1e97073c0f8f52ce01c8cea7868ccb"
+  },
+  "query_index": {
+    "schema_version": 1,
+    "projection": "query-index-v1",
+    "policy_version": 4,
+    "policy_hash": "18809f223924adaa70b3015768717f0c36a76ab7e26bb660f2fa9c0479529727",
+    "observed_at": "2026-09-21T00:00:00+00:00",
+    "projection_only": true,
+    "extends_source_retention": false,
+    "entry_count": 1,
+    "entries": [
+      {
+        "record_id": "synthetic-1",
+        "source_id": "S-010",
+        "class_id": "OFFICIAL_MEDIA_LINK",
+        "layer": "query_index",
+        "data_types": [
+          "MEDIA_RSS_NEWS_DISCOVERY_METADATA"
+        ],
+        "public_projection": "LINK_ONLY",
+        "layer_public_projection": "METADATA_LINK_ONLY",
+        "rights_status": "OWNER_ASSERTED_PERMISSION",
+        "terms_status": "OWNER_DECISION_TERMS_NOT_VERIFIED",
+        "terms_url": "https://www.tccc.gov.tw/",
+        "catalog_hash": "e301a29664700b6e4b31d52d835dd7a0b97a6bac93c6187fa49e6efed3f27231",
+        "review_required": false,
+        "archive_eligibility": "PROVENANCE_ONLY",
+        "layer_archive_eligibility": "PROVENANCE_ONLY",
+        "withdrawal_behavior": "KEEP_LOCATOR_MARK_SOURCE_UNAVAILABLE",
+        "withdrawal_projection": "SOURCE_NO_LONGER_AVAILABLE",
+        "source_availability": "AVAILABLE",
+        "currently_available": true,
+        "projected_fields": {
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "official_url": "https://example.invalid/source"
+        },
+        "dropped_fields": [
+          "audit_refs"
+        ],
+        "retention_class": "PROVENANCE_HISTORY",
+        "source_raw_retention_class": "SHORT_LIVED_SOURCE_TERMS_REVIEW",
+        "source_raw_retention_expired": true,
+        "extends_source_retention": false,
+        "suppressed_fields": [
+          "full_text"
+        ],
+        "projection_hash": "5000dd060b441d868807704346eb00186f98e8843019791012fd66d2d4661aea"
+      }
+    ],
+    "index_hash": "ea3bb0b484a36b2bc03f96be745357c801ace1fbff74e05bfddafe3ab53d4596"
+  },
+  "pii_rejection": "record is not allowed into the public archive: contains_personal_data is true"
+}

@@ -274,7 +274,7 @@ export default function QueryGatewayPanel({ onFeedback, feedbackReady = false, p
         </label>
         <button type="submit" disabled={state === "loading"}>查詢</button>
       </form>
-      <details className="v2-query-receipt"><summary>查看來源與發布狀態</summary><div className="v2-query-actions" aria-label="GovIntel 快速查詢">
+      <details className="v2-query-receipt"><summary>查看來源與發布狀態</summary><div className="v2-query-actions" aria-label="議政雷達 快速查詢">
         <button type="button" onClick={() => run("get_current_brief", {})} disabled={state === "loading"}>目前 Brief</button>
         <button type="button" onClick={() => run("get_publication_receipt", {})} disabled={state === "loading"}>發布收據</button>
         <button type="button" onClick={() => run("get_source_health", {})} disabled={state === "loading"}>來源健康</button>

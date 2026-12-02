@@ -22,7 +22,7 @@ function decodeCursor(value) {
 // Totals only for full-text (3+ chars) queries: a 2-char LIKE count scans every row (82k reads on 2026-11-23).
 const TOTAL_CAP = 1000;
 
-function searchQuery(params) {
+function searchQuery(params, feed = false) {
   const conditions = [], values = [];
   const q = (params.get("q") || "").trim();
   if (q.length > 1000 || q.includes("\0")) throw new Error("invalid q");
@@ -62,6 +62,7 @@ function searchQuery(params) {
     }
   }
   if (params.has("from") && params.has("to") && params.get("from") > params.get("to")) throw new Error("invalid range");
+  if (feed) return { sql: `SELECT r.id,r.title,r.official_url,r.fetched_at,r.event_date,r.jurisdiction,r.kind,r.case_number FROM records r${conditions.length ? " WHERE " + conditions.join(" AND ") : ""} ORDER BY r.id DESC LIMIT 50`, values };
   const count = [...q].length >= 3 && !params.has("cursor") ? {
     sql: `SELECT COUNT(*) AS total FROM (SELECT 1 FROM records r WHERE ${conditions.join(" AND ")} LIMIT ${TOTAL_CAP + 1})`,
     values: [...values] } : null;
@@ -83,16 +84,32 @@ function searchQuery(params) {
   return { sql: `SELECT ${SELECT} FROM records r${conditions.length ? " WHERE " + conditions.join(" AND ") : ""} ORDER BY r.event_date DESC,r.id DESC LIMIT ?`, values, limit, count };
 }
 
+const xml = value => String(value ?? "").replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[char]);
+
+function feedXml(rows, url) {
+  const filters = ["q", "jurisdiction", "kind", "source_id", "proposer", "from", "to"]
+    .filter(key => url.searchParams.get(key)?.trim())
+    .map(key => key === "proposer" ? "proposer: 已啟用" : `${key}: ${url.searchParams.get(key).trim()}`);
+  const items = rows.slice(0, 50).map(row => {
+    const date = [row.fetched_at, row.event_date].map(value => value ? new Date(value) : null)
+      .find(value => value && Number.isFinite(value.getTime()));
+    const description = [row.jurisdiction, row.kind, row.case_number, row.event_date].filter(Boolean).join(" | ");
+    return `<item><title>${xml(row.title)}</title><link>${xml(row.official_url)}</link><guid isPermaLink="false">${xml(`national-${row.id}`)}</guid>${date ? `<pubDate>${date.toUTCString()}</pubDate>` : ""}<description>${xml(description)}</description></item>`;
+  }).join("");
+  return `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>議政雷達：最新官方資料</title><link>${xml(url.origin + "/national/search")}</link><description>${xml(filters.length ? filters.join("; ") : "所有資料")}</description>${items}</channel></rss>`;
+}
+
 export async function handleNational(request, env, responseJson) {
   const reply = (payload, status) => responseJson(payload, status, request, env);
   const url = new URL(request.url);
   if (request.method !== "GET") return reply({ error: "NOT_FOUND" }, 404);
   const search = url.pathname === "/national/search";
+  const feed = url.pathname === "/national/feed.xml";
   const record = url.pathname.startsWith("/national/record/");
-  if (!search && !record) return reply({ error: "NOT_FOUND" }, 404);
+  if (!search && !feed && !record) return reply({ error: "NOT_FOUND" }, 404);
   let query;
   try {
-    if (search) query = searchQuery(url.searchParams);
+    if (search || feed) query = searchQuery(url.searchParams, feed);
     else {
       const id = url.pathname.slice("/national/record/".length);
       if (!positiveId(id)) throw new Error("invalid id");
@@ -110,6 +127,11 @@ export async function handleNational(request, env, responseJson) {
     }
     const result = await statement.all();
     if (result.success === false || !Array.isArray(result.results)) throw new Error("query failed");
+    if (feed) {
+      const headers = new Headers(reply({}, 200).headers);
+      headers.set("Content-Type", "application/rss+xml; charset=utf-8");
+      return new Response(feedXml(result.results, url), { headers });
+    }
     const rows = result.results.slice(0, query.limit);
     let total;
     if (query.count) {
