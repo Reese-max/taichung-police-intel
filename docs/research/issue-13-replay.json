@@ -1,0 +1,61 @@
+{
+  "historical_canary_word_timestamps": {
+    "input_words": 1036,
+    "blank_words": 31,
+    "backtracks_after_blank_filter": 12,
+    "out_of_clip_after_blank_filter": 1,
+    "whole_clip_status": "UNAVAILABLE",
+    "whole_clip_reason": "INVALID_WORD_TEXT",
+    "blank_filtered_reason": "NON_MONOTONIC_WORDS"
+  },
+  "recording_receipt": {
+    "scope": "OWNED_SYNTHETIC_AUDIO_FIXTURE",
+    "audio_duration_seconds": 1800,
+    "network_calls": 0,
+    "timeline_coverage_seconds": 1800.0,
+    "gap_seconds": 150.0,
+    "fixture_calls": 57,
+    "reserved_seconds": 1710.0,
+    "after_deadline_calls": 0,
+    "interim_final_revision": true,
+    "crash_recovered": true,
+    "latency_scope": "LOCAL_FIXTURE_PROCESSING_ONLY",
+    "max_processing_seconds": 0.027
+  },
+  "provisional_segments": 55,
+  "gaps": [
+    [
+      300.0,
+      390.0,
+      "STREAM_DISCONNECT"
+    ],
+    [
+      600.0,
+      630.0,
+      "ASR_OUTAGE"
+    ],
+    [
+      900.0,
+      930.0,
+      "SESSION_CRASH"
+    ]
+  ],
+  "reconciliation_outcomes": [
+    "SOURCE_NOT_YET_AVAILABLE",
+    "CONFIRMED_BY_OFFICIAL_MEDIA",
+    "SUPERSEDED_TRANSCRIPT",
+    "UNRESOLVED"
+  ],
+  "formal_candidates": [],
+  "synthetic_clock_case": {
+    "live_seconds": [
+      30,
+      180
+    ],
+    "vod_seconds": [
+      10,
+      70
+    ],
+    "single_offset_second_mark_error_seconds": 90
+  }
+}

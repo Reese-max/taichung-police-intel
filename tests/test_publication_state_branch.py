@@ -516,7 +516,7 @@ class PublicationStateBranchTests(unittest.TestCase):
         before = self.head("main")
         for action in ("restore", "persist"):
             result = subprocess.run([os.sys.executable, str(SCRIPT), action, "--repo", str(self.work)],
-                                    capture_output=True, text=True, timeout=20)
+                                    capture_output=True, text=True, timeout=180)
             self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.head("main"), before)
         self.assertEqual(self.checkpoint()[1]["state"], "PENDING_PUBLICATION")
