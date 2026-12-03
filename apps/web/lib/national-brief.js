@@ -11,6 +11,8 @@ export function buildBriefUrl(gateway) {
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const date = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+// The contract's week is the Taipei Monday that starts the week.
+const monday = value => date(value) && new Date(`${value}T00:00:00Z`).getUTCDay() === 1;
 const timestamp = value => typeof value === "string"
   && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
   && date(value.slice(0, 10)) && Number.isFinite(Date.parse(value));
@@ -20,7 +22,7 @@ export function validateBriefResponse(json) {
   if (!object(json) || !("brief" in json)) invalid();
   if (json.brief === null) return { brief: null };
   const brief = json.brief;
-  if (!object(brief) || !date(brief.week) || !timestamp(brief.created_at)
+  if (!object(brief) || !monday(brief.week) || !timestamp(brief.created_at)
     || typeof brief.ai !== "boolean" || ![null, "MiniMax-M2.7"].includes(brief.model)
     || typeof brief.notice !== "string" || !Array.isArray(brief.items)) invalid();
   const items = brief.items.map(item => {

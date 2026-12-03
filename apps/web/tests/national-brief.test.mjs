@@ -10,6 +10,15 @@ test("brief URL follows gateway rules", () => {
   for (const url of ["", "http://example.org", "https://user:pass@example.org", "https://example.org/?x=1", "https://example.org/#x"]) assert.throws(() => buildBriefUrl(url));
 });
 
+test("week must be a valid Monday", () => {
+  for (const week of ["2026-11-29", "2026-12-01", "2026-02-30"]) {
+    const value = response();
+    value.brief.week = week;
+    assert.throws(() => validateBriefResponse(value));
+  }
+  assert.equal(validateBriefResponse(response()).brief.week, "2026-11-30");
+});
+
 test("validates contract and sanitizes unsafe URLs", () => {
   assert.deepEqual(validateBriefResponse({ brief: null }), { brief: null });
   assert.deepEqual(validateBriefResponse(response()), response());
@@ -28,4 +37,12 @@ test("validates contract and sanitizes unsafe URLs", () => {
     x => { delete x.brief.items[0].records[0].event_date; },
   ]) { const value = response(); mutate(value); assert.throws(() => validateBriefResponse(value)); }
   assert.throws(() => validateBriefResponse({}));
+});
+
+test("rejects a week that is not a Monday", () => {
+  for (const week of ["2026-12-06", "2026-12-08"]) {
+    const json = response();
+    json.brief.week = week;
+    assert.throws(() => validateBriefResponse(json), /INVALID_RESPONSE/);
+  }
 });
