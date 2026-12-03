@@ -320,6 +320,19 @@ MainTable 依 data-field 表頭映射，每頁先按 `OutputWhereStr` 的「共N
 DetailPage.aspx 直接 GET 回403；不請求 DetailPage.aspx／PrintDetailPage.aspx，不補 Referer、不換 UA，
 只儲存入口連結。第1～9屆因每日寫入上限分日續跑，全量匯入尚未完成。
 
+花蓮 `hua` 只對 `https://www.hlcc.gov.tw/proposal_data.php` 做一次 GET，不 POST、不抓詳情頁或下載文件。
+該頁是各提案類型最新議案的滾動窗口：`tabs-3-tab-1` 縣府提案、`tabs-3-tab-2` 議員提案、
+`tabs-3-tab-4` 本會行政單位提案；`tabs-3-tab-3` 目前為空。每個非空分頁各成一個快照頁，
+游標即分頁 id。每案是一張兩欄 table，必要標籤（空白忽略後比對）為會別、決議日期、類別案號、
+議案分類、案由；整頁無議案或表格缺必要標籤即失敗，不寫入部分結果。`external_id` 是
+`hua:` 加會別、議案分類、類別案號（各自折疊空白）的 sha256，不用頁面位置；`case_number`
+為會別加類別案號，`event_date` 僅在決議日期已是 YYYY-MM-DD 時採用。議案分類為縣府提案時
+`kind=bill_gov`，以議員提案開頭時 `kind=bill`，其餘 `bill_other`；標題取案由在
+「小組審查意見」前且最多 300 字。authority 優先提案單位，否則提案人，最多 200 字；
+official_url 用該表 https www.hlcc.gov.tw 的下載文件連結，沒有則用列表頁。說明、辦法、
+審查意見與大會決議只留在官方頁，不進 metadata records。因列表只顯示各類最新 50 筆，
+`scope.refresh_days=1`；更早歷史需 POST 搜尋頁，尚未實作。
+
 桃園登記為「無結構化議案」，不實作 adapter、endpoints 留空。可替代的
 `schedule.aspx?mid=40`、`meeting.aspx?mid=41`、`file.aspx?mid=44` 屬議事日程與 PDF 清單，
 不能當成結構化提案檢索，也不在本輪抓取。

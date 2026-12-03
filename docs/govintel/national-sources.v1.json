@@ -1254,10 +1254,10 @@
       "provider": "花蓮縣議會",
       "official_authority": "花蓮縣議會",
       "tier": "REFERENCE",
-      "status": "PLANNED_HTML",
+      "status": "IMPLEMENTED_HTML",
       "transport": "HTML",
       "endpoints": [
-        "https://www.hlcc.gov.tw/"
+        "https://www.hlcc.gov.tw/proposal_data.php"
       ],
       "allowed_hosts": [
         "https://www.hlcc.gov.tw"
@@ -1300,14 +1300,16 @@
           "會議紀錄",
           "議事錄"
         ],
-        "transcripts": "僅本機索引，不進 D1；W2 盤點官方供應方式"
+        "transcripts": "僅本機索引，不進 D1；W2 盤點官方供應方式",
+        "refresh_days": 1
       },
       "capacity_estimate_mb": null,
       "verified_at": "2026-11-15",
       "notes": [
         "來源：#247 NATIONAL_COUNCIL_EXPANSION.md 第二節（2026-11-15 盤點）；未重新連網查證。",
         "rights_note 照錄總表網站文字；總表未提供本議會宣告頁精確網址，license_source_url 留 null。",
-        "議案筆數與容量未知，W2 盤點；null 不代表零，容量另計全域預留。"
+        "議案筆數與容量未知，W2 盤點；null 不代表零，容量另計全域預留。",
+        "proposal_data.php 是各提案類型最新 50 筆議案的滾動窗口；歷史資料需要 POST 搜尋頁，尚未實作。決議日期是決議日；因無穩定官方 ID，external_id 由會別、議案分類、類別案號合成。"
       ],
       "official_url": "https://www.hlcc.gov.tw/",
       "official_system_urls": [
