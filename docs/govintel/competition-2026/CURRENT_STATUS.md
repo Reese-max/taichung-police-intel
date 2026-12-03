@@ -39,7 +39,7 @@
 | 合成道路 v1→v2→v3 | 可離線重播 | [必要 CI 樹綁定](closure-20261006/ci-tree-binding.json)：有限合成 UI 22 項、loopback runtime 28 項；結束日延長、時段不變、已讀、取消與明文解除不是正式即時公告。 |
 | 研究／文件／摘要 | 已發布、provider 停用 | [10/7 browser 收據](closure-20261007-pr177/production-browser.json)保留 `RIGHTS_BLOCKED` 與 `provider_transmission_attempted=false`。文件及 synthesis 的正值能力仍需權利與正式原件驗收。 |
 | D1 歷史人口／戶數背景 | 固定樣本取得、正式 UI 值通過 | 112Y12M／2023-12、全國 368 記錄／臺中 29 區；西屯 235,441 人／94,971 戶。不是目前人口、人潮、管轄或 AI 效益；來源 promotion／真人理解另驗。 |
-| D2 警察機關名錄 | 原始資源受阻 | dataset 5958 metadata 可讀，原檔／native TGOS 403；資料列、列數、CRS 未核對。不得以中繼資料成功或 POINT_X/Y 字樣代替資料取得。 |
+| D2 警察機關名錄 | 已取得新版原件，正式用途待驗 | [12/03 取件收據](d2-resource-observation-2026-12-03.json)記錄 dataset 5958 的新版 ZIP、1,688 列與七欄；抽查有門牌差異，CRS／權利／真人用途待驗，尚未接入正式查詢。 |
 | 現行候選來源 | 尚未 promotion | S-001／S-032／S-031 在 [11/26 排程](https://github.com/Reese-max/taichung-police-intel/actions/runs/45806095299)為 `OBSERVED`。有效日窗口、權利、獨立完整性與欄位仍各自核對。 |
 | 發布告警與恢復 | upload drill、S-001 轉交恢復有收據 | [隔離演練](closure-20261006/alert-drill.json)保存 #20 通知及 body hash；11 月維運紀錄另留實際轉交恢復。真實 Pages／Worker deploy 失敗、其他來源恢復與真人閱讀仍待驗。 |
 | 資料問題回報 | 正式入口已驗收 | 固定 GitHub 表單連結，不帶查詢／追蹤資料；使用者自行提交。維運接案人員、處理時限與完成更正案例仍未確認。 |
