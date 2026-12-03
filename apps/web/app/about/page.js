@@ -52,6 +52,7 @@ export default function AboutPage() {
       <h2 id="about-ai-title">AI 怎麼用在這個網站</h2>
       <ul className="about-facts">
         <li><strong>一句話提問只做篩選。</strong>/national/ 的一句話查詢會把問題送到 {ASK_DISCLOSURE.model}，只把句子轉成搜尋條件：關鍵字、縣市／機關和日期。模型不決定資料類型；類型由你在搜尋表單選擇。</li>
+        <li><strong>每週警政議題。</strong>每週一自動工作只使用當週新增警政相關紀錄的官方標題，請 MiniMax-M2.7 分組整理摘要；每個重點列出來源紀錄，標示「AI 草稿」供承辦人覆核，失敗時退回規則分組。<Link href="/weekly/">查看本週議題</Link>。</li>
         <li><strong>紀錄不是 AI 內容。</strong>搜尋結果來自官方來源，官方紀錄本身不會由 AI 生成或改寫；請由每筆紀錄的官方連結核對原文。</li>
         <li><strong>AI 不可用就退回規則。</strong>模型關閉、太慢、超過每日額度或找不到結果時，系統改用規則解析同一句問題，搜尋頁會標明這次用的是 AI 解析還是規則解析。</li>
         <li><strong>有每日上限。</strong>全站每日最多 {ASK_DISCLOSURE.dailyCalls} 次，每個 IP 每日最多 {ASK_DISCLOSURE.ipDailyCalls} 次。</li>
