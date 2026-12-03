@@ -38,7 +38,9 @@ test("search URL omits empty/unknown filters, encodes text, and fixes page size"
   for (const sort of ["newest", "old", "recently", 1, " recent ", " "]) {
     assert.throws(() => buildSearchUrl("https://gateway.example/", { sort }), { code: "INVALID_ARGUMENTS" });
   }
-  assert.throws(() => buildSearchUrl("https://gateway.example/", { sort: "recent" }, "next_A-1"), { code: "INVALID_ARGUMENTS" });
+  const pagedRecent = new URL(buildSearchUrl("https://gateway.example/", { sort: "recent" }, "next_A-1"));
+  assert.equal(pagedRecent.searchParams.get("sort"), "recent");
+  assert.equal(pagedRecent.searchParams.get("cursor"), "next_A-1");
 });
 
 test("topic accepts only police, drops empty values, and is shared with feed URLs", () => {

@@ -35,6 +35,16 @@ test("accent is limited to search action and focus visibility", () => {
   ]);
 });
 
+test("sort control keeps existing form styling and undated rows are labeled", () => {
+  assert.match(page, /<label htmlFor="national-sort">排序<\/label>/);
+  assert.match(page, /<option value="">依日期<\/option>/);
+  assert.match(page, /<option value="recent">最新收錄<\/option>/);
+  assert.match(page, /官方未提供日期/);
+  assert.match(page, /<span className="national-result-date">官方未提供日期<\/span>/);
+  assert.match(css, /\.national-sort\s*\{[^}]*min-width:\s*112px/);
+  assert.match(css, /\.national-sort label\s*\{[^}]*color:\s*var\(--text-muted\)/);
+});
+
 test("desktop hides the mobile type select and date disclosure", () => {
   const desktop = css.match(/@media \(min-width: 768px\) \{([\s\S]*?)\n\}/)?.[1] || "";
   assert.match(desktop, /\.national-kind-select select[^}]*display:\s*none/);

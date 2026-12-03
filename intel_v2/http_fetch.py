@@ -49,20 +49,25 @@ def _wait_for_host(host: str, interval: float) -> None:
         _last_request[host] = time.monotonic()
 
 
-def _retry_after(value: str | None) -> float:
+def parse_retry_after(value: str | None, *, now: datetime) -> int | float | None:
+    """Parse delay-seconds or an HTTP-date against the caller's clock."""
     if not value:
-        return 0
+        return None
     try:
-        seconds = min(60, int(value))
+        seconds = int(value)
     except ValueError:
         try:
             when = parsedate_to_datetime(value)
             if when.tzinfo is None:
                 when = when.replace(tzinfo=timezone.utc)
-            seconds = (when - datetime.now(timezone.utc)).total_seconds()
+            seconds = (when - now).total_seconds()
         except (TypeError, ValueError, OverflowError):
-            return 0
-    return max(0, min(60, seconds))
+            return None
+    return max(0, seconds)
+
+
+def _retry_after(value: str | None) -> float:
+    return min(60, parse_retry_after(value, now=datetime.now(timezone.utc)) or 0)
 
 
 class RobotsPolicy:

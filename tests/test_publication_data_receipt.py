@@ -109,6 +109,26 @@ class PublicationDataReceiptTests(unittest.TestCase):
         self.assertFalse(receipt['production_verified'])
         self.assertEqual(receipt['query_readiness'], 'RIGHTS_BLOCKED')
 
+    def test_runtime_slo_measures_only_verified_source_sets(self):
+        sources = self.status['sources']
+        source_count = len(sources)
+        sources[0].update(window_completeness='PARTIAL', freshness_status='VERY_STALE')
+        self.write_bundle()
+        receipt = self.receipt()
+        metrics = receipt['slo']['metrics']
+        self.assertEqual(metrics['collection_success_ratio']['value'], (source_count - 1) / source_count)
+        self.assertEqual(metrics['stale_source_ratio']['value'], 1 / source_count)
+        self.assertEqual(metrics['partial_source_ratio']['value'], 1 / source_count)
+        self.assertNotIn('sources', receipt['data_receipt'])
+
+        self.assertIsNone(self.receipt(COLLECT='failure')['slo']['metrics']['collection_success_ratio']['value'])
+        self.assertIsNone(self.receipt(EXPECTED_SYSTEM_HEALTH_SHA256='bad')['slo']['metrics']['stale_source_ratio']['value'])
+
+        sources.pop()
+        self.write_bundle()
+        missing_metrics = self.receipt()['slo']['metrics']
+        self.assertIsNone(missing_metrics['partial_source_ratio']['value'])
+
     def test_replay_uses_bound_data_without_claiming_new_collection(self):
         self.status['sources'][0]['window_completeness'] = 'PARTIAL'
         self.write_bundle()
