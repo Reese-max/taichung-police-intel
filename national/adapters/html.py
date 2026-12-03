@@ -63,16 +63,17 @@ class Document(HTMLParser):
         selects = self.find("select", name=name)
         return [(n.attrs.get("value", ""), n.text()) for s in selects for n in s.find("option")]
 
-    def form(self):
+    def form(self, form_id="form1"):
+        form = self.one("form", id=form_id)
         result = {}
-        for node in self.one("form", id="form1").find("input"):
+        for node in form.find("input"):
             attrs = node.attrs
             kind = attrs.get("type", "text").lower()
             if (not attrs.get("name") or "disabled" in attrs or kind in {"submit", "button", "image", "file"}
                     or kind in {"checkbox", "radio"} and "checked" not in attrs):
                 continue
             result[attrs["name"]] = attrs.get("value", "on" if kind in {"checkbox", "radio"} else "")
-        for node in self.one("form", id="form1").find("select"):
+        for node in form.find("select"):
             options = node.find("option")
             selected = [o for o in options if "selected" in o.attrs] or options[:1]
             if node.attrs.get("name") and selected:

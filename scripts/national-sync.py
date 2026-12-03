@@ -20,6 +20,7 @@ from national.adapters.tnn import TnnAdapter
 from national.adapters.khh import KhhAdapter
 from national.adapters.hua import HuaAdapter
 from national.adapters.hsz import HszAdapter
+from national.adapters.ila import IlaAdapter
 from national.adapters.tpe import TpeAdapter
 from national.adapters.tdx import TdxAdapter
 from national.adapters.odp import OdpCatalogAdapter
@@ -27,9 +28,9 @@ from national.loader import DAILY_WRITE_LIMIT, RECORD_WRITE_ESTIMATE, check_guar
 from national.store import SCHEMA, SqliteStore, WranglerD1Store
 
 ADAPTERS = {"txg": TxgAdapter, "kee": KeeAdapter, "tnn": TnnAdapter, "khh": KhhAdapter, "hua": HuaAdapter,
-            "hsz": HszAdapter, "tpe": TpeAdapter, "ly20": Ly20Adapter, "ly6": Ly6Adapter, "pcc_gpa": PccGpaAdapter,
+            "hsz": HszAdapter, "ila": IlaAdapter, "tpe": TpeAdapter, "ly20": Ly20Adapter, "ly6": Ly6Adapter, "pcc_gpa": PccGpaAdapter,
             "pcc_web": PccWebAdapter, "tdx": TdxAdapter, "odp": OdpCatalogAdapter}
-SOURCE_ADAPTERS = {**{"N-COUNCIL-" + code.upper(): code for code in ("txg", "kee", "tnn", "khh", "hua", "hsz", "tpe")},
+SOURCE_ADAPTERS = {**{"N-COUNCIL-" + code.upper(): code for code in ("txg", "kee", "tnn", "khh", "hua", "hsz", "ila", "tpe")},
                    "N-LY-ID20-BILLS": "ly20", "N-LY-ID6-INTERP": "ly6",
                    "N-PCC-GPA": "pcc_gpa", "N-PCC-WEB": "pcc_web",
                    "N-TDX-EVENTS": "tdx", "N-ODP-CATALOG": "odp"}

@@ -345,6 +345,21 @@ official_url 用該表 https www.hlcc.gov.tw 的下載文件連結，沒有則�
 同一快照保留首筆並記含 `duplicate` 的警告；快照游標為 `{r}-{pn}`，空頁不產生游標。
 `scope.refresh_days=7`；約 700 頁、3 秒間隔約 35 分鐘，已知總數待首次完整匯入後回填。
 
+#### 宜蘭 ILA
+
+`ila` 讀取 `https://www.ilcc.gov.tw/CSource/C06/C0601Q02.aspx` 的 Big5（cp950）WebForms 議案列表；
+先 GET 登記的 `expireb=20` 查詢入口，再以全部屆期條件 POST 搜尋，之後只用 `btnNext` postback
+翻到最後一頁。每次 POST 都帶上一個回應 `Form1` 的 hidden 狀態；快速跳至 `page` 下拉選單不會改列，
+不用它跳頁，也不請求 `C0601M01` 詳情頁、PBrowse 或其他路徑。缺 Form1、VIEWSTATE 或
+EVENTVALIDATION 回 `ILA_POSTBACK_CHAIN_BROKEN`；表頭五欄必須正好是會期、議案來源、議案程序、
+案號、案由，列欄數、Fmotion_instanceOS、頁碼、`lbRecordCount` 與總頁數、非末頁 10 列及總列數
+任一不符都整輪失敗且不寫入，總頁數上限 1,500。`external_id` 為 `ila:` 加 Fmotion_instanceOS；
+政府提案、議員提案分別對應 `bill_gov`、`bill`，其餘 `bill_other`；`case_number` 為
+會期＋議案程序＋案號。列表無會議日期或提案人，`event_date` 為 null，official_url 固定為查詢入口。
+同一快照重複 ID 保留首筆並警告；游標為 `p{頁碼}`。`scope.refresh_days=7`；2026-12-03 全部屆期
+8,022 筆、803 頁，全量一輪約 805 次請求、3 秒間隔約 41 分鐘。第 21 屆自 2026-12-25 開始，
+`expireb=20` 入口可能失效；屆時入口 GET 會明確失敗，不以部分頁冒充成功。
+
 桃園登記為「無結構化議案」，不實作 adapter、endpoints 留空。可替代的
 `schedule.aspx?mid=40`、`meeting.aspx?mid=41`、`file.aspx?mid=44` 屬議事日程與 PDF 清單，
 不能當成結構化提案檢索，也不在本輪抓取。
