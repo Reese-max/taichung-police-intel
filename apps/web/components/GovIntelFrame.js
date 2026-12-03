@@ -8,6 +8,7 @@ import V2DailyDashboard from "./V2DailyDashboard.js";
 const destinations = [
   ["/", "概覽"],
   ["/public-query/", "公開查詢"],
+  ["/weekly/", "本週議題"],
   ["/national/", "全國資料"],
   ["/research/", "公開研究"],
   ["/tracking/", "我的追蹤"],
