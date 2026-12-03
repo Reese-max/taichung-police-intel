@@ -40,7 +40,12 @@ class IlaAdapter(SnapshotAdapter):
         response = self.response(url, max_bytes=self.MAX_BYTES,
                                  method="POST" if form is not None else "GET", form_body=form)
         try:
-            return response.content.decode("cp950", errors="strict")
+            try:
+                return response.content.decode("cp950", errors="strict")
+            except UnicodeDecodeError:
+                self.warnings.append(
+                    "ILA page had undecodable bytes; cp950 decode used U+FFFD replacements")
+                return response.content.decode("cp950", errors="replace")
         finally:
             response.close()
 
