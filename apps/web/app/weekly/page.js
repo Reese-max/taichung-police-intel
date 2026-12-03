@@ -35,7 +35,7 @@ export default function WeeklyPage() {
     {brief && <>
       <header>
         <h2>{brief.week} 起的一週</h2>
-        <p>{brief.ai ? <>AI 草稿・{brief.model}・請承辦人覆核後使用</> : "規則分組（未使用 AI）"}</p>
+        <p>{brief.ai ? <>AI 草稿{brief.model ? `・${brief.model}` : ""}・請承辦人覆核後使用</> : "規則分組（未使用 AI）"}</p>
         <p>{brief.notice}</p>
       </header>
       {brief.items.map((item, index) => <section key={index} aria-labelledby={`weekly-item-${index}`}>
