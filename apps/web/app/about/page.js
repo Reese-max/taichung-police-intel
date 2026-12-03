@@ -92,6 +92,9 @@ export default function AboutPage() {
         </article>
       </div>
       <p className="about-note">兩個數字引用自 docs/govintel/NEXT_STEPS_2026-11-20.md 的 2026-11-23 進度列，保留原文件的限制。</p>
+      <ul className="about-plain-list">
+        <li><Link href="/trial/">效益計時試用</Link>：同仁比較人工逐站查與用議政雷達的耗時，資料只存在瀏覽器。</li>
+      </ul>
     </section>
   </main>;
 }
