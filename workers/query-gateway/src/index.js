@@ -1184,6 +1184,6 @@ export default {
     }
   },
   scheduled(controller, env, ctx) {
-    ctx.waitUntil(runWeeklyBrief(env));
+    ctx.waitUntil(runWeeklyBrief(env, { timeoutMs: 120_000 }));
   },
 };
