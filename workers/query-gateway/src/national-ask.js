@@ -1,8 +1,8 @@
 import { handleNational } from "./national.js";
 import { parseResearchInput, readBoundedJson } from "./research.js";
 
-const MODEL = "MiniMax-M2.7";
-const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
+export const MODEL = "MiniMax-M2.7";
+export const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
 const JURISDICTIONS = new Set(["臺中市", "臺北市", "臺南市", "高雄市", "基隆市", "立法院", "全國"]);
 const validDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
