@@ -1186,10 +1186,10 @@
       "provider": "宜蘭縣議會",
       "official_authority": "宜蘭縣議會",
       "tier": "REFERENCE",
-      "status": "PLANNED_HTML",
+      "status": "IMPLEMENTED_HTML",
       "transport": "HTML",
       "endpoints": [
-        "https://www.ilcc.gov.tw/"
+        "https://www.ilcc.gov.tw/CSource/C06/C0601Q02.aspx?System_work=4&AP=true&Sysno=H_08&code=a&Enable=1&expireb=20"
       ],
       "allowed_hosts": [
         "https://www.ilcc.gov.tw"
@@ -1232,22 +1232,24 @@
           "待審查案",
           "影音"
         ],
-        "transcripts": "僅本機索引，不進 D1；W2 盤點官方供應方式"
+        "transcripts": "僅本機索引，不進 D1；W2 盤點官方供應方式",
+        "refresh_days": 7
       },
       "capacity_estimate_mb": null,
       "verified_at": "2026-11-15",
       "notes": [
-        "來源：#247 NATIONAL_COUNCIL_EXPANSION.md 第二節（2026-11-15 盤點）；未重新連網查證。",
+        "來源：#247 NATIONAL_COUNCIL_EXPANSION.md 第二節（2026-11-15 盤點）；2026-12-03 台灣網路實測查詢頁與兩頁 postback。",
         "rights_note 照錄總表網站文字；總表未提供本議會宣告頁精確網址，license_source_url 留 null。",
-        "議案筆數與容量未知，W2 盤點；null 不代表零，容量另計全域預留。",
-        "frameset 舊站（Big5）；frame 內頁待 W2 盤點。"
+        "~805 requests per run (~41 min at 3 s): 2026-12-03 all terms returned 8,022 records in 803 pages of 10.",
+        "stable id Fmotion_instanceOS; no meeting date or proposer in the list, so event_date is null and authority uses the source default.",
+        "term 21 starts 2026-12-25 and the expireb=20 entry URL may change; then the entry GET fails loudly."
       ],
       "official_url": "https://www.ilcc.gov.tw/",
       "official_system_urls": [
         "https://www.ilcc.gov.tw/"
       ],
       "preflight_url": "https://www.ilcc.gov.tw/",
-      "known_bill_count": null,
+      "known_bill_count": 8022,
       "runner": "xisx-pc",
       "documented_open_api": false
     },
