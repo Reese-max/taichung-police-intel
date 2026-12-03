@@ -549,7 +549,7 @@
       "provider": "新竹市議會",
       "official_authority": "新竹市議會",
       "tier": "REFERENCE",
-      "status": "PLANNED_HTML",
+      "status": "IMPLEMENTED_HTML",
       "transport": "HTML",
       "endpoints": [
         "https://www.hsinchu-cc.gov.tw/tc/proposal.aspx?mid=42"
@@ -598,13 +598,15 @@
           "議事錄",
           "影音"
         ],
-        "transcripts": "僅本機索引，不進 D1；W2 盤點官方供應方式"
+        "transcripts": "僅本機索引，不進 D1；W2 盤點官方供應方式",
+        "refresh_days": 7
       },
       "capacity_estimate_mb": null,
       "verified_at": "2026-11-15",
       "notes": [
-        "來源：#247 NATIONAL_COUNCIL_EXPANSION.md 第二節（2026-11-15 盤點）；未重新連網查證。",
+        "來源：#247 NATIONAL_COUNCIL_EXPANSION.md 第二節（2026-11-15 盤點）；2026-12-03 實測列表頁。",
         "rights_note 照錄總表網站文字；總表未提供本議會宣告頁精確網址，license_source_url 留 null。",
+        "GET list pages over all terms (~700 pages, ~35 min at 3 s); ids from term+案號; petitions (r=8) deliberately excluded; known_bill_count to be filled after the first full import.",
         "議案筆數與容量未知，W2 盤點；null 不代表零，容量另計全域預留。"
       ],
       "official_url": "https://www.hsinchu-cc.gov.tw/tc/proposal.aspx?mid=42",
