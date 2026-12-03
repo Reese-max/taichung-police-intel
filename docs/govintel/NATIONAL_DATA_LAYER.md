@@ -333,6 +333,18 @@ official_url 用該表 https www.hlcc.gov.tw 的下載文件連結，沒有則�
 審查意見與大會決議只留在官方頁，不進 metadata records。因列表只顯示各類最新 50 筆，
 `scope.refresh_days=1`；更早歷史需 POST 搜尋頁，尚未實作。
 
+#### 新竹 HSZ
+
+`hsz` 只 GET `https://www.hsinchu-cc.gov.tw/tc/proposal.aspx` 的列表頁，固定 `cc=` 空白以涵蓋所有屆次，
+依 `r=5` 議員提案、`r=6` 市府提案、`r=7` 臨時動議逐頁讀取；不請求 `r=8` 請願、詳情頁或 PDF，
+也不 POST 或保存伺服器 session 狀態。每類最多 1,000 頁，依 `ul.pagination__box` 中
+`title="下一頁"` 是否存在決定停止；仍有下一頁但不足 10 列、表頭改變、列欄數不符、屆次不是
+`第N屆` 或案號不是數字結尾加 `號` 都使整輪失敗且不寫入。`external_id` 為
+`hsz:{r}:{屆次數字}:{去除空白案號}`，kind 分別是 bill、bill_gov、bill_other；日期由民國
+`YYY-MM-DD` 加 1911 年，authority 為提案人／新竹市政府／動議人。列表爬取期間新案插入可能造成跨頁重複，
+同一快照保留首筆並記含 `duplicate` 的警告；快照游標為 `{r}-{pn}`，空頁不產生游標。
+`scope.refresh_days=7`；約 700 頁、3 秒間隔約 35 分鐘，已知總數待首次完整匯入後回填。
+
 桃園登記為「無結構化議案」，不實作 adapter、endpoints 留空。可替代的
 `schedule.aspx?mid=40`、`meeting.aspx?mid=41`、`file.aspx?mid=44` 屬議事日程與 PDF 清單，
 不能當成結構化提案檢索，也不在本輪抓取。
