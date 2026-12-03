@@ -151,6 +151,27 @@ class IlaTests(unittest.TestCase):
         self.assertTrue(all(len(r["title"]) <= 300 for r in rows))
         self.assertTrue(all(r["license"] == SOURCES["N-COUNCIL-ILA"]["license"] for r in rows))
 
+    def test_undecodable_cp950_bytes_are_replaced_with_warning(self):
+        body = fixture("ila-page2.html")
+        prefix_text = "建請縣政府儘速辦理礁溪鄉林美大楓橋上游至得子口橋河道"
+        suffix_text = "沿河清理及周邊環境改善，以利排水及維護民眾生命財產安全案。"
+        prefix = prefix_text.encode("cp950")
+        needle = (prefix_text + suffix_text).encode("cp950")
+        pos = body.index(needle)
+        body = body[:pos + len(prefix)] + bytes([0x84, 0x40]) + body[pos + len(prefix):]
+        run, _ = self.run_load({"p2": body})
+        self.assertEqual(run["status"], "OK", run)
+        rows = self.store.query("SELECT external_id,title FROM records WHERE source_id='N-COUNCIL-ILA'")
+        by_id = {row["external_id"]: row["title"] for row in rows}
+        affected_id = "ila:議員提案1150827003"
+        self.assertEqual(by_id[affected_id], prefix_text + chr(0xFFFD) + "@" + suffix_text)
+        self.assertEqual(len(run["warnings"]), 1)
+        self.assertIn("undecodable bytes", run["warnings"][0])
+        self.assertIn("decode", run["warnings"][0])
+        for external_id, title in by_id.items():
+            if external_id != affected_id:
+                self.assertNotIn(chr(0xFFFD), title)
+
     def test_snapshot_page_keys_are_p1_p2(self):
         source, adapter, _ = self.adapter()
         sizes, cursors, cursor = [], [], None
