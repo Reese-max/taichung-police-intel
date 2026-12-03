@@ -36,6 +36,14 @@ export function buildSearchUrl(base, filters = {}, cursor = null) {
     } else if (value.length > (key === "q" ? 1000 : 100) || value.includes("\0")) fail("INVALID_ARGUMENTS");
     url.searchParams.set(key, value);
   }
+  if (filters.topic != null && filters.topic !== "") {
+    if (typeof filters.topic !== "string") fail("INVALID_ARGUMENTS");
+    const topic = filters.topic.trim();
+    if (topic) {
+      if (topic !== "police") fail("INVALID_ARGUMENTS");
+      url.searchParams.set("topic", "police");
+    }
+  }
   if (filters.sort != null && filters.sort !== "") {
     if (typeof filters.sort !== "string") fail("INVALID_ARGUMENTS");
     // Exact value only: the gateway accepts sort=recent and nothing else, so do not normalize.
@@ -45,7 +53,6 @@ export function buildSearchUrl(base, filters = {}, cursor = null) {
   if (url.searchParams.has("from") && url.searchParams.has("to")
     && url.searchParams.get("from") > url.searchParams.get("to")) fail("INVALID_ARGUMENTS");
   if (!validCursor(cursor)) fail("INVALID_ARGUMENTS");
-  if (cursor !== null && url.searchParams.has("sort")) fail("INVALID_ARGUMENTS");
   if (cursor !== null) url.searchParams.set("cursor", cursor);
   url.searchParams.set("limit", "20");
   return url.href;

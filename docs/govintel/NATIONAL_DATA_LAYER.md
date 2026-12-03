@@ -177,6 +177,8 @@ binding 存在不代表資料新鮮度或資料庫健康驗證。
 
 臺中議案新增可空欄位 `proposer`、`cosigners`、`committee`、`outcome`，僅 TXG 的來源白名單允許；其他來源維持 null。`/national/search` 可按 `source_id` 與 `proposer` 篩選；三字以上的人名走獨立索引，一至二字走 `LIKE` 並必須指定 `source_id`。
 
+`national/police-terms.json` 是警政主題的唯一詞表；schema 建立 `police_terms`、`police_records` 及標題 triggers，`apply_schema` 只在詞表不同時重建 `police_records`。`/national/search`、`/national/feed.xml` 與瀏覽器追蹤可用 `topic=police` 只讀已標記 id；此標記僅依標題關鍵詞，可能漏列或誤列。
+
 MCP 的 `search_council_bills` 支援 `q`、`proposer`、`session` 前綴、`outcome`、`limit`（1–20）與游標，限定臺中所有議案，不限定警察關鍵字。結果以數字解析屆次與會期降序、再以 id 降序，並提供 `NAT-<id>` 證據及官方連結。官方 API 未提供日期；排序不是議案日期。Python stdio 沒有 D1，對此工具及國家議案驗證回 `CAPABILITY_NOT_AVAILABLE`。
 
 `validate_answer` 可引用 `NAT-<id>` 並以 `national:<id>:<field>` 查證標題、提案人、連署人、案號、委員會、結果及官方網址。標題允許至少八字的連續子字串，人名須逐一存在於官方名單，其餘欄位去除首尾空白後精確比對；不符為 `BLOCKED`，找不到資料為 `NO_EVIDENCE`。無官方日期的議案不標為 `STALE`，資料依據回傳 `fetched_at`；既有 publication 驗證維持原流程。

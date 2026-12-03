@@ -2,7 +2,7 @@ import { KIND_LABELS } from "./national-search.js";
 
 export const NATIONAL_WATCH_STORAGE_KEY = "govintel.national.watches.v1";
 
-const FILTER_KEYS = ["q", "jurisdiction", "kind", "from", "to"];
+const FILTER_KEYS = ["q", "jurisdiction", "kind", "from", "to", "topic"];
 const WATCH_LIMIT = 20;
 const STORAGE_ERROR = "全國追蹤資料格式不正確，無法讀取。";
 
@@ -22,13 +22,15 @@ function normalizeFilters(filters) {
   if (!filters || typeof filters !== "object" || Array.isArray(filters)) invalid("全國追蹤條件格式不正確。");
   const values = {};
   for (const [key, raw] of Object.entries(filters)) {
+    if (key === "sort") continue;
     if (!FILTER_KEYS.includes(key)) invalid(`全國追蹤條件格式不正確：不支援「${key}」。`);
     if (typeof raw !== "string") invalid(`全國追蹤條件格式不正確：「${key}」必須是字串。`);
     values[key] = raw.trim();
   }
   const normalized = {};
   for (const key of FILTER_KEYS) if (values[key]) normalized[key] = values[key];
-  if (!normalized.q && !normalized.jurisdiction && !normalized.kind) invalid("請至少提供關鍵字、縣市／機關或類型其中一項。");
+  if (normalized.topic && normalized.topic !== "police") invalid("全國追蹤條件格式不正確：topic 只支援 police。");
+  if (!normalized.q && !normalized.jurisdiction && !normalized.kind && !normalized.topic) invalid("請至少提供關鍵字、縣市／機關、類型或主題其中一項。");
   return normalized;
 }
 
@@ -43,8 +45,9 @@ function validateWatch(watch) {
   if (!watch.filters || typeof watch.filters !== "object" || Array.isArray(watch.filters)) invalid();
   for (const [key, value] of Object.entries(watch.filters)) {
     if (!FILTER_KEYS.includes(key) || typeof value !== "string" || !value.trim() || value !== value.trim()) invalid();
+    if (key === "topic" && value !== "police") invalid();
   }
-  if (!watch.filters.q && !watch.filters.jurisdiction && !watch.filters.kind) invalid();
+  if (!watch.filters.q && !watch.filters.jurisdiction && !watch.filters.kind && !watch.filters.topic) invalid();
   if (!validTime(watch.created_at)) invalid();
   if (!Number.isSafeInteger(watch.last_seen_id) || watch.last_seen_id < 0) invalid();
 }
@@ -145,6 +148,7 @@ export function nationalWatchLabel(watch) {
   if (filters.q) parts.push(`關鍵字「${filters.q}」`);
   if (filters.jurisdiction) parts.push(`縣市／機關：${filters.jurisdiction}`);
   if (filters.kind) parts.push(`類型：${KIND_LABELS[filters.kind] || filters.kind}`);
+  if (filters.topic === "police") parts.push("主題：警政相關");
   if (filters.from || filters.to) parts.push(`日期：${filters.from || "不限"}～${filters.to || "不限"}`);
   return parts.join(" · ") || "全部全國資料";
 }

@@ -38,7 +38,19 @@ test("search URL omits empty/unknown filters, encodes text, and fixes page size"
   for (const sort of ["newest", "old", "recently", 1, " recent ", " "]) {
     assert.throws(() => buildSearchUrl("https://gateway.example/", { sort }), { code: "INVALID_ARGUMENTS" });
   }
-  assert.throws(() => buildSearchUrl("https://gateway.example/", { sort: "recent" }, "next_A-1"), { code: "INVALID_ARGUMENTS" });
+  const pagedRecent = new URL(buildSearchUrl("https://gateway.example/", { sort: "recent" }, "next_A-1"));
+  assert.equal(pagedRecent.searchParams.get("sort"), "recent");
+  assert.equal(pagedRecent.searchParams.get("cursor"), "next_A-1");
+});
+
+test("topic accepts only police, drops empty values, and is shared with feed URLs", () => {
+  for (const build of [buildSearchUrl, buildFeedUrl]) {
+    const url = new URL(build("https://gateway.example/", { topic: "police" }));
+    assert.equal(url.searchParams.get("topic"), "police");
+    for (const topic of ["", " "]) assert.equal(new URL(build("https://gateway.example/", { topic })).searchParams.has("topic"), false);
+    for (const topic of ["traffic", "POLICE", 1]) assert.throws(() => build("https://gateway.example/", { topic }), { code: "INVALID_ARGUMENTS" });
+  }
+  assert.equal(new URL(buildFeedUrl("https://gateway.example/", { topic: "police" })).pathname, "/national/feed.xml");
 });
 
 test("date and query validation rejects impossible dates and reversed ranges", () => {

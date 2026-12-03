@@ -55,6 +55,12 @@ source itself must also be `PRODUCTION_ACTIVE` or `AUDITED_EXISTING` in the
 server catalog; unpromoted `VERIFIED_CANDIDATE` sources are rejected before
 their facts can enter the trusted catalog.
 
+Acquisition, extraction, and verification reject JSON snapshots with duplicate
+object keys, including nested keys and keys with equivalent escape sequences.
+Each pointer must identify a unique member in the saved version. Rechecking
+an older bundle requires the saved raw bytes; valid snapshots retain their
+existing hashes.
+
 Located-fact extraction is not definite from bare values. Sentence-level safety
 guard: when the context segment around a matched time — including the
 adjacent token immediately to its left — contains an explicit

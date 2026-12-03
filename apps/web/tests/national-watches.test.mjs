@@ -51,9 +51,25 @@ test("add normalizes filters, baselines seen ids, rejects invalid input, and nev
   assert.equal(state.watches[0].last_seen_id, 12);
   assert.equal(typeof state.watches[0].id, "string");
 
+  const sorted = addNationalWatch(empty, { q: "交通", sort: "recent" }, now);
+  assert.deepEqual(sorted.watches[0].filters, { q: "交通" });
+
   for (const filters of [{}, { from: "2026-01-01" }, { q: " " }, { q: 1 }, { q: "x", source_id: "secret" }]) {
     assert.throws(() => addNationalWatch(empty, filters, now), /追蹤|關鍵字/);
   }
+});
+
+test("a topic-only police watch is valid, labeled, and rejects other topics", () => {
+  const now = new Date("2026-12-03T00:00:00.000Z");
+  const state = addNationalWatch(emptyNationalWatches(), { topic: " police " }, now);
+  assert.deepEqual(state.watches[0].filters, { topic: "police" });
+  assert.equal(nationalWatchLabel(state.watches[0]), "主題：警政相關");
+  assert.throws(() => addNationalWatch(emptyNationalWatches(), { topic: "traffic" }, now), /topic|追蹤/);
+  const stored = memoryStorage({ [NATIONAL_WATCH_STORAGE_KEY]: JSON.stringify({
+    schema_version: 1,
+    watches: [{ id: "watch-1", filters: { topic: "traffic" }, created_at: now.toISOString(), last_seen_id: 0 }],
+  }) });
+  assert.throws(() => loadNationalWatches(stored), /全國追蹤資料格式不正確/);
 });
 
 test("the same normalized filters are tracked only once and at most twenty watches are kept", () => {
@@ -94,37 +110,61 @@ test("watch labels use readable values and kind labels", () => {
   assert.equal(label, "關鍵字「監視器」 · 縣市／機關：高雄市 · 類型：立法院質詢 · 日期：2026-01-01～2026-01-31");
 });
 
-test("watch fetching pages through default cursors when more than one recent page is new", async () => {
+test("watch fetching pages only through recent cursors when more than one page is new", async () => {
   const rows = Array.from({ length: 25 }, (_, index) => ({ id: index + 1 }));
   const urls = [];
   const fetchImpl = async input => {
     const url = new URL(String(input));
     urls.push(url);
-    if (url.searchParams.get("sort") === "recent") {
-      return Response.json({ records: [...rows].reverse().slice(0, 20), next_cursor: null });
-    }
+    assert.equal(url.searchParams.get("sort"), "recent");
     const cursor = url.searchParams.get("cursor");
-    const pageRows = cursor === "page-2" ? rows.slice(20) : rows.slice(0, 20);
-    return Response.json({ records: pageRows, next_cursor: cursor === "page-2" ? null : "page-2" });
+    if (cursor === null) return Response.json({ records: [...rows].reverse().slice(0, 20), next_cursor: "recent-6" });
+    if (cursor === "recent-6") return Response.json({ records: rows.slice(0, 5).reverse(), next_cursor: null });
+    throw new Error("unexpected cursor");
   };
   const watch = { id: "watch-1", filters: { q: "交通" }, created_at: "2026-12-01T00:00:00.000Z", last_seen_id: 0 };
   const result = await fetchAllUnseenNationalRecords(watch, "https://gateway.example", { fetchImpl });
   assert.deepEqual(result.records.map(row => row.id), Array.from({ length: 25 }, (_, index) => 25 - index));
-  assert.equal(urls[0].searchParams.get("sort"), "recent");
-  assert.equal(urls.length, 3);
-  assert.equal(urls[1].searchParams.has("sort"), false);
-  assert.equal(urls[2].searchParams.get("cursor"), "page-2");
+  assert.equal(urls.length, 2);
+  assert.equal(urls[1].searchParams.get("cursor"), "recent-6");
 });
 
-test("watch fetching does not scan cursors when the recent page proves all unseen rows are present", async () => {
+test("watch polling stops after the page whose oldest id reaches last_seen_id", async () => {
+  const rows = Array.from({ length: 25 }, (_, index) => ({ id: index + 1 }));
+  const calls = [];
+  const fetchImpl = async input => {
+    const url = new URL(String(input));
+    calls.push(url);
+    const cursor = url.searchParams.get("cursor");
+    if (cursor === null) return Response.json({ records: [...rows].reverse().slice(0, 20), next_cursor: "recent-6" });
+    if (cursor === "recent-6") return Response.json({ records: rows.slice(0, 5).reverse(), next_cursor: "recent-1" });
+    throw new Error("polling continued beyond last_seen_id");
+  };
+  const watch = { id: "watch-1", filters: { q: "交通" }, created_at: "2026-12-01T00:00:00.000Z", last_seen_id: 3 };
+  const result = await fetchAllUnseenNationalRecords(watch, "https://gateway.example", { fetchImpl });
+  assert.deepEqual(result.records.map(row => row.id), Array.from({ length: 22 }, (_, index) => 25 - index));
+  assert.equal(calls.length, 2);
+  assert.equal(calls.every(url => url.searchParams.get("sort") === "recent"), true);
+});
+
+test("watch fetching stops without extra pages when the first page reaches last_seen_id", async () => {
   const rows = Array.from({ length: 25 }, (_, index) => ({ id: index + 1 }));
   const calls = [];
   const fetchImpl = async input => {
     calls.push(new URL(String(input)));
-    return Response.json({ records: [...rows].reverse().slice(0, 20), next_cursor: null });
+    return Response.json({ records: [...rows].reverse().slice(0, 20), next_cursor: "recent-6" });
   };
   const watch = { id: "watch-1", filters: { q: "交通" }, created_at: "2026-12-01T00:00:00.000Z", last_seen_id: 6 };
   const result = await fetchAllUnseenNationalRecords(watch, "https://gateway.example", { fetchImpl });
   assert.deepEqual(result.records.map(row => row.id), Array.from({ length: 19 }, (_, index) => 25 - index));
   assert.equal(calls.length, 1);
+});
+
+test("watch fetching rejects a repeated recent cursor", async () => {
+  const fetchImpl = async () => Response.json({
+    records: Array.from({ length: 20 }, (_, index) => ({ id: 40 - index })),
+    next_cursor: "repeated",
+  });
+  const watch = { id: "watch-1", filters: { q: "交通" }, created_at: "2026-12-01T00:00:00.000Z", last_seen_id: 0 };
+  await assert.rejects(() => fetchAllUnseenNationalRecords(watch, "https://gateway.example", { fetchImpl }), { code: "INVALID_RESPONSE" });
 });
