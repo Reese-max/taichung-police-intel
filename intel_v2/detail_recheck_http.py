@@ -1,6 +1,7 @@
 """Bounded HTTPS transport for the transport-neutral detail recheck core."""
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Iterable
 from typing import Any
@@ -10,6 +11,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from intel_v2.detail_recheck import FULL_RECHECK_INTERVAL_HOURS, _request_headers, _stamp, _timestamp, classify_observation, plan_recheck
+from intel_v2.http_fetch import parse_retry_after
 from intel_v2.located_facts import MAX_DOCUMENT_BYTES, normalized_text, sha256
 
 
@@ -63,14 +65,9 @@ def _header(response: Any, name: str) -> str | None:
     return str(value) if value is not None else None
 
 
-def _retry_after(value: str | None) -> int | None:
-    if value is None:
-        return None
-    try:
-        seconds = int(value.strip())
-    except (TypeError, ValueError):
-        return None
-    return max(0, seconds)
+def _retry_after(response: Any, observed_at: str) -> int | None:
+    seconds = parse_retry_after(_header(response, "Retry-After"), now=_timestamp(observed_at))
+    return math.ceil(seconds) if seconds is not None else None
 
 
 def _read_body(response: Any, max_body_bytes: int) -> bytes:
@@ -264,7 +261,7 @@ def recheck_detail(
                     check["reason"] = "DEFERRED" if status == 429 or status >= 500 else "HTTP_ERROR"
                     if check["reason"] == "DEFERRED":
                         deferred = True
-                        check["retry_after_seconds"] = _retry_after(_header(attachment_response, "Retry-After"))
+                        check["retry_after_seconds"] = _retry_after(attachment_response, observed_at)
                         value = check["retry_after_seconds"]
                         if value is not None:
                             retry_after = max(retry_after or 0, value)
@@ -304,7 +301,7 @@ def recheck_detail(
         elif status_code == 429 or status_code >= 500:
             observation = {
                 "status_code": status_code,
-                "retry_after_seconds": _retry_after(_header(response, "Retry-After")),
+                "retry_after_seconds": _retry_after(response, observed_at),
             }
         elif 200 <= status_code < 300:
             body = _read_body(response, max_body_bytes)
