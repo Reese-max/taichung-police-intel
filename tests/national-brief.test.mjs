@@ -220,3 +220,18 @@ test("logs each model fallback reason without sensitive content", async () => {
     assert.ok(!serialized.includes("只回傳"));
   }
 });
+
+test("logs unrelated aborts as fetch errors rather than timeouts", async () => {
+  const aborted = () => new DOMException("aborted", "AbortError");
+  const cases = [
+    async () => { throw aborted(); },
+    async () => ({ ok: true, json: async () => { throw aborted(); } }),
+  ];
+  for (const fetchImpl of cases) {
+    const { env, add } = fixture();
+    add(1);
+    const events = await fallbackEvents(() => runWeeklyBrief(env, { now, fetchImpl, timeoutMs: 60_000 }));
+    assert.equal(events.length, 1);
+    assert.equal(events[0].reason, "fetch_error");
+  }
+});

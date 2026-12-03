@@ -93,14 +93,15 @@ async function modelItems(env, candidates, fetchImpl, timeoutMs) {
             { role: "user", content: candidates.map(row => `${row.id}｜${row.jurisdiction ?? ""}｜${row.title}`).join("\n") },
           ] }) });
       } catch (error) {
-        if (timedOut || error?.name === "AbortError") throw modelError("timeout");
+        if (timedOut) throw modelError("timeout");
         throw modelError("fetch_error");
       }
       if (!response.ok) throw modelError(`http_${response.status}`);
       let payload;
       try { payload = await response.json(); }
       catch (error) {
-        if (timedOut || error?.name === "AbortError") throw modelError("timeout");
+        if (timedOut) throw modelError("timeout");
+        if (error?.name === "AbortError") throw modelError("fetch_error");
         throw modelError("invalid_json");
       }
       return validateItems(payload?.choices?.[0]?.message?.content, candidates);
