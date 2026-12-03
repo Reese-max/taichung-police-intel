@@ -97,13 +97,15 @@ async function modelItems(env, candidates, fetchImpl, timeoutMs) {
         throw modelError("fetch_error");
       }
       if (!response.ok) throw modelError(`http_${response.status}`);
-      let payload;
-      try { payload = await response.json(); }
-      catch (error) {
+      let text;
+      try { text = await response.text(); }
+      catch {
         if (timedOut) throw modelError("timeout");
-        if (error?.name === "AbortError") throw modelError("fetch_error");
-        throw modelError("invalid_json");
+        throw modelError("fetch_error");
       }
+      let payload;
+      try { payload = JSON.parse(text); }
+      catch { throw modelError("invalid_json"); }
       return validateItems(payload?.choices?.[0]?.message?.content, candidates);
     })(), timeout]);
   } finally { clearTimeout(timer); }

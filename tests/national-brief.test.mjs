@@ -225,7 +225,7 @@ test("logs unrelated aborts as fetch errors rather than timeouts", async () => {
   const aborted = () => new DOMException("aborted", "AbortError");
   const cases = [
     async () => { throw aborted(); },
-    async () => ({ ok: true, json: async () => { throw aborted(); } }),
+    async () => ({ ok: true, text: async () => { throw aborted(); } }),
   ];
   for (const fetchImpl of cases) {
     const { env, add } = fixture();
@@ -234,4 +234,13 @@ test("logs unrelated aborts as fetch errors rather than timeouts", async () => {
     assert.equal(events.length, 1);
     assert.equal(events[0].reason, "fetch_error");
   }
+});
+
+test("logs response body read failures as fetch errors", async () => {
+  const { env, add } = fixture();
+  add(1);
+  const fetchImpl = async () => ({ ok: true, text: async () => { throw new TypeError("stream reset"); } });
+  const events = await fallbackEvents(() => runWeeklyBrief(env, { now, fetchImpl, timeoutMs: 60_000 }));
+  assert.equal(events.length, 1);
+  assert.equal(events[0].reason, "fetch_error");
 });
