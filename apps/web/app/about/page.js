@@ -26,6 +26,7 @@ export default function AboutPage() {
       <div className="about-actions">
         <Link className="about-primary-action" href="/national/">從一句話開始試用</Link>
         <a className="about-secondary-action" href="#ai-disclosure">看 AI 使用說明</a>
+        <Link className="about-secondary-action" href="/weekly/">看本週警政議題</Link>
       </div>
     </header>
 

@@ -50,6 +50,7 @@ export default function WeeklyPage() {
         </ul>
       </section>)}
     </>}
-    <p><Link className="national-official" href="/national/">只看警政相關</Link></p>
+    <p><Link className="national-official" href="/national/?topic=police">只看警政相關</Link></p>
+    <p>想知道能省多少時間？<Link href="/trial/">效益計時試用</Link>，比較人工逐站查與用議政雷達的耗時。</p>
   </main>;
 }
