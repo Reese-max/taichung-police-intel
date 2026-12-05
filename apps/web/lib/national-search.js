@@ -80,8 +80,14 @@ export function validateAskResponse(json) {
     || !json.filters || typeof json.filters !== "object" || Array.isArray(json.filters)
     || Object.values(json.filters).some(value => typeof value !== "string")
     || typeof json.notice !== "string") fail("INVALID_RESPONSE");
-  const { records } = validateNationalResponse({ records: json.records, next_cursor: null });
-  return { parser: json.parser, filters: json.filters, records, notice: json.notice };
+  const data = validateNationalResponse({
+    records: json.records,
+    next_cursor: json.next_cursor ?? null,
+    total: json.total,
+    total_capped: json.total_capped,
+  });
+  const { records, next_cursor, ...total } = data;
+  return { parser: json.parser, filters: json.filters, records, notice: json.notice, next_cursor, ...total };
 }
 
 export function validateNationalResponse(json) {

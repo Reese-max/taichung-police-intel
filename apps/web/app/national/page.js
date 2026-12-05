@@ -91,7 +91,7 @@ export default function NationalPage() {
       if (sequence.current !== request) return;
       const filters = Object.fromEntries(Object.keys(EMPTY).map(key => [key, data.filters[key] || ""]));
       setDraft(filters);
-      setResults({ ...data, filters, next_cursor: null });
+      setResults({ ...data, filters });
       setState("ready");
     } catch (reason) {
       if (sequence.current !== request) return;
