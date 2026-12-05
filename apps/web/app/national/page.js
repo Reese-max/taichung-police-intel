@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { buildSearchUrl, buildAskUrl, buildFeedUrl, validateNationalResponse, validateAskResponse, errorMessage, KIND_LABELS, JURISDICTIONS } from "../../lib/national-search.js";
+import { buildSearchUrl, buildAskUrl, buildFeedUrl, validateNationalResponse, validateAskResponse, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery } from "../../lib/national-search.js";
 import { addNationalWatch, loadNationalWatches, saveNationalWatches } from "../../lib/national-watches.js";
 import "./national.css";
 
@@ -34,10 +34,19 @@ export default function NationalPage() {
     }
   }, [results, watchable]);
 
-  async function search(cursor = null) {
+  useEffect(() => {
+    const initial = filtersFromQuery(window.location.search);
+    if (Object.values(initial).some(value => value !== "")) {
+      setDraft(initial);
+      if (initial.from || initial.to) setDatesOpen(true);
+      search(null, initial);
+    }
+  }, []);
+
+  async function search(cursor = null, filters = null) {
     if (!GATEWAY) return;
     const request = ++sequence.current;
-    const submitted = cursor ? results.filters : { ...draft };
+    const submitted = cursor ? results.filters : { ...(filters ?? draft) };
     setState("loading");
     setError("");
     if (!cursor) setResults(null);
