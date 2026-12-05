@@ -215,5 +215,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     if (!search.ok) return search;
     result = await search.json();
   }
-  return reply({ parser, filters, records: result.records, notice }, 200);
+  const total = Number.isSafeInteger(result.total) && result.total >= 0 && typeof result.total_capped === "boolean"
+    ? { total: result.total, total_capped: result.total_capped } : {};
+  return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, notice }, 200);
 }
