@@ -105,6 +105,37 @@ export function validateNationalResponse(json) {
   return { records, next_cursor: json.next_cursor, ...total };
 }
 
+export function filtersFromQuery(search) {
+  const empty = { q: "", jurisdiction: "", kind: "", from: "", to: "", topic: "", sort: "" };
+  if (typeof search !== "string") return empty;
+  let params;
+  try { params = new URLSearchParams(search.replace(/^\?/, "")); } catch { return empty; }
+  const get = key => {
+    const value = params.get(key);
+    return value === null ? "" : value.trim();
+  };
+  const q = get("q");
+  const qValid = q.length >= 1 && q.length <= 1000 && !q.includes("\0") ? q : "";
+  const jurisdiction = get("jurisdiction");
+  const jurisdictionValid = JURISDICTIONS.includes(jurisdiction) ? jurisdiction : "";
+  const kind = get("kind");
+  const kindValid = Object.hasOwn(KIND_LABELS, kind) ? kind : "";
+  const from = get("from");
+  const to = get("to");
+  const isValidDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+  const fromValid = isValidDate(from) ? from : "";
+  const toValid = isValidDate(to) ? to : "";
+  let fromFinal = fromValid;
+  let toFinal = toValid;
+  if (fromValid && toValid && fromValid > toValid) {
+    fromFinal = "";
+    toFinal = "";
+  }
+  const topic = get("topic") === "police" ? "police" : "";
+  const sort = get("sort") === "recent" ? "recent" : "";
+  return { q: qValid, jurisdiction: jurisdictionValid, kind: kindValid, from: fromFinal, to: toFinal, topic, sort };
+}
+
 export function errorMessage(status, code) {
   if (status === 503 || code === "NATIONAL_STORE_UNAVAILABLE") return "全國資料庫目前無法使用（可能尚未載入或今日額度已滿），請稍後再試";
   if (status === 429 || code === "RATE_LIMITED") return "查詢次數過多，請稍候再試。";
