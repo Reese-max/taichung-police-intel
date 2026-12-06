@@ -31,6 +31,7 @@ function decodeCursor(value, sortRecent) {
 }
 
 // Totals only for full-text (3+ chars) queries: a 2-char LIKE count scans every row (82k reads on 2026-11-23).
+// A first page that already holds every result reports its exact row count instead.
 const TOTAL_CAP = 1000;
 
 function searchQuery(params, feed = false) {
@@ -159,6 +160,9 @@ export async function handleNational(request, env, responseJson) {
     if (query.count) {
       // The total is optional; a failed count must not fail the search itself.
       try { total = (await env.NATIONAL_DB.prepare(query.count.sql).bind(...query.count.values).first())?.total; } catch { total = undefined; }
+    }
+    if (query.count === null && !url.searchParams.has("cursor") && result.results.length <= query.limit) {
+      total = rows.length;
     }
     return reply({ records: rows.map(project), next_cursor: result.results.length > query.limit
       ? (query.sortRecent ? encodeRecentCursor(rows.at(-1)) : encodeCursor(rows.at(-1))) : null,
