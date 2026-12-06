@@ -10,8 +10,8 @@ export const metadata = {
 
 const ASK_DISCLOSURE = {
   model: "MiniMax-M2.7",
-  dailyCalls: "200",
-  ipDailyCalls: "20",
+  dailyCalls: "2000",
+  ipDailyCalls: "200",
 };
 const GATEWAY = (process.env.NEXT_PUBLIC_QUERY_GATEWAY_URL || "").trim();
 
