@@ -1,0 +1,57 @@
+const DAY_MS = 86400000;
+const MONTH_NUM = { "一": 1, "1": 1, "二": 2, "兩": 2, "2": 2, "三": 3, "3": 3, "六": 6, "6": 6 };
+const WEEK_NUM = { "一": 1, "1": 1, "二": 2, "兩": 2, "2": 2, "三": 3, "3": 3 };
+
+function backDays(today, days) {
+  return new Date(Date.parse(today + "T00:00:00Z") - days * DAY_MS).toISOString().slice(0, 10);
+}
+
+export function questionDateWindow(question, now) {
+  if (typeof question !== "string") return null;
+  const today = new Date(now.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  let m = question.match(/今年/);
+  if (m) return { from: today.slice(0, 4) + "-01-01", to: today, phrase: m[0] };
+  m = question.match(/近半年|過去半年/);
+  if (m) return { from: backDays(today, 183), to: today, phrase: m[0] };
+  m = question.match(/(?:近|過去)(一|二|兩|三|六|1|2|3|6)個?月/);
+  if (m) return { from: backDays(today, MONTH_NUM[m[1]] * 30), to: today, phrase: m[0] };
+  m = question.match(/(?:近|過去)(一|二|兩|三|1|2|3)(?:週|周|星期)/);
+  if (m) return { from: backDays(today, WEEK_NUM[m[1]] * 7), to: today, phrase: m[0] };
+  m = question.match(/最近|近期/);
+  if (m) return { from: backDays(today, 365), to: today, phrase: m[0] };
+  return null;
+}
+
+function isGoodUrl(official_url) {
+  if (typeof official_url !== "string" || !official_url.startsWith("https://")) return false;
+  try {
+    new URL(official_url);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function checkSiteRecords(records, window) {
+  const list = Array.isArray(records) ? records : [];
+  let missing_id = 0, bad_url = 0, in_window = 0, out_of_window = 0, undated = 0;
+  for (const r of list) {
+    if (!(Number.isSafeInteger(r.id) && r.id > 0)) missing_id += 1;
+    if (!isGoodUrl(r.official_url)) bad_url += 1;
+    if (window != null) {
+      if (typeof r.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(r.event_date)) {
+        const d = r.event_date.slice(0, 10);
+        if (d >= window.from && d <= window.to) in_window += 1;
+        else out_of_window += 1;
+      } else {
+        undated += 1;
+      }
+    }
+  }
+  const date_check = window == null
+    ? "not_applicable"
+    : list.length === 0
+      ? "no_records"
+      : out_of_window === 0 && undated === 0 ? "pass" : "fail";
+  return { cited: list.length, missing_id, bad_url, in_window, out_of_window, undated, date_check, fabricated: missing_id > 0 || bad_url > 0 };
+}
