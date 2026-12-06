@@ -1,0 +1,96 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+export const DEFAULT_GATEWAY_URL = "https://govintel-query-gateway.irisx-tracker.workers.dev";
+
+export function parseArgs(argv) {
+  const args = { questions: undefined, out: undefined, gptCache: undefined, gatewayUrl: process.env.QUERY_GATEWAY_URL || DEFAULT_GATEWAY_URL };
+  const flags = { "--questions": "questions", "--out": "out", "--gpt-cache": "gptCache", "--gateway-url": "gatewayUrl" };
+  const usage = "USAGE: --questions <path> --out <path> --gpt-cache <path> [--gateway-url <url>]";
+  for (let i = 0; i < argv.length; i++) {
+    const key = Object.hasOwn(flags, argv[i]) && flags[argv[i]];
+    if (!key || !argv[i + 1] || argv[i + 1].startsWith("--")) throw new Error(usage);
+    args[key] = argv[++i];
+  }
+  if (!args.questions || !args.out || !args.gptCache) throw new Error(usage);
+  return args;
+}
+
+export function readQuestions(text) {
+  const rows = [];
+  for (const [index, line] of text.split(/\r?\n/).entries()) {
+    if (!line.trim()) continue;
+    let row;
+    try {
+      row = JSON.parse(line);
+      if (typeof row?.question !== "string" || !row.question.trim() || typeof row.category !== "string" || !row.category.trim()) throw new Error();
+    } catch {
+      throw new Error(`QUESTIONS_INVALID line ${index + 1}`);
+    }
+    rows.push({ id: typeof row.id === "string" ? row.id : `#${rows.length + 1}`, question: row.question, category: row.category });
+  }
+  return rows;
+}
+
+export async function askSite(question, { gatewayUrl, fetchImpl }) {
+  let response;
+  try {
+    response = await fetchImpl(new URL("/national/ask", gatewayUrl).href, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ question }), signal: AbortSignal.timeout(30000),
+    });
+  } catch (error) {
+    return { ok: false, error: "FETCH_ERROR: " + String(error?.message ?? error).slice(0, 200) };
+  }
+  if (!response.ok) return { ok: false, error: "HTTP_" + response.status };
+  let body;
+  try { body = await response.json(); } catch { return { ok: false, error: "BAD_JSON" }; }
+  const records = Array.isArray(body?.records) ? body.records : [];
+  return {
+    ok: true, parser_kind: body?.parser?.kind ?? null, record_count: records.length,
+    record_ids: records.map(r => r?.id).filter(Number.isSafeInteger),
+    total: Number.isSafeInteger(body?.total) ? body.total : null,
+    total_capped: typeof body?.total_capped === "boolean" ? body.total_capped : null,
+    has_next: typeof body?.next_cursor === "string",
+  };
+}
+
+export function summarize(results) {
+  const overall = { n: 0, win: 0, tie: 0, loss: 0, fabricated: 0 };
+  const byCategory = {};
+  for (const { category, verdict, fabricated } of results) {
+    if (!["win", "tie", "loss"].includes(verdict)) throw new Error("BAD_VERDICT");
+    if (!Object.hasOwn(byCategory, category)) Object.defineProperty(byCategory, category, { value: { n: 0, win: 0, tie: 0, loss: 0 }, enumerable: true });
+    overall.n++;
+    overall[verdict]++;
+    if (fabricated === true) overall.fabricated++;
+    byCategory[category].n++;
+    byCategory[category][verdict]++;
+  }
+  return { overall, byCategory };
+}
+
+export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new Date(), log = console.error } = {}) {
+  let args, questions;
+  try {
+    args = parseArgs(argv);
+    questions = readQuestions(await readFile(args.questions, "utf8"));
+  } catch (error) {
+    log(error.message);
+    return 2;
+  }
+  await mkdir(path.dirname(args.gptCache), { recursive: true });
+  try { await writeFile(args.gptCache, "{}\n", { flag: "wx" }); } catch (error) { if (error.code !== "EEXIST") throw error; }
+  const rows = [];
+  for (const { id, category, question } of questions) {
+    const site = await askSite(question, { gatewayUrl: args.gatewayUrl, fetchImpl });
+    rows.push({ id, category, question, site, verdict: "loss", reason: site.ok ? "not_judged" : "site_error", fabricated: false });
+  }
+  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged: false, ...summarize(rows), questions: rows };
+  await mkdir(path.dirname(args.out), { recursive: true });
+  await writeFile(args.out, JSON.stringify(report, null, 2) + "\n");
+  return 0;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = await main(process.argv.slice(2));
