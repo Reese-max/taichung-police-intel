@@ -65,7 +65,7 @@ test("missing required flag returns 2 without fetching or writing", async () => 
   let called = false;
   assert.equal(await main(["--questions", "q", "--gpt-cache", "cache"], { fetchImpl: () => { called = true; }, log: () => {} }), 2);
   assert.equal(called, false);
-  assert.throws(() => parseArgs(["--questions", "q", "--out", "--gpt-cache", "cache"]), /^Error: USAGE/);
+  assert.throws(() => parseArgs(["--questions", "q", "--out", "--gpt-cache", "cache"]), (error) => error.message.startsWith("USAGE"));
 });
 
 test("askSite handles fetch failures and invalid JSON", async () => {
