@@ -3,6 +3,7 @@ import { parseResearchInput, readBoundedJson } from "./research.js";
 
 export const MODEL = "MiniMax-M2.7";
 export const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
+const POLICE_TOPIC = /(?:警政|警察|治安)(?:相關|有關|議題|方面)/g;
 const JURISDICTIONS = new Set(["臺北市", "新北市", "桃園市", "臺中市", "臺南市", "高雄市", "基隆市", "新竹市", "嘉義市", "新竹縣", "苗栗縣", "彰化縣", "南投縣", "雲林縣", "嘉義縣", "屏東縣", "宜蘭縣", "花蓮縣", "臺東縣", "澎湖縣", "金門縣", "連江縣", "立法院", "全國"]);
 const validDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
@@ -29,6 +30,7 @@ async function reserve(env, day, ip) {
 }
 
 function rulesFilters(question) {
+  const police = /(?:警政|警察|治安)(?:相關|有關|議題|方面)/.test(question);
   const match = question.match(/(?:[台臺](?:北|中|南|東)|新北|桃園|高雄|基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|澎湖|金門|連江)[市縣]?|立法院|全國/);
   const base = match?.[0].replace(/^台/, "臺");
   let jurisdiction = JURISDICTIONS.has(base) ? base : undefined;
@@ -37,6 +39,7 @@ function rulesFilters(question) {
     if (candidates.length === 1) jurisdiction = candidates[0];
   }
   const text = (jurisdiction ? question.replace(match[0], "") : question)
+    .replace(POLICE_TOPIC, "")
     .replace(/我想找|市議會|議會|關於|有關|相關|(?:最近|近期|近|過去)?(?:一個月|這個月|本月|上個月|一週|一周|這週|這周|本週|本周|上週|上周)|最近|近期|今年度|去年度|本年度|今年|去年|請問|查詢|的/g, "");
   const words = Array.from(new Intl.Segmenter("zh-Hant", { granularity: "word" }).segment(text), item => item.segment);
   const q = words.filter((word, i) => !/^(?:跟|對|和|與|及|或|有沒有|有哪些|哪些|是否|什麼|嗎)$/.test(word)
@@ -45,7 +48,7 @@ function rulesFilters(question) {
     .join("")
     .replace(/(?:採購案|採購|標案|質詢|提案|議案|草案)(?=[\s，。！？、,.!?：:]*$)/g, "")
     .replace(/^[\s，。！？、,.!?：:]+|[\s，。！？、,.!?：:]+$/g, "").trim();
-  return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}) };
+  return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police ? { topic: "police" } : {}) };
 }
 
 function stripThinking(content) {
@@ -158,6 +161,7 @@ export async function handleNationalAsk(request, env, responseJson) {
   } catch (error) { return reply({ error: error.code === "INPUT_RESTRICTED" ? "INPUT_RESTRICTED" : "INVALID_ARGUMENTS" }, 400); }
 
   let filters = rulesFilters(question), parser = { kind: "rules" }, modelSnippet, fetchError;
+  const ruleTopic = filters.topic;
   if (env.NATIONAL_ASK_ENABLED !== "true") parser.fallback_reason = "DISABLED";
   else if (typeof env.MINIMAX_API_KEY !== "string" || !env.MINIMAX_API_KEY.trim()) parser.fallback_reason = "KEY_MISSING";
   else {
@@ -167,7 +171,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     catch { parser.fallback_reason = "BUDGET_STORE_ERROR"; }
     if (reserved === false) parser.fallback_reason = "DAILY_BUDGET_EXCEEDED";
     else if (reserved) {
-      try { filters = await parseWithModel(question, day, env); parser = { kind: "llm", model: MODEL }; }
+      try { filters = await parseWithModel(question, day, env); if (ruleTopic) filters.topic = ruleTopic; parser = { kind: "llm", model: MODEL }; }
       catch (error) {
         modelSnippet = error?.modelSnippet;
         if (error?.message === "MODEL_FETCH_ERROR") {
@@ -192,7 +196,7 @@ export async function handleNationalAsk(request, env, responseJson) {
   let result = await search.json();
   let notice = "篩選條件可能由 AI（MiniMax-M2.7）解析；每筆紀錄均為官方來源資料，請透過官方連結查證。";
   if (parser.kind === "llm" && result.records.length === 0 && (filters.from !== undefined || filters.to !== undefined)) {
-    const retryFilters = { q: filters.q, ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}) };
+    const retryFilters = { q: filters.q, ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.topic ? { topic: filters.topic } : {}) };
     search = await searchWith(retryFilters);
     if (!search.ok) return search;
     result = await search.json();
