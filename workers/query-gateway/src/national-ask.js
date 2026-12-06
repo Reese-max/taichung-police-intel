@@ -15,6 +15,12 @@ function taipeiDay() {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+// The owner's machines (Cloudflare secret NATIONAL_ASK_IP_ALLOWLIST, comma-separated IPs, never in this public repo)
+// skip the daily caps and are not counted against them.
+function allowlisted(env, ip) {
+  return typeof env.NATIONAL_ASK_IP_ALLOWLIST === "string" && env.NATIONAL_ASK_IP_ALLOWLIST.split(",").map(value => value.trim()).filter(Boolean).includes(ip);
+}
+
 async function reserve(env, day, ip) {
   const globalCap = Number(env.NATIONAL_ASK_DAILY_CALLS), ipCap = Number(env.NATIONAL_ASK_IP_DAILY_CALLS);
   if (!Number.isSafeInteger(globalCap) || globalCap < 1 || !Number.isSafeInteger(ipCap) || ipCap < 1) return false;
@@ -168,7 +174,8 @@ export async function handleNationalAsk(request, env, responseJson) {
   else {
     const day = taipeiDay();
     let reserved;
-    try { reserved = await reserve(env, day, request.headers.get("CF-Connecting-IP") || "anonymous"); }
+    const ip = request.headers.get("CF-Connecting-IP") || "anonymous";
+    try { reserved = allowlisted(env, ip) || await reserve(env, day, ip); }
     catch { parser.fallback_reason = "BUDGET_STORE_ERROR"; }
     if (reserved === false) parser.fallback_reason = "DAILY_BUDGET_EXCEEDED";
     else if (reserved) {

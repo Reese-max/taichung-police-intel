@@ -55,6 +55,11 @@ test("national ask validates, reserves budget, parses and searches official reco
     const rows = sqlite.prepare("SELECT * FROM national_ask_budget").all();
     assert.equal(rows.reduce((sum, row) => sum + row.calls, 0), 3);
     assert.ok(rows.every(row => /^[a-f0-9]{64}$/.test(row.client_hash)));
+    env.NATIONAL_ASK_IP_ALLOWLIST = " 198.51.100.7 , 192.0.2.3 ";
+    assert.equal((await (await request("交通", "192.0.2.3")).json()).parser.kind, "llm"); // allowlisted: past both caps
+    assert.equal(sqlite.prepare("SELECT SUM(calls) AS n FROM national_ask_budget").get().n, 3); // and not counted
+    assert.equal((await (await request("交通", "192.0.2.5")).json()).parser.fallback_reason, "DAILY_BUDGET_EXCEEDED");
+    delete env.NATIONAL_ASK_IP_ALLOWLIST;
     delete env.MINIMAX_API_KEY;
     assert.equal((await (await request("交通", "192.0.2.4")).json()).parser.fallback_reason, "KEY_MISSING");
   } finally { globalThis.fetch = originalFetch; sqlite.close(); }
