@@ -39,7 +39,7 @@ test("main queries sequentially and writes conservative results", async (t) => {
       : new Response("{}", { status: 503 });
   };
   const args = ["--questions", q, "--out", out, "--gpt-cache", cache, "--gateway-url", "https://gw.example"];
-  assert.equal(await main(args, { fetchImpl, now: () => new Date("2026-12-07T00:00:00Z") }), 0);
+  assert.equal(await main(args, { fetchImpl, now: () => new Date("2026-12-07T00:00:00Z"), runGpt: async (q) => "GPT:" + q }), 0);
   assert.equal(calls.length, 2);
   for (const [index, question] of ["甲", "乙"].entries()) {
     assert.equal(calls[index].url, "https://gw.example/national/ask");
@@ -55,15 +55,20 @@ test("main queries sequentially and writes conservative results", async (t) => {
   assert.equal(report.questions[0].reason, "not_judged");
   assert.deepEqual(report.questions[1].site, { ok: false, error: "HTTP_503" });
   assert.equal(report.questions[1].reason, "site_error");
-  assert.deepEqual(JSON.parse(await readFile(cache, "utf8")), {});
+  let savedCache = JSON.parse(await readFile(cache, "utf8"));
+  assert.equal(savedCache["甲"].answer, "GPT:甲");
+  assert.equal(savedCache["乙"].answer, "GPT:乙");
   await writeFile(cache, '{"k":1}');
-  assert.equal(await main(args, { fetchImpl }), 0);
-  assert.equal(await readFile(cache, "utf8"), '{"k":1}');
+  assert.equal(await main(args, { fetchImpl, runGpt: async (q) => "GPT:" + q }), 0);
+  savedCache = JSON.parse(await readFile(cache, "utf8"));
+  assert.equal(savedCache.k, 1);
+  assert.equal(savedCache["甲"].answer, "GPT:甲");
+  assert.equal(savedCache["乙"].answer, "GPT:乙");
 });
 
 test("missing required flag returns 2 without fetching or writing", async () => {
   let called = false;
-  assert.equal(await main(["--questions", "q", "--gpt-cache", "cache"], { fetchImpl: () => { called = true; }, log: () => {} }), 2);
+  assert.equal(await main(["--questions", "q", "--gpt-cache", "cache"], { fetchImpl: () => { called = true; }, log: () => {}, runGpt: async (q) => "GPT:" + q }), 2);
   assert.equal(called, false);
   assert.throws(() => parseArgs(["--questions", "q", "--out", "--gpt-cache", "cache"]), (error) => error.message.startsWith("USAGE"));
 });
