@@ -15,10 +15,25 @@ function taipeiDay() {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+async function sha256Hex(text) {
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+
+async function reserveEval(env, day) {
+  const cap = Number(env.NATIONAL_ASK_EVAL_DAILY_CALLS);
+  if (!Number.isSafeInteger(cap) || cap < 1) return false;
+  const created = await env.NATIONAL_DB.prepare("CREATE TABLE IF NOT EXISTS national_ask_eval_budget (day TEXT PRIMARY KEY, calls INTEGER NOT NULL)").run();
+  if (created?.success === false) throw new Error("budget store error");
+  const row = await env.NATIONAL_DB.prepare(`INSERT INTO national_ask_eval_budget (day, calls)
+    SELECT ?, 1 WHERE (SELECT COALESCE(MAX(calls), 0) FROM national_ask_eval_budget WHERE day = ?) < ?
+    ON CONFLICT(day) DO UPDATE SET calls = calls + 1 RETURNING calls`).bind(day, day, cap).first();
+  return Boolean(row);
+}
+
 async function reserve(env, day, ip) {
   const globalCap = Number(env.NATIONAL_ASK_DAILY_CALLS), ipCap = Number(env.NATIONAL_ASK_IP_DAILY_CALLS);
   if (!Number.isSafeInteger(globalCap) || globalCap < 1 || !Number.isSafeInteger(ipCap) || ipCap < 1) return false;
-  const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip)))].map(x => x.toString(16).padStart(2, "0")).join("");
+  const hash = await sha256Hex(ip);
   const created = await env.NATIONAL_DB.prepare("CREATE TABLE IF NOT EXISTS national_ask_budget (day TEXT NOT NULL, client_hash TEXT NOT NULL, calls INTEGER NOT NULL, PRIMARY KEY (day, client_hash))").run();
   if (created?.success === false) throw new Error("budget store error");
   // A single write statement checks both caps and reserves the call atomically.
@@ -161,6 +176,14 @@ export async function handleNationalAsk(request, env, responseJson) {
     question = parseResearchInput({ question: body.question.trim(), public_data_only: true }).question;
   } catch (error) { return reply({ error: error.code === "INPUT_RESTRICTED" ? "INPUT_RESTRICTED" : "INVALID_ARGUMENTS" }, 400); }
 
+  const evalHeader = request.headers.get("X-Eval-Token");
+  let evalChannel = false;
+  if (evalHeader !== null) {
+    const token = env.NATIONAL_ASK_EVAL_TOKEN;
+    if (typeof token !== "string" || token.trim().length < 16 || await sha256Hex(evalHeader) !== await sha256Hex(token)) return reply({ error: "EVAL_TOKEN_INVALID" }, 403);
+    evalChannel = true;
+  }
+
   let filters = rulesFilters(question), parser = { kind: "rules" }, modelSnippet, fetchError;
   const ruleTopic = filters.topic;
   if (env.NATIONAL_ASK_ENABLED !== "true") parser.fallback_reason = "DISABLED";
@@ -168,7 +191,7 @@ export async function handleNationalAsk(request, env, responseJson) {
   else {
     const day = taipeiDay();
     let reserved;
-    try { reserved = await reserve(env, day, request.headers.get("CF-Connecting-IP") || "anonymous"); }
+    try { reserved = evalChannel ? await reserveEval(env, day) : await reserve(env, day, request.headers.get("CF-Connecting-IP") || "anonymous"); }
     catch { parser.fallback_reason = "BUDGET_STORE_ERROR"; }
     if (reserved === false) parser.fallback_reason = "DAILY_BUDGET_EXCEEDED";
     else if (reserved) {
@@ -222,5 +245,5 @@ export async function handleNationalAsk(request, env, responseJson) {
   }
   const total = Number.isSafeInteger(result.total) && result.total >= 0 && typeof result.total_capped === "boolean"
     ? { total: result.total, total_capped: result.total_capped } : {};
-  return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, notice }, 200);
+  return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, notice, ...(evalChannel ? { channel: "eval" } : {}) }, 200);
 }

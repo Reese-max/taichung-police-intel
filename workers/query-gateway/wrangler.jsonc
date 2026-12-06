@@ -25,6 +25,7 @@
     "NATIONAL_BRIEF_ENABLED": "true",
     "NATIONAL_ASK_DAILY_CALLS": "200",
     "NATIONAL_ASK_IP_DAILY_CALLS": "20",
+    "NATIONAL_ASK_EVAL_DAILY_CALLS": "150",
     "MINIMAX_BILLING_REVIEWED": "false",
     "PUBLIC_ORIGIN": "https://reese-max.github.io/taichung-police-intel",
     "ALLOWED_ORIGINS": "https://reese-max.github.io,http://localhost:3000"
