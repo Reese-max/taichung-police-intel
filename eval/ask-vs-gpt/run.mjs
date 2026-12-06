@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { readGptCache, writeGptCache, getGptAnswer, runCodex } from "./gpt-baseline.mjs";
 
 export const DEFAULT_GATEWAY_URL = "https://govintel-query-gateway.irisx-tracker.workers.dev";
 
@@ -71,7 +72,7 @@ export function summarize(results) {
   return { overall, byCategory };
 }
 
-export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new Date(), log = console.error } = {}) {
+export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new Date(), log = console.error, runGpt = runCodex } = {}) {
   let args, questions;
   try {
     args = parseArgs(argv);
@@ -80,14 +81,22 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
     log(error.message);
     return 2;
   }
-  await mkdir(path.dirname(args.gptCache), { recursive: true });
-  try { await writeFile(args.gptCache, "{}\n", { flag: "wx" }); } catch (error) { if (error.code !== "EEXIST") throw error; }
+  let cache;
+  try { cache = await readGptCache(args.gptCache); } catch (error) { log(error.message); return 2; }
   const rows = [];
   for (const { id, category, question } of questions) {
     const site = await askSite(question, { gatewayUrl: args.gatewayUrl, fetchImpl });
-    rows.push({ id, category, question, site, verdict: "loss", reason: site.ok ? "not_judged" : "site_error", fabricated: false });
+    let gpt;
+    try {
+      gpt = { ok: true, ...await getGptAnswer(question, { cache, now: now().getTime(), run: runGpt }) };
+    } catch (error) {
+      gpt = { ok: false, error: String(error?.message ?? error).slice(0, 200) };
+    }
+    rows.push({ id, category, question, site, gpt, verdict: "loss", reason: site.ok ? "not_judged" : "site_error", fabricated: false });
+    await writeGptCache(args.gptCache, cache);
   }
-  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged: false, ...summarize(rows), questions: rows };
+  if (questions.length === 0) await writeGptCache(args.gptCache, cache);
+  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged: false, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, ...summarize(rows), questions: rows };
   await mkdir(path.dirname(args.out), { recursive: true });
   await writeFile(args.out, JSON.stringify(report, null, 2) + "\n");
   return 0;
