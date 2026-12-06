@@ -16,9 +16,12 @@ const councils = registry.sources.filter(
 
 const currentStatus = read("docs/govintel/competition-2026/CURRENT_STATUS.md");
 const heading = "## 全國資料層與議政雷達";
-const start = currentStatus.indexOf(heading);
-const afterHeading = currentStatus.indexOf("\n", start) + 1;
-const nextHeading = currentStatus.indexOf("\n## ", afterHeading);
+const headingLine = currentStatus.search(/^## 全國資料層與議政雷達/m);
+const start = headingLine;
+const afterHeading =
+  headingLine === -1 ? -1 : currentStatus.indexOf("\n", headingLine) + 1;
+const nextHeading =
+  afterHeading === -1 ? -1 : currentStatus.indexOf("\n## ", afterHeading);
 const section =
   start === -1
     ? ""
