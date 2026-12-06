@@ -33,11 +33,13 @@ export function readQuestions(text) {
   return rows;
 }
 
-export async function askSite(question, { gatewayUrl, fetchImpl }) {
+export async function askSite(question, { gatewayUrl, fetchImpl, evalToken }) {
+  const headers = { "content-type": "application/json" };
+  if (typeof evalToken === "string" && evalToken.trim()) headers["x-eval-token"] = evalToken.trim();
   let response;
   try {
     response = await fetchImpl(new URL("/national/ask", gatewayUrl).href, {
-      method: "POST", headers: { "content-type": "application/json" },
+      method: "POST", headers,
       body: JSON.stringify({ question }), signal: AbortSignal.timeout(30000),
     });
   } catch (error) {
@@ -57,11 +59,16 @@ export async function askSite(question, { gatewayUrl, fetchImpl }) {
 }
 
 export function summarize(results) {
-  const overall = { n: 0, win: 0, tie: 0, loss: 0, fabricated: 0 };
+  const overall = { n: 0, win: 0, tie: 0, loss: 0, fabricated: 0, invalid: 0 };
   const byCategory = {};
   for (const { category, verdict, fabricated } of results) {
-    if (!["win", "tie", "loss"].includes(verdict)) throw new Error("BAD_VERDICT");
-    if (!Object.hasOwn(byCategory, category)) Object.defineProperty(byCategory, category, { value: { n: 0, win: 0, tie: 0, loss: 0 }, enumerable: true });
+    if (!["win", "tie", "loss", "invalid"].includes(verdict)) throw new Error("BAD_VERDICT");
+    if (!Object.hasOwn(byCategory, category)) Object.defineProperty(byCategory, category, { value: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 }, enumerable: true });
+    if (verdict === "invalid") {
+      overall.invalid++;
+      byCategory[category].invalid++;
+      continue;
+    }
     overall.n++;
     overall[verdict]++;
     if (fabricated === true) overall.fabricated++;
@@ -71,7 +78,7 @@ export function summarize(results) {
   return { overall, byCategory };
 }
 
-export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new Date(), log = console.error } = {}) {
+export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new Date(), log = console.error, evalToken = process.env.ASK_EVAL_TOKEN } = {}) {
   let args, questions;
   try {
     args = parseArgs(argv);
@@ -84,10 +91,12 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
   try { await writeFile(args.gptCache, "{}\n", { flag: "wx" }); } catch (error) { if (error.code !== "EEXIST") throw error; }
   const rows = [];
   for (const { id, category, question } of questions) {
-    const site = await askSite(question, { gatewayUrl: args.gatewayUrl, fetchImpl });
-    rows.push({ id, category, question, site, verdict: "loss", reason: site.ok ? "not_judged" : "site_error", fabricated: false });
+    const site = await askSite(question, { gatewayUrl: args.gatewayUrl, fetchImpl, evalToken });
+    const row = { id, category, question, site, verdict: "loss", reason: site.ok ? "not_judged" : "site_error", fabricated: false };
+    if (site.ok === true && site.parser_kind !== "llm") { row.verdict = "invalid"; row.reason = "parser_not_llm"; }
+    rows.push(row);
   }
-  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged: false, ...summarize(rows), questions: rows };
+  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged: false, eval_token_sent: typeof evalToken === "string" && evalToken.trim().length > 0, ...summarize(rows), questions: rows };
   await mkdir(path.dirname(args.out), { recursive: true });
   await writeFile(args.out, JSON.stringify(report, null, 2) + "\n");
   return 0;
