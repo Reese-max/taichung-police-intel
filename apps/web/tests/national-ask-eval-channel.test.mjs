@@ -32,6 +32,7 @@ test("national ask evaluation channel has an independent daily budget", async ()
     assert.deepEqual(await response.json(), { error: "EVAL_TOKEN_INVALID" });
     assert.equal(calls, 0);
     assert.equal((await request("eval-token-0123456789", " ")).status, 400);
+    assert.deepEqual(sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('national_ask_budget', 'national_ask_eval_budget')").all(), []);
 
     let result = await (await request()).json();
     assert.equal(result.parser.kind, "llm");
@@ -56,9 +57,14 @@ test("national ask evaluation channel has an independent daily budget", async ()
     assert.equal(calls, 3);
 
     delete env.NATIONAL_ASK_EVAL_TOKEN;
-    assert.equal((await request("eval-token-0123456789")).status, 403);
+    response = await request("eval-token-0123456789");
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "EVAL_TOKEN_INVALID" });
     env.NATIONAL_ASK_EVAL_TOKEN = "short";
-    assert.equal((await request("short")).status, 403);
+    response = await request("short");
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "EVAL_TOKEN_INVALID" });
+    assert.equal(calls, 3);
   } finally {
     globalThis.fetch = originalFetch;
     sqlite.close();
