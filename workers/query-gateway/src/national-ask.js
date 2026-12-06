@@ -3,7 +3,8 @@ import { parseResearchInput, readBoundedJson } from "./research.js";
 
 export const MODEL = "MiniMax-M2.7";
 export const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
-const POLICE_TOPIC = /(?:警政|警察|治安)(?:相關|有關|議題|方面)/g;
+// 連同後面的泛稱尾詞（的議題／的問題…）一起移除，否則會殘留成 q 而把主題搜尋變空
+const POLICE_TOPIC = /(?:警政|警察|治安)(?:相關|有關|議題|方面)(?:的)?(?:議題|問題|事項|事務)?/g;
 const JURISDICTIONS = new Set(["臺北市", "新北市", "桃園市", "臺中市", "臺南市", "高雄市", "基隆市", "新竹市", "嘉義市", "新竹縣", "苗栗縣", "彰化縣", "南投縣", "雲林縣", "嘉義縣", "屏東縣", "宜蘭縣", "花蓮縣", "臺東縣", "澎湖縣", "金門縣", "連江縣", "立法院", "全國"]);
 const validDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;

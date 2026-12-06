@@ -40,6 +40,9 @@ test("rules select the police topic only for matching phrases", async () => {
     for (const [question, filters, ids] of [
       ["臺中市警政相關的提案", { jurisdiction: "臺中市", topic: "police" }, [5, 1]],
       ["警察有關的提案", { topic: "police" }, [5, 1, 3]],
+      // 泛稱尾詞（議題／問題）不能留在 q，否則會把主題搜尋變成空結果
+      ["警察有關的議題", { topic: "police" }, [5, 1, 3]],
+      ["治安方面的問題", { topic: "police" }, [5, 1, 3]],
       ["臺中市治安議題的監視器", { jurisdiction: "臺中市", topic: "police", q: "監視器" }, [5]],
       ["臺北市警察局監視器", { jurisdiction: "臺北市", q: "警察局監視器" }, [3]],
     ]) {
