@@ -9,6 +9,9 @@ const DEFAULT_BASE_URL = "https://reese-max.github.io/taichung-police-intel/";
 const PAGE_PATHS = ["/", "/national/", "/tracking/", "/about/", "/sources/"];
 const REQUEST_TIMEOUT_MS = 20000;
 const RETRY_WAIT_MS = 500;
+const LATENCY_SAMPLES = 5;
+const LATENCY_TARGET_MS = 1000;
+const LATENCY_QUERY = "警察";
 
 function usage(message) {
   if (message) console.error(`錯誤：${message}`);
@@ -79,6 +82,50 @@ async function requestText(url) {
     }
   }
   throw lastError;
+}
+
+function medianMs(values) {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) return sorted[middle];
+  return Math.round((sorted[middle - 1] + sorted[middle]) / 2);
+}
+
+async function measureSearchLatency(gatewayUrl) {
+  const samples = [];
+  let failures = 0;
+  try {
+    const url = new URL(joinUrl(gatewayUrl, "/national/search"));
+    url.searchParams.set("q", LATENCY_QUERY);
+    url.searchParams.set("limit", "20");
+    for (let index = 0; index < LATENCY_SAMPLES; index += 1) {
+      try {
+        const started = performance.now();
+        const response = await fetch(url, {
+          redirect: "follow",
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        });
+        await response.text();
+        const elapsed = Math.round(performance.now() - started);
+        if (response.status === 200) samples.push(elapsed);
+        else failures += 1;
+      } catch {
+        failures += 1;
+      }
+    }
+  } catch {
+    failures = LATENCY_SAMPLES;
+  }
+  const median = medianMs(samples);
+  return {
+    query: LATENCY_QUERY,
+    samples_ms: samples,
+    median_ms: median,
+    target_ms: LATENCY_TARGET_MS,
+    within_target: median === null ? null : median < LATENCY_TARGET_MS,
+    failures,
+  };
 }
 
 async function runCheck(name, check) {
@@ -241,12 +288,14 @@ async function main() {
   } catch (error) {
     checks.push({ name: "run", ok: false, detail: cleanDetail(error?.message || error) });
   }
+  const searchLatency = await measureSearchLatency(options.gatewayUrl);
 
   const report = {
     ok: checks.length > 0 && checks.every(check => check.ok),
     checked_at: new Date().toISOString(),
     base_url: options.baseUrl,
     gateway_url: options.gatewayUrl,
+    search_latency: searchLatency,
     checks,
   };
   try {
