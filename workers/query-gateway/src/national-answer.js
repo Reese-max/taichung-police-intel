@@ -27,7 +27,7 @@ export function describeFilters(filters) {
 export const COUNCIL_INTERPELLATION_NOTE = "本站收錄的縣市議會資料只有議案，沒有縣市議會質詢紀錄。";
 
 export function buildAskAnswer(records, options = {}) {
-  const { total, total_capped, has_more, dropped_range, filters, jurisdiction_counts, asks_interpellation } = options ?? {};
+  const { total, total_capped, has_more, dropped_range, filters, jurisdiction_counts, asks_interpellation, source_synced } = options ?? {};
   const conditions = describeFilters(filters);
   const proto = typeof filters === "object" && filters !== null ? Object.getPrototypeOf(filters) : undefined;
   const lyOnly = (proto === Object.prototype || proto === null) && filters.jurisdiction === "立法院";
@@ -129,18 +129,18 @@ export function buildAskAnswer(records, options = {}) {
     sentences.push({ text: `本頁紀錄都沒有標示日期；本頁前 ${first.length} 筆：${first.map(describeUndated).join("；")}。請以官方連結確認時間。`, record_ids: first.map(record => record.id) });
   }
 
-  let as_of = null;
-  for (const record of list) {
-    if (typeof record.fetched_at === "string" && DATE_PREFIX.test(record.fetched_at)) {
-      const day = record.fetched_at.slice(0, 10);
-      if (as_of === null || day > as_of) as_of = day;
-    }
-  }
+  const synced = source_synced !== null && typeof source_synced === "object" && !Array.isArray(source_synced) ? source_synced : {};
+  const days = list.map(record => {
+    const fetched = typeof record.fetched_at === "string" && DATE_PREFIX.test(record.fetched_at) ? record.fetched_at.slice(0, 10) : null;
+    const value = typeof record.source_id === "string" && Object.hasOwn(synced, record.source_id) ? synced[record.source_id] : null;
+    const syncedDay = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+    return fetched && syncedDay ? (fetched > syncedDay ? fetched : syncedDay) : fetched || syncedDay;
+  });
+  const as_of = days.reduce((latest, day) => day && (latest === null || day > latest) ? day : latest, null);
   if (as_of !== null) {
     sentences.push({
       text: `這些紀錄最近一次同步於 ${as_of}（資料截至日期）。`,
-      record_ids: list.filter(record => typeof record.fetched_at === "string" && DATE_PREFIX.test(record.fetched_at)
-        && record.fetched_at.slice(0, 10) === as_of).map(record => record.id),
+      record_ids: list.filter((record, index) => days[index] === as_of).map(record => record.id),
     });
   }
   return { as_of, sentences };

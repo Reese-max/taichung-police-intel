@@ -310,5 +310,19 @@ export async function handleNationalAsk(request, env, responseJson) {
   }
   const total = Number.isSafeInteger(result.total) && result.total >= 0 && typeof result.total_capped === "boolean"
     ? { total: result.total, total_capped: result.total_capped } : {};
-  return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer: buildAskAnswer(result.records, { ...total, has_more: typeof result.next_cursor === "string", dropped_range: droppedRange, filters: { ...filters, ...(councilScope ? { scope: "council" } : {}) }, jurisdiction_counts: result.jurisdiction_counts, asks_interpellation: /質詢/.test(question) }) }, 200);
+  let source_synced;
+  try {
+    const ids = [...new Set(result.records.map(record => record.source_id).filter(id => typeof id === "string"))];
+    if (ids.length) {
+      const rows = await env.NATIONAL_DB.prepare(`SELECT source_id, MAX(finished_at) AS last_ok FROM runs WHERE status = 'OK' AND source_id IN (${ids.map(() => "?").join(",")}) GROUP BY source_id`).bind(...ids).all();
+      if (rows?.success !== false && Array.isArray(rows?.results)) {
+        source_synced = Object.create(null);
+        for (const row of rows.results) {
+          const ms = Date.parse(row.last_ok);
+          if (Number.isFinite(ms)) source_synced[row.source_id] = new Date(ms + 8 * 3600000).toISOString().slice(0, 10);
+        }
+      }
+    }
+  } catch { source_synced = undefined; }
+  return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer: buildAskAnswer(result.records, { ...total, has_more: typeof result.next_cursor === "string", dropped_range: droppedRange, filters: { ...filters, ...(councilScope ? { scope: "council" } : {}) }, jurisdiction_counts: result.jurisdiction_counts, asks_interpellation: /質詢/.test(question), source_synced }) }, 200);
 }
