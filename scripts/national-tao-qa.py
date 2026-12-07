@@ -10,6 +10,7 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from national.forecast import rank_question_topics
 from national.tao_qa import followup_exchanges, parse_exchanges, report_date
 
 
@@ -31,18 +32,21 @@ def report_url(url):
     return url
 
 
-def build_records(text, url, *, followups=False, councilor=None):
+def build_records(text, url, *, followups=False, councilor=None, forecast=False):
     url = report_url(url)
+    if followups and forecast:
+        raise ValueError("--forecast cannot be combined with --followups")
     if councilor is not None and (not isinstance(councilor, str)
                                   or re.fullmatch(r"[一-鿿]{2,4}", councilor) is None):
         raise ValueError("invalid councilor name")
     day = report_date(text)
     exchanges = followup_exchanges(text) if followups else parse_exchanges(text)
-    return [
+    records = [
         {"date": day, **exchange, "official_url": url}
         for exchange in exchanges
         if councilor is None or exchange["councilor"] == councilor
     ]
+    return rank_question_topics(records) if forecast else records
 
 
 def main(argv=None):
@@ -51,11 +55,12 @@ def main(argv=None):
     parser.add_argument("--url", required=True)
     parser.add_argument("--councilor")
     parser.add_argument("--followups", action="store_true")
+    parser.add_argument("--forecast", action="store_true")
     args = parser.parse_args(argv)
     try:
         text = Path(args.text_file).read_text(encoding="utf-8")
         result = build_records(text, args.url, followups=args.followups,
-                               councilor=args.councilor)
+                               councilor=args.councilor, forecast=args.forecast)
         print(json.dumps(result, ensure_ascii=False))
         return 0
     except (ValueError, OSError) as error:
