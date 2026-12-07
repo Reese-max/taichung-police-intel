@@ -223,6 +223,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     for (const [key, value] of Object.entries(searchFilters)) url.searchParams.set(key, value);
     if (councilScope) url.searchParams.set("scope", "council");
     url.searchParams.set("limit", "20");
+    if (!searchFilters.jurisdiction) url.searchParams.set("facet", "jurisdiction");
     return handleNational(new Request(url), env, responseJson);
   };
   let search = await searchWith(filters);
@@ -257,5 +258,5 @@ export async function handleNationalAsk(request, env, responseJson) {
   }
   const total = Number.isSafeInteger(result.total) && result.total >= 0 && typeof result.total_capped === "boolean"
     ? { total: result.total, total_capped: result.total_capped } : {};
-  return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), notice, answer: buildAskAnswer(result.records, { ...total, has_more: typeof result.next_cursor === "string", dropped_range: droppedRange, filters: { ...filters, ...(councilScope ? { scope: "council" } : {}) } }) }, 200);
+  return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer: buildAskAnswer(result.records, { ...total, has_more: typeof result.next_cursor === "string", dropped_range: droppedRange, filters: { ...filters, ...(councilScope ? { scope: "council" } : {}) }, jurisdiction_counts: result.jurisdiction_counts }) }, 200);
 }
