@@ -25,6 +25,7 @@ export function describeFilters(filters) {
 }
 
 export const COUNCIL_INTERPELLATION_NOTE = "本站收錄的縣市議會資料只有議案，沒有縣市議會質詢紀錄。";
+export const DATED_ONLY_NOTE = "日期範圍只能比對有標示日期的紀錄，沒有標示日期的紀錄不計入這個筆數。";
 
 export function lySessionStart(caseNumber) {
   if (typeof caseNumber !== "string") return null;
@@ -55,13 +56,17 @@ export function buildAskAnswer(records, options = {}) {
     : from ? `在 ${from} 之後查不到符合條件的紀錄，以下改列不限日期的結果：`
     : to ? `在 ${to} 之前查不到符合條件的紀錄，以下改列不限日期的結果：` : "";
 
+  const datedOnly = (proto === Object.prototype || proto === null)
+    && (day(filters.from) !== null || day(filters.to) !== null)
+    && prefix === "";
+
   const sentences = [];
   sentences.push({
     text: prefix + (Number.isSafeInteger(total)
       ? `共找到 ${total}${total_capped === true ? "+" : ""} 筆符合條件的紀錄，本頁列出 ${list.length} 筆。`
       : has_more === true
         ? `本頁列出 ${list.length} 筆符合條件的紀錄，另有更多結果可載入，總數未計算。`
-        : `本頁列出 ${list.length} 筆符合條件的紀錄。`) + note,
+        : `本頁列出 ${list.length} 筆符合條件的紀錄。`) + (datedOnly ? DATED_ONLY_NOTE : "") + note,
     record_ids: list.map(record => record.id),
   });
 
