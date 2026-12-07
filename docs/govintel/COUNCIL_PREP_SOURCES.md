@@ -1,0 +1,182 @@
+# 議會備詢資料來源調查（六都，2026-12-07）
+
+> 由研究代理以唯讀 GET 實際開啟頁面整理；標「未確認」者未開啟或未取得內容。呈現原則（XISX 2026-12-07 決定）：站內只顯示摘要加一小段引文並附原文連結，不轉存或對外散布全文；高雄只存目錄資料與連結。
+
+## 一、臺中市議會（重點）
+
+### 1. 質詢紀錄：議事錄全文 API，含警察局長逐字答詢　**已確認**
+
+臺中市議會**沒有獨立的「質詢案」資料庫**，也不公開書面質詢。不過議事錄系統 `yishi.tccc.gov.tw` 的「議事錄」模組，會依會議類型收錄**逐字發言段落**，每段都標出發言人。會議類型含「市政總質詢」「業務質詢」「各委員會審查議案」「大會」等。
+
+- 會議類型清單：`GET https://yishi.tccc.gov.tw/api/Common/GetMeetingType`（已確認）
+  - 市政總質詢 `b2c3d4e5-f6a7-8901-b2c3-d4e5f6a78901`
+  - 業務質詢 `c2d3e4f5-a6b7-8901-c2d3-e4f5a6b78901`
+  - 各委員會審查議案 `77e03255-b69f-4e6a-b584-e50b46589abd`
+  - 大會 `e48e0e3f-d500-444b-a798-678c2536b238`
+- 列表／搜尋：`GET https://yishi.tccc.gov.tw/api/ProceedingsBackWeb/FrontList?keywordList=…&meetingTypeId=…&dateStart=YYYY-MM-DD&dateEnd=YYYY-MM-DD&pageNumber=1&pageSize=N`
+  - 參數名稱取自前端 `assets/index-D1BCO7a6.js`：`term`、`subTerm`、`sessionType`、`meetingTypeId`、`keywordList`、`dateStart`、`dateEnd`。`term` 要傳 GUID（取自 `/api/Common/GetAppointedDates`），傳數字 `4` 會回「驗證失敗」（已確認）。
+  - 每列回傳：`proceedingsId, term, subTerm, sessionDisplay, meetingTypeName, name, content(片段), date(ISO), speaker`。
+  - 實測（關鍵字「警察局長」）：共 1,223 段，最新一段為 2026-08-31 業務質詢「警消環衛部分」，發言人「吳議員佩芸」。
+- 單場全文：`GET https://yishi.tccc.gov.tw/api/ProceedingsBackWeb/FrontDetail?id=e16e3e7e-1b8e-43a7-b523-823f40467450`（已確認，約 398 KB JSON）
+  - 欄位：`date`（民國字串「中華民國115年08月31日星期一」）、`name`（警消環衛部分）、`meetingTypeName`（業務質詢）、`record`（紀錄人）。`proceedingContents[]` 內每段有 `seq, speaker.name, content, isProofread, isDeleted`。
+  - 此場共 1,233 段，發言人統計含「警察局吳局長敬田」59 段，另有議員與主席。**議員問、局長答是一問一答輪替，可直接配對成「質詢—答復」。**
+- 單場 PDF：`GET https://yishi.tccc.gov.tw/api/ProceedingsBackWeb/FrontDownload?proceedingsId=313c74e4-5d7d-4334-a489-70187e54fac2`，回 `application/pdf`，960 KB（已確認），內容為 114-12-01「各委員會審查議案－警消環衛委員會」。
+- 前端詳情頁：`https://yishi.tccc.gov.tw/meeting-records/{proceedingsId}`（SPA，資料就是上面的 API）。
+- 涵蓋年份：最早段落為 2011-12-30（第1屆第2次定期會大會）（已確認）。關鍵字「警察局」逐期筆數：
+  - 「市政總質詢」類型：2011–2014 年 1,647 段；2015–2018 年 866 段；2019–2022 年 1,141 段；全期 5,999 段。
+  - 「業務質詢」類型：2011–2014 年 43 段；2015–2018 年 15 段；2019–2022 年 0 段；全期 4,356 段，幾乎都在第 4 屆。推論舊屆的業務質詢多歸在「大會」類型，未逐場核對。
+- 格式：JSON（非正式公開文件的前端 API）＋單場 PDF。
+- 是否含答復：**含口頭答復逐字稿**；**不含書面答復**（見第 7 點）。
+- 現況：專案的 `scripts/national-transcript-index.py` 已抓段落（只存 speaker／content），`online_collect.py` 也以 `keywordList=警察局` 抓 S-007。**缺的是「質詢—答復」配對與依質詢議員彙整**，不是資料來源。
+
+其他質詢相關頁面：
+- 市政總質詢及業務質詢順序表（doc／pdf，依會期）：`https://www.tccc.gov.tw/wb_download13.asp?uno=&cno=50`（已確認）。例：第4屆第8次定期會「警消環衛委員會業務質詢順序表」`https://www.tccc.gov.tw/pic/DocCouncil/17851627092858(2).pdf`。站內已在同步。
+- 議員個人質詢 VOD：`https://vod.tccc.gov.tw/index.asp`（只確認首頁有連結，內容**未確認**）。YouTube 頻道「臺中市議會-k4p」有逐場影片，標題含日期，例 `https://www.youtube.com/watch?v=ALLcgco5E9Y`「第4屆第8次定期會(業務質詢：警消環衛部分) 115年08月31日」（只看到搜尋摘要，**未確認**）。
+- 歷次議程 `https://agenda-vod.tccc.gov.tw/v2_index.asp`：用 curl 取回只有外框，內容由前端載入，**未確認**。
+
+### 2. 會議紀錄／公報　**已確認**
+
+- 會議紀錄（大會與各委員會，doc＋pdf）：`https://www.tccc.gov.tw/wb_download12.asp`（由 `main.asp?uno=58` 內嵌的 iframe 載入），有會議類別、屆次、會期篩選，例：
+  - 第4屆第8次定期會第9次會議紀錄 `https://www.tccc.gov.tw/pic/DocCouncil/17924846982893(2).pdf`
+  - PDF 有文字層，`pdftotext` 可直接抽出。內容含「時間：中華民國 115 年 9 月 4 日」、列席名單（含「警察局局長 吳敬田」）、宣讀議案交付審查、決議。屬**決議式紀錄**，沒有問答逐字稿。
+  - 分頁：`wb_download12.asp?cno=38&ano=0&zno=0&PageNo=N`。第一屆起都有。
+- 臺中市議會沒有「議會公報」產品。逐字內容就是上面第 1 點的「議事錄」。
+- 警察局問答在哪裡：在議事錄的業務質詢、市政總質詢、各委員會審查議案場次（已確認），不在會議紀錄 PDF。
+
+### 3. 議案日期　**已確認（可推得）**
+
+- `GET /api/Proposal/FrontDetail?id=7bbd2bb0-20da-48e8-9a01-08dee6e33192`（已確認）只回傳 `billNumber, committee, sponsor, jointSignatory, proposalRationale, explanation, approach, review, resolution, term, subTerm, sessionDisplay`，**沒有任何日期欄位**。FrontList 也一樣沒有。
+- 取得日期的三條路：
+  1. **審查日**（最準）：用議案案由的關鍵詞查議事錄的「各委員會審查議案」場次。實測：「建請重新整建臺中市政府警察局霧峰分局案」（議警字第021號，第4屆第8次定期會），以 `keywordList=霧峰分局&dateStart=2026-07-01&dateEnd=2026-12-31` 查得 4 段，都在 **2026-08-06** 的「各委員會審查議案／警消環衛委員會」，其中 2 段是「警察局吳局長敬田」的口頭說明（已確認）。三讀日同理，查「大會」場次。
+  2. **會期起訖**：議事日程表（doc／pdf，每會期一份）`https://www.tccc.gov.tw/wb_download13.asp?uno=&cno=49`（已確認），例 `https://www.tccc.gov.tw/pic/DocCouncil/17909488402892(2).pdf`：「臺中市議會第 4 屆第 8 次定期會議事日程表 115.10.2 變更」，逐日列出「7/27 一 第1次會議 …宣讀議案交付審查…」。PDF 有文字層。第4屆之前的屆次可在頁面選單切換。
+  3. **免解析的備案**：拿議事錄 FrontList 每個 `sessionDisplay` 的最小與最大 `date` 當作會期區間（由第 1 點 API 推得，未逐期驗證）。
+- `/api/Common/GetSessions` 與 `/api/Common/GetSittings`（含 term GUID）都回空陣列（已確認），不能當日曆用。
+
+### 4. 議員與委員會　**已確認**
+
+- 議員各委員會名單（年度 PDF）：`https://www.tccc.gov.tw/wb_download13.asp?uno=&cno=51`，例「115年度各委員會委員名單(115.02.03修正)」`https://www.tccc.gov.tw/pic/DocCouncil/17701308342806(2).pdf`。有文字層，但版面是多欄直排，解析難度中等。治安相關是「警消環衛委員會」。
+- API：`/api/Common/GetCommitteeList`（委員會 GUID 與名稱，已確認）。`/api/Common/GetAllCouncilMemberName` 存在於前端 JS，**未呼叫**。議員一覽 `main.asp?uno=16` 由 `wb_introduction01.asp` 載入，**未展開**。
+- 議案的委員會分組可直接用：`committee` 欄已細到「警消環衛委員會-警察」。
+
+### 5. 開放資料 API
+
+- `opendata.taichung.gov.tw`：**沒找到**議會質詢或議案資料集（只看到搜尋摘要）。robots.txt 已確認：`User-agent: *` / `Disallow: /api/` / `Crawl-delay: 5`。
+- 議會本身沒有開放資料宣告。yishi 的 `/api/*Front*` 是前端用的公開 JSON，沒有文件，也沒有授權宣告。
+
+### 6. 存取限制
+
+- robots.txt：`www.tccc.gov.tw`、`vod.tccc.gov.tw`、`agenda-vod.tccc.gov.tw` 都回 404（沒有 robots，即沒有限制）。`yishi.tccc.gov.tw/robots.txt` 回 200，但內容只有一個 CRLF（2 bytes），等同沒有規則（已確認）。
+- 版權文字：tccc 頁尾「Copyright © 2024 臺中市議會 All rights reserved.」；agenda-vod「本網站之所有版權屬臺中市議會所有，未經授權不得轉載。」（已確認）
+- 登入：`/api/Common/GetConference` 回 401「未登入」（已確認）。所有 `ProceedingsBackWeb/Create|Update|Review…` 等後台端點不得呼叫。前台 Front* 端點不需登入，也沒遇到 CAPTCHA。前端有 `/api/Captcha/SetCaptcha`，只用於登入。
+- 速率：未見限流標頭。本次間隔約 1 秒、共數十次請求，都正常。建議每秒 ≤1 次；FrontDetail 單次約 400 KB。
+- 法律判斷（**未確認**，供決策用）：議事錄屬依法製作的會議紀錄，可能適用著作權法第 9 條第 1 項第 1 款（公文）而不受保護，但網站仍宣稱保留權利。對外散布全文前，建議函詢議會或只呈現摘要並附原連結。
+
+### 7. 臺中市政府警察局的答復與施政報告
+
+- **書面答復不公開**（已確認法源）：`https://law.taichung.gov.tw/LawContent.aspx?id=GL002340`「臺中市政府及所屬機關辦理議員質詢事項登錄及回復作業原則」（115-10-13 修正）規定：
+  - 第三點：口頭質詢中允諾的事項，要在 3 個工作日內登錄「臺中市政府專案暨計畫管考平台」；
+  - 第四點：書面答復要在 7 個工作日內函復，書面質詢要在「公文整合資訊系統」登錄取號；
+  - 第八點：正本給議員，副本給議會、研考會等。
+
+  上述都是**府內系統**，沒有對外查詢。對備詢工具而言，警察局自己的「議員質詢列管清單」只能從內部取得（需另案授權），公開網路沒有。
+- 議會專案報告（研考會，依會期，PDF）：`https://www.rdec.taichung.gov.tw/12047/12142/12145`（已確認），第2屆起每會期一頁，例第4屆第8次定期會 `https://www.rdec.taichung.gov.tw/3329431/Lpsimplelist`，有 19 份 PDF，其中警察局相關 2 份：
+  - `/media/1443292/1150731-4-臺中市科技執法設置應以-危險路口改善為優先-執法為輔-之理念推動…專案報告-警察-交通.pdf`
+  - `/media/1443294/1150803-2-菸品與依托咪酯進入校園…各類毒品查緝績效專案報告-衛生-教育-警察.pdf`
+
+  檔名有日期前綴（1150731＝115-07-31）。
+- 研考會網站授權：`https://www.rdec.taichung.gov.tw/443962/post`「政府網站資料開放宣告」，原文「以無償、非專屬，得再授權之方式提供公眾使用…應註明出處」（已確認）。robots：`user-agent: *` / `disallow:`（空，即全開）（已確認）。
+- 市長施政總報告（每會期一份大型 PDF，含警政章節）：例 `https://www.taichung.gov.tw/3096194/post`「臺中市議會第四屆第六次定期會施政報告.pdf 74398 KB」（只看到搜尋摘要，**未確認**）。`www.taichung.gov.tw` robots 全開（已確認）。
+- 市政會議專案報告（警察局，非議會）：例 `https://www.rdec.taichung.gov.tw/12047/12142/132336/3337796`「第727次市政會議專案報告（115年8月4日）警察局…」（只看到搜尋摘要，**未確認**）。
+- 警察局官網 `www.police.taichung.gov.tw`：只找到「施政計畫」清單（`/ch/home.jsp?id=42…`，只看到搜尋摘要，**未確認**），沒找到「議會答復」或「業務報告」專區。robots.txt 會被導回首頁 HTML，即沒有 robots 檔。
+
+---
+
+## 二、高雄市議會（cissearch.kcc.gov.tw）
+
+- **質詢答復譯文稿（最有價值）**　已確認：`https://cissearch.kcc.gov.tw/System/BulletinDraft/Default.aspx?councilorfullname=…&meetcode=…`
+  - 列出每場「質詢答復譯文稿」PDF，含日期、類別（市政總質詢及答復／各部門業務質詢及答復／市長施政報告質詢及答復）、場次名稱、質詢議員清單。
+  - 例：115/09/23「第4屆第8次定期大會第23次會議--警消衛環部門業務報告與質詢」，PDF 為 `/Common/FileDownload.ashx?path=/Upload/Attachment/BulletinDraft/7941/&filename=092d3a3c-….pdf…`。
+- 市政總質詢一覽　已確認：`https://cissearch.kcc.gov.tw/system/municipalquestion/default.aspx`，依日期、時段列議員，連到 `DealData.aspx?councilorfullname=…`（已確認）。可看到該議員歷次總質詢的日期、時段、影音 mp4（`ivod.kcc.gov.tw/cms/public/api/getConvertVideojs/…`）與公報連結，最早到第三屆（111 年）以前。
+- 議員質詢書面答覆　部分確認：`https://cissearch.kcc.gov.tw/System/InterpellationReply/Default.aspx`。表單欄位已確認：質詢別（含「市政總質詢」）、類別（含 `07`＝「警消衛環」）、質詢日期、議員、關鍵字；結果欄為「序號／質詢別／類別／質詢日期／議員姓名／質詢事項／辦理機關／附件」。兩次唯讀查詢（第4屆＋警消衛環；第4屆第7次定期大會＋警消衛環）都回「尚無任何資料!」。可能是 ASP.NET UpdatePanel 需要額外欄位，也可能真的沒有資料，**未確認**。
+- robots.txt：404，沒有限制（已確認）。版權：頁尾「高雄市議會©版權所有」（已確認）；舊文件記載「僅供個人、非商業用途，不可重製、改作、散布」（本次沒抓到聲明全文，**未確認**）。**授權是六都中最嚴格的。**
+
+## 三、臺北市議會
+
+- 書面質詢　已確認：`https://gaz.tcc.gov.tw/search/dq/deptID/警政衛生/result.html?sort=desc&sortField=date`
+  - 「警政衛生」部門共 4,266 筆，全部門約 2.5 萬筆。
+  - 每筆有質詢日期、部門、屆會次、標題、議員、內文摘要，例：115-10-13 徐立信「關於民眾反映萬華分局於搜索西門町同志場所時…」。
+  - 詳情為 `/pdf/index/doc_viewer.html?dataIndex=N&fromPage=1`，看起來是依查詢結果編號、不是固定 ID，穩定連結**未確認**。
+  - 答復：公報有「質詢及答覆」熱門詞，搜尋類別另有「會議記錄」「速記錄」「市府書面報告」。書面答復是否逐筆附上**未確認**。
+- 公報全文：`https://gaz.tcc.gov.tw/search/gaz/result.html`、7–9 屆舊公報 `/search/gaz_old/…`（只看到連結名稱，**未確認**）。
+- 速記錄、會議紀錄、市府報告：`https://www.tcc.gov.tw/MeetingMinutes.aspx?n=13535&kind=3`（速記錄）、`kind=2`（會議紀錄）、`kind=1`（市府報告）（只取得連結，**未確認**）。
+- 委員會：`https://www.tcc.gov.tw/Grouping2.aspx?n=13518`「委員會分屬表」（只取得連結，**未確認**）。
+- robots：`www.tcc.gov.tw`、`gaz.tcc.gov.tw`、`ifddoc2.tcc.gov.tw` 都是 404，沒有限制（已確認）。gaz 有「登入」入口，但查詢不需登入。
+
+## 四、臺南市議會
+
+- 議事錄（每會期一份 PDF＋zip）　已確認：`https://www.tncc.gov.tw/download.asp?orcaid=391D237B-D89E-47F6-8063-23B7B7AE57C3`。例「臺南市議會第4屆第6次定期會議事錄.pdf」（刊登 2026/6/30），**單檔 295,942,383 bytes（約 296 MB）**，本次未下載完，內容是否含質詢問答、是否有文字層**未確認**（檔案極大，推測為掃描檔）。
+- 其他：
+  - 議案檢索 `motion1.asp`（站內已同步）
+  - 會議紀錄、各委員會名單 `download.asp?orcaid=8D592362-FCDE-4CD0-A38F-35A437A742CA`（只取得連結，**未確認**）
+  - 週議程表 `committeeschedule.asp`（只取得連結，**未確認**）
+  - YouTube 直播頻道 `@tncclive`（只看到搜尋摘要，**未確認**）
+- 沒有找到書面質詢或答復的公開查詢。市府規範為「臺南市政府及所屬機關辦理議員質詢及提案答復作業原則」（`law01.tainan.gov.tw … GL001552`，只看到搜尋摘要），答復以府函寄送，正本給議會。
+- robots：`/robots.txt` 302 到 `blank.asp`，即沒有 robots 檔（已確認）。
+
+## 五、新北市議會
+
+- **議事錄檢索系統 `ntpbook.ntp.gov.tw`**　已確認，是一般 HTML 站，與 Blazor 議案系統不同，比舊文件寫的好抓。
+  - 首頁 `/Home/Home/IndexByMJ` 列第2–4屆各會期，例 `/Home/BookAgenda?cBookMdslID=496a0400-7cf8-4d46-819b-32bbe1753a02`（第4屆第8次定期會），內有各場會議紀錄與審查委員會紀錄連結（`ViewExamAnnex`、`ViewExamRecord`）。
+  - 附錄頁 `/Home/BookAnnex?cBookMdslID=…` 提供 PDF：第3屆（110 年 7 月）那期有數十份「○月○日○議員個人書面質詢及答復」PDF，例 `https://ntpbook.ntp.gov.tw/Mam/BookAnnex/202108/01afc4aa-1960-4ac7-976f-383fa0d59e1d.pdf`（只確認連結存在，PDF 未開）。
+  - 第4屆第8次定期會的附錄目前只見「市政總質詢順序表」「各審查委員會召集人及委員名單」等，沒看到書面質詢。
+- 市府施政書面報告開放資料：`https://data.ntpc.gov.tw/datasets/df11f880-d5b5-4e43-93e0-a48b15e7af31`（只看到搜尋摘要，**未確認**）。`data.ntpc.gov.tw` 對 curl 回 WAF「Request Rejected」（已確認），需要正常瀏覽器 UA，或改走其 API 規範。
+- robots：`ntpbook.ntp.gov.tw`、`bms1.ntp.gov.tw` 都是 404，沒有限制（已確認）。
+
+## 六、桃園市議會
+
+- **會議記錄 PDF（依日期、依局處，含警察局問答）**　已確認：`https://www.tycc.gov.tw/TC/meeting.aspx?mid=41`
+  - 例：「2026/09/23第20次會議：警察局工作報告及說明.pdf」`https://www.tycc.gov.tw/upload/41/2026092314112461917第20次會議：警察局工作報告及說明.pdf`（870 KB，有文字層）。
+  - 內文為「(二十)警察局（115 年 9 月 3 日） 陳議員雅倫問：… 廖警察局長答：… 再問：…」，是**問答體逐段紀錄**，「局長」出現 115 次。
+  - 另有「市政總質詢」各次 PDF（第24、25、27、28次會議）。
+- 議事錄（每會期分冊 PDF）　已確認：`https://www.tycc.gov.tw/TC/file.aspx?mid=44`，例「壹、第3屆第7次定期會.pdf」。
+- 其他：
+  - 市政總質詢（新聞形式）`new.aspx?mid=50`（已確認，共 156 頁）
+  - 相關質詢審查及活動表 `file.aspx?mid=45`（只取得連結，**未確認**）
+  - 議事日程表 `schedule.aspx?mid=40`（已確認有「第3屆第23、24次臨時會議事日程表」）
+- 沒有找到議案檢索（與舊文件相同）。
+- robots：`/robots.txt` 302 到 `/TC/404.html`，沒有 robots 檔（已確認）。著作權：舊文件記載「著作權法第 9 條標的可自由利用，其餘需合理使用或授權」（本次未重新核對）。
+
+## 七、立法院（只限警政相關）
+
+- 站內已同步立法院議案與質詢，本次不重做。補充兩點：
+  - 行政院「質詢案件查詢系統」`https://query.ey.gov.tw/`，可依「辦理機關」篩選（內政部／警政署），有質詢與答復全文（只看到搜尋摘要；robots.txt 回 HTML、沒有規則，**未確認**）。
+  - 第三方 `ly.govapi.tw` 的 robots：`User-agent: *` / `Crawl-delay: 3`（已確認）。
+- 對地方警察局備詢的價值低於上面各議會，只在議員引用中央政策時有參考價值。
+
+---
+
+## 八、建議優先序（對備詢工具最有價值、也最可行）
+
+| # | 新增資料 | 來源 URL | 格式 | 難度 | 法律／robots 注意 |
+|---|---|---|---|---|---|
+| 1 | **臺中警察局「質詢—答復」配對**：從議事錄業務質詢、市政總質詢、各委員會審查議案場次中，取出每位議員對警察局的提問與局長（或分局長、科長）的答復，附日期、會期、議員 | `https://yishi.tccc.gov.tw/api/ProceedingsBackWeb/FrontList`（`meetingTypeId`＋`keywordList=警察局`）→ `FrontDetail?id=` | JSON | **低**（資料已在抓，只差依 speaker 輪替配對；發言人名稱含「警察局」即為答復方） | robots 無限制；網站宣稱 All rights reserved。建議站內只顯示摘要與原文連結，全文對外散布前先函詢 |
+| 2 | **臺中議案補日期**：審查日用「各委員會審查議案」場次的關鍵字比對（同時取得局長在審查會的口頭說明）；查不到時退回會期起訖 | 同上 API；會期起訖用議事日程表 `https://www.tccc.gov.tw/wb_download13.asp?uno=&cno=49`（PDF 有文字層） | JSON＋PDF | **中**（案由截斷、標點要做模糊比對；日程表 PDF 要解析） | 同上 |
+| 3 | **高雄質詢答復譯文稿**（警消衛環部門業務質詢、市政總質詢，逐場 PDF，含日期與議員清單） | `https://cissearch.kcc.gov.tw/System/BulletinDraft/Default.aspx?councilorfullname=…&meetcode=…`；入口 `system/municipalquestion/default.aspx` | HTML 清單＋PDF | **中**（要從 DealData 列舉 meetcode；PDF 長） | robots 無限制，但**授權最嚴（僅個人非商業）**，建議只存 metadata 與連結，不轉存全文 |
+| 4 | **桃園警察局工作報告及說明問答**（每會期一份，「議員問／局長答」格式）＋市政總質詢 PDF | `https://www.tycc.gov.tw/TC/meeting.aspx?mid=41` | HTML 清單＋文字層 PDF | **低～中**（檔名含日期與局處，「問：／答：」格式好切） | robots 無檔；著作權聲明本次未重核 |
+| 5 | **臺北書面質詢（警政衛生）**：議員、日期、題目、內文；桃園、新北沒有議案資料時可當跨市比較的題庫 | `https://gaz.tcc.gov.tw/search/dq/deptID/警政衛生/result.html?sort=desc&sortField=date` | HTML | **中**（`doc_viewer` 的穩定 ID 未確認，可能要抓清單頁內文） | robots 無檔；舊文件記載「可合理使用、需註明出處」 |
+
+不建議投入：
+- 臺南議事錄：單檔約 296 MB，可能是掃描檔。
+- 新北書面質詢：只在部分會期附錄出現。
+- 臺中書面答復與管考平台：府內系統、不公開，要做只能接警察局內部資料，需另案授權。
+
+---
+
+## 附註
+
+本次沒有做的事：
+- 高雄書面答覆頁兩次查詢都無結果，已停手，原因不明。
+- 臺南議事錄 PDF 的內容沒看到。
+- 臺北書面質詢的答復欄與穩定連結沒核對。
+- 臺中議員個人質詢 VOD 與 agenda-vod 的內容沒看到。
+- 各站授權聲明只重核了臺中與研考會，其他沿用 `docs/govintel/NATIONAL_COUNCIL_EXPANSION.md`。
