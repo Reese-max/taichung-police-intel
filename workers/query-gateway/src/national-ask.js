@@ -146,7 +146,8 @@ function validateFilters(content) {
     || (data.from && data.to && data.from > data.to)) throw new Error("invalid output");
   const q = rulesFilters(data.q).q;
   if (!q) throw new Error("invalid output");
-  return { q, ...(JURISDICTIONS.has(data.jurisdiction) ? { jurisdiction: data.jurisdiction } : {}),
+  const jurisdiction = typeof data.jurisdiction === "string" ? data.jurisdiction.trim().replace(/^台/, "臺") : data.jurisdiction;
+  return { q, ...(JURISDICTIONS.has(jurisdiction) ? { jurisdiction } : {}),
     ...(data.from !== undefined ? { from: data.from } : {}), ...(data.to !== undefined ? { to: data.to } : {}) };
 }
 
@@ -207,6 +208,7 @@ export async function handleNationalAsk(request, env, responseJson) {
 
   let filters = rulesFilters(question), parser = { kind: "rules" }, modelSnippet, fetchError;
   const ruleTopic = filters.topic;
+  const ruleJurisdiction = filters.jurisdiction;
   if (env.NATIONAL_ASK_ENABLED !== "true") parser.fallback_reason = "DISABLED";
   else if (typeof env.MINIMAX_API_KEY !== "string" || !env.MINIMAX_API_KEY.trim()) parser.fallback_reason = "KEY_MISSING";
   else {
@@ -218,6 +220,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     if (reserved === false) parser.fallback_reason = "DAILY_BUDGET_EXCEEDED";
     else if (reserved) {
       try { filters = await parseWithModel(question, day, env);
+        if (filters.jurisdiction === undefined && ruleJurisdiction !== undefined) filters.jurisdiction = ruleJurisdiction;
         if (filters.from === undefined && filters.to === undefined) Object.assign(filters, impliedDateRange(question, day));
         if (CROSS_COUNCIL.test(question)) delete filters.jurisdiction;
         if (/六都/.test(question)) filters.region = "six";
