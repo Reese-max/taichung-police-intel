@@ -271,10 +271,23 @@ export async function handleNationalAsk(request, env, responseJson) {
   if (splitFrom !== undefined) notice += ` 原關鍵字「${splitFrom}」查無結果，已改為同時比對「${filters.q}」的各個詞。`;
   let droppedRange;
   if (parser.kind === "llm" && result.records.length === 0 && (filters.from !== undefined || filters.to !== undefined)) {
-    const retryFilters = { ...(filters.q !== undefined ? { q: filters.q } : {}), ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.topic ? { topic: filters.topic } : {}), ...(filters.region ? { region: filters.region } : {}) };
+    let retryFilters = { ...(filters.q !== undefined ? { q: filters.q } : {}), ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.topic ? { topic: filters.topic } : {}), ...(filters.region ? { region: filters.region } : {}) };
     search = await searchWith(retryFilters);
     if (!search.ok) return search;
     result = await search.json();
+    if (result.records.length === 0) {
+      const split = splitKeyword(retryFilters.q);
+      if (split !== null) {
+        const retry = await searchWith({ ...retryFilters, q: split });
+        if (!retry.ok) return retry;
+        const retryResult = await retry.json();
+        if (retryResult.records.length > 0) {
+          notice += ` 原關鍵字「${retryFilters.q}」查無結果，已改為同時比對「${split}」的各個詞。`;
+          retryFilters = { ...retryFilters, q: split };
+          result = retryResult;
+        }
+      }
+    }
     if (result.records.length > 0) {
       droppedRange = { ...(filters.from !== undefined ? { from: filters.from } : {}), ...(filters.to !== undefined ? { to: filters.to } : {}) };
       filters = retryFilters;
