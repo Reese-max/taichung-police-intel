@@ -149,6 +149,8 @@ export default function NationalPage() {
   const fallbackReasons = {
     DISABLED: "AI 解析功能未啟用", KEY_MISSING: "AI 解析服務尚未設定",
     DAILY_BUDGET_EXCEEDED: "今日 AI 解析額度已用完", PARSER_UNAVAILABLE: "AI 解析服務暫時無法使用",
+    MODEL_NO_RESULTS: "AI 解析的條件查無結果", MODEL_TIMEOUT: "AI 解析逾時",
+    MODEL_OUTPUT_INVALID: "AI 解析結果格式不正確", BUDGET_STORE_ERROR: "AI 額度紀錄暫時無法使用",
   };
 
   return <main className="national-page" aria-labelledby="national-title">
