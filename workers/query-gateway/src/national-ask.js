@@ -71,7 +71,7 @@ function rulesFilters(question) {
     .join("")
     .replace(/(?:採購案|採購|標案|質詢|提案|議案|草案)(?=[\s，。！？、,.!?：:]*$)/g, "")
     .replace(/^[\s，。！？、,.!?：:]+|[\s，。！？、,.!?：:]+$/g, "").trim();
-  return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police ? { topic: "police" } : {}) };
+  return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police ? { topic: "police" } : {}), ...(/六都/.test(question) ? { region: "six" } : {}) };
 }
 
 function stripThinking(content) {
@@ -199,6 +199,7 @@ export async function handleNationalAsk(request, env, responseJson) {
       try { filters = await parseWithModel(question, day, env);
         if (filters.from === undefined && filters.to === undefined) Object.assign(filters, impliedDateRange(question, day));
         if (CROSS_COUNCIL.test(question)) delete filters.jurisdiction;
+        if (/六都/.test(question)) filters.region = "six";
         if (ruleTopic) filters.topic = ruleTopic; parser = { kind: "llm", model: MODEL }; }
       catch (error) {
         modelSnippet = error?.modelSnippet;
@@ -226,7 +227,7 @@ export async function handleNationalAsk(request, env, responseJson) {
   let notice = "篩選條件可能由 AI（MiniMax-M2.7）解析；每筆紀錄均為官方來源資料，請透過官方連結查證。";
   let droppedRange;
   if (parser.kind === "llm" && result.records.length === 0 && (filters.from !== undefined || filters.to !== undefined)) {
-    const retryFilters = { q: filters.q, ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.topic ? { topic: filters.topic } : {}) };
+    const retryFilters = { q: filters.q, ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.topic ? { topic: filters.topic } : {}), ...(filters.region ? { region: filters.region } : {}) };
     search = await searchWith(retryFilters);
     if (!search.ok) return search;
     result = await search.json();
