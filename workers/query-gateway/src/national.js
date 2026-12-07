@@ -32,6 +32,7 @@ function decodeCursor(value, sortRecent) {
 
 // Totals are computed when at least one search term has 3+ chars (full-text MATCH).
 // Queries made only of 1–2 char terms get a capped count only with a jurisdiction filter and a next page.
+// A topic=police filter also gets a capped total and facet because it is bounded by police_records.
 // A first page that already holds every result reports its exact row count instead.
 const TOTAL_CAP = 1000;
 const COUNCIL_KINDS = ["bill", "bill_gov", "bill_other", "ly_bill", "ly_interp"];
@@ -101,18 +102,20 @@ function searchQuery(params, feed = false) {
   if (sortValues.length > 1 || (sortValues.length === 1 && sortValues[0] !== "recent")) throw new Error("invalid sort");
   const sortRecent = sortValues.length === 1;
   if (feed) return { sql: `SELECT r.id,r.title,r.official_url,r.fetched_at,r.event_date,r.jurisdiction,r.kind,r.case_number FROM records r${conditions.length ? " WHERE " + conditions.join(" AND ") : ""} ORDER BY r.id DESC LIMIT 50`, values };
-  const shortCount = longTerms.length === 0 && shortTerms.length > 0 && params.has("jurisdiction");
-  const count = !params.has("cursor") && (longTerms.length > 0 || shortCount) ? {
+  const topicCount = longTerms.length === 0 && params.has("topic");
+  const shortCount = !topicCount && longTerms.length === 0 && shortTerms.length > 0 && params.has("jurisdiction");
+  const count = !params.has("cursor") && (longTerms.length > 0 || topicCount || shortCount) ? {
     sql: `SELECT COUNT(*) AS total FROM (SELECT 1 FROM records r WHERE ${conditions.join(" AND ")} LIMIT ${TOTAL_CAP + 1})`,
     values: [...values],
     ...(shortCount ? { onlyWhenMore: true } : {}) } : null;
   // Same conditions/values snapshot as count: a LIKE facet over every row is too
-  // expensive, so only the full-text path gets per-jurisdiction counts.
+  // expensive, so only the full-text path and topic=police (bounded by
+  // police_records) get per-jurisdiction counts.
   let facet = null;
   if (params.has("facet")) {
     const facets = params.getAll("facet");
     if (facets.length !== 1 || facets[0] !== "jurisdiction") throw new Error("invalid facet");
-    if (longTerms.length > 0 && !params.has("cursor")) {
+    if ((longTerms.length > 0 || params.has("topic")) && !params.has("cursor")) {
       facet = {
         sql: `SELECT jurisdiction, COUNT(*) AS n FROM (SELECT r.jurisdiction AS jurisdiction FROM records r WHERE ${conditions.join(" AND ")} LIMIT ${TOTAL_CAP + 1}) GROUP BY jurisdiction ORDER BY n DESC, jurisdiction`,
         values: [...values],
