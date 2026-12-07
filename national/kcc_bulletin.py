@@ -3,6 +3,7 @@
 Catalog-only: returns dates, categories, short labels and official PDF links.
 Never fetches, downloads or stores PDF text.
 """
+import hashlib
 import html
 import re
 from urllib.parse import unquote, urljoin, urlsplit
@@ -62,3 +63,47 @@ def list_bulletin_drafts(page_html, base=KCC_BASE):
                 }
             )
     return results
+
+
+def bulletin_draft_records(drafts):
+    """Catalog-only metadata records for source N-COUNCIL-KHH."""
+    if isinstance(drafts, (str, bytes)):
+        raise ValueError("drafts must be an iterable of dicts")
+    try:
+        items = list(drafts)
+    except TypeError:
+        raise ValueError("drafts must be an iterable of dicts") from None
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("each draft must be a dict")
+        if not isinstance(item.get("url"), str):
+            raise ValueError("draft url must be a str")
+        if not isinstance(item.get("label"), str):
+            raise ValueError("draft label must be a str")
+        if not isinstance(item.get("category"), str):
+            raise ValueError("draft category must be a str")
+        if item.get("date") is not None and not isinstance(item.get("date"), str):
+            raise ValueError("draft date must be a str or None")
+    records = []
+    seen = set()
+    for item in items:
+        url = item["url"]
+        if not url.startswith(KCC_BASE + "/"):
+            continue
+        if not item["label"].strip():
+            continue
+        if url in seen:
+            continue
+        seen.add(url)
+        records.append(
+            {
+                "kind": "council_transcript",
+                "external_id": "khh-bulletin:"
+                + hashlib.sha256(url.encode("utf-8")).hexdigest(),
+                "title": item["label"],
+                "case_number": "質詢答復譯文稿（" + item["category"] + "）",
+                "event_date": item.get("date"),
+                "official_url": url,
+            }
+        )
+    return records
