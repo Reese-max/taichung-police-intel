@@ -4,6 +4,8 @@ import re
 from datetime import date
 from urllib.parse import urljoin, urlsplit, unquote
 
+from national.followup import followup_terms
+
 EXCERPT_LIMIT = 120
 TYCC_BASE = "https://www.tycc.gov.tw"
 
@@ -35,7 +37,7 @@ def report_date(text):
         return None
 
 
-def parse_exchanges(text):
+def _pairs(text):
     if not isinstance(text, str):
         raise ValueError("text must be a str")
     matches = list(MARKER_RE.finditer(text))
@@ -50,7 +52,7 @@ def parse_exchanges(text):
             kind, name = "followup", None
         segments.append((kind, name, text[match.end() : end]))
 
-    exchanges = []
+    pairs = []
     councilor = None
     pending = None
     for kind, name, body in segments:
@@ -61,16 +63,31 @@ def parse_exchanges(text):
             pending = (councilor, body) if councilor is not None else None
         else:
             if pending is not None:
-                exchanges.append(
-                    {
-                        "councilor": pending[0],
-                        "question_excerpt": excerpt(pending[1]),
-                        "answerer": name,
-                        "answer_excerpt": excerpt(body),
-                    }
+                pairs.append(
+                    (
+                        {
+                            "councilor": pending[0],
+                            "question_excerpt": excerpt(pending[1]),
+                            "answerer": name,
+                            "answer_excerpt": excerpt(body),
+                        },
+                        body,
+                    )
                 )
             pending = None
-    return exchanges
+    return pairs
+
+
+def parse_exchanges(text):
+    return [exchange for exchange, _ in _pairs(text)]
+
+
+def followup_exchanges(text):
+    return [
+        {**exchange, "followup_terms": terms}
+        for exchange, body in _pairs(text)
+        if (terms := followup_terms(body))
+    ]
 
 
 def list_report_pdfs(page_html, base=TYCC_BASE):
