@@ -55,3 +55,22 @@ export function checkSiteRecords(records, window) {
       : out_of_window === 0 && undated === 0 ? "pass" : "fail";
   return { cited: list.length, missing_id, bad_url, in_window, out_of_window, undated, date_check, fabricated: missing_id > 0 || bad_url > 0 };
 }
+
+export function unknownAnswerIds(answer, records) {
+  if (answer === null || typeof answer !== "object" || Array.isArray(answer)) return [];
+  if (!Array.isArray(answer.sentences)) return [];
+  const known = new Set();
+  if (Array.isArray(records)) {
+    for (const r of records) {
+      if (r !== null && typeof r === "object" && Number.isSafeInteger(r.id)) known.add(r.id);
+    }
+  }
+  const unknown = new Set();
+  for (const s of answer.sentences) {
+    if (s === null || typeof s !== "object" || !Array.isArray(s.record_ids)) continue;
+    for (const id of s.record_ids) {
+      if (Number.isSafeInteger(id) && !known.has(id)) unknown.add(id);
+    }
+  }
+  return [...unknown].sort((a, b) => a - b).slice(0, 20);
+}

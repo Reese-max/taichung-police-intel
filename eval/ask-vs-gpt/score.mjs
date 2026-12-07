@@ -1,4 +1,4 @@
-import { checkSiteRecords, questionDateWindow } from "./mechanical.mjs";
+import { checkSiteRecords, questionDateWindow, unknownAnswerIds } from "./mechanical.mjs";
 import { judgeQuestion } from "./judge-runner.mjs";
 
 function isPlainObject(value) {
@@ -14,6 +14,10 @@ export async function scoreQuestion({ question, site, gpt }, { now = new Date(),
   const mechanical = checkSiteRecords(site.records, questionDateWindow(question, now));
   if (mechanical.fabricated === true) {
     return { verdict: "loss", reason: "fabricated", fabricated: true, mechanical, judge_model: null };
+  }
+  const unknown = unknownAnswerIds(site.answer, site.records);
+  if (unknown.length > 0) {
+    return { verdict: "loss", reason: "fabricated_answer_citation", fabricated: true, mechanical: { ...mechanical, fabricated: true, unknown_answer_ids: unknown }, judge_model: null };
   }
   if (typeof judgeModel !== "string" || judgeModel.length === 0) {
     return { verdict: "invalid", reason: "not_judged", fabricated: false, mechanical, judge_model: null };
