@@ -6,7 +6,8 @@ from urllib.parse import unquote, urljoin, urlsplit
 NTPBOOK_BASE = "https://ntpbook.ntp.gov.tw"
 
 LINK_RE = re.compile(
-    r"<a\b[^>]*?href\s*=\s*([\"'])(.*?)\1[^>]*>(.*?)</a\s*>",
+    r"<a\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*?\shref\s*=\s*([\"'])"
+    r"(.*?)\1(?:[^>\"']|\"[^\"]*\"|'[^']*')*>(.*?)</a\s*>",
     re.IGNORECASE | re.DOTALL,
 )
 TAG_RE = re.compile(r"<[^>]+>")
