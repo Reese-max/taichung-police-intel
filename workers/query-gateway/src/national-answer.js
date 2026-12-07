@@ -26,6 +26,15 @@ export function describeFilters(filters) {
 
 export const COUNCIL_INTERPELLATION_NOTE = "本站收錄的縣市議會資料只有議案，沒有縣市議會質詢紀錄。";
 
+export function lySessionStart(caseNumber) {
+  if (typeof caseNumber !== "string") return null;
+  const match = /^第(\d+)屆第(\d+)會期/.exec(caseNumber);
+  if (match === null) return null;
+  const term = Number.parseInt(match[1], 10), period = Number.parseInt(match[2], 10);
+  if (term < 7 || term > 20 || period < 1 || period > 8) return null;
+  return { year: 2008 + (term - 7) * 4 + Math.floor((period - 1) / 2), month: period % 2 === 1 ? 2 : 9 };
+}
+
 export function buildAskAnswer(records, options = {}) {
   const { total, total_capped, has_more, dropped_range, filters, jurisdiction_counts, asks_interpellation, source_synced, term_sorted } = options ?? {};
   const conditions = describeFilters(filters);
@@ -96,7 +105,13 @@ export function buildAskAnswer(records, options = {}) {
     };
     const proposer = clip(record.proposer), outcome = clip(record.outcome);
     const parts = [];
-    if (typeof record.case_number === "string" && record.case_number) parts.push(`案號 ${record.case_number}`);
+    if (typeof record.case_number === "string" && record.case_number) {
+      parts.push(`案號 ${record.case_number}`);
+      if (record.jurisdiction === "立法院") {
+        const session = lySessionStart(record.case_number);
+        if (session !== null) parts.push(`會期始於 ${session.year} 年 ${session.month} 月`);
+      }
+    }
     if (proposer) parts.push(`提案人 ${proposer}`);
     if (outcome) parts.push(`結果 ${outcome}`);
     return { jurisdiction, title, parts };
