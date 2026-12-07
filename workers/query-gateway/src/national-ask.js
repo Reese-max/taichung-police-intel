@@ -144,11 +144,12 @@ function validateFilters(content) {
     || typeof data.q !== "string" || !data.q.trim() || data.q.trim().length > 50 || data.q.includes("\0")
     || (data.from !== undefined && !validDate(data.from)) || (data.to !== undefined && !validDate(data.to))
     || (data.from && data.to && data.from > data.to)) throw new Error("invalid output");
-  const q = rulesFilters(data.q).q;
-  if (!q) throw new Error("invalid output");
+  const parsed = rulesFilters(data.q);
+  if (!parsed.q && parsed.topic !== "police") throw new Error("invalid output");
   const jurisdiction = typeof data.jurisdiction === "string" ? data.jurisdiction.trim().replace(/^台/, "臺") : data.jurisdiction;
-  return { q, ...(JURISDICTIONS.has(jurisdiction) ? { jurisdiction } : {}),
-    ...(data.from !== undefined ? { from: data.from } : {}), ...(data.to !== undefined ? { to: data.to } : {}) };
+  return { ...(parsed.q ? { q: parsed.q } : {}), ...(JURISDICTIONS.has(jurisdiction) ? { jurisdiction } : {}),
+    ...(data.from !== undefined ? { from: data.from } : {}), ...(data.to !== undefined ? { to: data.to } : {}),
+    ...(parsed.topic === "police" && !parsed.q ? { topic: "police" } : {}) };
 }
 
 async function parseWithModel(question, day, env) {
@@ -224,7 +225,9 @@ export async function handleNationalAsk(request, env, responseJson) {
         if (filters.from === undefined && filters.to === undefined) Object.assign(filters, impliedDateRange(question, day));
         if (CROSS_COUNCIL.test(question)) delete filters.jurisdiction;
         if (/六都/.test(question)) filters.region = "six";
-        if (ruleTopic) filters.topic = ruleTopic; parser = { kind: "llm", model: MODEL }; }
+        if (ruleTopic) filters.topic = ruleTopic;
+        if (filters.topic === "police" && typeof filters.q === "string" && /^(?:警政|警察|治安)$/.test(filters.q.trim())) delete filters.q;
+        parser = { kind: "llm", model: MODEL }; }
       catch (error) {
         modelSnippet = error?.modelSnippet;
         if (error?.message === "MODEL_FETCH_ERROR") {
@@ -268,7 +271,7 @@ export async function handleNationalAsk(request, env, responseJson) {
   if (splitFrom !== undefined) notice += ` 原關鍵字「${splitFrom}」查無結果，已改為同時比對「${filters.q}」的各個詞。`;
   let droppedRange;
   if (parser.kind === "llm" && result.records.length === 0 && (filters.from !== undefined || filters.to !== undefined)) {
-    const retryFilters = { q: filters.q, ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.topic ? { topic: filters.topic } : {}), ...(filters.region ? { region: filters.region } : {}) };
+    const retryFilters = { ...(filters.q !== undefined ? { q: filters.q } : {}), ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.topic ? { topic: filters.topic } : {}), ...(filters.region ? { region: filters.region } : {}) };
     search = await searchWith(retryFilters);
     if (!search.ok) return search;
     result = await search.json();
