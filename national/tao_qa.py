@@ -1,8 +1,11 @@
 """Parse Taoyuan council police work-report text into councilor Q / police A exchanges."""
+import html
 import re
 from datetime import date
+from urllib.parse import urljoin, urlsplit, unquote
 
 EXCERPT_LIMIT = 120
+TYCC_BASE = "https://www.tycc.gov.tw"
 
 DATE_RE = re.compile(r"[（(]\s*(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*[）)]")
 MARKER_RE = re.compile(
@@ -68,3 +71,45 @@ def parse_exchanges(text):
                 )
             pending = None
     return exchanges
+
+
+def list_report_pdfs(page_html, base=TYCC_BASE):
+    if not isinstance(page_html, str):
+        raise ValueError("page_html must be a str")
+    hrefs = re.findall(r"href\s*=\s*[\"']([^\"']+)[\"']", page_html, re.IGNORECASE)
+    results = []
+    seen = set()
+    for value in hrefs:
+        value = html.unescape(value).strip()
+        url = urljoin(base + "/TC/", value)
+        parts = urlsplit(url)
+        if parts.scheme + "://" + parts.netloc != base:
+            continue
+        path = unquote(parts.path)
+        if not path.startswith("/upload/41/") or not path.lower().endswith(".pdf"):
+            continue
+        filename = unquote(path).rsplit("/", 1)[-1]
+        stem = filename[:-4]
+        digits, rest = re.match(r"^(\d*)(.*)$", stem).groups()
+        title = rest.strip()
+        uploaded_on = None
+        if len(digits) >= 8:
+            try:
+                uploaded_on = date(
+                    int(digits[:4]), int(digits[4:6]), int(digits[6:8])
+                ).isoformat()
+            except ValueError:
+                uploaded_on = None
+        if "警察局" in title:
+            kind = "police_report"
+        elif "市政總質詢" in title:
+            kind = "general_interpellation"
+        else:
+            continue
+        if url in seen:
+            continue
+        seen.add(url)
+        results.append(
+            {"title": title, "kind": kind, "uploaded_on": uploaded_on, "url": url}
+        )
+    return results
