@@ -20,6 +20,8 @@
 
 `/national/ask`（一句話查詢）僅在 `NATIONAL_ASK_ENABLED=true` 且已設定金鑰時，才把使用者問題文字送往 `MiniMax-M2.7` 解析搜尋條件，並有全域與每 IP 每日呼叫上限；未啟用、未設定金鑰或模型失敗時一律退回規則解析。`/weekly/` 的 AI 週報僅在 `NATIONAL_BRIEF_ENABLED=true` 時，把警政相關紀錄的 ID、管轄與官方標題送往 `MiniMax-M2.7`，不含全文與個人資料；失敗時改以規則分組。
 
+`/national/ask` 的回應在結果清單上方附最多 5 句摘要（`answer.sentences`），由程式依查到的紀錄組成、不由模型生成；每句都綁定紀錄 id（`record_ids`），內容為命中筆數、轄區分布、日期最新的紀錄與資料截至日期，查不到時直接寫「查不到符合條件的紀錄」。與 ChatGPT 的對照評測腳本為 `eval/ask-vs-gpt/run.mjs`，公開題目在 `eval/ask-vs-gpt/questions.jsonl`；repo 內尚未存放採計的評測結果，本文件不引用勝率。
+
 上方『模型傳輸維持停用』指發布資料鏈的 provider，不涵蓋 /national/ask 與 /weekly/。警政主題標題分類 POC 曾由不同模型家族盲測交叉檢核，30 則標題中 29/30 一致（29/30 為兩模型一致性，非人工標準答案），詳見 [NEXT_STEPS_2026-11-20.md](../NEXT_STEPS_2026-11-20.md) 進度更新（2026-11-23）。AI 週報尚無跨家族驗證收據。
 
 ## 固定 Claim／Status／Evidence
