@@ -5,7 +5,9 @@ const jurisdictionOf = record =>
   typeof record.jurisdiction === "string" && record.jurisdiction ? record.jurisdiction : "未標示轄區";
 
 export function describeFilters(filters) {
-  if (filters === null || typeof filters !== "object" || Array.isArray(filters)) return "";
+  if (typeof filters !== "object" || filters === null) return "";
+  const proto = Object.getPrototypeOf(filters);
+  if (proto !== Object.prototype && proto !== null) return "";
   const parts = [];
   if (typeof filters.q === "string" && filters.q.trim()) {
     const q = filters.q.trim();
