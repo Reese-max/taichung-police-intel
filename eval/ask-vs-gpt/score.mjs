@@ -11,7 +11,8 @@ export async function scoreQuestion({ question, site, gpt }, { now = new Date(),
   if (!site || site.ok !== true) {
     return { verdict: "loss", reason: "site_error", fabricated: false, mechanical: null, judge_model: null };
   }
-  const mechanical = checkSiteRecords(site.records, questionDateWindow(question, now));
+  const dateWindow = questionDateWindow(question, now);
+  const mechanical = checkSiteRecords(site.records, dateWindow);
   if (mechanical.fabricated === true) {
     return { verdict: "loss", reason: "fabricated", fabricated: true, mechanical, judge_model: null };
   }
@@ -25,7 +26,8 @@ export async function scoreQuestion({ question, site, gpt }, { now = new Date(),
   const gptAnswer = gpt?.ok === true && typeof gpt.answer === "string" ? gpt.answer : null;
   let result;
   try {
-    result = await judge({ question, site, gptAnswer, mechanical }, { model: judgeModel });
+    const today = new Date(now.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    result = await judge({ question, site, gptAnswer, mechanical, today, dateWindow }, { model: judgeModel });
   } catch (error) {
     return { verdict: "invalid", reason: "judge_error: " + String(error?.message ?? error).slice(0, 200), fabricated: false, mechanical, judge_model: judgeModel };
   }
