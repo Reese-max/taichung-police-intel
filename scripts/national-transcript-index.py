@@ -5,6 +5,7 @@ from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 import json
 from pathlib import Path
+import re
 import sqlite3
 import sys
 from urllib.parse import urlencode, urlsplit
@@ -16,8 +17,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from national.adapters.http import HttpAdapter, text
+from national.txg_qa import pair_police_exchanges
 
 DEFAULT_DB = Path.home() / ".cache/govintel/transcripts.sqlite"
+EXCHANGE_MEETING_TYPES = ("市政總質詢", "業務質詢", "各委員會審查議案")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meetings (
   proceedings_id TEXT PRIMARY KEY, date TEXT NOT NULL, term TEXT, sub_term TEXT,
@@ -234,6 +237,45 @@ def search(db, query, *, limit=20, speaker=None, start=None, end=None):
     return results
 
 
+def exchanges(db, *, councilor=None, start=None, end=None, limit=50):
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+        raise ValueError("limit must be an integer between 1 and 500")
+    if councilor is not None and (not isinstance(councilor, str)
+                                  or re.fullmatch(r"[一-鿿]{2,4}", councilor) is None):
+        raise ValueError("invalid councilor name")
+    date_range(start, end)
+    conditions = ["meeting_type IN (?,?,?)"]
+    values = list(EXCHANGE_MEETING_TYPES)
+    if start is not None:
+        conditions.append("date >= ?")
+        values.append(start)
+    if end is not None:
+        conditions.append("date <= ?")
+        values.append(end)
+    if councilor is not None:
+        conditions.append("proceedings_id IN (SELECT proceedings_id FROM paragraphs WHERE speaker = ?)")
+        values.append(councilor[0] + "議員" + councilor[1:])
+    meetings = db.execute("SELECT proceedings_id, date, session_display, meeting_type, name "
+                          "FROM meetings WHERE " + " AND ".join(conditions)
+                          + " ORDER BY date DESC, proceedings_id", values)
+    results = []
+    base = origin(source_config())
+    for pid, day, session, meeting_type, name in meetings:
+        paragraphs = [dict(ordinal=ordinal, speaker=speaker, content=content)
+                      for ordinal, speaker, content in db.execute(
+                          "SELECT ordinal, speaker, content FROM paragraphs "
+                          "WHERE proceedings_id=? ORDER BY ordinal", (pid,))]
+        for exchange in pair_police_exchanges(paragraphs):
+            if councilor is not None and exchange["councilor"] != councilor:
+                continue
+            results.append(dict(date=day, sessionDisplay=session, meetingTypeName=meeting_type,
+                                name=name, **exchange,
+                                official_url=base + "/meeting-records/" + pid))
+            if len(results) >= limit:
+                return results
+    return results
+
+
 def stats(db, path):
     count, earliest, latest = db.execute("SELECT COUNT(*), MIN(date), MAX(date) FROM meetings").fetchone()
     return dict(meetings=count, paragraphs=db.execute("SELECT COUNT(*) FROM paragraphs").fetchone()[0],
@@ -256,7 +298,12 @@ def main(argv=None):
     search_parser.add_argument("--to", dest="end")
     search_parser.add_argument("--json", action="store_true")
     stats_parser = commands.add_parser("stats")
-    for command in (sync_parser, search_parser, stats_parser):
+    exchanges_parser = commands.add_parser("exchanges")
+    exchanges_parser.add_argument("--councilor")
+    exchanges_parser.add_argument("--from", dest="start")
+    exchanges_parser.add_argument("--to", dest="end")
+    exchanges_parser.add_argument("--limit", type=int, default=50)
+    for command in (sync_parser, search_parser, stats_parser, exchanges_parser):
         command.add_argument("--db", default=str(DEFAULT_DB))
     args = parser.parse_args(argv)
     try:
@@ -274,9 +321,14 @@ def main(argv=None):
                                   max_meetings=args.max_meetings, page_size=args.page_size)
         else:
             with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
-                result = (stats(db, path) if args.command == "stats" else
-                          search(db, args.query, limit=args.limit, speaker=args.speaker,
-                                 start=args.start, end=args.end))
+                if args.command == "stats":
+                    result = stats(db, path)
+                elif args.command == "exchanges":
+                    result = exchanges(db, councilor=args.councilor, start=args.start,
+                                       end=args.end, limit=args.limit)
+                else:
+                    result = search(db, args.query, limit=args.limit, speaker=args.speaker,
+                                    start=args.start, end=args.end)
         if args.command == "search" and not args.json:
             for row in result:
                 print("\t".join(str(row[k]) for k in ("date", "sessionDisplay", "meetingTypeName", "name", "speaker", "snippet", "official_url")))
