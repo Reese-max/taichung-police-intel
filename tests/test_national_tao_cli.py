@@ -1,4 +1,4 @@
-"""Tests for the offline Taoyuan police work-report Q&A CLI."""
+"""Tests for the offline Taoyuan police Q&A report CLI."""
 import contextlib
 import importlib.util
 import io
@@ -12,7 +12,8 @@ SPEC = importlib.util.spec_from_file_location("tao_cli", ROOT / "scripts/nationa
 cli = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(cli)
 
-U = "https://www.tycc.gov.tw/upload/41/2026092314112461917第20次會議：警察局工作報告及說明.pdf"
+U = ("https://www.tycc.gov.tw/upload/41/"
+     "2026092314112461917第20次會議：警察局工作報告及說明.pdf")
 
 TEXT = (
     "(二十)警察局（115 年 9 月 3 日）\n"
@@ -68,18 +69,26 @@ class BuildRecordsTests(unittest.TestCase):
 
 class ReportUrlTests(unittest.TestCase):
     def test_rejects_non_tycc_pdf_links(self):
-        for url in ("http://www.tycc.gov.tw/upload/41/a.pdf",
-                    "https://evil.example/upload/41/a.pdf",
-                    "https://www.tycc.gov.tw/upload/42/a.pdf",
-                    "https://www.tycc.gov.tw/upload/41/a.doc",
-                    "https://www.tycc.gov.tw/upload/41/a.pdf?x=1"):
+        for url in (
+            "http://www.tycc.gov.tw/upload/41/a.pdf",
+            "https://evil.example/upload/41/a.pdf",
+            "https://www.tycc.gov.tw/upload/42/a.pdf",
+            "https://www.tycc.gov.tw/upload/41/a.doc",
+            "https://www.tycc.gov.tw/upload/41/a.pdf?x=1",
+            "https://www.tycc.gov.tw/upload/41/a.pdf#frag",
+            "https://www.tycc.gov.tw:443/upload/41/a.pdf",
+            "https://[unclosed/upload/41/a.pdf",
+            "not a url",
+            None,
+            123,
+        ):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 cli.report_url(url)
 
     def test_accepts_tycc_pdf_links(self):
         self.assertEqual(cli.report_url(U), U)
-        upper = U[:-4] + ".PDF"
-        self.assertEqual(cli.report_url(upper), upper)
+        self.assertEqual(cli.report_url("https://www.tycc.gov.tw/upload/41/A.PDF"),
+                         "https://www.tycc.gov.tw/upload/41/A.PDF")
 
 
 class MainTests(unittest.TestCase):
@@ -93,25 +102,26 @@ class MainTests(unittest.TestCase):
             self.assertEqual(code, 0)
             result = json.loads(output.getvalue())
             self.assertEqual(len(result), 1)
-            self.assertEqual(result[0]["official_url"], U)
+            self.assertEqual(result[0]["followup_terms"], ["會後提供", "書面資料"])
 
     def test_main_bad_url_returns_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "report.txt"
             path.write_text(TEXT, encoding="utf-8")
-            err = io.StringIO()
-            with contextlib.redirect_stderr(err):
+            errors = io.StringIO()
+            with contextlib.redirect_stderr(errors):
                 code = cli.main([str(path), "--url", "https://evil.example/a.pdf"])
             self.assertEqual(code, 1)
-            self.assertEqual(json.loads(err.getvalue())["status"], "ERROR")
+            self.assertEqual(json.loads(errors.getvalue())["status"], "ERROR")
 
     def test_main_missing_file_returns_error(self):
         with tempfile.TemporaryDirectory() as tmp:
-            err = io.StringIO()
-            with contextlib.redirect_stderr(err):
-                code = cli.main([str(Path(tmp) / "missing.txt"), "--url", U])
+            path = Path(tmp) / "missing.txt"
+            errors = io.StringIO()
+            with contextlib.redirect_stderr(errors):
+                code = cli.main([str(path), "--url", U])
             self.assertEqual(code, 1)
-            self.assertEqual(json.loads(err.getvalue())["status"], "ERROR")
+            self.assertEqual(json.loads(errors.getvalue())["status"], "ERROR")
 
 
 if __name__ == "__main__":

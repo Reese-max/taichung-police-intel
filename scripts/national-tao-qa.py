@@ -14,15 +14,21 @@ from national.tao_qa import followup_exchanges, parse_exchanges, report_date
 
 
 def report_url(url):
-    if (isinstance(url, str)
-            and urlsplit(url).scheme == "https"
-            and urlsplit(url).netloc == "www.tycc.gov.tw"
-            and not urlsplit(url).query
-            and not urlsplit(url).fragment
-            and unquote(urlsplit(url).path).startswith("/upload/41/")
-            and urlsplit(url).path.lower().endswith(".pdf")):
-        return url
-    raise ValueError("url must be a tycc.gov.tw /upload/41/ PDF link")
+    parts = None
+    if isinstance(url, str):
+        try:
+            parts = urlsplit(url)
+        except ValueError:
+            parts = None
+    if (parts is None
+            or parts.scheme != "https"
+            or parts.netloc != "www.tycc.gov.tw"
+            or parts.query
+            or parts.fragment
+            or not unquote(parts.path).startswith("/upload/41/")
+            or not parts.path.lower().endswith(".pdf")):
+        raise ValueError("url must be a tycc.gov.tw /upload/41/ PDF link")
+    return url
 
 
 def build_records(text, url, *, followups=False, councilor=None):
@@ -32,10 +38,11 @@ def build_records(text, url, *, followups=False, councilor=None):
         raise ValueError("invalid councilor name")
     day = report_date(text)
     exchanges = followup_exchanges(text) if followups else parse_exchanges(text)
-    if councilor is not None:
-        exchanges = [exchange for exchange in exchanges
-                     if exchange["councilor"] == councilor]
-    return [{"date": day, **exchange, "official_url": url} for exchange in exchanges]
+    return [
+        {"date": day, **exchange, "official_url": url}
+        for exchange in exchanges
+        if councilor is None or exchange["councilor"] == councilor
+    ]
 
 
 def main(argv=None):
