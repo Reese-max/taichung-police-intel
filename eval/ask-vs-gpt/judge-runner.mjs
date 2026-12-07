@@ -69,9 +69,9 @@ export function runJudgeCli(prompt, { model, command = "gemini", cli = process.e
   });
 }
 
-export async function judgeQuestion({ question, site, gptAnswer, mechanical }, { model, run = runJudgeCli } = {}) {
+export async function judgeQuestion({ question, site, gptAnswer, mechanical, today, dateWindow }, { model, run = runJudgeCli } = {}) {
   assertCrossFamilyJudge(model);
-  const prompt = buildJudgePrompt({ question, site, gptAnswer, mechanical });
+  const prompt = buildJudgePrompt({ question, site, gptAnswer, mechanical, today, dateWindow });
   const text = await run(prompt, { model });
   const verdict = parseJudgeVerdict(text, mechanical);
   return { ...verdict, judge_model: model };
