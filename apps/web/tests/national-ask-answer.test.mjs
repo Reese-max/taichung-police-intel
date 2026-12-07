@@ -51,7 +51,7 @@ test("buildAskAnswer truncates long titles and reports undated pages", () => {
   ]);
   assert.equal(undated.as_of, null);
   assert.equal(undated.sentences.length, 3);
-  assert.deepEqual(undated.sentences[2], { text: "本頁紀錄都沒有標示日期，請以官方連結確認時間。", record_ids: [] });
+  assert.deepEqual(undated.sentences[2], { text: "本頁紀錄都沒有標示日期；本頁前 2 筆：臺中市「（無標題）」；高雄市「（無標題）」。請以官方連結確認時間。", record_ids: [1, 2] });
   assert.equal(undated.sentences.some(sentence => sentence.text.startsWith("其中 ")), false);
 });
 

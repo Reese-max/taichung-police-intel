@@ -78,19 +78,30 @@ export function buildAskAnswer(records, options = {}) {
     });
   }
 
-  const describe = record => {
+  const describeParts = record => {
     const trimmed = typeof record.title === "string" ? record.title.trim() : "";
     let title = trimmed || "（無標題）";
     if (title.length > 40) title = `${title.slice(0, 40)}…`;
     const jurisdiction = typeof record.jurisdiction === "string" && record.jurisdiction ? record.jurisdiction : "";
-    const caseNumber = typeof record.case_number === "string" && record.case_number ? `，案號 ${record.case_number}` : "";
     const clip = value => {
       const text = typeof value === "string" ? value.trim() : "";
       const chars = Array.from(text);
       return chars.length > 20 ? `${chars.slice(0, 20).join("")}…` : text;
     };
     const proposer = clip(record.proposer), outcome = clip(record.outcome);
-    return `${jurisdiction}「${title}」（${record.event_date.slice(0, 10)}${caseNumber}${proposer ? `，提案人 ${proposer}` : ""}${outcome ? `，結果 ${outcome}` : ""}）`;
+    const parts = [];
+    if (typeof record.case_number === "string" && record.case_number) parts.push(`案號 ${record.case_number}`);
+    if (proposer) parts.push(`提案人 ${proposer}`);
+    if (outcome) parts.push(`結果 ${outcome}`);
+    return { jurisdiction, title, parts };
+  };
+  const describe = record => {
+    const { jurisdiction, title, parts } = describeParts(record);
+    return `${jurisdiction}「${title}」（${record.event_date.slice(0, 10)}${parts.length > 0 ? `，${parts.join("，")}` : ""}）`;
+  };
+  const describeUndated = record => {
+    const { jurisdiction, title, parts } = describeParts(record);
+    return `${jurisdiction}「${title}」${parts.length > 0 ? `（${parts.join("，")}）` : ""}`;
   };
   const dated = list.filter(record => isDated(record));
   const top = dated.slice()
@@ -108,7 +119,8 @@ export function buildAskAnswer(records, options = {}) {
       sentences.push({ text: `其中 ${undated.length} 筆沒有標示日期。`, record_ids: undated.map(record => record.id) });
     }
   } else {
-    sentences.push({ text: "本頁紀錄都沒有標示日期，請以官方連結確認時間。", record_ids: [] });
+    const first = list.slice(0, 3);
+    sentences.push({ text: `本頁紀錄都沒有標示日期；本頁前 ${first.length} 筆：${first.map(describeUndated).join("；")}。請以官方連結確認時間。`, record_ids: first.map(record => record.id) });
   }
 
   let as_of = null;
