@@ -273,6 +273,7 @@ export async function handleNationalAsk(request, env, responseJson) {
   let notice = "篩選條件可能由 AI（MiniMax-M2.7）解析；每筆紀錄均為官方來源資料，請透過官方連結查證。";
   if (splitFrom !== undefined) notice += ` 原關鍵字「${splitFrom}」查無結果，已改為同時比對「${filters.q}」的各個詞。`;
   let droppedRange;
+  let termSorted = false;
   if (parser.kind === "llm" && result.records.length === 0 && (filters.from !== undefined || filters.to !== undefined)) {
     let retryFilters = { ...(filters.q !== undefined ? { q: filters.q } : {}), ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.topic ? { topic: filters.topic } : {}), ...(filters.region ? { region: filters.region } : {}) };
     // Term numbers are only comparable within one council; cross-jurisdiction retries keep the old order.
@@ -296,6 +297,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     if (result.records.length > 0) {
       droppedRange = { ...(filters.from !== undefined ? { from: filters.from } : {}), ...(filters.to !== undefined ? { to: filters.to } : {}) };
       filters = retryFilters;
+      termSorted = termSort === "term";
       notice += " 因許多紀錄缺少日期，已捨棄日期範圍重試。";
     } else {
       filters = rulesFilters(question);
@@ -320,7 +322,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     const sorted = await searchWith(filters, "term");
     if (sorted.ok) {
       const sortedResult = await sorted.json();
-      if (Array.isArray(sortedResult.records) && sortedResult.records.length > 0) result = sortedResult;
+      if (Array.isArray(sortedResult.records) && sortedResult.records.length > 0) { result = sortedResult; termSorted = true; }
     }
   }
   const total = Number.isSafeInteger(result.total) && result.total >= 0 && typeof result.total_capped === "boolean"
@@ -339,5 +341,5 @@ export async function handleNationalAsk(request, env, responseJson) {
       }
     }
   } catch { source_synced = undefined; }
-  return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer: buildAskAnswer(result.records, { ...total, has_more: typeof result.next_cursor === "string", dropped_range: droppedRange, filters: { ...filters, ...(councilScope ? { scope: "council" } : {}) }, jurisdiction_counts: result.jurisdiction_counts, asks_interpellation: /質詢/.test(question), source_synced }) }, 200);
+  return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer: buildAskAnswer(result.records, { ...total, has_more: typeof result.next_cursor === "string", dropped_range: droppedRange, term_sorted: termSorted, filters: { ...filters, ...(councilScope ? { scope: "council" } : {}) }, jurisdiction_counts: result.jurisdiction_counts, asks_interpellation: /質詢/.test(question), source_synced }) }, 200);
 }
