@@ -18,6 +18,18 @@ function taipeiDay() {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+export function impliedDateRange(question, day) {
+  if (typeof question !== "string") return {};
+  const back = n => new Date(Date.parse(day + "T00:00:00Z") - n * 86400000).toISOString().slice(0, 10);
+  if (/今年度|本年度|今年/.test(question)) return { from: day.slice(0, 4) + "-01-01", to: day };
+  if (/去年度|去年/.test(question)) return { from: (Number(day.slice(0, 4)) - 1) + "-01-01", to: (Number(day.slice(0, 4)) - 1) + "-12-31" };
+  if (/近半年|過去半年/.test(question)) return { from: back(183), to: day };
+  const match = question.match(/(?:最近|近期|近|過去)([一二兩三六123６])個?月/);
+  if (match) return { from: back(({ 一: 1, 二: 2, 兩: 2, 三: 3, 六: 6, "1": 1, "2": 2, "3": 3, "６": 6 })[match[1]] * 30), to: day };
+  if (/最近|近期/.test(question)) return { from: back(365), to: day };
+  return {};
+}
+
 // The owner's machines (Cloudflare secret NATIONAL_ASK_IP_ALLOWLIST, comma-separated IPs, never in this public repo)
 // skip the daily caps and are not counted against them.
 function allowlisted(env, ip) {
@@ -183,7 +195,9 @@ export async function handleNationalAsk(request, env, responseJson) {
     catch { parser.fallback_reason = "BUDGET_STORE_ERROR"; }
     if (reserved === false) parser.fallback_reason = "DAILY_BUDGET_EXCEEDED";
     else if (reserved) {
-      try { filters = await parseWithModel(question, day, env); if (CROSS_COUNCIL.test(question)) delete filters.jurisdiction;
+      try { filters = await parseWithModel(question, day, env);
+        if (filters.from === undefined && filters.to === undefined) Object.assign(filters, impliedDateRange(question, day));
+        if (CROSS_COUNCIL.test(question)) delete filters.jurisdiction;
         if (ruleTopic) filters.topic = ruleTopic; parser = { kind: "llm", model: MODEL }; }
       catch (error) {
         modelSnippet = error?.modelSnippet;
