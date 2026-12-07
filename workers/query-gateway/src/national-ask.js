@@ -182,6 +182,7 @@ export async function handleNationalAsk(request, env, responseJson) {
       || typeof body.question !== "string" || !body.question.trim() || body.question.trim().length > 200 || body.question.includes("\0")) throw new Error("INVALID_ARGUMENTS");
     question = parseResearchInput({ question: body.question.trim(), public_data_only: true }).question;
   } catch (error) { return reply({ error: error.code === "INPUT_RESTRICTED" ? "INPUT_RESTRICTED" : "INVALID_ARGUMENTS" }, 400); }
+  const councilScope = /提案|質詢|議案|法案|修法/.test(question);
 
   let filters = rulesFilters(question), parser = { kind: "rules" }, modelSnippet, fetchError;
   const ruleTopic = filters.topic;
@@ -215,6 +216,7 @@ export async function handleNationalAsk(request, env, responseJson) {
   const searchWith = async searchFilters => {
     const url = new URL("/national/search", request.url);
     for (const [key, value] of Object.entries(searchFilters)) url.searchParams.set(key, value);
+    if (councilScope) url.searchParams.set("scope", "council");
     url.searchParams.set("limit", "20");
     return handleNational(new Request(url), env, responseJson);
   };
@@ -248,5 +250,5 @@ export async function handleNationalAsk(request, env, responseJson) {
   }
   const total = Number.isSafeInteger(result.total) && result.total >= 0 && typeof result.total_capped === "boolean"
     ? { total: result.total, total_capped: result.total_capped } : {};
-  return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, notice, answer: buildAskAnswer(result.records, total) }, 200);
+  return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), notice, answer: buildAskAnswer(result.records, total) }, 200);
 }

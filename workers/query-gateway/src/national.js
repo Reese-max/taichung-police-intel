@@ -33,6 +33,7 @@ function decodeCursor(value, sortRecent) {
 // Totals only for full-text (3+ chars) queries: a 2-char LIKE count scans every row (82k reads on 2026-11-23).
 // A first page that already holds every result reports its exact row count instead.
 const TOTAL_CAP = 1000;
+const COUNCIL_KINDS = ["bill", "bill_gov", "bill_other", "ly_bill", "ly_interp"];
 
 function searchQuery(params, feed = false) {
   const conditions = [], values = [];
@@ -57,6 +58,11 @@ function searchQuery(params, feed = false) {
     const topics = params.getAll("topic");
     if (topics.length !== 1 || topics[0] !== "police") throw new Error("invalid topic");
     conditions.push("r.id IN (SELECT record_id FROM police_records)");
+  }
+  if (params.has("scope")) {
+    const scopes = params.getAll("scope");
+    if (scopes.length !== 1 || scopes[0] !== "council") throw new Error("invalid scope");
+    conditions.push(`r.kind IN (${COUNCIL_KINDS.map(kind => `'${kind}'`).join(",")})`);
   }
   if (params.has("proposer")) {
     const proposer = params.get("proposer").trim();
