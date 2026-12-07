@@ -31,6 +31,7 @@ function decodeCursor(value, sortRecent) {
 }
 
 // Totals only for full-text (3+ chars) queries: a 2-char LIKE count scans every row (82k reads on 2026-11-23).
+// Short (1–2 char) keywords get a capped count only when a jurisdiction filter is present and there is a next page.
 // A first page that already holds every result reports its exact row count instead.
 const TOTAL_CAP = 1000;
 const COUNCIL_KINDS = ["bill", "bill_gov", "bill_other", "ly_bill", "ly_interp"];
@@ -95,9 +96,11 @@ function searchQuery(params, feed = false) {
   if (sortValues.length > 1 || (sortValues.length === 1 && sortValues[0] !== "recent")) throw new Error("invalid sort");
   const sortRecent = sortValues.length === 1;
   if (feed) return { sql: `SELECT r.id,r.title,r.official_url,r.fetched_at,r.event_date,r.jurisdiction,r.kind,r.case_number FROM records r${conditions.length ? " WHERE " + conditions.join(" AND ") : ""} ORDER BY r.id DESC LIMIT 50`, values };
-  const count = [...q].length >= 3 && !params.has("cursor") ? {
+  const shortCount = [...q].length >= 1 && [...q].length <= 2 && params.has("jurisdiction");
+  const count = !params.has("cursor") && ([...q].length >= 3 || shortCount) ? {
     sql: `SELECT COUNT(*) AS total FROM (SELECT 1 FROM records r WHERE ${conditions.join(" AND ")} LIMIT ${TOTAL_CAP + 1})`,
-    values: [...values] } : null;
+    values: [...values],
+    ...(shortCount ? { onlyWhenMore: true } : {}) } : null;
   if (params.has("cursor")) {
     const cursor = decodeCursor(params.get("cursor"), sortRecent);
     if (sortRecent) {
@@ -169,11 +172,11 @@ export async function handleNational(request, env, responseJson) {
     }
     const rows = result.results.slice(0, query.limit);
     let total;
-    if (query.count) {
+    if (query.count && (!query.count.onlyWhenMore || result.results.length > query.limit)) {
       // The total is optional; a failed count must not fail the search itself.
       try { total = (await env.NATIONAL_DB.prepare(query.count.sql).bind(...query.count.values).first())?.total; } catch { total = undefined; }
     }
-    if (query.count === null && !url.searchParams.has("cursor") && result.results.length <= query.limit) {
+    if ((query.count === null || query.count.onlyWhenMore) && !url.searchParams.has("cursor") && result.results.length <= query.limit) {
       total = rows.length;
     }
     return reply({ records: rows.map(project), next_cursor: result.results.length > query.limit
