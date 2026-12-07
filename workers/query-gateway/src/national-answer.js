@@ -24,13 +24,19 @@ export function describeFilters(filters) {
   return "查詢條件：" + parts.join("、");
 }
 
+export const COUNCIL_INTERPELLATION_NOTE = "本站收錄的縣市議會資料只有議案，沒有縣市議會質詢紀錄。";
+
 export function buildAskAnswer(records, options = {}) {
-  const { total, total_capped, has_more, dropped_range, filters, jurisdiction_counts } = options ?? {};
+  const { total, total_capped, has_more, dropped_range, filters, jurisdiction_counts, asks_interpellation } = options ?? {};
   const conditions = describeFilters(filters);
+  const proto = typeof filters === "object" && filters !== null ? Object.getPrototypeOf(filters) : undefined;
+  const lyOnly = (proto === Object.prototype || proto === null) && filters.jurisdiction === "立法院";
+  const noteNeeded = asks_interpellation === true && !lyOnly;
+  const note = noteNeeded ? COUNCIL_INTERPELLATION_NOTE : "";
   const list = (Array.isArray(records) ? records : [])
     .filter(record => record !== null && typeof record === "object" && Number.isSafeInteger(record.id));
   if (list.length === 0) {
-    return { as_of: null, sentences: [{ text: conditions ? `${conditions}；查不到符合條件的紀錄。` : "查不到符合條件的紀錄。", record_ids: [] }] };
+    return { as_of: null, sentences: [{ text: (conditions ? `${conditions}；查不到符合條件的紀錄。` : "查不到符合條件的紀錄。") + note, record_ids: [] }] };
   }
 
   const range = dropped_range !== null && typeof dropped_range === "object" && !Array.isArray(dropped_range) ? dropped_range : {};
@@ -46,7 +52,7 @@ export function buildAskAnswer(records, options = {}) {
       ? `共找到 ${total}${total_capped === true ? "+" : ""} 筆符合條件的紀錄，本頁列出 ${list.length} 筆。`
       : has_more === true
         ? `本頁列出 ${list.length} 筆符合條件的紀錄，另有更多結果可載入，總數未計算。`
-        : `本頁列出 ${list.length} 筆符合條件的紀錄。`),
+        : `本頁列出 ${list.length} 筆符合條件的紀錄。`) + note,
     record_ids: list.map(record => record.id),
   });
 
