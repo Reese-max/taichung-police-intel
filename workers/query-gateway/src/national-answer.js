@@ -4,6 +4,8 @@ const isDated = record => typeof record.event_date === "string" && DATE_PREFIX.t
 const jurisdictionOf = record =>
   typeof record.jurisdiction === "string" && record.jurisdiction ? record.jurisdiction : "未標示轄區";
 
+export const SIX_MUNICIPALITIES_LABEL = "六都（臺北市、新北市、桃園市、臺中市、臺南市、高雄市）";
+
 export function describeFilters(filters) {
   if (typeof filters !== "object" || filters === null) return "";
   const proto = Object.getPrototypeOf(filters);
@@ -13,7 +15,13 @@ export function describeFilters(filters) {
     const q = filters.q.trim();
     parts.push(`關鍵字「${q.length > 50 ? q.slice(0, 50) : q}」`);
   }
-  parts.push(typeof filters.jurisdiction === "string" && filters.jurisdiction ? `轄區 ${filters.jurisdiction}` : "轄區不限");
+  if (typeof filters.jurisdiction === "string" && filters.jurisdiction) {
+    parts.push(`轄區 ${filters.jurisdiction}`);
+  } else if (filters.region === "six") {
+    parts.push(`轄區 ${SIX_MUNICIPALITIES_LABEL}`);
+  } else {
+    parts.push("轄區不限");
+  }
   const day = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
   const from = day(filters.from), to = day(filters.to);
   if (from && to) parts.push(`日期 ${from} 至 ${to}`);
