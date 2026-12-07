@@ -138,15 +138,16 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
       site = await askSite(question, { gatewayUrl: args.gatewayUrl, fetchImpl });
     }
     let gpt;
+    const gptOptions = { cache, now: now().getTime(), run: runGpt };
     try {
-      gpt = { ok: true, ...await getGptAnswer(question, { cache, now: now().getTime(), run: runGpt }) };
+      gpt = { ok: true, ...await getGptAnswer(question, gptOptions) };
     } catch (error) {
       const message = String(error?.message ?? error);
       if (message.startsWith("CODEX_EXIT_") || message === "GPT_EMPTY_ANSWER") {
         gptRetried++;
         await sleep(gptRetryDelayMs);
         try {
-          gpt = { ok: true, ...await getGptAnswer(question, { cache, now: now().getTime(), run: runGpt }) };
+          gpt = { ok: true, ...await getGptAnswer(question, gptOptions) };
         } catch (retryError) {
           gpt = { ok: false, error: String(retryError?.message ?? retryError).slice(0, 200) };
         }
@@ -190,7 +191,7 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
       site_error_reasons[key] = (site_error_reasons[key] ?? 0) + 1;
     }
   }
-  const gpt_error_reasons = {};
+  const gpt_error_reasons = Object.create(null);
   for (const row of rows) {
     if (row.gpt.ok !== true) {
       const key = String(row.gpt.error).split(":", 1)[0].trim().slice(0, 60);
