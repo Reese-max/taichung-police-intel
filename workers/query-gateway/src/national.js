@@ -236,11 +236,11 @@ export async function handleNational(request, env, responseJson, options = {}) {
       try {
         const facetResult = await env.NATIONAL_DB.prepare(query.facet.sql).bind(...query.facet.values).all();
         if (facetResult && facetResult.success !== false && Array.isArray(facetResult.results)
-            && facetResult.results.every(row => Number.isSafeInteger(Number(row.n)) && Number(row.n) >= 0)) {
+            && facetResult.results.every(row => Number.isSafeInteger(row.n) && row.n >= 0)) {
           /// Same conditions/values as the COUNT query, so its sum equals COUNT's total.
-          facetSum = facetResult.results.reduce((accumulator, row) => accumulator + Number(row.n), 0);
+          facetSum = facetResult.results.reduce((accumulator, row) => accumulator + row.n, 0);
           if (facetSum <= TOTAL_CAP) {
-            jurisdiction_counts = facetResult.results.map(row => ({ jurisdiction: typeof row.jurisdiction === "string" ? row.jurisdiction : null, count: Number(row.n) }));
+            jurisdiction_counts = facetResult.results.map(row => ({ jurisdiction: typeof row.jurisdiction === "string" ? row.jurisdiction : null, count: row.n }));
           }
         }
       } catch { jurisdiction_counts = undefined; }

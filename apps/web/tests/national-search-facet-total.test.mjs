@@ -4,28 +4,24 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import worker from "../../../workers/query-gateway/src/index.js";
 
-const DEFAULT_RECORDS = [
-  [1, "臺中市", "強化治安巡邏", "2026-01-03"],
-  [2, "臺中市", "警察宿舍改建", "2026-01-02"],
-  [3, "臺中市", "公園綠化", "2026-01-01"],
-  [4, "臺北市", "警察局監視器採購", "2026-01-04"],
-  [5, "高雄市", "治安熱點巡守", "2026-01-05"],
-  [6, "臺中市", "治安監視器擴增", null],
-];
-
-async function setup({ records = DEFAULT_RECORDS, throwOnGroupBy = false } = {}) {
+async function setup(options = {}) {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(await readFile(new URL("../../../national/schema.sql", import.meta.url), "utf8"));
   sqlite.exec("INSERT INTO sources VALUES ('s','p','a',NULL,'r','METADATA_ONLY','l','r','h','t')");
   sqlite.exec("INSERT INTO police_terms(term) VALUES ('警察'),('治安')");
   const insert = sqlite.prepare("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class) VALUES (?, 's', 'bill', ?, ?, ?, ?, ?, 't', 'h', 'METADATA_ONLY')");
-  for (const [id, jurisdiction, title, date] of records) {
-    insert.run(id, jurisdiction, String(id), title, date, `https://example.org/${id}`);
-  }
+  for (const [id, jurisdiction, title, date] of [
+    [1, "臺中市", "強化治安巡邏", "2026-01-03"],
+    [2, "臺中市", "警察宿舍改建", "2026-01-02"],
+    [3, "臺中市", "公園綠化", "2026-01-01"],
+    [4, "臺北市", "警察局監視器採購", "2026-01-04"],
+    [5, "高雄市", "治安熱點巡守", "2026-01-05"],
+    [6, "臺中市", "治安監視器擴增", null],
+  ]) insert.run(id, jurisdiction, String(id), title, date, `https://example.org/${id}`);
   const prepared = [];
   const db = { prepare(sql) {
     prepared.push(sql);
-    if (throwOnGroupBy && sql.includes("GROUP BY")) throw new Error("facet unavailable");
+    if (options.throwOn && options.throwOn.test(sql)) throw new Error("prepare failed");
     const statement = sqlite.prepare(sql);
     const wrap = values => ({ run: async () => statement.run(...values), first: async () => statement.get(...values) ?? null,
       all: async () => ({ success: true, results: statement.all(...values) }) });
@@ -39,9 +35,7 @@ async function search(env, params) {
   return { status: response.status, json: await response.json() };
 }
 
-const countSql = prepared => prepared.filter(sql => sql.includes("AS total"));
-
-test("the facet sum supplies the total without a separate COUNT", async () => {
+test("facet sum supplies the total without a separate COUNT query", async () => {
   const { sqlite, db, prepared } = await setup();
   const originalError = console.error;
   console.error = () => {};
@@ -57,27 +51,30 @@ test("the facet sum supplies the total without a separate COUNT", async () => {
       { jurisdiction: "臺北市", count: 1 },
       { jurisdiction: "高雄市", count: 1 },
     ]);
-    assert.equal(countSql(prepared).length, 0);
+    assert.equal(prepared.some(sql => sql.includes("AS total")), false);
   } finally { console.error = originalError; sqlite.close(); }
 });
 
-test("a facet sum over the cap stays capped and omits the counts", async () => {
-  const records = Array.from({ length: 1001 }, (_, index) => [index + 1, "高雄市", `詐騙防制大量${index + 1}`, "2026-01-01"]);
-  const { sqlite, db, prepared } = await setup({ records });
+test("a facet sum beyond the cap reports a capped total and omits counts", async () => {
+  const { sqlite, db, prepared } = await setup();
   const originalError = console.error;
   console.error = () => {};
   try {
+    const insert = sqlite.prepare("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class) VALUES (?, 's', 'bill', '高雄市', ?, ?, '2026-01-01', ?, 't', 'h', 'METADATA_ONLY')");
+    for (let i = 0; i < 1001; i += 1) {
+      insert.run(100 + i, String(100 + i), `詐騙防制大量${i}`, `https://example.org/${100 + i}`);
+    }
     const { status, json } = await search({ NATIONAL_DB: db }, { q: "詐騙防制", facet: "jurisdiction" });
     assert.equal(status, 200);
     assert.equal(json.total, 1000);
     assert.equal(json.total_capped, true);
     assert.equal("jurisdiction_counts" in json, false);
-    assert.equal(countSql(prepared).length, 0);
+    assert.equal(prepared.some(sql => sql.includes("AS total")), false);
   } finally { console.error = originalError; sqlite.close(); }
 });
 
-test("a failed facet query falls back to the COUNT query", async () => {
-  const { sqlite, db, prepared } = await setup({ throwOnGroupBy: true });
+test("a failed facet query falls back to exactly one COUNT query", async () => {
+  const { sqlite, db, prepared } = await setup({ throwOn: /GROUP BY/ });
   const originalError = console.error;
   console.error = () => {};
   try {
@@ -85,11 +82,11 @@ test("a failed facet query falls back to the COUNT query", async () => {
     assert.equal(status, 200);
     assert.equal(json.total, 5);
     assert.equal("jurisdiction_counts" in json, false);
-    assert.equal(countSql(prepared).length, 1);
+    assert.equal(prepared.filter(sql => sql.includes("AS total")).length, 1);
   } finally { console.error = originalError; sqlite.close(); }
 });
 
-test("a request without a facet still counts normally", async () => {
+test("a request without a facet still runs exactly one COUNT query", async () => {
   const { sqlite, db, prepared } = await setup();
   const originalError = console.error;
   console.error = () => {};
@@ -97,6 +94,6 @@ test("a request without a facet still counts normally", async () => {
     const { status, json } = await search({ NATIONAL_DB: db }, { topic: "police", limit: "1" });
     assert.equal(status, 200);
     assert.equal(json.total, 5);
-    assert.equal(countSql(prepared).length, 1);
+    assert.equal(prepared.filter(sql => sql.includes("AS total")).length, 1);
   } finally { console.error = originalError; sqlite.close(); }
 });
