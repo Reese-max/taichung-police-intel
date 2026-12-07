@@ -5,7 +5,7 @@ const jurisdictionOf = record =>
   typeof record.jurisdiction === "string" && record.jurisdiction ? record.jurisdiction : "未標示轄區";
 
 export function buildAskAnswer(records, options = {}) {
-  const { total, total_capped } = options ?? {};
+  const { total, total_capped, has_more } = options ?? {};
   const list = (Array.isArray(records) ? records : [])
     .filter(record => record !== null && typeof record === "object" && Number.isSafeInteger(record.id));
   if (list.length === 0) {
@@ -16,7 +16,9 @@ export function buildAskAnswer(records, options = {}) {
   sentences.push({
     text: Number.isSafeInteger(total)
       ? `共找到 ${total}${total_capped === true ? "+" : ""} 筆符合條件的紀錄，本頁列出 ${list.length} 筆。`
-      : `本頁列出 ${list.length} 筆符合條件的紀錄。`,
+      : has_more === true
+        ? `本頁列出 ${list.length} 筆符合條件的紀錄，另有更多結果可載入，總數未計算。`
+        : `本頁列出 ${list.length} 筆符合條件的紀錄。`,
     record_ids: list.map(record => record.id),
   });
 
