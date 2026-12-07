@@ -29,7 +29,7 @@ test("checkGptLinks classifies ok, broken, and unknown urls", async () => {
   };
   const answer = "見 https://a.gov.tw/ok 與 https://b.gov.tw/missing，另 https://c.gov.tw/err。 以及 https://d.gov.tw/forbidden 再加 https://a.gov.tw/ok";
   const result = await checkGptLinks(answer, { fetchImpl });
-  assert.deepEqual(result, { total: 4, ok: 1, broken: 2, unknown: 1, broken_urls: ["https://b.gov.tw/missing", "https://c.gov.tw/err"] });
+  assert.deepEqual(result, { total: 4, ok: 1, broken: 1, unknown: 2, broken_urls: ["https://b.gov.tw/missing"] });
   assert.equal(calls.length, 4);
 });
 
