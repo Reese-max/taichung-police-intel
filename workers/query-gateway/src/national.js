@@ -211,16 +211,26 @@ export async function handleNational(request, env, responseJson) {
       return new Response(feedXml(result.results, url), { headers });
     }
     const rows = result.results.slice(0, query.limit);
+    const complete = !url.searchParams.has("cursor") && result.results.length <= query.limit;
     let total;
-    if (query.count && (!query.count.onlyWhenMore || result.results.length > query.limit)) {
+    if (complete) {
+      total = rows.length;
+    } else if (query.count && (!query.count.onlyWhenMore || result.results.length > query.limit)) {
       // The total is optional; a failed count must not fail the search itself.
       try { total = (await env.NATIONAL_DB.prepare(query.count.sql).bind(...query.count.values).first())?.total; } catch { total = undefined; }
     }
-    if ((query.count === null || query.count.onlyWhenMore) && !url.searchParams.has("cursor") && result.results.length <= query.limit) {
-      total = rows.length;
-    }
     let jurisdiction_counts;
-    if (query.facet) {
+    if (query.facet && complete) {
+      const counts = new Map();
+      for (const row of rows) {
+        const jurisdiction = typeof row.jurisdiction === "string" ? row.jurisdiction : null;
+        counts.set(jurisdiction, (counts.get(jurisdiction) ?? 0) + 1);
+      }
+      jurisdiction_counts = [...counts].map(([jurisdiction, count]) => ({ jurisdiction, count }))
+        .sort((a, b) => b.count - a.count
+          || (a.jurisdiction === null ? -1 : b.jurisdiction === null ? 1
+            : a.jurisdiction < b.jurisdiction ? -1 : a.jurisdiction > b.jurisdiction ? 1 : 0));
+    } else if (query.facet) {
       // The facet is optional; a failed facet query must not fail the search itself,
       // and counts beyond the cap would be partial, so they are omitted instead.
       try {
