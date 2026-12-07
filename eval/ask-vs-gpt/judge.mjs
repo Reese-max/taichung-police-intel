@@ -15,11 +15,20 @@ export function siteRecordLines(records, { limit = 20 } = {}) {
 
 export function buildJudgePrompt({ question, site, gptAnswer, mechanical }) {
   const records = Array.isArray(site?.records) ? site.records : [];
+  const sentences = Array.isArray(site?.answer?.sentences) ? site.answer.sentences : [];
+  const answerLines = sentences.length > 0
+    ? [
+        ...sentences.map(s => `- ${s?.text}（紀錄 ${Array.isArray(s?.record_ids) && s.record_ids.length > 0 ? s.record_ids.join(",") : "-"}）`),
+        `資料截至：${site.answer.as_of ?? "-"}`,
+      ]
+    : ["(本站無摘要)"];
   return [
     `問題：${question}`,
     "【本站結果】",
     `命中總數：${site?.total ?? records.length}${site?.total_capped ? "+" : ""}`,
     ...siteRecordLines(records),
+    "【本站摘要】",
+    ...answerLines,
     `機械檢查：date_check=${mechanical?.date_check ?? "-"} fabricated=${mechanical?.fabricated ?? "-"} out_of_window=${mechanical?.out_of_window ?? "-"} undated=${mechanical?.undated ?? "-"}`,
     "【GPT 回答】",
     typeof gptAnswer === "string" && gptAnswer ? gptAnswer.slice(0, 4000) : "(GPT 無回答)",
@@ -28,7 +37,7 @@ export function buildJudgePrompt({ question, site, gptAnswer, mechanical }) {
     "完整度",
     "引用可點且正確",
     "新鮮度",
-    '請以本站的角度評判（win = 本站較好），只回覆一個 JSON 物件：{"verdict":"win|tie|loss","reason":"..."}',
+    '請以本站的角度評判（win = 本站較好；本站摘要每句綁定的紀錄 id 視為引用），只回覆一個 JSON 物件：{"verdict":"win|tie|loss","reason":"..."}',
   ].join("\n");
 }
 

@@ -36,6 +36,20 @@ export function readQuestions(text) {
   return rows;
 }
 
+export function trimAnswer(value) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  if (!Array.isArray(value.sentences)) return null;
+  const as_of = typeof value.as_of === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.as_of) ? value.as_of : null;
+  const sentences = value.sentences
+    .filter(s => s !== null && typeof s === "object" && !Array.isArray(s) && typeof s.text === "string" && s.text.trim().length > 0)
+    .slice(0, 5)
+    .map(s => ({
+      text: s.text.slice(0, 300),
+      record_ids: Array.isArray(s.record_ids) ? s.record_ids.filter(Number.isSafeInteger).slice(0, 50) : [],
+    }));
+  return { as_of, sentences };
+}
+
 export async function askSite(question, { gatewayUrl, fetchImpl }) {
   let response;
   try {
@@ -68,6 +82,7 @@ export async function askSite(question, { gatewayUrl, fetchImpl }) {
     total: Number.isSafeInteger(body?.total) ? body.total : null,
     total_capped: typeof body?.total_capped === "boolean" ? body.total_capped : null,
     has_next: typeof body?.next_cursor === "string",
+    answer: trimAnswer(body?.answer),
   };
 }
 
