@@ -84,7 +84,12 @@ export function buildAskAnswer(records, options = {}) {
     if (title.length > 40) title = `${title.slice(0, 40)}…`;
     const jurisdiction = typeof record.jurisdiction === "string" && record.jurisdiction ? record.jurisdiction : "";
     const caseNumber = typeof record.case_number === "string" && record.case_number ? `，案號 ${record.case_number}` : "";
-    return `${jurisdiction}「${title}」（${record.event_date.slice(0, 10)}${caseNumber}）`;
+    const clip = value => {
+      const text = typeof value === "string" ? value.trim() : "";
+      return text.length > 20 ? `${text.slice(0, 20)}…` : text;
+    };
+    const proposer = clip(record.proposer), outcome = clip(record.outcome);
+    return `${jurisdiction}「${title}」（${record.event_date.slice(0, 10)}${caseNumber}${proposer ? `，提案人 ${proposer}` : ""}${outcome ? `，結果 ${outcome}` : ""}）`;
   };
   const dated = list.filter(record => isDated(record));
   const top = dated.slice()
