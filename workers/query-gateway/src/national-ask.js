@@ -243,14 +243,14 @@ export async function handleNationalAsk(request, env, responseJson) {
     }
   }
   if (parser.fallback_reason) console.error(`national ask fallback: ${parser.fallback_reason}${fetchError !== undefined ? ` error: ${fetchError}` : ""}${modelSnippet !== undefined ? ` reply: ${modelSnippet}` : ""}`);
-  const searchWith = async (searchFilters, sort) => {
+  const searchWith = async (searchFilters, sort, options) => {
     const url = new URL("/national/search", request.url);
     for (const [key, value] of Object.entries(searchFilters)) url.searchParams.set(key, value);
     if (typeof sort === "string") url.searchParams.set("sort", sort);
     if (councilScope) url.searchParams.set("scope", "council");
     url.searchParams.set("limit", "20");
     if (!searchFilters.jurisdiction) url.searchParams.set("facet", "jurisdiction");
-    return handleNational(new Request(url), env, responseJson);
+    return handleNational(new Request(url), env, responseJson, options);
   };
   let search = await searchWith(filters);
   if (!search.ok) return search;
@@ -319,10 +319,16 @@ export async function handleNationalAsk(request, env, responseJson) {
     && typeof filters.jurisdiction === "string" && filters.jurisdiction
     && result.records.length > 0
     && result.records.every(record => !(typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)))) {
-    const sorted = await searchWith(filters, "term");
+    const sorted = await searchWith(filters, "term", { skipTotals: true });
     if (sorted.ok) {
       const sortedResult = await sorted.json();
-      if (Array.isArray(sortedResult.records) && sortedResult.records.length > 0) { result = sortedResult; termSorted = true; }
+      if (Array.isArray(sortedResult.records) && sortedResult.records.length > 0) {
+        for (const key of ["total", "total_capped", "jurisdiction_counts"]) {
+          if (key in result) sortedResult[key] = result[key];
+        }
+        result = sortedResult;
+        termSorted = true;
+      }
     }
   }
   const total = Number.isSafeInteger(result.total) && result.total >= 0 && typeof result.total_capped === "boolean"
