@@ -6,6 +6,7 @@ import { scoreQuestion } from "./score.mjs";
 import { judgeQuestion } from "./judge-runner.mjs";
 
 export const DEFAULT_GATEWAY_URL = "https://govintel-query-gateway.irisx-tracker.workers.dev";
+export const DEFAULT_JUDGE_MODEL = "gemini-2.5-flash";
 
 export function parseArgs(argv) {
   const args = { questions: undefined, out: undefined, gptCache: undefined, gatewayUrl: process.env.QUERY_GATEWAY_URL || DEFAULT_GATEWAY_URL, judgeModel: process.env.ASK_EVAL_JUDGE_MODEL || undefined };
@@ -107,7 +108,7 @@ export function summarize(results) {
   return { overall, byCategory, counted: overall.n > 0 && overall.invalid * 2 <= overall.n };
 }
 
-export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new Date(), log = console.error, runGpt = runCodex, judge = judgeQuestion, judgeModel = undefined } = {}) {
+export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new Date(), log = console.error, runGpt = runCodex, judge = judgeQuestion, judgeModel = undefined, defaultJudgeModel = undefined } = {}) {
   let args, questions;
   try {
     args = parseArgs(argv);
@@ -118,7 +119,8 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
   }
   let cache;
   try { cache = await readGptCache(args.gptCache); } catch (error) { log(error.message); return 2; }
-  const effectiveJudgeModel = judgeModel ?? args.judgeModel;
+  let effectiveJudgeModel = judgeModel ?? args.judgeModel ?? defaultJudgeModel;
+  if (typeof effectiveJudgeModel === "string" && effectiveJudgeModel.trim().toLowerCase() === "none") effectiveJudgeModel = undefined;
   const judged = typeof effectiveJudgeModel === "string" && effectiveJudgeModel.length > 0;
   const rows = [];
   for (const { id, category, question } of questions) {
@@ -160,4 +162,4 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = await main(process.argv.slice(2));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = await main(process.argv.slice(2), { defaultJudgeModel: DEFAULT_JUDGE_MODEL });
