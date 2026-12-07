@@ -2,13 +2,15 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { readGptCache, writeGptCache, getGptAnswer, runCodex } from "./gpt-baseline.mjs";
+import { scoreQuestion } from "./score.mjs";
+import { judgeQuestion } from "./judge-runner.mjs";
 
 export const DEFAULT_GATEWAY_URL = "https://govintel-query-gateway.irisx-tracker.workers.dev";
 
 export function parseArgs(argv) {
-  const args = { questions: undefined, out: undefined, gptCache: undefined, gatewayUrl: process.env.QUERY_GATEWAY_URL || DEFAULT_GATEWAY_URL };
-  const flags = { "--questions": "questions", "--out": "out", "--gpt-cache": "gptCache", "--gateway-url": "gatewayUrl" };
-  const usage = "USAGE: --questions <path> --out <path> --gpt-cache <path> [--gateway-url <url>]";
+  const args = { questions: undefined, out: undefined, gptCache: undefined, gatewayUrl: process.env.QUERY_GATEWAY_URL || DEFAULT_GATEWAY_URL, judgeModel: process.env.ASK_EVAL_JUDGE_MODEL || undefined };
+  const flags = { "--questions": "questions", "--out": "out", "--gpt-cache": "gptCache", "--gateway-url": "gatewayUrl", "--judge-model": "judgeModel" };
+  const usage = "USAGE: --questions <path> --out <path> --gpt-cache <path> [--gateway-url <url>] [--judge-model <name>]";
   for (let i = 0; i < argv.length; i++) {
     const key = Object.hasOwn(flags, argv[i]) && flags[argv[i]];
     if (!key || !argv[i + 1] || argv[i + 1].startsWith("--")) throw new Error(usage);
@@ -51,6 +53,18 @@ export async function askSite(question, { gatewayUrl, fetchImpl }) {
   return {
     ok: true, parser_kind: body?.parser?.kind ?? null, record_count: records.length,
     record_ids: records.map(r => r?.id).filter(Number.isSafeInteger),
+    records: records
+      .filter(r => r !== null && typeof r === "object" && !Array.isArray(r))
+      .slice(0, 50)
+      .map(r => ({
+        id: r.id,
+        jurisdiction: typeof r.jurisdiction === "string" ? r.jurisdiction : null,
+        title: typeof r.title === "string" ? r.title : null,
+        event_date: typeof r.event_date === "string" ? r.event_date : null,
+        official_url: typeof r.official_url === "string" ? r.official_url : null,
+        external_id: typeof r.external_id === "string" ? r.external_id : null,
+        case_number: typeof r.case_number === "string" ? r.case_number : null,
+      })),
     total: Number.isSafeInteger(body?.total) ? body.total : null,
     total_capped: typeof body?.total_capped === "boolean" ? body.total_capped : null,
     has_next: typeof body?.next_cursor === "string",
@@ -72,7 +86,7 @@ export function summarize(results) {
   return { overall, byCategory };
 }
 
-export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new Date(), log = console.error, runGpt = runCodex } = {}) {
+export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new Date(), log = console.error, runGpt = runCodex, judge = judgeQuestion, judgeModel = undefined } = {}) {
   let args, questions;
   try {
     args = parseArgs(argv);
@@ -83,6 +97,8 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
   }
   let cache;
   try { cache = await readGptCache(args.gptCache); } catch (error) { log(error.message); return 2; }
+  const effectiveJudgeModel = judgeModel ?? args.judgeModel;
+  const judged = typeof effectiveJudgeModel === "string" && effectiveJudgeModel.length > 0;
   const rows = [];
   for (const { id, category, question } of questions) {
     const site = await askSite(question, { gatewayUrl: args.gatewayUrl, fetchImpl });
@@ -92,11 +108,20 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
     } catch (error) {
       gpt = { ok: false, error: String(error?.message ?? error).slice(0, 200) };
     }
-    rows.push({ id, category, question, site, gpt, verdict: "loss", reason: site.ok ? "not_judged" : "site_error", fabricated: false });
+    const row = { id, category, question, site, gpt, verdict: "loss", reason: site.ok ? "not_judged" : "site_error", fabricated: false };
+    if (judged && row.verdict !== "invalid") {
+      const scored = await scoreQuestion({ question, site, gpt }, { now: now(), judgeModel: effectiveJudgeModel, judge });
+      row.verdict = scored.verdict;
+      row.reason = scored.reason;
+      row.fabricated = scored.fabricated;
+      row.mechanical = scored.mechanical;
+      row.judge_model = scored.judge_model;
+    }
+    rows.push(row);
     await writeGptCache(args.gptCache, cache);
   }
   if (questions.length === 0) await writeGptCache(args.gptCache, cache);
-  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged: false, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, ...summarize(rows), questions: rows };
+  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged, judge_model: judged ? effectiveJudgeModel : null, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, ...summarize(rows), questions: rows };
   await mkdir(path.dirname(args.out), { recursive: true });
   await writeFile(args.out, JSON.stringify(report, null, 2) + "\n");
   return 0;
