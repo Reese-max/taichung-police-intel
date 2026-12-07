@@ -63,7 +63,7 @@ def list_written_interpellation_pdfs(page_html, base=NTPBOOK_BASE):
 
 def written_interpellation_records(items, year):
     """Catalog-only metadata records for source N-COUNCIL-NWT."""
-    if type(year) is not int or not 1990 <= year <= 2100:
+    if isinstance(year, bool) or not isinstance(year, int) or not 1990 <= year <= 2100:
         raise ValueError("year must be an int between 1990 and 2100")
     if isinstance(items, (str, bytes)):
         raise ValueError("items must be an iterable of dicts")
