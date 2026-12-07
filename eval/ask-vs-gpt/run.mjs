@@ -113,7 +113,7 @@ export function summarize(results) {
   return { overall, byCategory, counted: overall.n > 0 && overall.invalid * 2 <= overall.n };
 }
 
-export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new Date(), log = console.error, runGpt = runCodex, judge = judgeQuestion, judgeModel = undefined, defaultJudgeModel = undefined, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), siteRetryDelayMs = 5000 } = {}) {
+export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new Date(), log = console.error, runGpt = runCodex, judge = judgeQuestion, judgeModel = undefined, defaultJudgeModel = undefined, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), siteRetryDelayMs = 5000, gptRetryDelayMs = 5000 } = {}) {
   let args, questions;
   try {
     args = parseArgs(argv);
@@ -129,6 +129,7 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
   const judged = typeof effectiveJudgeModel === "string" && effectiveJudgeModel.length > 0;
   const rows = [];
   let siteRetried = 0;
+  let gptRetried = 0;
   for (const { id, category, question } of questions) {
     let site = await askSite(question, { gatewayUrl: args.gatewayUrl, fetchImpl });
     if (site.ok === false && typeof site.error === "string" && site.error.startsWith("FETCH_ERROR")) {
@@ -140,7 +141,18 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
     try {
       gpt = { ok: true, ...await getGptAnswer(question, { cache, now: now().getTime(), run: runGpt }) };
     } catch (error) {
-      gpt = { ok: false, error: String(error?.message ?? error).slice(0, 200) };
+      const message = String(error?.message ?? error);
+      if (message.startsWith("CODEX_EXIT_") || message === "GPT_EMPTY_ANSWER") {
+        gptRetried++;
+        await sleep(gptRetryDelayMs);
+        try {
+          gpt = { ok: true, ...await getGptAnswer(question, { cache, now: now().getTime(), run: runGpt }) };
+        } catch (retryError) {
+          gpt = { ok: false, error: String(retryError?.message ?? retryError).slice(0, 200) };
+        }
+      } else {
+        gpt = { ok: false, error: message.slice(0, 200) };
+      }
     }
     const row = { id, category, question, site, gpt, verdict: undefined, reason: undefined, fabricated: false };
     if (site.ok !== true) {
@@ -178,6 +190,13 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
       site_error_reasons[key] = (site_error_reasons[key] ?? 0) + 1;
     }
   }
+  const gpt_error_reasons = {};
+  for (const row of rows) {
+    if (row.gpt.ok !== true) {
+      const key = String(row.gpt.error).split(":", 1)[0].trim().slice(0, 60);
+      gpt_error_reasons[key] = (gpt_error_reasons[key] ?? 0) + 1;
+    }
+  }
   const loss_breakdown = { site_error: 0, fabricated: 0, judged: 0, criteria_gpt: { correct: 0, complete: 0, cited: 0, fresh: 0 } };
   for (const row of rows) {
     if (row.verdict === "loss") {
@@ -190,7 +209,7 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
     }
   }
   const { overall, byCategory, counted } = summarize(rows);
-  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged, judge_model: judged ? effectiveJudgeModel : null, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, invalid_reasons: Object.fromEntries(invalidReasons), site_retried: siteRetried, site_error_reasons, loss_breakdown, overall, byCategory, counted, questions: rows };
+  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged, judge_model: judged ? effectiveJudgeModel : null, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, invalid_reasons: Object.fromEntries(invalidReasons), site_retried: siteRetried, site_error_reasons, gpt_retried: gptRetried, gpt_error_reasons, loss_breakdown, overall, byCategory, counted, questions: rows };
   await mkdir(path.dirname(args.out), { recursive: true });
   await writeFile(args.out, JSON.stringify(report, null, 2) + "\n");
   const pairs = (entries) => entries.length === 0 ? "none" : entries.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([key, count]) => `${key}=${count}`).join(",");
