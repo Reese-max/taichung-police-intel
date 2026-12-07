@@ -123,8 +123,8 @@ test("national routes retain gateway CORS and rate limits", async () => {
 });
 
 test("full-text first page adds a capped total; later pages do not count", async () => {
-  const counting = total => {
-    const db = fakeDB([row(1)]);
+  const counting = (total, rows = Array.from({ length: 21 }, (_, i) => row(21 - i))) => {
+    const db = fakeDB(rows);
     const prepare = db.prepare;
     db.prepare = sql => sql.startsWith("SELECT COUNT") ? { bind(...values) {
       db.calls.push({ sql, values }); return { first: async () => (total instanceof Error ? Promise.reject(total) : { total }) };
@@ -140,9 +140,9 @@ test("full-text first page adds a capped total; later pages do not count", async
   body = await (await request("/national/search?q=" + encodeURIComponent("監視器"), counting(1001))).json();
   assert.deepEqual([body.total, body.total_capped], [1000, true]);
   body = await (await request("/national/search?q=" + encodeURIComponent("監視器"), counting(new Error("quota")))).json();
-  assert.equal(body.records.length, 1);
+  assert.equal(body.records.length, 20);
   assert.equal("total" in body, false);
-  db = counting(5);
+  db = counting(5, [row(1)]);
   body = await (await request("/national/search?q=" + encodeURIComponent("警察"), db)).json();
   assert.equal(db.calls.length, 1);
   assert.equal(body.total, 1);
