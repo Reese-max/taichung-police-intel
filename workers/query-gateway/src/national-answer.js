@@ -25,7 +25,7 @@ export function describeFilters(filters) {
 }
 
 export function buildAskAnswer(records, options = {}) {
-  const { total, total_capped, has_more, dropped_range, filters } = options ?? {};
+  const { total, total_capped, has_more, dropped_range, filters, jurisdiction_counts } = options ?? {};
   const conditions = describeFilters(filters);
   const list = (Array.isArray(records) ? records : [])
     .filter(record => record !== null && typeof record === "object" && Number.isSafeInteger(record.id));
@@ -50,18 +50,33 @@ export function buildAskAnswer(records, options = {}) {
     record_ids: list.map(record => record.id),
   });
 
-  const groups = new Map();
-  for (const record of list) {
-    const name = jurisdictionOf(record);
-    if (!groups.has(name)) groups.set(name, []);
-    groups.get(name).push(record.id);
+  const counts = Array.isArray(jurisdiction_counts) && jurisdiction_counts.length > 0
+    && jurisdiction_counts.every(entry => entry !== null && typeof entry === "object" && !Array.isArray(entry)
+      && Number.isSafeInteger(entry.count) && entry.count >= 0
+      && (typeof entry.jurisdiction === "string" || entry.jurisdiction === null))
+    ? jurisdiction_counts.filter(entry => entry.count > 0)
+    : null;
+  if (counts && counts.length > 0) {
+    const shown = counts.slice(0, 5);
+    const shownNames = new Set(shown.map(entry => entry.jurisdiction ? entry.jurisdiction : "未標示轄區"));
+    sentences.push({
+      text: `${conditions ? `${conditions}；` : ""}全部命中的轄區分布：${shown.map(entry => `${entry.jurisdiction ? entry.jurisdiction : "未標示轄區"} ${entry.count} 筆`).join("、")}${counts.length > 5 ? `等 ${counts.length} 個轄區` : ""}。`,
+      record_ids: list.filter(record => shownNames.has(jurisdictionOf(record))).map(record => record.id),
+    });
+  } else {
+    const groups = new Map();
+    for (const record of list) {
+      const name = jurisdictionOf(record);
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name).push(record.id);
+    }
+    const shown = [...groups.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 3);
+    const shownNames = new Set(shown.map(([name]) => name));
+    sentences.push({
+      text: `${conditions ? `${conditions}；` : ""}本頁紀錄的轄區分布：${shown.map(([name, ids]) => `${name} ${ids.length} 筆`).join("、")}${groups.size > 3 ? `等 ${groups.size} 個轄區` : ""}。`,
+      record_ids: list.filter(record => shownNames.has(jurisdictionOf(record))).map(record => record.id),
+    });
   }
-  const shown = [...groups.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 3);
-  const shownNames = new Set(shown.map(([name]) => name));
-  sentences.push({
-    text: `${conditions ? `${conditions}；` : ""}本頁紀錄的轄區分布：${shown.map(([name, ids]) => `${name} ${ids.length} 筆`).join("、")}${groups.size > 3 ? `等 ${groups.size} 個轄區` : ""}。`,
-    record_ids: list.filter(record => shownNames.has(jurisdictionOf(record))).map(record => record.id),
-  });
 
   const describe = record => {
     const trimmed = typeof record.title === "string" ? record.title.trim() : "";
