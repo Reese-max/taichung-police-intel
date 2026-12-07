@@ -27,7 +27,7 @@ export function describeFilters(filters) {
 export const COUNCIL_INTERPELLATION_NOTE = "本站收錄的縣市議會資料只有議案，沒有縣市議會質詢紀錄。";
 
 export function buildAskAnswer(records, options = {}) {
-  const { total, total_capped, has_more, dropped_range, filters, jurisdiction_counts, asks_interpellation, source_synced } = options ?? {};
+  const { total, total_capped, has_more, dropped_range, filters, jurisdiction_counts, asks_interpellation, source_synced, term_sorted } = options ?? {};
   const conditions = describeFilters(filters);
   const proto = typeof filters === "object" && filters !== null ? Object.getPrototypeOf(filters) : undefined;
   const lyOnly = (proto === Object.prototype || proto === null) && filters.jurisdiction === "立法院";
@@ -126,7 +126,9 @@ export function buildAskAnswer(records, options = {}) {
     }
   } else {
     const first = list.slice(0, 3);
-    sentences.push({ text: `本頁紀錄都沒有標示日期；本頁前 ${first.length} 筆：${first.map(describeUndated).join("；")}。請以官方連結確認時間。`, record_ids: first.map(record => record.id) });
+    sentences.push(term_sorted === true
+      ? { text: `本頁紀錄都沒有標示日期，已依屆次與會期由新到舊排列；最前面 ${first.length} 筆：${first.map(describeUndated).join("；")}。請以官方連結確認時間。`, record_ids: first.map(record => record.id) }
+      : { text: `本頁紀錄都沒有標示日期；本頁前 ${first.length} 筆：${first.map(describeUndated).join("；")}。請以官方連結確認時間。`, record_ids: first.map(record => record.id) });
   }
 
   const synced = source_synced !== null && typeof source_synced === "object" && !Array.isArray(source_synced) ? source_synced : {};
