@@ -86,7 +86,8 @@ export function buildAskAnswer(records, options = {}) {
     const caseNumber = typeof record.case_number === "string" && record.case_number ? `，案號 ${record.case_number}` : "";
     const clip = value => {
       const text = typeof value === "string" ? value.trim() : "";
-      return text.length > 20 ? `${text.slice(0, 20)}…` : text;
+      const chars = Array.from(text);
+      return chars.length > 20 ? `${chars.slice(0, 20).join("")}…` : text;
     };
     const proposer = clip(record.proposer), outcome = clip(record.outcome);
     return `${jurisdiction}「${title}」（${record.event_date.slice(0, 10)}${caseNumber}${proposer ? `，提案人 ${proposer}` : ""}${outcome ? `，結果 ${outcome}` : ""}）`;
