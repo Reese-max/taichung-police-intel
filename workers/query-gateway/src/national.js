@@ -30,8 +30,8 @@ function decodeCursor(value, sortRecent) {
   return cursor;
 }
 
-// Totals only for full-text (3+ chars) queries: a 2-char LIKE count scans every row (82k reads on 2026-11-23).
-// Short (1–2 char) keywords get a capped count only when a jurisdiction filter is present and there is a next page.
+// Totals are computed when at least one search term has 3+ chars (full-text MATCH).
+// Queries made only of 1–2 char terms get a capped count only with a jurisdiction filter and a next page.
 // A first page that already holds every result reports its exact row count instead.
 const TOTAL_CAP = 1000;
 const COUNCIL_KINDS = ["bill", "bill_gov", "bill_other", "ly_bill", "ly_interp"];
@@ -41,12 +41,17 @@ function searchQuery(params, feed = false) {
   const conditions = [], values = [];
   const q = (params.get("q") || "").trim();
   if (q.length > 1000 || q.includes("\0")) throw new Error("invalid q");
-  if ([...q].length >= 3) {
+  const terms = q ? q.split(/\s+/).filter(Boolean) : [];
+  if (terms.length > 5) throw new Error("invalid q");
+  const longTerms = terms.filter(term => [...term].length >= 3);
+  const shortTerms = terms.filter(term => [...term].length < 3);
+  if (longTerms.length > 0) {
     conditions.push("r.id IN (SELECT rowid FROM records_fts WHERE records_fts MATCH ?)");
-    values.push(`"${q.replaceAll('"', '""')}"`);
-  } else if (q) {
+    values.push(longTerms.map(t => '"' + t.replaceAll('"', '""') + '"').join(" AND "));
+  }
+  for (const term of shortTerms) {
     conditions.push("r.title LIKE ? ESCAPE '\\'");
-    values.push(`%${q.replace(/[\\%_]/g, "\\$&")}%`);
+    values.push(`%${term.replace(/[\\%_]/g, "\\$&")}%`);
   }
   for (const key of ["jurisdiction", "kind", "source_id"]) {
     if (params.has(key)) {
@@ -96,8 +101,8 @@ function searchQuery(params, feed = false) {
   if (sortValues.length > 1 || (sortValues.length === 1 && sortValues[0] !== "recent")) throw new Error("invalid sort");
   const sortRecent = sortValues.length === 1;
   if (feed) return { sql: `SELECT r.id,r.title,r.official_url,r.fetched_at,r.event_date,r.jurisdiction,r.kind,r.case_number FROM records r${conditions.length ? " WHERE " + conditions.join(" AND ") : ""} ORDER BY r.id DESC LIMIT 50`, values };
-  const shortCount = [...q].length >= 1 && [...q].length <= 2 && params.has("jurisdiction");
-  const count = !params.has("cursor") && ([...q].length >= 3 || shortCount) ? {
+  const shortCount = longTerms.length === 0 && shortTerms.length > 0 && params.has("jurisdiction");
+  const count = !params.has("cursor") && (longTerms.length > 0 || shortCount) ? {
     sql: `SELECT COUNT(*) AS total FROM (SELECT 1 FROM records r WHERE ${conditions.join(" AND ")} LIMIT ${TOTAL_CAP + 1})`,
     values: [...values],
     ...(shortCount ? { onlyWhenMore: true } : {}) } : null;
@@ -107,7 +112,7 @@ function searchQuery(params, feed = false) {
   if (params.has("facet")) {
     const facets = params.getAll("facet");
     if (facets.length !== 1 || facets[0] !== "jurisdiction") throw new Error("invalid facet");
-    if ([...q].length >= 3 && !params.has("cursor")) {
+    if (longTerms.length > 0 && !params.has("cursor")) {
       facet = {
         sql: `SELECT jurisdiction, COUNT(*) AS n FROM (SELECT r.jurisdiction AS jurisdiction FROM records r WHERE ${conditions.join(" AND ")} LIMIT ${TOTAL_CAP + 1}) GROUP BY jurisdiction ORDER BY n DESC, jurisdiction`,
         values: [...values],
