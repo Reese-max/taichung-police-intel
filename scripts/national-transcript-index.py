@@ -304,6 +304,16 @@ def exchanges(db, *, councilor=None, start=None, end=None, limit=50, keyword=Non
     return results
 
 
+def timeline(db, keyword, *, councilor=None, start=None, end=None, limit=50):
+    if keyword is None:
+        raise ValueError("keyword is required")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+        raise ValueError("limit must be an integer between 1 and 500")
+    rows = exchanges(db, councilor=councilor, start=start, end=end, limit=500, keyword=keyword)
+    # When more than 500 exchanges match, only the newest 500 are considered.
+    return sorted(rows, key=lambda row: row["date"])[:limit]
+
+
 def followups(db, *, councilor=None, start=None, end=None, limit=50):
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
         raise ValueError("limit must be an integer between 1 and 500")
@@ -436,8 +446,14 @@ def main(argv=None):
     followups_parser.add_argument("--from", dest="start")
     followups_parser.add_argument("--to", dest="end")
     followups_parser.add_argument("--limit", type=int, default=50)
+    timeline_parser = commands.add_parser("timeline")
+    timeline_parser.add_argument("keyword")
+    timeline_parser.add_argument("--councilor")
+    timeline_parser.add_argument("--from", dest="start")
+    timeline_parser.add_argument("--to", dest="end")
+    timeline_parser.add_argument("--limit", type=int, default=50)
     for command in (sync_parser, search_parser, stats_parser, exchanges_parser,
-                    councilors_parser, followups_parser):
+                    councilors_parser, followups_parser, timeline_parser):
         command.add_argument("--db", default=str(DEFAULT_DB))
     args = parser.parse_args(argv)
     try:
@@ -466,6 +482,9 @@ def main(argv=None):
                 elif args.command == "followups":
                     result = followups(db, councilor=args.councilor, start=args.start,
                                        end=args.end, limit=args.limit)
+                elif args.command == "timeline":
+                    result = timeline(db, args.keyword, councilor=args.councilor,
+                                      start=args.start, end=args.end, limit=args.limit)
                 else:
                     result = search(db, args.query, limit=args.limit, speaker=args.speaker,
                                     start=args.start, end=args.end)
