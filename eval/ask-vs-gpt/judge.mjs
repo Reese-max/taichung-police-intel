@@ -1,0 +1,52 @@
+export function assertCrossFamilyJudge(model) {
+  if (typeof model !== "string" || !model.trim()) throw new Error("JUDGE_MODEL_MISSING");
+  if (/gpt|openai|codex|minimax|(^|[^a-z])o[134](-|$|[^a-z0-9])/i.test(model)) {
+    throw new Error("JUDGE_SAME_FAMILY: " + model);
+  }
+  return true;
+}
+
+export function siteRecordLines(records, { limit = 20 } = {}) {
+  return (Array.isArray(records) ? records : []).slice(0, limit).map((r) => {
+    const field = (name) => typeof r?.[name] === "string" ? r[name] : "-";
+    return `[${String(r?.id)}] ${field("jurisdiction")} | ${field("case_number")} | ${field("event_date")} | ${field("title").slice(0, 120)} | ${field("official_url")}`;
+  });
+}
+
+export function buildJudgePrompt({ question, site, gptAnswer, mechanical }) {
+  const records = Array.isArray(site?.records) ? site.records : [];
+  return [
+    `問題：${question}`,
+    "【本站結果】",
+    `命中總數：${site?.total ?? records.length}${site?.total_capped ? "+" : ""}`,
+    ...siteRecordLines(records),
+    `機械檢查：date_check=${mechanical?.date_check ?? "-"} fabricated=${mechanical?.fabricated ?? "-"} out_of_window=${mechanical?.out_of_window ?? "-"} undated=${mechanical?.undated ?? "-"}`,
+    "【GPT 回答】",
+    typeof gptAnswer === "string" && gptAnswer ? gptAnswer.slice(0, 4000) : "(GPT 無回答)",
+    "【評分標準】",
+    "答對",
+    "完整度",
+    "引用可點且正確",
+    "新鮮度",
+    '請以本站的角度評判（win = 本站較好），只回覆一個 JSON 物件：{"verdict":"win|tie|loss","reason":"..."}',
+  ].join("\n");
+}
+
+export function parseJudgeVerdict(text, mechanical) {
+  if (typeof text !== "string") throw new Error("JUDGE_UNPARSEABLE");
+  let result;
+  for (const match of text.match(/\{[^{}]*\}/g) ?? []) {
+    try {
+      const object = JSON.parse(match);
+      const verdict = typeof object.verdict === "string" ? object.verdict.trim().toLowerCase() : "";
+      if (["win", "tie", "loss"].includes(verdict)) {
+        result = { verdict, reason: typeof object.reason === "string" ? object.reason.slice(0, 300) : "", overridden: null };
+      }
+    } catch {
+      // Ignore invalid objects and continue searching.
+    }
+  }
+  if (!result) throw new Error("JUDGE_UNPARSEABLE");
+  if (mechanical?.fabricated === true) return { ...result, verdict: "loss", overridden: "fabricated" };
+  return result;
+}
