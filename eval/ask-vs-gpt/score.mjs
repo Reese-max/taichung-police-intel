@@ -1,6 +1,12 @@
 import { checkSiteRecords, questionDateWindow } from "./mechanical.mjs";
 import { judgeQuestion } from "./judge-runner.mjs";
 
+function isPlainObject(value) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
 export async function scoreQuestion({ question, site, gpt }, { now = new Date(), judgeModel, judge = judgeQuestion } = {}) {
   if (!site || site.ok !== true) {
     return { verdict: "loss", reason: "site_error", fabricated: false, mechanical: null, judge_model: null };
@@ -15,7 +21,7 @@ export async function scoreQuestion({ question, site, gpt }, { now = new Date(),
   const gptAnswer = gpt?.ok === true && typeof gpt.answer === "string" ? gpt.answer : null;
   try {
     const result = await judge({ question, site, gptAnswer, mechanical }, { model: judgeModel });
-    if (result === null || typeof result !== "object" || Array.isArray(result)
+    if (!isPlainObject(result)
       || (result.verdict !== "win" && result.verdict !== "tie" && result.verdict !== "loss")) {
       return { verdict: "invalid", reason: "judge_bad_verdict", fabricated: false, mechanical, judge_model: judgeModel };
     }

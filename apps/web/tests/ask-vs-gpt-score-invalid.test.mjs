@@ -47,6 +47,13 @@ test("a judge resolving null is invalid judge_bad_verdict", async () => {
   assert.equal(result.reason, "judge_bad_verdict");
 });
 
+test("a non-plain judge result with a valid verdict is invalid judge_bad_verdict", async () => {
+  const fake = fakeJudge(Object.assign(new Date("2026-12-07T00:00:00Z"), { verdict: "win", reason: "x" }));
+  const result = await scoreQuestion({ question, site, gpt }, { now, judgeModel, judge: fake.judge });
+  assert.equal(result.verdict, "invalid");
+  assert.equal(result.reason, "judge_bad_verdict");
+});
+
 test("a judge tie verdict still passes through", async () => {
   const fake = fakeJudge({ verdict: "tie", reason: "平手" });
   const result = await scoreQuestion({ question, site, gpt }, { now, judgeModel, judge: fake.judge });
