@@ -215,8 +215,10 @@ export async function handleNational(request, env, responseJson, options = {}) {
       return new Response(feedXml(result.results, url), { headers });
     }
     const rows = result.results.slice(0, query.limit);
-    const complete = !url.searchParams.has("cursor") && result.results.length <= query.limit;
-    const countWouldRun = Boolean(query.count && (!query.count.onlyWhenMore || result.results.length > query.limit));
+    const cursorPage = url.searchParams.has("cursor");
+    const complete = !cursorPage && result.results.length <= query.limit;
+    // Cursor pages get neither a total nor a facet.
+    const countWouldRun = !cursorPage && Boolean(query.count && (!query.count.onlyWhenMore || result.results.length > query.limit));
     // The facet is optional; a failed facet query must not fail the search itself,
     // and counts beyond the cap would be partial, so they are omitted instead.
     // Run it before the count so its sum can stand in for a separate COUNT scan.
@@ -232,7 +234,7 @@ export async function handleNational(request, env, responseJson, options = {}) {
         .sort((a, b) => b.count - a.count
           || (a.jurisdiction === null ? -1 : b.jurisdiction === null ? 1
             : a.jurisdiction < b.jurisdiction ? -1 : a.jurisdiction > b.jurisdiction ? 1 : 0));
-    } else if (query.facet) {
+    } else if (query.facet && !cursorPage) {
       try {
         const facetResult = await env.NATIONAL_DB.prepare(query.facet.sql).bind(...query.facet.values).all();
         if (facetResult && facetResult.success !== false && Array.isArray(facetResult.results)
