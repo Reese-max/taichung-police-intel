@@ -76,9 +76,9 @@ test("main scores rows via scoreQuestion when a judge model is set", async (t) =
   assert.equal(row3.reason, "site_error");
   assert.equal(report.judged, true);
   assert.equal(report.judge_model, "gemini-2.5-flash");
-  assert.deepEqual(report.overall, { n: 3, win: 1, tie: 0, loss: 2, fabricated: 1 });
-  assert.deepEqual(report.byCategory.a, { n: 2, win: 1, tie: 0, loss: 1 });
-  assert.deepEqual(report.byCategory.b, { n: 1, win: 0, tie: 0, loss: 1 });
+  assert.deepEqual(report.overall, { n: 3, win: 1, tie: 0, loss: 2, invalid: 0, fabricated: 1 });
+  assert.deepEqual(report.byCategory.a, { n: 2, win: 1, tie: 0, loss: 1, invalid: 0 });
+  assert.deepEqual(report.byCategory.b, { n: 1, win: 0, tie: 0, loss: 1, invalid: 0 });
 });
 
 test("main keeps not_judged behaviour when no judge model is set", async (t) => {
@@ -109,5 +109,5 @@ test("main keeps not_judged behaviour when no judge model is set", async (t) => 
   assert.equal(report.judge_model, null);
   assert.equal(judgeCalled, false);
   assert.equal(report.questions[0].reason, "not_judged");
-  assert.equal(report.questions[0].verdict, "loss");
+  assert.equal(report.questions[0].verdict, "invalid");
 });

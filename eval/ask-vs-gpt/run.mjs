@@ -93,18 +93,18 @@ export async function askSite(question, { gatewayUrl, fetchImpl }) {
 }
 
 export function summarize(results) {
-  const overall = { n: 0, win: 0, tie: 0, loss: 0, fabricated: 0 };
+  const overall = { n: 0, win: 0, tie: 0, loss: 0, invalid: 0, fabricated: 0 };
   const byCategory = {};
   for (const { category, verdict, fabricated } of results) {
-    if (!["win", "tie", "loss"].includes(verdict)) throw new Error("BAD_VERDICT");
-    if (!Object.hasOwn(byCategory, category)) Object.defineProperty(byCategory, category, { value: { n: 0, win: 0, tie: 0, loss: 0 }, enumerable: true });
+    if (!["win", "tie", "loss", "invalid"].includes(verdict)) throw new Error("BAD_VERDICT");
+    if (!Object.hasOwn(byCategory, category)) Object.defineProperty(byCategory, category, { value: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 }, enumerable: true });
     overall.n++;
     overall[verdict]++;
     if (fabricated === true) overall.fabricated++;
     byCategory[category].n++;
     byCategory[category][verdict]++;
   }
-  return { overall, byCategory };
+  return { overall, byCategory, counted: overall.n > 0 && overall.invalid * 2 <= overall.n };
 }
 
 export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new Date(), log = console.error, runGpt = runCodex, judge = judgeQuestion, judgeModel = undefined } = {}) {
@@ -129,8 +129,20 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
     } catch (error) {
       gpt = { ok: false, error: String(error?.message ?? error).slice(0, 200) };
     }
-    const row = { id, category, question, site, gpt, verdict: "loss", reason: site.ok ? "not_judged" : "site_error", fabricated: false };
-    if (judged && row.verdict !== "invalid") {
+    const row = { id, category, question, site, gpt, verdict: undefined, reason: undefined, fabricated: false };
+    if (site.ok !== true) {
+      row.verdict = "loss";
+      row.reason = "site_error";
+    } else if (site.parser_kind !== "llm") {
+      row.verdict = "invalid";
+      row.reason = "parser_not_llm:" + String(site.parser_kind);
+    } else if (gpt.ok !== true) {
+      row.verdict = "invalid";
+      row.reason = "gpt_unavailable";
+    } else if (!judged) {
+      row.verdict = "invalid";
+      row.reason = "not_judged";
+    } else {
       const scored = await scoreQuestion({ question, site, gpt }, { now: now(), judgeModel: effectiveJudgeModel, judge });
       row.verdict = scored.verdict;
       row.reason = scored.reason;
