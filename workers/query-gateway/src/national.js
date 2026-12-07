@@ -177,7 +177,7 @@ function feedXml(rows, url) {
   return `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>議政雷達：最新官方資料</title><link>${xml(url.origin + "/national/search")}</link><description>${xml(filters.length ? filters.join("; ") : "所有資料")}</description>${items}</channel></rss>`;
 }
 
-export async function handleNational(request, env, responseJson) {
+export async function handleNational(request, env, responseJson, options = {}) {
   const reply = (payload, status) => responseJson(payload, status, request, env);
   const url = new URL(request.url);
   if (request.method !== "GET") return reply({ error: "NOT_FOUND" }, 404);
@@ -195,6 +195,10 @@ export async function handleNational(request, env, responseJson) {
     }
   } catch {
     return reply({ error: "INVALID_ARGUMENTS" }, 400);
+  }
+  if (search && options.skipTotals === true) {
+    query.count = null;
+    query.facet = null;
   }
   try {
     if (!env.NATIONAL_DB) throw new Error("missing binding");
