@@ -27,9 +27,9 @@ export async function scoreQuestion({ question, site, gpt }, { now = new Date(),
   }
   let parsed = null;
   try {
-    if (isPlainObject(result)
-      && (result.verdict === "win" || result.verdict === "tie" || result.verdict === "loss")) {
-      parsed = { verdict: result.verdict, reason: result.reason };
+    const verdict = isPlainObject(result) ? result.verdict : null;
+    if (verdict === "win" || verdict === "tie" || verdict === "loss") {
+      parsed = { verdict, reason: result.reason };
     }
   } catch {
     parsed = null;
