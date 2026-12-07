@@ -114,6 +114,9 @@ test("national ask cleans model keywords and retries empty model searches with r
 
 test("national ask removes question filler in rules and model keywords", async () => {
   const sqlite = new DatabaseSync(":memory:");
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const today = ["year", "month", "day"].map(name => parts.find(part => part.type === name).value).join("-");
+  const back = days => new Date(Date.parse(today + "T00:00:00Z") - days * 86400000).toISOString().slice(0, 10);
   sqlite.exec(await readFile(new URL("../../../national/schema.sql", import.meta.url), "utf8"));
   sqlite.exec("INSERT INTO sources VALUES ('s','p','a',NULL,'r','METADATA_ONLY','l','r','h','t')");
   const insert = sqlite.prepare("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class) VALUES (?, 's', 'bill', ?, ?, ?, '2026-01-01', 'https://example.org', 't', 'h', 'METADATA_ONLY')");
@@ -124,6 +127,7 @@ test("national ask removes question filler in rules and model keywords", async (
   insert.run(5, "臺北市", "5", "或者");
   insert.run(6, "臺北市", "6", "對話");
   insert.run(7, "臺北市", "7", "為什麼");
+  sqlite.prepare("UPDATE records SET event_date = ?").run(today);
   const db = { prepare(sql) {
     const statement = sqlite.prepare(sql);
     const wrap = values => ({ run: async () => statement.run(...values), first: async () => statement.get(...values) ?? null,
@@ -154,7 +158,7 @@ test("national ask removes question filler in rules and model keywords", async (
       assert.deepEqual((await request(`臺北市警察局${type}？`)).filters, { jurisdiction: "臺北市", q: "警察局" });
     }
     assert.deepEqual((await request("臺北市採購法")).filters, { jurisdiction: "臺北市", q: "採購法" });
-    for (const [question, modelQ, jurisdiction, q, id] of cases) {
+    for (const [index, [question, modelQ, jurisdiction, q, id]] of cases.entries()) {
       env.NATIONAL_ASK_ENABLED = "false";
       let result = await request(question);
       assert.deepEqual(result.filters, { jurisdiction, q });
@@ -163,9 +167,10 @@ test("national ask removes question filler in rules and model keywords", async (
       modelFilters = { q: modelQ, jurisdiction };
       result = await request(question);
       assert.equal(result.parser.kind, "llm");
-      assert.deepEqual(result.filters, { q, jurisdiction });
+      const from = [back(30), back(365), undefined, today.slice(0, 4) + "-01-01", back(30), today.slice(0, 4) + "-01-01"][index];
+      assert.deepEqual(result.filters, { q, jurisdiction, ...(from ? { from, to: today } : {}) });
       assert.deepEqual(result.records.map(row => row.id), [id]);
-      modelFilters = { q: modelQ, jurisdiction, from: "2030-01-01" };
+      modelFilters = { q: modelQ, jurisdiction, from: "9999-01-01" };
       result = await request(question);
       assert.equal(result.parser.kind, "llm");
       assert.deepEqual(result.filters, { q, jurisdiction });
