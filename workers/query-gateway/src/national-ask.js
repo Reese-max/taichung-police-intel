@@ -311,6 +311,16 @@ export async function handleNationalAsk(request, env, responseJson) {
     if (!search.ok) return search;
     result = await search.json();
   }
+  if (droppedRange === undefined && filters.from === undefined && filters.to === undefined
+    && typeof filters.jurisdiction === "string" && filters.jurisdiction
+    && result.records.length > 0
+    && result.records.every(record => !(typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)))) {
+    const sorted = await searchWith(filters, "term");
+    if (sorted.ok) {
+      const sortedResult = await sorted.json();
+      if (Array.isArray(sortedResult.records) && sortedResult.records.length > 0) result = sortedResult;
+    }
+  }
   const total = Number.isSafeInteger(result.total) && result.total >= 0 && typeof result.total_capped === "boolean"
     ? { total: result.total, total_capped: result.total_capped } : {};
   let source_synced;
