@@ -86,6 +86,10 @@ export function extractGptLinks(text) {
   return urls;
 }
 
+export function isDeadHostError(error) {
+  return error?.cause?.code === "ENOTFOUND" || error?.code === "ENOTFOUND";
+}
+
 export async function checkGptLinks(text, { fetchImpl = globalThis.fetch, timeoutMs = 10000 } = {}) {
   const urls = extractGptLinks(text);
   if (urls.length === 0 || typeof fetchImpl !== "function") return null;
@@ -113,7 +117,7 @@ export async function checkGptLinks(text, { fetchImpl = globalThis.fetch, timeou
         // ignore
       }
     } catch (error) {
-      kind = (error?.name === "TimeoutError" || error?.name === "AbortError") ? "unknown" : "broken";
+      kind = isDeadHostError(error) ? "broken" : "unknown";
     }
     if (kind === "ok") {
       ok += 1;
