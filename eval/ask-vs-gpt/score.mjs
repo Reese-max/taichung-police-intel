@@ -7,7 +7,7 @@ function isPlainObject(value) {
   return proto === Object.prototype || proto === null;
 }
 
-export async function scoreQuestion({ question, site, gpt }, { now = new Date(), judgeModel, judge = judgeQuestion, linkFetch = globalThis.fetch } = {}) {
+export async function scoreQuestion({ question, site, gpt }, { now = new Date(), judgeModel, judge = judgeQuestion, linkFetch = globalThis.fetch, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), judgeRetryDelayMs = 10000 } = {}) {
   if (!site || site.ok !== true) {
     return { verdict: "loss", reason: "site_error", fabricated: false, mechanical: null, judge_model: null };
   }
@@ -34,11 +34,21 @@ export async function scoreQuestion({ question, site, gpt }, { now = new Date(),
     if (links !== null) mechanical = { ...mechanical, gpt_links: links };
   }
   let result;
+  let judgeRetried = false;
+  const today = new Date(now.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10);
   try {
-    const today = new Date(now.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10);
     result = await judge({ question, site, gptAnswer, mechanical, today, dateWindow }, { model: judgeModel });
   } catch (error) {
-    return { verdict: "invalid", reason: "judge_error: " + String(error?.message ?? error).slice(0, 200), fabricated: false, mechanical, judge_model: judgeModel };
+    if (!String(error?.message ?? error).startsWith("JUDGE_EXIT_")) {
+      return { verdict: "invalid", reason: "judge_error: " + String(error?.message ?? error).slice(0, 200), fabricated: false, mechanical, judge_model: judgeModel };
+    }
+    judgeRetried = true;
+    await sleep(judgeRetryDelayMs);
+    try {
+      result = await judge({ question, site, gptAnswer, mechanical, today, dateWindow }, { model: judgeModel });
+    } catch (retryError) {
+      return { verdict: "invalid", reason: "judge_error: " + String(retryError?.message ?? retryError).slice(0, 200), fabricated: false, mechanical, judge_model: judgeModel, judge_retried: true };
+    }
   }
   let parsed = null;
   try {
@@ -50,9 +60,9 @@ export async function scoreQuestion({ question, site, gpt }, { now = new Date(),
     parsed = null;
   }
   if (parsed === null) {
-    return { verdict: "invalid", reason: "judge_bad_verdict", fabricated: false, mechanical, judge_model: judgeModel };
+    return { verdict: "invalid", reason: "judge_bad_verdict", fabricated: false, mechanical, judge_model: judgeModel, ...(judgeRetried ? { judge_retried: true } : {}) };
   }
-  const scored = { verdict: parsed.verdict, reason: parsed.reason, fabricated: false, mechanical, judge_model: judgeModel };
+  const scored = { verdict: parsed.verdict, reason: parsed.reason, fabricated: false, mechanical, judge_model: judgeModel, ...(judgeRetried ? { judge_retried: true } : {}) };
   if (isPlainObject(result.criteria)) {
     const criteria = {};
     for (const key of ["correct", "complete", "cited", "fresh"]) {
@@ -64,7 +74,7 @@ export async function scoreQuestion({ question, site, gpt }, { now = new Date(),
     const site = ["correct", "complete", "cited", "fresh"].filter((key) => scored.criteria[key] === "site").length;
     const gptVotes = ["correct", "complete", "cited", "fresh"].filter((key) => scored.criteria[key] === "gpt").length;
     if ((scored.verdict === "loss" && site > gptVotes) || (scored.verdict === "win" && gptVotes > site)) {
-      return { verdict: "invalid", reason: `judge_inconsistent: verdict=${scored.verdict} site=${site} gpt=${gptVotes}`, fabricated: false, mechanical, judge_model: judgeModel, criteria: scored.criteria };
+      return { verdict: "invalid", reason: `judge_inconsistent: verdict=${scored.verdict} site=${site} gpt=${gptVotes}`, fabricated: false, mechanical, judge_model: judgeModel, criteria: scored.criteria, ...(judgeRetried ? { judge_retried: true } : {}) };
     }
   }
   return scored;
