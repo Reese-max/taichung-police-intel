@@ -96,7 +96,8 @@
         "https://bms1.ntp.gov.tw"
       ],
       "official_url_hosts": [
-        "https://bms1.ntp.gov.tw"
+        "https://bms1.ntp.gov.tw",
+        "https://ntpbook.ntp.gov.tw"
       ],
       "robots": {
         "status": "NO_ROBOTS_RESOURCE",
