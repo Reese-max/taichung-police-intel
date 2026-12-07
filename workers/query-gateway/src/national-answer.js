@@ -5,6 +5,7 @@ const jurisdictionOf = record =>
   typeof record.jurisdiction === "string" && record.jurisdiction ? record.jurisdiction : "未標示轄區";
 
 export const SIX_MUNICIPALITIES_LABEL = "六都（臺北市、新北市、桃園市、臺中市、臺南市、高雄市）";
+export const MAX_DISTRIBUTION_JURISDICTIONS = 12;
 
 export function describeFilters(filters) {
   if (typeof filters !== "object" || filters === null) return "";
@@ -115,10 +116,10 @@ export function buildAskAnswer(records, options = {}) {
     ? jurisdiction_counts.filter(entry => entry.count > 0)
     : null;
   if (counts && counts.length > 0) {
-    const shown = counts.slice(0, 5);
+    const shown = counts.slice(0, MAX_DISTRIBUTION_JURISDICTIONS);
     const shownNames = new Set(shown.map(entry => entry.jurisdiction ? entry.jurisdiction : "未標示轄區"));
     sentences.push({
-      text: `${conditions ? `${conditions}；` : ""}全部命中的轄區分布：${shown.map(entry => `${entry.jurisdiction ? entry.jurisdiction : "未標示轄區"} ${entry.count} 筆`).join("、")}${counts.length > 5 ? `等 ${counts.length} 個轄區` : ""}。`,
+      text: `${conditions ? `${conditions}；` : ""}全部命中的轄區分布：${shown.map(entry => `${entry.jurisdiction ? entry.jurisdiction : "未標示轄區"} ${entry.count} 筆`).join("、")}${counts.length > MAX_DISTRIBUTION_JURISDICTIONS ? `等 ${counts.length} 個轄區` : ""}。`,
       record_ids: list.filter(record => shownNames.has(jurisdictionOf(record))).map(record => record.id),
     });
   } else {
