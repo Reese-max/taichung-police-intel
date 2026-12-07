@@ -73,7 +73,9 @@ export function buildFeedUrl(base, filters = {}) {
 }
 
 export function validateAskAnswer(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value) || !Array.isArray(value.sentences)) return null;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const prototype = Object.getPrototypeOf(value);
+  if ((prototype !== Object.prototype && prototype !== null) || !Array.isArray(value.sentences)) return null;
   const sentences = value.sentences
     .filter(sentence => sentence && typeof sentence === "object" && !Array.isArray(sentence)
       && typeof sentence.text === "string" && sentence.text.trim().length > 0)
