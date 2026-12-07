@@ -238,12 +238,18 @@ def search(db, query, *, limit=20, speaker=None, start=None, end=None):
     return results
 
 
-def exchanges(db, *, councilor=None, start=None, end=None, limit=50):
+def exchanges(db, *, councilor=None, start=None, end=None, limit=50, keyword=None):
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
         raise ValueError("limit must be an integer between 1 and 500")
     if councilor is not None and (not isinstance(councilor, str)
                                   or re.fullmatch(r"[一-鿿]{2,4}", councilor) is None):
         raise ValueError("invalid councilor name")
+    if keyword is not None:
+        if not isinstance(keyword, str):
+            raise ValueError("invalid keyword")
+        keyword = keyword.strip()
+        if not 1 <= len(keyword) <= 50 or "\0" in keyword:
+            raise ValueError("invalid keyword")
     date_range(start, end)
     conditions = ["meeting_type IN (?,?,?)"]
     values = list(EXCHANGE_MEETING_TYPES)
@@ -269,6 +275,27 @@ def exchanges(db, *, councilor=None, start=None, end=None, limit=50):
         for exchange in pair_police_exchanges(paragraphs):
             if councilor is not None and exchange["councilor"] != councilor:
                 continue
+            if keyword is not None:
+                # Excerpts are truncated to 120 chars; rebuild the full
+                # question and answer so the keyword can match anywhere.
+                question = []
+                for paragraph in paragraphs:
+                    if (exchange["question_ordinal"] <= paragraph["ordinal"]
+                            < exchange["answer_ordinal"] and paragraph["content"].strip()):
+                        question.append(paragraph["content"])
+                answer = []
+                for paragraph in paragraphs:
+                    if paragraph["ordinal"] < exchange["answer_ordinal"]:
+                        continue
+                    if not paragraph["content"].strip():
+                        continue
+                    if not is_police(paragraph["speaker"]):
+                        break
+                    answer.append(paragraph["content"])
+                full_question = "".join(question).lower()
+                full_answer = "".join(answer).lower()
+                if keyword.lower() not in full_question and keyword.lower() not in full_answer:
+                    continue
             results.append(dict(date=day, sessionDisplay=session, meetingTypeName=meeting_type,
                                 name=name, **exchange,
                                 official_url=base + "/meeting-records/" + pid))
@@ -399,6 +426,7 @@ def main(argv=None):
     exchanges_parser.add_argument("--from", dest="start")
     exchanges_parser.add_argument("--to", dest="end")
     exchanges_parser.add_argument("--limit", type=int, default=50)
+    exchanges_parser.add_argument("--keyword")
     councilors_parser = commands.add_parser("councilors")
     councilors_parser.add_argument("--from", dest="start")
     councilors_parser.add_argument("--to", dest="end")
@@ -431,7 +459,7 @@ def main(argv=None):
                     result = stats(db, path)
                 elif args.command == "exchanges":
                     result = exchanges(db, councilor=args.councilor, start=args.start,
-                                       end=args.end, limit=args.limit)
+                                       end=args.end, limit=args.limit, keyword=args.keyword)
                 elif args.command == "councilors":
                     result = councilor_summary(db, start=args.start, end=args.end,
                                                limit=args.limit)
