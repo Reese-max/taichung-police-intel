@@ -101,6 +101,19 @@ function searchQuery(params, feed = false) {
     sql: `SELECT COUNT(*) AS total FROM (SELECT 1 FROM records r WHERE ${conditions.join(" AND ")} LIMIT ${TOTAL_CAP + 1})`,
     values: [...values],
     ...(shortCount ? { onlyWhenMore: true } : {}) } : null;
+  // Same conditions/values snapshot as count: a LIKE facet over every row is too
+  // expensive, so only the full-text path gets per-jurisdiction counts.
+  let facet = null;
+  if (params.has("facet")) {
+    const facets = params.getAll("facet");
+    if (facets.length !== 1 || facets[0] !== "jurisdiction") throw new Error("invalid facet");
+    if ([...q].length >= 3 && !params.has("cursor")) {
+      facet = {
+        sql: `SELECT jurisdiction, COUNT(*) AS n FROM (SELECT r.jurisdiction AS jurisdiction FROM records r WHERE ${conditions.join(" AND ")} LIMIT ${TOTAL_CAP + 1}) GROUP BY jurisdiction ORDER BY n DESC, jurisdiction`,
+        values: [...values],
+      };
+    }
+  }
   if (params.has("cursor")) {
     const cursor = decodeCursor(params.get("cursor"), sortRecent);
     if (sortRecent) {
@@ -119,7 +132,7 @@ function searchQuery(params, feed = false) {
   if (!/^\d+$/.test(rawLimit) || !Number.isSafeInteger(Number(rawLimit)) || Number(rawLimit) < 1) throw new Error("invalid limit");
   const limit = Math.min(50, Number(rawLimit));
   values.push(limit + 1);
-  return { sql: `SELECT ${SELECT} FROM records r${conditions.length ? " WHERE " + conditions.join(" AND ") : ""} ORDER BY ${sortRecent ? "r.id DESC" : "r.event_date DESC,r.id DESC"} LIMIT ?`, values, limit, count, sortRecent };
+  return { sql: `SELECT ${SELECT} FROM records r${conditions.length ? " WHERE " + conditions.join(" AND ") : ""} ORDER BY ${sortRecent ? "r.id DESC" : "r.event_date DESC,r.id DESC"} LIMIT ?`, values, limit, count, facet, sortRecent };
 }
 
 const xml = value => String(value ?? "").replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[char]);
@@ -179,9 +192,24 @@ export async function handleNational(request, env, responseJson) {
     if ((query.count === null || query.count.onlyWhenMore) && !url.searchParams.has("cursor") && result.results.length <= query.limit) {
       total = rows.length;
     }
+    let jurisdiction_counts;
+    if (query.facet) {
+      // The facet is optional; a failed facet query must not fail the search itself,
+      // and counts beyond the cap would be partial, so they are omitted instead.
+      try {
+        const facetResult = await env.NATIONAL_DB.prepare(query.facet.sql).bind(...query.facet.values).all();
+        if (facetResult && facetResult.success !== false && Array.isArray(facetResult.results)) {
+          const sum = facetResult.results.reduce((accumulator, row) => accumulator + Number(row.n), 0);
+          if (facetResult.results.every(row => Number.isSafeInteger(Number(row.n)) && Number(row.n) >= 0) && sum <= TOTAL_CAP) {
+            jurisdiction_counts = facetResult.results.map(row => ({ jurisdiction: typeof row.jurisdiction === "string" ? row.jurisdiction : null, count: Number(row.n) }));
+          }
+        }
+      } catch { jurisdiction_counts = undefined; }
+    }
     return reply({ records: rows.map(project), next_cursor: result.results.length > query.limit
       ? (query.sortRecent ? encodeRecentCursor(rows.at(-1)) : encodeCursor(rows.at(-1))) : null,
-      ...(Number.isSafeInteger(total) && total >= 0 ? { total: Math.min(total, TOTAL_CAP), total_capped: total > TOTAL_CAP } : {}) }, 200);
+      ...(Number.isSafeInteger(total) && total >= 0 ? { total: Math.min(total, TOTAL_CAP), total_capped: total > TOTAL_CAP } : {}),
+      ...(jurisdiction_counts ? { jurisdiction_counts } : {}) }, 200);
   } catch {
     return reply({ error: "NATIONAL_STORE_UNAVAILABLE" }, 503);
   }
