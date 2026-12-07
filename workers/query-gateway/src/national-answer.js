@@ -68,13 +68,29 @@ export function buildAskAnswer(records, options = {}) {
     && (day(filters.from) !== null || day(filters.to) !== null)
     && prefix === "";
 
+  const outcomeGroups = new Map();
+  let outcomeCount = 0;
+  for (const record of list) {
+    const label = typeof record.outcome === "string" ? record.outcome.trim() : "";
+    if (!label) continue;
+    outcomeCount += 1;
+    outcomeGroups.set(label, (outcomeGroups.get(label) ?? 0) + 1);
+  }
+  const clipOutcome = value => {
+    const chars = Array.from(value);
+    return chars.length > 20 ? `${chars.slice(0, 20).join("")}…` : value;
+  };
+  const outcomeRanked = [...outcomeGroups.entries()].sort((a, b) => b[1] - a[1]);
+  const outcomeText = outcomeCount === 0 ? ""
+    : `本頁有標示審議結果的 ${outcomeCount} 筆：${outcomeRanked.slice(0, 3).map(([label, count]) => `${clipOutcome(label)} ${count} 筆`).join("、")}${outcomeRanked.length > 3 ? `等 ${outcomeRanked.length} 種結果` : ""}。`;
+
   const sentences = [];
   sentences.push({
     text: prefix + (Number.isSafeInteger(total)
       ? `共找到 ${total}${total_capped === true ? "+" : ""} 筆符合條件的紀錄，本頁列出 ${list.length} 筆。`
       : has_more === true
         ? `本頁列出 ${list.length} 筆符合條件的紀錄，另有更多結果可載入，總數未計算。`
-        : `本頁列出 ${list.length} 筆符合條件的紀錄。`) + (datedOnly ? DATED_ONLY_NOTE : "") + note,
+        : `本頁列出 ${list.length} 筆符合條件的紀錄。`) + outcomeText + (datedOnly ? DATED_ONLY_NOTE : "") + note,
     record_ids: list.map(record => record.id),
   });
 
