@@ -34,6 +34,8 @@ export function impliedDateRange(question, day) {
   if (match) return { from: back(({ 一: 1, 二: 2, 兩: 2, 三: 3, 六: 6, "1": 1, "2": 2, "3": 3, "６": 6 })[match[1]] * 30), to: day };
   const weeks = question.match(/(?:最近|近期|近|過去)([一二兩三123])個?(?:週|周|星期|禮拜)/);
   if (weeks) return { from: back(({ 一: 1, 二: 2, 兩: 2, 三: 3, "1": 1, "2": 2, "3": 3 })[weeks[1]] * 7), to: day };
+  const years = question.match(/(?:最近|近期|近|過去)([一二兩三四五12345])年/);
+  if (years) return { from: back(({ 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, "1": 1, "2": 2, "3": 3, "4": 4, "5": 5 })[years[1]] * 365), to: day };
   if (/最近|近期/.test(question)) return { from: back(365), to: day };
   return {};
 }

@@ -1,6 +1,7 @@
 const DAY_MS = 86400000;
 const MONTH_NUM = { "一": 1, "1": 1, "二": 2, "兩": 2, "2": 2, "三": 3, "3": 3, "六": 6, "6": 6 };
 const WEEK_NUM = { "一": 1, "1": 1, "二": 2, "兩": 2, "2": 2, "三": 3, "3": 3 };
+const YEAR_NUM = { "一": 1, "1": 1, "二": 2, "兩": 2, "2": 2, "三": 3, "3": 3, "四": 4, "4": 4, "五": 5, "5": 5 };
 
 function backDays(today, days) {
   return new Date(Date.parse(today + "T00:00:00Z") - days * DAY_MS).toISOString().slice(0, 10);
@@ -27,6 +28,8 @@ export function questionDateWindow(question, now) {
   if (m) return { from: backDays(today, MONTH_NUM[m[1]] * 30), to: today, phrase: m[0] };
   m = question.match(/(?:近|過去)(一|二|兩|三|1|2|3)個?(?:週|周|星期|禮拜)/);
   if (m) return { from: backDays(today, WEEK_NUM[m[1]] * 7), to: today, phrase: m[0] };
+  m = question.match(/(?:近|過去)(一|二|兩|三|四|五|1|2|3|4|5)年/);
+  if (m) return { from: backDays(today, YEAR_NUM[m[1]] * 365), to: today, phrase: m[0] };
   m = question.match(/最近|近期/);
   if (m) return { from: backDays(today, 365), to: today, phrase: m[0] };
   return null;
