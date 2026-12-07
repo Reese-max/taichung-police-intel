@@ -23,12 +23,14 @@ test("buildAskAnswer states the all-hit jurisdiction distribution when counts ar
   });
 });
 
-test("buildAskAnswer lists at most five jurisdictions and only page ids that match", () => {
-  const jurisdiction_counts = ["A", "B", "C", "D", "E", "F"].map((name, index) => ({ jurisdiction: name, count: 6 - index }));
+test("buildAskAnswer lists at most twelve jurisdictions and only page ids that match", () => {
+  const jurisdiction_counts = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"]
+    .map((name, index) => ({ jurisdiction: name, count: 13 - index }));
   const answer = buildAskAnswer([{ id: 1, jurisdiction: "臺中市" }], { jurisdiction_counts });
-  assert.ok(answer.sentences[1].text.includes("全部命中的轄區分布：A 6 筆、B 5 筆、C 4 筆、D 3 筆、E 2 筆"));
-  assert.ok(answer.sentences[1].text.endsWith("等 6 個轄區。"));
-  assert.ok(!answer.sentences[1].text.includes("F 1 筆"));
+  assert.ok(answer.sentences[1].text.includes("A 13 筆"));
+  assert.ok(answer.sentences[1].text.includes("L 2 筆"));
+  assert.ok(answer.sentences[1].text.endsWith("等 13 個轄區。"));
+  assert.ok(!answer.sentences[1].text.includes("M 1 筆"));
   assert.deepEqual(answer.sentences[1].record_ids, []);
 });
 
