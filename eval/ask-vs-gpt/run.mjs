@@ -36,12 +36,18 @@ export function readQuestions(text) {
   return rows;
 }
 
+function isPlainObject(value) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
 export function trimAnswer(value) {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  if (!isPlainObject(value)) return null;
   if (!Array.isArray(value.sentences)) return null;
   const as_of = typeof value.as_of === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.as_of) ? value.as_of : null;
   const sentences = value.sentences
-    .filter(s => s !== null && typeof s === "object" && !Array.isArray(s) && typeof s.text === "string" && s.text.trim().length > 0)
+    .filter(s => isPlainObject(s) && typeof s.text === "string" && s.text.trim().length > 0)
     .slice(0, 5)
     .map(s => ({
       text: s.text.slice(0, 300),
