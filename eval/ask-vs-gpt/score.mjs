@@ -1,6 +1,12 @@
 import { checkSiteRecords, questionDateWindow } from "./mechanical.mjs";
 import { judgeQuestion } from "./judge-runner.mjs";
 
+function isPlainObject(value) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
 export async function scoreQuestion({ question, site, gpt }, { now = new Date(), judgeModel, judge = judgeQuestion } = {}) {
   if (!site || site.ok !== true) {
     return { verdict: "loss", reason: "site_error", fabricated: false, mechanical: null, judge_model: null };
@@ -10,13 +16,26 @@ export async function scoreQuestion({ question, site, gpt }, { now = new Date(),
     return { verdict: "loss", reason: "fabricated", fabricated: true, mechanical, judge_model: null };
   }
   if (typeof judgeModel !== "string" || judgeModel.length === 0) {
-    return { verdict: "loss", reason: "not_judged", fabricated: false, mechanical, judge_model: null };
+    return { verdict: "invalid", reason: "not_judged", fabricated: false, mechanical, judge_model: null };
   }
   const gptAnswer = gpt?.ok === true && typeof gpt.answer === "string" ? gpt.answer : null;
+  let result;
   try {
-    const result = await judge({ question, site, gptAnswer, mechanical }, { model: judgeModel });
-    return { verdict: result.verdict, reason: result.reason, fabricated: false, mechanical, judge_model: judgeModel };
+    result = await judge({ question, site, gptAnswer, mechanical }, { model: judgeModel });
   } catch (error) {
-    return { verdict: "loss", reason: "judge_error: " + String(error?.message ?? error).slice(0, 200), fabricated: false, mechanical, judge_model: judgeModel };
+    return { verdict: "invalid", reason: "judge_error: " + String(error?.message ?? error).slice(0, 200), fabricated: false, mechanical, judge_model: judgeModel };
   }
+  let parsed = null;
+  try {
+    const verdict = isPlainObject(result) ? result.verdict : null;
+    if (verdict === "win" || verdict === "tie" || verdict === "loss") {
+      parsed = { verdict, reason: result.reason };
+    }
+  } catch {
+    parsed = null;
+  }
+  if (parsed === null) {
+    return { verdict: "invalid", reason: "judge_bad_verdict", fabricated: false, mechanical, judge_model: judgeModel };
+  }
+  return { verdict: parsed.verdict, reason: parsed.reason, fabricated: false, mechanical, judge_model: judgeModel };
 }
