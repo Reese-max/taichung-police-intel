@@ -71,8 +71,11 @@ export async function askSite(question, { gatewayUrl, fetchImpl }) {
   let body;
   try { body = await response.json(); } catch { return { ok: false, error: "BAD_JSON" }; }
   const records = Array.isArray(body?.records) ? body.records : [];
+  const fallback_reason = body?.parser?.fallback_reason;
   return {
-    ok: true, parser_kind: body?.parser?.kind ?? null, record_count: records.length,
+    ok: true, parser_kind: body?.parser?.kind ?? null,
+    parser_fallback_reason: typeof fallback_reason === "string" && /^[A-Z0-9_]{1,40}$/.test(fallback_reason) ? fallback_reason : null,
+    record_count: records.length,
     record_ids: records.map(r => r?.id).filter(Number.isSafeInteger),
     records: records
       .filter(r => r !== null && typeof r === "object" && !Array.isArray(r))
@@ -138,6 +141,7 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
     } else if (site.parser_kind !== "llm") {
       row.verdict = "invalid";
       row.reason = "parser_not_llm:" + String(site.parser_kind);
+      if (typeof site.parser_fallback_reason === "string") row.reason += ":" + site.parser_fallback_reason;
     } else if (gpt.ok !== true) {
       row.verdict = "invalid";
       row.reason = "gpt_unavailable";
@@ -156,7 +160,9 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
     await writeGptCache(args.gptCache, cache);
   }
   if (questions.length === 0) await writeGptCache(args.gptCache, cache);
-  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged, judge_model: judged ? effectiveJudgeModel : null, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, ...summarize(rows), questions: rows };
+  const invalidReasons = new Map();
+  for (const row of rows) if (row.verdict === "invalid") invalidReasons.set(row.reason, (invalidReasons.get(row.reason) ?? 0) + 1);
+  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged, judge_model: judged ? effectiveJudgeModel : null, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, invalid_reasons: Object.fromEntries(invalidReasons), ...summarize(rows), questions: rows };
   await mkdir(path.dirname(args.out), { recursive: true });
   await writeFile(args.out, JSON.stringify(report, null, 2) + "\n");
   return 0;
