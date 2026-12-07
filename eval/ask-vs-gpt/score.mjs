@@ -60,5 +60,12 @@ export async function scoreQuestion({ question, site, gpt }, { now = new Date(),
     }
     if (Object.keys(criteria).length > 0) scored.criteria = criteria;
   }
+  if (isPlainObject(scored.criteria) && ["correct", "complete", "cited", "fresh"].every((key) => Object.hasOwn(scored.criteria, key))) {
+    const site = ["correct", "complete", "cited", "fresh"].filter((key) => scored.criteria[key] === "site").length;
+    const gptVotes = ["correct", "complete", "cited", "fresh"].filter((key) => scored.criteria[key] === "gpt").length;
+    if ((scored.verdict === "loss" && site > gptVotes) || (scored.verdict === "win" && gptVotes > site)) {
+      return { verdict: "invalid", reason: `judge_inconsistent: verdict=${scored.verdict} site=${site} gpt=${gptVotes}`, fabricated: false, mechanical, judge_model: judgeModel, criteria: scored.criteria };
+    }
+  }
   return scored;
 }
