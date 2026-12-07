@@ -88,6 +88,8 @@ export async function askSite(question, { gatewayUrl, fetchImpl }) {
         official_url: typeof r.official_url === "string" ? r.official_url : null,
         external_id: typeof r.external_id === "string" ? r.external_id : null,
         case_number: typeof r.case_number === "string" ? r.case_number : null,
+        ...(typeof r.kind === "string" && r.kind.trim() ? { kind: r.kind.trim() } : {}),
+        ...(typeof r.outcome === "string" && r.outcome.trim() ? { outcome: r.outcome.trim().slice(0, 40) } : {}),
       })),
     total: Number.isSafeInteger(body?.total) ? body.total : null,
     total_capped: typeof body?.total_capped === "boolean" ? body.total_capped : null,
