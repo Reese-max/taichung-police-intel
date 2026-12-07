@@ -58,6 +58,12 @@ export function buildJudgePrompt({ question, site, gptAnswer, mechanical, today,
     "【本站摘要】",
     ...answerLines,
     `機械檢查：date_check=${mechanical?.date_check ?? "-"} fabricated=${mechanical?.fabricated ?? "-"} out_of_window=${mechanical?.out_of_window ?? "-"} undated=${mechanical?.undated ?? "-"}`,
+    ...(Number.isSafeInteger(mechanical?.undated) && mechanical.undated > 0
+      ? ["機械檢查說明：undated 是本站列出但官方來源未提供日期的紀錄筆數，無法確認是否在日期範圍內，不代表在範圍外。"]
+      : []),
+    ...(Number.isSafeInteger(mechanical?.out_of_window) && mechanical.out_of_window > 0
+      ? ["機械檢查說明：out_of_window 是本站列出、有日期但不在問題日期範圍內的紀錄筆數。"]
+      : []),
     ...(mechanical?.gpt_links !== null && typeof mechanical?.gpt_links === "object" && !Array.isArray(mechanical.gpt_links)
       && Number.isSafeInteger(mechanical.gpt_links.total) && mechanical.gpt_links.total > 0
       ? [
