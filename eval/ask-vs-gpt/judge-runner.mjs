@@ -22,18 +22,18 @@ export function runJudgeCli(prompt, { model, command = "gemini", cli = process.e
     let dir;
     let child;
     if (cli === "agy") {
-      dir = fs.mkdtempSync(path.join(tmpRoot ?? fs.realpathSync.native(os.tmpdir()), "ask-judge-"));
-      const file = path.join(dir, "prompt.txt");
-      fs.writeFileSync(file, prompt, "utf8");
-      const agyArgs = ["--model", model, "--mode", "plan",
-        "--add-dir", windows ? toWslPath(dir) : dir,
-        "-p", "Read the file " + (windows ? toWslPath(file) : file) + " and reply with only the JSON object it asks for."];
       try {
+        dir = fs.mkdtempSync(path.join(tmpRoot ?? fs.realpathSync.native(os.tmpdir()), "ask-judge-"));
+        const file = path.join(dir, "prompt.txt");
+        fs.writeFileSync(file, prompt, "utf8");
+        const agyArgs = ["--model", model, "--mode", "plan",
+          "--add-dir", windows ? toWslPath(dir) : dir,
+          "-p", "Read the file " + (windows ? toWslPath(file) : file) + " and reply with only the JSON object it asks for."];
         child = spawnImpl(windows ? "wsl.exe" : "agy",
           windows ? ["-d", "Ubuntu", "-u", "root", "--", "/usr/local/bin/agy", ...agyArgs] : agyArgs,
           { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
       } catch (error) {
-        fs.rmSync(dir, { recursive: true, force: true });
+        if (dir) fs.rmSync(dir, { recursive: true, force: true });
         throw error;
       }
     } else if (cli === "gemini") {
