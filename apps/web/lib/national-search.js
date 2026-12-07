@@ -72,6 +72,23 @@ export function buildFeedUrl(base, filters = {}) {
   return url.href;
 }
 
+export function validateAskAnswer(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value) || !Array.isArray(value.sentences)) return null;
+  const sentences = value.sentences
+    .filter(sentence => sentence && typeof sentence === "object" && !Array.isArray(sentence)
+      && typeof sentence.text === "string" && sentence.text.trim().length > 0)
+    .map(sentence => ({
+      text: sentence.text.trim().slice(0, 300),
+      record_ids: Array.isArray(sentence.record_ids)
+        ? sentence.record_ids.filter(id => Number.isSafeInteger(id) && id > 0).slice(0, 50)
+        : [],
+    }))
+    .slice(0, 5);
+  if (sentences.length === 0) return null;
+  const as_of = typeof value.as_of === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.as_of) ? value.as_of : null;
+  return { as_of, sentences };
+}
+
 export function validateAskResponse(json) {
   if (!json || !json.parser || typeof json.parser !== "object" || Array.isArray(json.parser)
     || !["llm", "rules"].includes(json.parser.kind)
@@ -87,7 +104,7 @@ export function validateAskResponse(json) {
     total_capped: json.total_capped,
   });
   const { records, next_cursor, ...total } = data;
-  return { parser: json.parser, filters: json.filters, records, notice: json.notice, next_cursor, ...total };
+  return { parser: json.parser, filters: json.filters, records, notice: json.notice, next_cursor, ...total, answer: validateAskAnswer(json.answer) };
 }
 
 export function validateNationalResponse(json) {

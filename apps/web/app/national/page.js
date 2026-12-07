@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { buildSearchUrl, buildAskUrl, buildFeedUrl, validateNationalResponse, validateAskResponse, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery } from "../../lib/national-search.js";
 import { addNationalWatch, loadNationalWatches, saveNationalWatches } from "../../lib/national-watches.js";
 import "./national.css";
@@ -65,6 +65,7 @@ export default function NationalPage() {
         records: cursor ? [...new Map([...previous.records, ...data.records].map(row => [row.id, row])).values()] : data.records,
         next_cursor: data.next_cursor, filters: submitted,
         total: cursor ? previous.total : data.total, total_capped: cursor ? previous.total_capped : data.total_capped,
+        answer: cursor ? previous.answer : null,
       }));
       setState("ready");
     } catch (reason) {
@@ -247,12 +248,26 @@ export default function NationalPage() {
 
     <section aria-labelledby="national-results-title" aria-busy={state === "loading"}>
       <h2 id="national-results-title" className="national-visually-hidden">搜尋結果</h2>
+      {results?.answer?.sentences?.length > 0 && <div className="national-answer" aria-label="一句話答案">
+        <h3>一句話答案</h3>
+        <ul>
+          {results.answer.sentences.map((sentence, index) => <li key={index}>
+            {sentence.text}
+            {sentence.record_ids.length > 0 && <>
+              {" 依據："}
+              {sentence.record_ids.slice(0, 5).map((id, i) => <Fragment key={id}>{i > 0 && " "}<a href={`#national-record-${id}`}>#{id}</a></Fragment>)}
+              {sentence.record_ids.length > 5 && ` 等 ${sentence.record_ids.length} 筆`}
+            </>}
+          </li>)}
+        </ul>
+        {results.answer.as_of && <p>資料截至 {results.answer.as_of}</p>}
+      </div>}
       <div className="national-list-head" aria-hidden="true"><span>類型</span><span>標題／縣市・機關範圍・機關・案號・授權</span><span>日期</span></div>
       <ul className="national-results">
         {(results?.records || []).map(row => {
           const kind = Object.hasOwn(KIND_LABELS, row.kind) ? KIND_LABELS[row.kind] : row.kind || "類型未提供";
           const details = [["縣市／機關範圍", row.jurisdiction], ["機關", row.authority], ["案號", row.case_number], ["授權", row.license]].filter(([, value]) => value);
-          return <li key={row.id}>
+          return <li key={row.id} id={`national-record-${row.id}`}>
             <article className="national-result">
               <div className="national-result-kind"><span className="national-kind">{kind}</span></div>
               <div className="national-result-main">
