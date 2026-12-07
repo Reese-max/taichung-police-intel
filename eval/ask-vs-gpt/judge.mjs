@@ -51,7 +51,7 @@ export function buildJudgePrompt({ question, site, gptAnswer, mechanical, today,
     "引用可點且正確：每項結論是否附可開啟的官方連結或案號；沒有連結或案號的說法視為未引用、無法查證。",
     "新鮮度：是否涵蓋問題要求日期範圍內的最新資料並標明資料截至日期；問題沒有日期要求時，看是否標明資料時間。",
     "兩邊在上述四項互有優劣、整體相當時判 tie。",
-    '請以本站的角度評判（win = 本站較好；本站摘要每句綁定的紀錄 id 視為引用），只回覆一個 JSON 物件：{"verdict":"win|tie|loss","reason":"..."}',
+    '請以本站的角度評判（win = 本站較好；本站摘要每句綁定的紀錄 id 視為引用），並就四項評分標準各填 site（本站較好）、gpt（GPT 較好）或 tie，只回覆一個 JSON 物件：{"verdict":"win|tie|loss","correct":"site|gpt|tie","complete":"site|gpt|tie","cited":"site|gpt|tie","fresh":"site|gpt|tie","reason":"..."}',
   ].join("\n");
 }
 
@@ -64,6 +64,12 @@ export function parseJudgeVerdict(text, mechanical) {
       const verdict = typeof object.verdict === "string" ? object.verdict.trim().toLowerCase() : "";
       if (["win", "tie", "loss"].includes(verdict)) {
         result = { verdict, reason: typeof object.reason === "string" ? object.reason.slice(0, 300) : "", overridden: null };
+        const criteria = {};
+        for (const key of ["correct", "complete", "cited", "fresh"]) {
+          const value = typeof object[key] === "string" ? object[key].trim().toLowerCase() : "";
+          if (["site", "gpt", "tie"].includes(value)) criteria[key] = value;
+        }
+        if (Object.keys(criteria).length > 0) result.criteria = criteria;
       }
     } catch {
       // Ignore invalid objects and continue searching.

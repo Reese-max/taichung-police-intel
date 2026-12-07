@@ -155,6 +155,7 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
       row.fabricated = scored.fabricated;
       row.mechanical = scored.mechanical;
       row.judge_model = scored.judge_model;
+      if (scored.criteria !== undefined) row.criteria = scored.criteria;
     }
     rows.push(row);
     await writeGptCache(args.gptCache, cache);
@@ -162,7 +163,18 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
   if (questions.length === 0) await writeGptCache(args.gptCache, cache);
   const invalidReasons = new Map();
   for (const row of rows) if (row.verdict === "invalid") invalidReasons.set(row.reason, (invalidReasons.get(row.reason) ?? 0) + 1);
-  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged, judge_model: judged ? effectiveJudgeModel : null, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, invalid_reasons: Object.fromEntries(invalidReasons), ...summarize(rows), questions: rows };
+  const loss_breakdown = { site_error: 0, fabricated: 0, judged: 0, criteria_gpt: { correct: 0, complete: 0, cited: 0, fresh: 0 } };
+  for (const row of rows) {
+    if (row.verdict === "loss") {
+      if (row.reason === "site_error") loss_breakdown.site_error++;
+      else if (row.fabricated === true) loss_breakdown.fabricated++;
+      else loss_breakdown.judged++;
+    }
+    for (const key of ["correct", "complete", "cited", "fresh"]) {
+      if (row.criteria?.[key] === "gpt") loss_breakdown.criteria_gpt[key]++;
+    }
+  }
+  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged, judge_model: judged ? effectiveJudgeModel : null, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, invalid_reasons: Object.fromEntries(invalidReasons), loss_breakdown, ...summarize(rows), questions: rows };
   await mkdir(path.dirname(args.out), { recursive: true });
   await writeFile(args.out, JSON.stringify(report, null, 2) + "\n");
   return 0;

@@ -43,5 +43,13 @@ export async function scoreQuestion({ question, site, gpt }, { now = new Date(),
   if (parsed === null) {
     return { verdict: "invalid", reason: "judge_bad_verdict", fabricated: false, mechanical, judge_model: judgeModel };
   }
-  return { verdict: parsed.verdict, reason: parsed.reason, fabricated: false, mechanical, judge_model: judgeModel };
+  const scored = { verdict: parsed.verdict, reason: parsed.reason, fabricated: false, mechanical, judge_model: judgeModel };
+  if (isPlainObject(result.criteria)) {
+    const criteria = {};
+    for (const key of ["correct", "complete", "cited", "fresh"]) {
+      if (["site", "gpt", "tie"].includes(result.criteria[key])) criteria[key] = result.criteria[key];
+    }
+    if (Object.keys(criteria).length > 0) scored.criteria = criteria;
+  }
+  return scored;
 }
