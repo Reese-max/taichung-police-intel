@@ -9,13 +9,23 @@ function backDays(today, days) {
 export function questionDateWindow(question, now) {
   if (typeof question !== "string") return null;
   const today = new Date(now.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10);
-  let m = question.match(/今年/);
+  let m = question.match(/今年度|本年度|今年/);
   if (m) return { from: today.slice(0, 4) + "-01-01", to: today, phrase: m[0] };
+  m = question.match(/去年度|去年/);
+  if (m) return { from: (Number(today.slice(0, 4)) - 1) + "-01-01", to: (Number(today.slice(0, 4)) - 1) + "-12-31", phrase: m[0] };
+  m = question.match(/上個月|上月/);
+  if (m) {
+    const year = Number(today.slice(0, 4)), month = Number(today.slice(5, 7));
+    return { from: new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 10),
+      to: new Date(Date.UTC(year, month - 1, 0)).toISOString().slice(0, 10), phrase: m[0] };
+  }
+  m = question.match(/本月|這個月/);
+  if (m) return { from: today.slice(0, 7) + "-01", to: today, phrase: m[0] };
   m = question.match(/近半年|過去半年/);
   if (m) return { from: backDays(today, 183), to: today, phrase: m[0] };
   m = question.match(/(?:近|過去)(一|二|兩|三|六|1|2|3|6)個?月/);
   if (m) return { from: backDays(today, MONTH_NUM[m[1]] * 30), to: today, phrase: m[0] };
-  m = question.match(/(?:近|過去)(一|二|兩|三|1|2|3)(?:週|周|星期)/);
+  m = question.match(/(?:近|過去)(一|二|兩|三|1|2|3)個?(?:週|周|星期|禮拜)/);
   if (m) return { from: backDays(today, WEEK_NUM[m[1]] * 7), to: today, phrase: m[0] };
   m = question.match(/最近|近期/);
   if (m) return { from: backDays(today, 365), to: today, phrase: m[0] };
