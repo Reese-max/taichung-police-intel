@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from national.adapters.http import HttpAdapter, text
-from national.followup import followup_terms
+from national.followup import followup_snippet, followup_terms
 from national.txg_qa import is_police, pair_police_exchanges
 
 DEFAULT_DB = Path.home() / ".cache/govintel/transcripts.sqlite"
@@ -319,11 +319,13 @@ def followups(db, *, councilor=None, start=None, end=None, limit=50):
                 if not is_police(paragraph["speaker"]):
                     break
                 answer.append(paragraph["content"])
-            terms = followup_terms("".join(answer))
+            full_answer = "".join(answer)
+            terms = followup_terms(full_answer)
             if not terms:
                 continue
             results.append(dict(date=day, sessionDisplay=session, meetingTypeName=meeting_type,
                                 name=name, **exchange, followup_terms=terms,
+                                followup_snippet=followup_snippet(full_answer),
                                 official_url=base + "/meeting-records/" + pid))
             if len(results) >= limit:
                 return results

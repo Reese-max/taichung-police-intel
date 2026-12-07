@@ -64,6 +64,7 @@ class FollowupsTests(unittest.TestCase):
             "answer_ordinal": 3,
             "answer_excerpt": "會後提供書面資料",
             "followup_terms": ["會後提供", "書面資料"],
+            "followup_snippet": "會後提供書面資料",
             "official_url": "https://yishi.tccc.gov.tw/meeting-records/"
                             "11111111-1111-1111-1111-111111111111"})
 
