@@ -22,10 +22,15 @@ export function buildJudgePrompt({ question, site, gptAnswer, mechanical }) {
         `資料截至：${site.answer.as_of ?? "-"}`,
       ]
     : ["(本站無摘要)"];
+  const hitTotalLine = Number.isSafeInteger(site?.total)
+    ? `命中總數：${site.total}${site.total_capped === true ? "+" : ""}`
+    : site?.has_next === true
+      ? `命中總數：至少 ${records.length}（另有更多結果，總數未計算）`
+      : `命中總數：${records.length}`;
   return [
     `問題：${question}`,
     "【本站結果】",
-    `命中總數：${site?.total ?? records.length}${site?.total_capped ? "+" : ""}`,
+    hitTotalLine,
     ...siteRecordLines(records),
     "【本站摘要】",
     ...answerLines,
