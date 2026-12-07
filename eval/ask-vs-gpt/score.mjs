@@ -19,14 +19,23 @@ export async function scoreQuestion({ question, site, gpt }, { now = new Date(),
     return { verdict: "invalid", reason: "not_judged", fabricated: false, mechanical, judge_model: null };
   }
   const gptAnswer = gpt?.ok === true && typeof gpt.answer === "string" ? gpt.answer : null;
+  let result;
   try {
-    const result = await judge({ question, site, gptAnswer, mechanical }, { model: judgeModel });
-    if (!isPlainObject(result)
-      || (result.verdict !== "win" && result.verdict !== "tie" && result.verdict !== "loss")) {
-      return { verdict: "invalid", reason: "judge_bad_verdict", fabricated: false, mechanical, judge_model: judgeModel };
-    }
-    return { verdict: result.verdict, reason: result.reason, fabricated: false, mechanical, judge_model: judgeModel };
+    result = await judge({ question, site, gptAnswer, mechanical }, { model: judgeModel });
   } catch (error) {
     return { verdict: "invalid", reason: "judge_error: " + String(error?.message ?? error).slice(0, 200), fabricated: false, mechanical, judge_model: judgeModel };
   }
+  let parsed = null;
+  try {
+    if (isPlainObject(result)
+      && (result.verdict === "win" || result.verdict === "tie" || result.verdict === "loss")) {
+      parsed = { verdict: result.verdict, reason: result.reason };
+    }
+  } catch {
+    parsed = null;
+  }
+  if (parsed === null) {
+    return { verdict: "invalid", reason: "judge_bad_verdict", fabricated: false, mechanical, judge_model: judgeModel };
+  }
+  return { verdict: parsed.verdict, reason: parsed.reason, fabricated: false, mechanical, judge_model: judgeModel };
 }
