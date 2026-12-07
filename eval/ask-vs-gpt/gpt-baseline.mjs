@@ -27,14 +27,22 @@ export async function writeGptCache(file, cache) {
   await writeFile(file, JSON.stringify(cache, null, 2) + "\n", "utf8");
 }
 
+export function isCodexErrorText(text) {
+  if (typeof text !== "string") return false;
+  const t = text.trim();
+  if (!t || t.length > 2000) return false;
+  return /^ERROR\b/.test(t) || /model_not_found/i.test(t);
+}
+
 export async function getGptAnswer(question, { cache, now = Date.now(), run = runCodex }) {
   const entry = Object.hasOwn(cache, question) ? cache[question] : undefined;
   const askedAt = Date.parse(entry?.asked_at);
-  if (typeof entry?.answer === "string" && Number.isFinite(askedAt) && now - askedAt < CACHE_TTL_MS) {
+  if (typeof entry?.answer === "string" && !isCodexErrorText(entry.answer) && Number.isFinite(askedAt) && now - askedAt < CACHE_TTL_MS) {
     return { answer: entry.answer, asked_at: entry.asked_at, cached: true };
   }
   const text = String(await run(question)).trim();
   if (!text) throw new Error("GPT_EMPTY_ANSWER");
+  if (isCodexErrorText(text)) throw new Error("GPT_ERROR_TEXT: " + text.slice(0, 120));
   const asked_at = new Date(now).toISOString();
   Object.defineProperty(cache, question, { value: { answer: text, asked_at }, writable: true, enumerable: true, configurable: true });
   return { answer: text, asked_at, cached: false };
