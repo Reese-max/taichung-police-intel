@@ -331,6 +331,28 @@ export async function handleNationalAsk(request, env, responseJson) {
       }
     }
   }
+  let outsideRange;
+  if (droppedRange === undefined && !filters.jurisdiction
+    && (filters.from !== undefined || filters.to !== undefined)
+    && result.records.length > 0 && Array.isArray(result.jurisdiction_counts)) {
+    try {
+      const wideFilters = { ...filters };
+      delete wideFilters.from;
+      delete wideFilters.to;
+      const wide = await searchWith(wideFilters);
+      if (wide.ok) {
+        const wideResult = await wide.json();
+        if (Array.isArray(wideResult.jurisdiction_counts)) {
+          const seen = new Set(result.jurisdiction_counts.filter(entry => entry.count > 0).map(entry => entry.jurisdiction));
+          outsideRange = wideResult.jurisdiction_counts
+            .filter(entry => entry !== null && typeof entry === "object" && !Array.isArray(entry)
+              && typeof entry.jurisdiction === "string" && entry.jurisdiction
+              && Number.isSafeInteger(entry.count) && entry.count > 0 && !seen.has(entry.jurisdiction))
+            .map(entry => ({ jurisdiction: entry.jurisdiction, count: entry.count }));
+        }
+      }
+    } catch { outsideRange = undefined; }
+  }
   const total = Number.isSafeInteger(result.total) && result.total >= 0 && typeof result.total_capped === "boolean"
     ? { total: result.total, total_capped: result.total_capped } : {};
   let source_synced;
@@ -347,5 +369,5 @@ export async function handleNationalAsk(request, env, responseJson) {
       }
     }
   } catch { source_synced = undefined; }
-  return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer: buildAskAnswer(result.records, { ...total, has_more: typeof result.next_cursor === "string", dropped_range: droppedRange, term_sorted: termSorted, filters: { ...filters, ...(councilScope ? { scope: "council" } : {}) }, jurisdiction_counts: result.jurisdiction_counts, asks_interpellation: /質詢/.test(question), source_synced }) }, 200);
+  return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer: buildAskAnswer(result.records, { ...total, has_more: typeof result.next_cursor === "string", dropped_range: droppedRange, term_sorted: termSorted, filters: { ...filters, ...(councilScope ? { scope: "council" } : {}) }, jurisdiction_counts: result.jurisdiction_counts, outside_range_counts: outsideRange, asks_interpellation: /質詢/.test(question), source_synced }) }, 200);
 }

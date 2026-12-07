@@ -59,7 +59,7 @@ export function councilTermStart(jurisdiction, caseNumber) {
 }
 
 export function buildAskAnswer(records, options = {}) {
-  const { total, total_capped, has_more, dropped_range, filters, jurisdiction_counts, asks_interpellation, source_synced, term_sorted } = options ?? {};
+  const { total, total_capped, has_more, dropped_range, filters, jurisdiction_counts, outside_range_counts, asks_interpellation, source_synced, term_sorted } = options ?? {};
   const conditions = describeFilters(filters);
   const proto = typeof filters === "object" && filters !== null ? Object.getPrototypeOf(filters) : undefined;
   const lyOnly = (proto === Object.prototype || proto === null) && filters.jurisdiction === "立法院";
@@ -133,6 +133,23 @@ export function buildAskAnswer(records, options = {}) {
     sentences.push({
       text: `${conditions ? `${conditions}；` : ""}本頁紀錄的轄區分布：${shown.map(([name, ids]) => `${name} ${ids.length} 筆`).join("、")}${groups.size > 3 ? `等 ${groups.size} 個轄區` : ""}。`,
       record_ids: list.filter(record => shownNames.has(jurisdictionOf(record))).map(record => record.id),
+    });
+  }
+
+  const outside = (Array.isArray(outside_range_counts) ? outside_range_counts : [])
+    .filter(entry => {
+      if (entry === null || typeof entry !== "object" || Array.isArray(entry)) return false;
+      const proto = Object.getPrototypeOf(entry);
+      return (proto === Object.prototype || proto === null)
+        && typeof entry.jurisdiction === "string" && entry.jurisdiction
+        && Number.isSafeInteger(entry.count) && entry.count > 0;
+    });
+  if (outside.length > 0) {
+    const shown = outside.slice(0, 5).map(entry => `${entry.jurisdiction} ${entry.count} 筆`).join("、")
+      + (outside.length > 5 ? `等 ${outside.length} 個轄區` : "");
+    sentences.push({
+      text: `不限日期時，另有 ${shown} 符合條件；這些紀錄未標示日期或日期不在查詢範圍內，未計入上面的筆數。`,
+      record_ids: [],
     });
   }
 
