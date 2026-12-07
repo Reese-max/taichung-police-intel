@@ -17,7 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from national.adapters.http import HttpAdapter, text
-from national.txg_qa import pair_police_exchanges
+from national.followup import followup_terms
+from national.txg_qa import is_police, pair_police_exchanges
 
 DEFAULT_DB = Path.home() / ".cache/govintel/transcripts.sqlite"
 EXCHANGE_MEETING_TYPES = ("市政總質詢", "業務質詢", "各委員會審查議案")
@@ -276,6 +277,59 @@ def exchanges(db, *, councilor=None, start=None, end=None, limit=50):
     return results
 
 
+def followups(db, *, councilor=None, start=None, end=None, limit=50):
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+        raise ValueError("limit must be an integer between 1 and 500")
+    if councilor is not None and (not isinstance(councilor, str)
+                                  or re.fullmatch(r"[一-鿿]{2,4}", councilor) is None):
+        raise ValueError("invalid councilor name")
+    date_range(start, end)
+    conditions = ["meeting_type IN (?,?,?)"]
+    values = list(EXCHANGE_MEETING_TYPES)
+    if start is not None:
+        conditions.append("date >= ?")
+        values.append(start)
+    if end is not None:
+        conditions.append("date <= ?")
+        values.append(end)
+    if councilor is not None:
+        conditions.append("proceedings_id IN (SELECT proceedings_id FROM paragraphs WHERE speaker = ?)")
+        values.append(councilor[0] + "議員" + councilor[1:])
+    meetings = db.execute("SELECT proceedings_id, date, session_display, meeting_type, name "
+                          "FROM meetings WHERE " + " AND ".join(conditions)
+                          + " ORDER BY date DESC, proceedings_id", values)
+    results = []
+    base = origin(source_config())
+    for pid, day, session, meeting_type, name in meetings:
+        paragraphs = [dict(ordinal=ordinal, speaker=speaker, content=content)
+                      for ordinal, speaker, content in db.execute(
+                          "SELECT ordinal, speaker, content FROM paragraphs "
+                          "WHERE proceedings_id=? ORDER BY ordinal", (pid,))]
+        for exchange in pair_police_exchanges(paragraphs):
+            if councilor is not None and exchange["councilor"] != councilor:
+                continue
+            # answer_excerpt is truncated to 120 chars; rebuild the full answer
+            # so late-arriving follow-up phrases are still detected.
+            answer = []
+            for paragraph in paragraphs:
+                if paragraph["ordinal"] < exchange["answer_ordinal"]:
+                    continue
+                if not paragraph["content"].strip():
+                    continue
+                if not is_police(paragraph["speaker"]):
+                    break
+                answer.append(paragraph["content"])
+            terms = followup_terms("".join(answer))
+            if not terms:
+                continue
+            results.append(dict(date=day, sessionDisplay=session, meetingTypeName=meeting_type,
+                                name=name, **exchange, followup_terms=terms,
+                                official_url=base + "/meeting-records/" + pid))
+            if len(results) >= limit:
+                return results
+    return results
+
+
 def councilor_summary(db, *, start=None, end=None, limit=50):
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
         raise ValueError("limit must be an integer between 1 and 500")
@@ -347,7 +401,13 @@ def main(argv=None):
     councilors_parser.add_argument("--from", dest="start")
     councilors_parser.add_argument("--to", dest="end")
     councilors_parser.add_argument("--limit", type=int, default=50)
-    for command in (sync_parser, search_parser, stats_parser, exchanges_parser, councilors_parser):
+    followups_parser = commands.add_parser("followups")
+    followups_parser.add_argument("--councilor")
+    followups_parser.add_argument("--from", dest="start")
+    followups_parser.add_argument("--to", dest="end")
+    followups_parser.add_argument("--limit", type=int, default=50)
+    for command in (sync_parser, search_parser, stats_parser, exchanges_parser,
+                    councilors_parser, followups_parser):
         command.add_argument("--db", default=str(DEFAULT_DB))
     args = parser.parse_args(argv)
     try:
@@ -373,6 +433,9 @@ def main(argv=None):
                 elif args.command == "councilors":
                     result = councilor_summary(db, start=args.start, end=args.end,
                                                limit=args.limit)
+                elif args.command == "followups":
+                    result = followups(db, councilor=args.councilor, start=args.start,
+                                       end=args.end, limit=args.limit)
                 else:
                     result = search(db, args.query, limit=args.limit, speaker=args.speaker,
                                     start=args.start, end=args.end)
