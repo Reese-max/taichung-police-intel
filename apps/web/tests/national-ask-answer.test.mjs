@@ -24,7 +24,7 @@ test("buildAskAnswer builds five sentences bound to record ids", () => {
   assert.equal(answer.sentences.length, 5);
   assert.deepEqual(answer.sentences[0], { text: "共找到 42 筆符合條件的紀錄，本頁列出 6 筆。", record_ids: [1, 2, 3, 4, 5, 6] });
   assert.deepEqual(answer.sentences[1], { text: "本頁紀錄的轄區分布：臺中市 3 筆、高雄市 1 筆、新北市 1 筆等 4 個轄區。", record_ids: [1, 2, 3, 4, 6] });
-  assert.deepEqual(answer.sentences[2], { text: "日期最新的一筆是臺中市「警力增補」（2026-05-02，案號 A-12）。", record_ids: [2] });
+  assert.deepEqual(answer.sentences[2], { text: "日期最新的 3 筆：臺中市「警力增補」（2026-05-02，案號 A-12）；新北市「（無標題）」（2026-05-02）；臺中市「（無標題）」（2026-03-01）。", record_ids: [2, 4, 1] });
   assert.deepEqual(answer.sentences[3], { text: "其中 2 筆沒有標示日期。", record_ids: [3, 6] });
   assert.deepEqual(answer.sentences[4], { text: "這些紀錄最近一次同步於 2026-12-06（資料截至日期）。", record_ids: [1, 2, 3] });
 });

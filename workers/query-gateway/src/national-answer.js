@@ -42,20 +42,25 @@ export function buildAskAnswer(records, options = {}) {
     record_ids: list.filter(record => shownNames.has(jurisdictionOf(record))).map(record => record.id),
   });
 
-  let latest = null;
-  for (const record of list) {
-    if (isDated(record) && (!latest || record.event_date.slice(0, 10) > latest.event_date.slice(0, 10))) latest = record;
-  }
-  if (latest) {
-    const trimmed = typeof latest.title === "string" ? latest.title.trim() : "";
+  const describe = record => {
+    const trimmed = typeof record.title === "string" ? record.title.trim() : "";
     let title = trimmed || "（無標題）";
     if (title.length > 40) title = `${title.slice(0, 40)}…`;
-    const jurisdiction = typeof latest.jurisdiction === "string" && latest.jurisdiction ? latest.jurisdiction : "";
-    const caseNumber = typeof latest.case_number === "string" && latest.case_number ? `，案號 ${latest.case_number}` : "";
-    sentences.push({
-      text: `日期最新的一筆是${jurisdiction}「${title}」（${latest.event_date.slice(0, 10)}${caseNumber}）。`,
-      record_ids: [latest.id],
-    });
+    const jurisdiction = typeof record.jurisdiction === "string" && record.jurisdiction ? record.jurisdiction : "";
+    const caseNumber = typeof record.case_number === "string" && record.case_number ? `，案號 ${record.case_number}` : "";
+    return `${jurisdiction}「${title}」（${record.event_date.slice(0, 10)}${caseNumber}）`;
+  };
+  const dated = list.filter(record => isDated(record));
+  const top = dated.slice()
+    .sort((a, b) => b.event_date.slice(0, 10).localeCompare(a.event_date.slice(0, 10)))
+    .slice(0, Math.min(3, dated.length));
+  const k = top.length;
+  if (k === 1) {
+    sentences.push({ text: `日期最新的一筆是${describe(top[0])}。`, record_ids: [top[0].id] });
+  } else if (k >= 2) {
+    sentences.push({ text: `日期最新的 ${k} 筆：${top.map(describe).join("；")}。`, record_ids: top.map(record => record.id) });
+  }
+  if (k > 0) {
     const undated = list.filter(record => !isDated(record));
     if (undated.length > 0) {
       sentences.push({ text: `其中 ${undated.length} 筆沒有標示日期。`, record_ids: undated.map(record => record.id) });
