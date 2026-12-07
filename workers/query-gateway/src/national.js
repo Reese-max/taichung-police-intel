@@ -34,6 +34,7 @@ function decodeCursor(value, sortRecent) {
 // A first page that already holds every result reports its exact row count instead.
 const TOTAL_CAP = 1000;
 const COUNCIL_KINDS = ["bill", "bill_gov", "bill_other", "ly_bill", "ly_interp"];
+const SIX_MUNICIPALITIES = ["臺北市", "新北市", "桃園市", "臺中市", "臺南市", "高雄市"];
 
 function searchQuery(params, feed = false) {
   const conditions = [], values = [];
@@ -58,6 +59,11 @@ function searchQuery(params, feed = false) {
     const topics = params.getAll("topic");
     if (topics.length !== 1 || topics[0] !== "police") throw new Error("invalid topic");
     conditions.push("r.id IN (SELECT record_id FROM police_records)");
+  }
+  if (params.has("region")) {
+    const regions = params.getAll("region");
+    if (regions.length !== 1 || regions[0] !== "six") throw new Error("invalid region");
+    conditions.push(`r.jurisdiction IN (${SIX_MUNICIPALITIES.map(name => `'${name}'`).join(",")})`);
   }
   if (params.has("scope")) {
     const scopes = params.getAll("scope");
@@ -116,7 +122,7 @@ function searchQuery(params, feed = false) {
 const xml = value => String(value ?? "").replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[char]);
 
 function feedXml(rows, url) {
-  const filters = ["q", "jurisdiction", "kind", "source_id", "proposer", "topic", "from", "to"]
+  const filters = ["q", "jurisdiction", "kind", "source_id", "proposer", "topic", "region", "from", "to"]
     .filter(key => url.searchParams.get(key)?.trim())
     .map(key => key === "proposer" ? "proposer: 已啟用" : `${key}: ${url.searchParams.get(key).trim()}`);
   const items = rows.slice(0, 50).map(row => {
