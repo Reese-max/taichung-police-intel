@@ -42,8 +42,8 @@ test("national ask returns next_cursor, total and total_capped for paging", asyn
     const short = await (await ask("臺中市交通")).json();
     assert.equal(short.records.length, 20);
     assert.equal(typeof short.next_cursor, "string");
-    assert.equal("total" in short, false);
-    assert.equal("total_capped" in short, false);
+    assert.equal(short.total, 25);
+    assert.equal(short.total_capped, false);
 
     const empty = await (await ask("臺中市殯葬設施")).json();
     assert.deepEqual(empty.records, []);

@@ -23,7 +23,7 @@ test("buildAskAnswer keeps the plain first sentence without has_more", () => {
   assert.equal(buildAskAnswer(records).sentences[0].text, "本頁列出 2 筆符合條件的紀錄。");
 });
 
-test("national ask answer mentions more results for short keywords spanning pages", async () => {
+test("national ask answer reports the capped total for a short keyword filtered by jurisdiction", async () => {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(await readFile(new URL("../../../national/schema.sql", import.meta.url), "utf8"));
   sqlite.exec("INSERT INTO sources VALUES ('s','p','a',NULL,'r','METADATA_ONLY','l','r','h','t')");
@@ -44,9 +44,10 @@ test("national ask answer mentions more results for short keywords spanning page
     }), env);
     assert.equal(response.status, 200);
     const json = await response.json();
-    assert.equal(json.total, undefined);
+    assert.equal(json.total, 25);
+    assert.equal(json.total_capped, false);
     assert.equal(typeof json.next_cursor, "string");
     assert.equal(json.records.length, 20);
-    assert.equal(json.answer.sentences[0].text, "本頁列出 20 筆符合條件的紀錄，另有更多結果可載入，總數未計算。");
+    assert.equal(json.answer.sentences[0].text, "共找到 25 筆符合條件的紀錄，本頁列出 20 筆。");
   } finally { console.error = originalError; sqlite.close(); }
 });
