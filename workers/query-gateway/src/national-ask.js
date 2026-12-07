@@ -23,9 +23,17 @@ export function impliedDateRange(question, day) {
   const back = n => new Date(Date.parse(day + "T00:00:00Z") - n * 86400000).toISOString().slice(0, 10);
   if (/今年度|本年度|今年/.test(question)) return { from: day.slice(0, 4) + "-01-01", to: day };
   if (/去年度|去年/.test(question)) return { from: (Number(day.slice(0, 4)) - 1) + "-01-01", to: (Number(day.slice(0, 4)) - 1) + "-12-31" };
+  if (/上個月|上月/.test(question)) {
+    const year = Number(day.slice(0, 4)), month = Number(day.slice(5, 7));
+    return { from: new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 10),
+      to: new Date(Date.UTC(year, month - 1, 0)).toISOString().slice(0, 10) };
+  }
+  if (/本月|這個月|這個月份/.test(question)) return { from: day.slice(0, 7) + "-01", to: day };
   if (/近半年|過去半年/.test(question)) return { from: back(183), to: day };
   const match = question.match(/(?:最近|近期|近|過去)([一二兩三六123６])個?月/);
   if (match) return { from: back(({ 一: 1, 二: 2, 兩: 2, 三: 3, 六: 6, "1": 1, "2": 2, "3": 3, "６": 6 })[match[1]] * 30), to: day };
+  const weeks = question.match(/(?:最近|近期|近|過去)([一二兩三123])個?(?:週|周|星期|禮拜)/);
+  if (weeks) return { from: back(({ 一: 1, 二: 2, 兩: 2, 三: 3, "1": 1, "2": 2, "3": 3 })[weeks[1]] * 7), to: day };
   if (/最近|近期/.test(question)) return { from: back(365), to: day };
   return {};
 }
