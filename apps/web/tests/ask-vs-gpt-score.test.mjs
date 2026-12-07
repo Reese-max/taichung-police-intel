@@ -41,7 +41,7 @@ test("fabricated records lose before judging", async () => {
 test("missing judge model returns not_judged with mechanical results", async () => {
   const fake = fakeJudge({ verdict: "win", reason: "完整" });
   const result = await scoreQuestion({ question, site, gpt }, { now, judge: fake.judge });
-  assert.equal(result.verdict, "loss");
+  assert.equal(result.verdict, "invalid");
   assert.equal(result.reason, "not_judged");
   assert.equal(result.mechanical.date_check, "pass");
   assert.equal(result.judge_model, null);
@@ -69,10 +69,10 @@ test("a failed GPT answer is still judged with a null gptAnswer", async () => {
   assert.equal(fake.calls[0][0].gptAnswer, null);
 });
 
-test("a throwing judge resolves to a judge_error loss", async () => {
+test("a throwing judge resolves to an invalid judge_error", async () => {
   const fake = fakeJudge(null, new Error("JUDGE_UNPARSEABLE"));
   const result = await scoreQuestion({ question, site, gpt }, { now, judgeModel, judge: fake.judge });
-  assert.equal(result.verdict, "loss");
+  assert.equal(result.verdict, "invalid");
   assert.equal(result.reason, "judge_error: JUDGE_UNPARSEABLE");
   assert.equal(result.judge_model, judgeModel);
 });

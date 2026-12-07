@@ -10,13 +10,17 @@ export async function scoreQuestion({ question, site, gpt }, { now = new Date(),
     return { verdict: "loss", reason: "fabricated", fabricated: true, mechanical, judge_model: null };
   }
   if (typeof judgeModel !== "string" || judgeModel.length === 0) {
-    return { verdict: "loss", reason: "not_judged", fabricated: false, mechanical, judge_model: null };
+    return { verdict: "invalid", reason: "not_judged", fabricated: false, mechanical, judge_model: null };
   }
   const gptAnswer = gpt?.ok === true && typeof gpt.answer === "string" ? gpt.answer : null;
   try {
     const result = await judge({ question, site, gptAnswer, mechanical }, { model: judgeModel });
+    if (result === null || typeof result !== "object" || Array.isArray(result)
+      || (result.verdict !== "win" && result.verdict !== "tie" && result.verdict !== "loss")) {
+      return { verdict: "invalid", reason: "judge_bad_verdict", fabricated: false, mechanical, judge_model: judgeModel };
+    }
     return { verdict: result.verdict, reason: result.reason, fabricated: false, mechanical, judge_model: judgeModel };
   } catch (error) {
-    return { verdict: "loss", reason: "judge_error: " + String(error?.message ?? error).slice(0, 200), fabricated: false, mechanical, judge_model: judgeModel };
+    return { verdict: "invalid", reason: "judge_error: " + String(error?.message ?? error).slice(0, 200), fabricated: false, mechanical, judge_model: judgeModel };
   }
 }
