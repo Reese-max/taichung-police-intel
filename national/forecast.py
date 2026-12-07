@@ -22,13 +22,18 @@ def rank_question_topics(exchanges, terms=None, max_sources=3):
             if item.get(key) is not None and not isinstance(item[key], str):
                 raise ValueError(key + " must be str or None")
 
+    def date_key(value):
+        # (is not None, date) puts None strictly last under reverse=True while
+        # keeping every real string - including "" - ahead of undated entries.
+        return (value is not None, value if value is not None else "")
+
     compacts = ["".join(item["question_excerpt"].split()) for item in items]
     topics = []
     # Built in terms order; the stable sorts below keep it as the final tiebreaker.
     for term in terms:
         matches = sorted(
             (item for item, compact in zip(items, compacts) if term in compact),
-            key=lambda item: item.get("date") or "",
+            key=lambda item: date_key(item.get("date")),
             reverse=True,
         )
         if not matches:
@@ -49,6 +54,6 @@ def rank_question_topics(exchanges, terms=None, max_sources=3):
                 for item in matches[:max_sources]
             ],
         })
-    topics.sort(key=lambda topic: topic["latest_date"] or "", reverse=True)
+    topics.sort(key=lambda topic: date_key(topic["latest_date"]), reverse=True)
     topics.sort(key=lambda topic: topic["exchanges"], reverse=True)
     return topics
