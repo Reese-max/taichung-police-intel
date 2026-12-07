@@ -213,11 +213,25 @@ export function buildAskAnswer(records, options = {}) {
     return `${jurisdiction}「${title}」${parts.length > 0 ? `（${parts.join("，")}）` : ""}`;
   };
   const dated = list.filter(record => isDated(record));
-  const top = dated.slice()
-    .sort((a, b) => b.event_date.slice(0, 10).localeCompare(a.event_date.slice(0, 10)))
-    .slice(0, Math.min(3, dated.length));
+  const sorted = dated.slice()
+    .sort((a, b) => b.event_date.slice(0, 10).localeCompare(a.event_date.slice(0, 10)));
+  const top = sorted.slice(0, Math.min(3, dated.length));
   const k = top.length;
-  if (k === 1) {
+  const crossJurisdiction = (proto === Object.prototype || proto === null)
+    && !(typeof filters.jurisdiction === "string" && filters.jurisdiction);
+  const picks = [];
+  if (crossJurisdiction) {
+    const seen = new Set();
+    for (const record of sorted) {
+      const name = jurisdictionOf(record);
+      if (seen.has(name)) continue;
+      seen.add(name);
+      if (picks.length < 3) picks.push(record);
+    }
+  }
+  if (picks.length >= 2) {
+    sentences.push({ text: `各轄區日期最新的一筆：${picks.map(describe).join("；")}。`, record_ids: picks.map(record => record.id) });
+  } else if (k === 1) {
     sentences.push({ text: `日期最新的一筆是${describe(top[0])}。`, record_ids: [top[0].id] });
   } else if (k >= 2) {
     sentences.push({ text: `日期最新的 ${k} 筆：${top.map(describe).join("；")}。`, record_ids: top.map(record => record.id) });
