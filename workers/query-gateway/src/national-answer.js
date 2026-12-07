@@ -4,12 +4,33 @@ const isDated = record => typeof record.event_date === "string" && DATE_PREFIX.t
 const jurisdictionOf = record =>
   typeof record.jurisdiction === "string" && record.jurisdiction ? record.jurisdiction : "未標示轄區";
 
+export function describeFilters(filters) {
+  if (typeof filters !== "object" || filters === null) return "";
+  const proto = Object.getPrototypeOf(filters);
+  if (proto !== Object.prototype && proto !== null) return "";
+  const parts = [];
+  if (typeof filters.q === "string" && filters.q.trim()) {
+    const q = filters.q.trim();
+    parts.push(`關鍵字「${q.length > 50 ? q.slice(0, 50) : q}」`);
+  }
+  parts.push(typeof filters.jurisdiction === "string" && filters.jurisdiction ? `轄區 ${filters.jurisdiction}` : "轄區不限");
+  const day = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+  const from = day(filters.from), to = day(filters.to);
+  if (from && to) parts.push(`日期 ${from} 至 ${to}`);
+  else if (from) parts.push(`日期 ${from} 起`);
+  else if (to) parts.push(`日期至 ${to}`);
+  if (filters.topic === "police") parts.push("警政主題");
+  if (filters.scope === "council") parts.push("僅限議案與質詢類紀錄");
+  return "查詢條件：" + parts.join("、");
+}
+
 export function buildAskAnswer(records, options = {}) {
-  const { total, total_capped, has_more, dropped_range } = options ?? {};
+  const { total, total_capped, has_more, dropped_range, filters } = options ?? {};
+  const conditions = describeFilters(filters);
   const list = (Array.isArray(records) ? records : [])
     .filter(record => record !== null && typeof record === "object" && Number.isSafeInteger(record.id));
   if (list.length === 0) {
-    return { as_of: null, sentences: [{ text: "查不到符合條件的紀錄。", record_ids: [] }] };
+    return { as_of: null, sentences: [{ text: conditions ? `${conditions}；查不到符合條件的紀錄。` : "查不到符合條件的紀錄。", record_ids: [] }] };
   }
 
   const range = dropped_range !== null && typeof dropped_range === "object" && !Array.isArray(dropped_range) ? dropped_range : {};
@@ -38,7 +59,7 @@ export function buildAskAnswer(records, options = {}) {
   const shown = [...groups.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 3);
   const shownNames = new Set(shown.map(([name]) => name));
   sentences.push({
-    text: `本頁紀錄的轄區分布：${shown.map(([name, ids]) => `${name} ${ids.length} 筆`).join("、")}${groups.size > 3 ? `等 ${groups.size} 個轄區` : ""}。`,
+    text: `${conditions ? `${conditions}；` : ""}本頁紀錄的轄區分布：${shown.map(([name, ids]) => `${name} ${ids.length} 筆`).join("、")}${groups.size > 3 ? `等 ${groups.size} 個轄區` : ""}。`,
     record_ids: list.filter(record => shownNames.has(jurisdictionOf(record))).map(record => record.id),
   });
 
