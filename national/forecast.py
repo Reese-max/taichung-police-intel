@@ -11,7 +11,10 @@ def rank_question_topics(exchanges, terms=None, max_sources=3):
           or any(not isinstance(term, str) or not term for term in terms)):
         raise ValueError("terms must be a list/tuple of non-empty str")
 
-    items = list(exchanges)
+    try:
+        items = list(exchanges)
+    except TypeError:
+        raise ValueError("exchanges must be an iterable of dicts") from None
     for item in items:
         if not isinstance(item, dict):
             raise ValueError("exchange must be a dict")
