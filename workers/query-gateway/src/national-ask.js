@@ -224,12 +224,14 @@ export async function handleNationalAsk(request, env, responseJson) {
   if (!search.ok) return search;
   let result = await search.json();
   let notice = "篩選條件可能由 AI（MiniMax-M2.7）解析；每筆紀錄均為官方來源資料，請透過官方連結查證。";
+  let droppedRange;
   if (parser.kind === "llm" && result.records.length === 0 && (filters.from !== undefined || filters.to !== undefined)) {
     const retryFilters = { q: filters.q, ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.topic ? { topic: filters.topic } : {}) };
     search = await searchWith(retryFilters);
     if (!search.ok) return search;
     result = await search.json();
     if (result.records.length > 0) {
+      droppedRange = { ...(filters.from !== undefined ? { from: filters.from } : {}), ...(filters.to !== undefined ? { to: filters.to } : {}) };
       filters = retryFilters;
       notice += " 因許多紀錄缺少日期，已捨棄日期範圍重試。";
     } else {
@@ -250,5 +252,5 @@ export async function handleNationalAsk(request, env, responseJson) {
   }
   const total = Number.isSafeInteger(result.total) && result.total >= 0 && typeof result.total_capped === "boolean"
     ? { total: result.total, total_capped: result.total_capped } : {};
-  return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), notice, answer: buildAskAnswer(result.records, { ...total, has_more: typeof result.next_cursor === "string" }) }, 200);
+  return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), notice, answer: buildAskAnswer(result.records, { ...total, has_more: typeof result.next_cursor === "string", dropped_range: droppedRange }) }, 200);
 }
