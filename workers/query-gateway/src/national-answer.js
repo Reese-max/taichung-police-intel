@@ -5,20 +5,27 @@ const jurisdictionOf = record =>
   typeof record.jurisdiction === "string" && record.jurisdiction ? record.jurisdiction : "未標示轄區";
 
 export function buildAskAnswer(records, options = {}) {
-  const { total, total_capped, has_more } = options ?? {};
+  const { total, total_capped, has_more, dropped_range } = options ?? {};
   const list = (Array.isArray(records) ? records : [])
     .filter(record => record !== null && typeof record === "object" && Number.isSafeInteger(record.id));
   if (list.length === 0) {
     return { as_of: null, sentences: [{ text: "查不到符合條件的紀錄。", record_ids: [] }] };
   }
 
+  const range = dropped_range !== null && typeof dropped_range === "object" && !Array.isArray(dropped_range) ? dropped_range : {};
+  const day = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+  const from = day(range.from), to = day(range.to);
+  const prefix = from && to ? `在 ${from} 至 ${to} 期間查不到符合條件的紀錄，以下改列不限日期的結果：`
+    : from ? `在 ${from} 之後查不到符合條件的紀錄，以下改列不限日期的結果：`
+    : to ? `在 ${to} 之前查不到符合條件的紀錄，以下改列不限日期的結果：` : "";
+
   const sentences = [];
   sentences.push({
-    text: Number.isSafeInteger(total)
+    text: prefix + (Number.isSafeInteger(total)
       ? `共找到 ${total}${total_capped === true ? "+" : ""} 筆符合條件的紀錄，本頁列出 ${list.length} 筆。`
       : has_more === true
         ? `本頁列出 ${list.length} 筆符合條件的紀錄，另有更多結果可載入，總數未計算。`
-        : `本頁列出 ${list.length} 筆符合條件的紀錄。`,
+        : `本頁列出 ${list.length} 筆符合條件的紀錄。`),
     record_ids: list.map(record => record.id),
   });
 
