@@ -27,9 +27,10 @@ export function buildJudgePrompt({ question, site, gptAnswer, mechanical, today,
     : site?.has_next === true
       ? `命中總數：至少 ${records.length}（另有更多結果，總數未計算）`
       : `命中總數：${records.length}`;
-  const dateLine = /^\d{4}-\d{2}-\d{2}$/.test(today) ? [`今天日期（臺北時間）：${today}`] : [];
+  const isoDate = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const dateLine = isoDate(today) ? [`今天日期（臺北時間）：${today}`] : [];
   const windowLine = dateWindow !== null && typeof dateWindow === "object" && !Array.isArray(dateWindow)
-    && /^\d{4}-\d{2}-\d{2}$/.test(dateWindow.from) && /^\d{4}-\d{2}-\d{2}$/.test(dateWindow.to)
+    && isoDate(dateWindow.from) && isoDate(dateWindow.to)
     ? [`問題要求的日期範圍：${dateWindow.from} 至 ${dateWindow.to}`]
     : [];
   return [
