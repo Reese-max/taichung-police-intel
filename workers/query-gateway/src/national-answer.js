@@ -44,6 +44,20 @@ export function lySessionStart(caseNumber) {
   return { year: 2008 + (term - 7) * 4 + Math.floor((period - 1) / 2), month: period % 2 === 1 ? 2 : 9 };
 }
 
+// Term number of each council elected in the 2022-11 local elections; every term since 2014 starts on 12-25 and lasts 4 years.
+export const COUNCIL_TERM_2022 = Object.freeze({ "臺北市": 14, "新北市": 4, "桃園市": 3, "臺中市": 4, "臺南市": 4, "高雄市": 4, "基隆市": 20, "新竹市": 11, "宜蘭縣": 20, "花蓮縣": 20 });
+
+export function councilTermStart(jurisdiction, caseNumber) {
+  if (typeof jurisdiction !== "string" || !Object.hasOwn(COUNCIL_TERM_2022, jurisdiction)) return null;
+  if (typeof caseNumber !== "string") return null;
+  const match = /^第(\d+)屆/.exec(caseNumber);
+  if (match === null) return null;
+  const term = Number.parseInt(match[1], 10);
+  const year = 2022 - 4 * (COUNCIL_TERM_2022[jurisdiction] - term);
+  if (year < 2014 || year > 2026) return null;
+  return { year, month: 12 };
+}
+
 export function buildAskAnswer(records, options = {}) {
   const { total, total_capped, has_more, dropped_range, filters, jurisdiction_counts, asks_interpellation, source_synced, term_sorted } = options ?? {};
   const conditions = describeFilters(filters);
@@ -139,6 +153,9 @@ export function buildAskAnswer(records, options = {}) {
       if (record.jurisdiction === "立法院") {
         const session = lySessionStart(record.case_number);
         if (session !== null) parts.push(`會期始於 ${session.year} 年 ${session.month} 月`);
+      } else {
+        const term = councilTermStart(record.jurisdiction, record.case_number);
+        if (term !== null) parts.push(`屆期始於 ${term.year} 年 ${term.month} 月`);
       }
     }
     if (proposer) parts.push(`提案人 ${proposer}`);
