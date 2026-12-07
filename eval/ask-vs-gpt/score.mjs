@@ -1,4 +1,4 @@
-import { checkSiteRecords, questionDateWindow, unknownAnswerIds } from "./mechanical.mjs";
+import { checkGptLinks, checkSiteRecords, questionDateWindow, unknownAnswerIds } from "./mechanical.mjs";
 import { judgeQuestion } from "./judge-runner.mjs";
 
 function isPlainObject(value) {
@@ -7,12 +7,12 @@ function isPlainObject(value) {
   return proto === Object.prototype || proto === null;
 }
 
-export async function scoreQuestion({ question, site, gpt }, { now = new Date(), judgeModel, judge = judgeQuestion } = {}) {
+export async function scoreQuestion({ question, site, gpt }, { now = new Date(), judgeModel, judge = judgeQuestion, linkFetch = globalThis.fetch } = {}) {
   if (!site || site.ok !== true) {
     return { verdict: "loss", reason: "site_error", fabricated: false, mechanical: null, judge_model: null };
   }
   const dateWindow = questionDateWindow(question, now);
-  const mechanical = checkSiteRecords(site.records, dateWindow);
+  let mechanical = checkSiteRecords(site.records, dateWindow);
   if (mechanical.fabricated === true) {
     return { verdict: "loss", reason: "fabricated", fabricated: true, mechanical, judge_model: null };
   }
@@ -24,6 +24,15 @@ export async function scoreQuestion({ question, site, gpt }, { now = new Date(),
     return { verdict: "invalid", reason: "not_judged", fabricated: false, mechanical, judge_model: null };
   }
   const gptAnswer = gpt?.ok === true && typeof gpt.answer === "string" ? gpt.answer : null;
+  if (typeof gptAnswer === "string") {
+    let links = null;
+    try {
+      links = await checkGptLinks(gptAnswer, { fetchImpl: linkFetch });
+    } catch {
+      links = null;
+    }
+    if (links !== null) mechanical = { ...mechanical, gpt_links: links };
+  }
   let result;
   try {
     const today = new Date(now.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10);
