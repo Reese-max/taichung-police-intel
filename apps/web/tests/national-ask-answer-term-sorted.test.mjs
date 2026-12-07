@@ -13,14 +13,14 @@ test("buildAskAnswer says undated records are ordered newest term and session fi
     buildAskAnswer(records, { term_sorted: true }).sentences
       .find(sentence => sentence.text.includes("已依屆次與會期由新到舊排列")),
     {
-      text: "本頁紀錄都沒有標示日期，已依屆次與會期由新到舊排列；最前面 2 筆：高雄市「加強詐騙防制宣導」（案號 第4屆第1次定期大會 第12號）；高雄市「增設路口監視器」。請以官方連結確認時間。",
+      text: "本頁紀錄都沒有標示日期，已依屆次與會期由新到舊排列；最前面 2 筆：高雄市「加強詐騙防制宣導」（案號 第4屆第1次定期大會 第12號，屆期始於 2022 年 12 月）；高雄市「增設路口監視器」。請以官方連結確認時間。",
       record_ids: [1, 2],
     });
 });
 
 test("buildAskAnswer keeps the plain undated text unless term_sorted is strictly true", () => {
   const expected = {
-    text: "本頁紀錄都沒有標示日期；本頁前 2 筆：高雄市「加強詐騙防制宣導」（案號 第4屆第1次定期大會 第12號）；高雄市「增設路口監視器」。請以官方連結確認時間。",
+    text: "本頁紀錄都沒有標示日期；本頁前 2 筆：高雄市「加強詐騙防制宣導」（案號 第4屆第1次定期大會 第12號，屆期始於 2022 年 12 月）；高雄市「增設路口監視器」。請以官方連結確認時間。",
     record_ids: [1, 2],
   };
   for (const answer of [buildAskAnswer(records), buildAskAnswer(records, { term_sorted: "true" })]) {
