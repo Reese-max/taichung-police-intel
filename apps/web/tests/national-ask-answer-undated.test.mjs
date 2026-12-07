@@ -11,7 +11,7 @@ test("buildAskAnswer names up to three records when no record has a date", () =>
   ]);
   assert.equal(answer.sentences.length, 3);
   assert.deepEqual(answer.sentences[2], {
-    text: "本頁紀錄都沒有標示日期；本頁前 3 筆：高雄市「加強詐騙防制宣導」（案號 第4屆第1次定期大會 第12號，提案人 王小明，結果 照案通過）；高雄市「增設路口監視器」；立法院「（無標題）」（案號 第11屆第2會期 B300）。請以官方連結確認時間。",
+    text: "本頁紀錄都沒有標示日期；本頁前 3 筆：高雄市「加強詐騙防制宣導」（案號 第4屆第1次定期大會 第12號，提案人 王小明，結果 照案通過）；高雄市「增設路口監視器」；立法院「（無標題）」（案號 第11屆第2會期 B300，會期始於 2024 年 9 月）。請以官方連結確認時間。",
     record_ids: [11, 12, 13],
   });
 });
