@@ -19,7 +19,7 @@
           "transport": "DATA_GOV_CSV"
         },
         "http_status": 200,
-        "observed_at": "2026-12-07T02:35:37+00:00",
+        "observed_at": "2026-12-07T02:41:58+00:00",
         "observed_schema_fingerprint": "39ca06e30287e63ec70dc219ea78349b4d1fbca4223b3a627fa5b615ad49425e",
         "parser_version": "canary-s028-165:1",
         "reasons": [],
@@ -36,14 +36,6 @@
         "window_completeness": "COMPLETE_WITH_ITEMS"
       },
       "history": [
-        {
-          "contract_version": "1.1",
-          "observed_at": "2026-12-02T23:26:42+00:00",
-          "observed_schema_fingerprint": "39ca06e30287e63ec70dc219ea78349b4d1fbca4223b3a627fa5b615ad49425e",
-          "resource_id": "A75D6E98-6BC6-4979-A5B6-CDA491CA02C6",
-          "sample_sha256": "e2dc3430bad98389ef56d247f9710c2339f307878f03f0cfc9bea13e3182e745",
-          "status": "NO_DRIFT"
-        },
         {
           "contract_version": "1.1",
           "observed_at": "2026-12-02T23:47:26+00:00",
@@ -435,11 +427,19 @@
           "resource_id": "1AFBE88B-61B9-4635-B88C-67B47A8EA25B",
           "sample_sha256": "e2dc3430bad98389ef56d247f9710c2339f307878f03f0cfc9bea13e3182e745",
           "status": "NO_DRIFT"
+        },
+        {
+          "contract_version": "1.1",
+          "observed_at": "2026-12-07T02:35:37+00:00",
+          "observed_schema_fingerprint": "39ca06e30287e63ec70dc219ea78349b4d1fbca4223b3a627fa5b615ad49425e",
+          "resource_id": "1AFBE88B-61B9-4635-B88C-67B47A8EA25B",
+          "sample_sha256": "e2dc3430bad98389ef56d247f9710c2339f307878f03f0cfc9bea13e3182e745",
+          "status": "NO_DRIFT"
         }
       ],
       "last_known_good": {
         "contract_version": "1.1",
-        "observed_at": "2026-12-07T02:35:37+00:00",
+        "observed_at": "2026-12-07T02:41:58+00:00",
         "observed_schema_fingerprint": "39ca06e30287e63ec70dc219ea78349b4d1fbca4223b3a627fa5b615ad49425e",
         "resource_id": "1AFBE88B-61B9-4635-B88C-67B47A8EA25B",
         "sample_sha256": "e2dc3430bad98389ef56d247f9710c2339f307878f03f0cfc9bea13e3182e745",
@@ -511,7 +511,7 @@
           "transport": "DATA_GOV_JSON"
         },
         "http_status": 200,
-        "observed_at": "2026-12-07T02:35:25+00:00",
+        "observed_at": "2026-12-07T02:41:48+00:00",
         "observed_schema_fingerprint": "40cb88fe6222d8c103e41789bcc7df653e87267a523035fa151a769cf4a6412d",
         "parser_version": "canary-s028-165:1",
         "reasons": [],
@@ -528,14 +528,6 @@
         "window_completeness": "COMPLETE_WITH_ITEMS"
       },
       "history": [
-        {
-          "contract_version": "1.1",
-          "observed_at": "2026-12-02T23:26:26+00:00",
-          "observed_schema_fingerprint": "40cb88fe6222d8c103e41789bcc7df653e87267a523035fa151a769cf4a6412d",
-          "resource_id": "e2ec75c8-2866-4332-b5d5-a048bbb231d3",
-          "sample_sha256": "cbf6b57c03fe2da197c58b05613b7a5529cc070792644aae1865ae84014827fa",
-          "status": "NO_DRIFT"
-        },
         {
           "contract_version": "1.1",
           "observed_at": "2026-12-02T23:47:13+00:00",
@@ -927,11 +919,19 @@
           "resource_id": "e2ec75c8-2866-4332-b5d5-a048bbb231d3",
           "sample_sha256": "cbf6b57c03fe2da197c58b05613b7a5529cc070792644aae1865ae84014827fa",
           "status": "NO_DRIFT"
+        },
+        {
+          "contract_version": "1.1",
+          "observed_at": "2026-12-07T02:35:25+00:00",
+          "observed_schema_fingerprint": "40cb88fe6222d8c103e41789bcc7df653e87267a523035fa151a769cf4a6412d",
+          "resource_id": "e2ec75c8-2866-4332-b5d5-a048bbb231d3",
+          "sample_sha256": "cbf6b57c03fe2da197c58b05613b7a5529cc070792644aae1865ae84014827fa",
+          "status": "NO_DRIFT"
         }
       ],
       "last_known_good": {
         "contract_version": "1.1",
-        "observed_at": "2026-12-07T02:35:25+00:00",
+        "observed_at": "2026-12-07T02:41:48+00:00",
         "observed_schema_fingerprint": "40cb88fe6222d8c103e41789bcc7df653e87267a523035fa151a769cf4a6412d",
         "resource_id": "e2ec75c8-2866-4332-b5d5-a048bbb231d3",
         "sample_sha256": "cbf6b57c03fe2da197c58b05613b7a5529cc070792644aae1865ae84014827fa",
@@ -977,17 +977,6 @@
         "window_completeness": "PARTIAL"
       },
       "history": [
-        {
-          "contract_version": "1.1",
-          "live_error_reason": "LIVE_FETCH_CONNECTIONERROR",
-          "observation_origin": "TAIWAN_RELAY",
-          "observed_at": "2026-12-02T21:50:01+00:00",
-          "observed_schema_fingerprint": "4832129a45e12eb78dfa5c028dfe4d5f3f32eff3ff569362bb2479cc825f1631",
-          "relay_captured_by": "taiwan-relay",
-          "resource_id": null,
-          "sample_sha256": "56bcf9983c1ec40f67ed875e5767ab6f43b3122941bc62021936fe1ee21bbc67",
-          "status": "NO_DRIFT"
-        },
         {
           "contract_version": "1.1",
           "live_error_reason": "LIVE_FETCH_CONNECTIONERROR",
@@ -1526,6 +1515,17 @@
           "resource_id": null,
           "sample_sha256": "9433f376e3b82caa40d98f4c3525fe58f1e4ea2b6e4c8087064e7d6f0277f4ba",
           "status": "NO_DRIFT"
+        },
+        {
+          "contract_version": "1.1",
+          "live_error_reason": "LIVE_FETCH_CONNECTIONERROR",
+          "observation_origin": "TAIWAN_RELAY",
+          "observed_at": "2026-12-06T21:50:06+00:00",
+          "observed_schema_fingerprint": "4832129a45e12eb78dfa5c028dfe4d5f3f32eff3ff569362bb2479cc825f1631",
+          "relay_captured_by": "taiwan-relay",
+          "resource_id": null,
+          "sample_sha256": "9433f376e3b82caa40d98f4c3525fe58f1e4ea2b6e4c8087064e7d6f0277f4ba",
+          "status": "NO_DRIFT"
         }
       ],
       "last_known_good": {
@@ -1543,94 +1543,28 @@
     "S-007": {
       "current": {
         "contract_version": "1.1",
-        "declared_total_count": 21407,
-        "declared_total_pages": 108,
-        "final_url": "https://yishi.tccc.gov.tw/api/ProceedingsBackWeb/FrontList?keywordList=%E8%AD%A6%E5%AF%9F%E5%B1%80&pageNumber=1&pageSize=200",
-        "fingerprint_signature": {
-          "pagination": {
-            "data.totalCount": "integer",
-            "data.totalPages": "integer"
-          },
-          "record_fields": [
-            "content",
-            "date",
-            "meetingTypeName",
-            "name",
-            "proceedingsId",
-            "sessionDisplay",
-            "sessionType",
-            "sessionTypeSort",
-            "speaker",
-            "subTerm",
-            "term"
-          ],
-          "record_types": {
-            "content": [
-              "string"
-            ],
-            "date": [
-              "string"
-            ],
-            "meetingTypeName": [
-              "string"
-            ],
-            "name": [
-              "string"
-            ],
-            "proceedingsId": [
-              "string"
-            ],
-            "sessionDisplay": [
-              "string"
-            ],
-            "sessionType": [
-              "string"
-            ],
-            "sessionTypeSort": [
-              "integer"
-            ],
-            "speaker": [
-              "string"
-            ],
-            "subTerm": [
-              "integer"
-            ],
-            "term": [
-              "integer"
-            ]
-          },
-          "source_id": "S-007",
-          "transport": "JSON_API"
-        },
-        "http_status": 200,
-        "observed_at": "2026-12-07T02:35:16+00:00",
-        "observed_record_count": 200,
-        "observed_schema_fingerprint": "eae5bed06423aa859e72caada48d52edbb6597c27a2763130d96af16465ba07e",
+        "final_url": null,
+        "fingerprint_signature": null,
+        "http_status": 0,
+        "observed_at": "2026-12-07T02:41:30+00:00",
+        "observed_schema_fingerprint": null,
         "parser_version": "online_collect:p0-live-1",
         "reasons": [
-          "PAGINATION_WINDOW_NOT_COVERED"
+          "LIVE_FETCH_CONNECTTIMEOUT"
         ],
-        "requested_url": "https://yishi.tccc.gov.tw/api/ProceedingsBackWeb/FrontList",
+        "requested_url": null,
         "resource_id": null,
         "resource_id_changed": false,
-        "review_required": false,
-        "sample_sha256": "d4284c078a388642462f98f362db213571975d4cdccf0cd92a8816593eaf29c2",
-        "source_health": "PASS",
+        "review_required": true,
+        "sample_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "source_health": "DEGRADED",
         "source_id": "S-007",
         "source_name": "臺中市議會議事資訊系統－議事錄",
-        "status": "NO_DRIFT",
+        "status": "SOURCE_UNAVAILABLE",
         "transport": "JSON_API",
         "window_completeness": "PARTIAL"
       },
       "history": [
-        {
-          "contract_version": "1.1",
-          "observed_at": "2026-12-02T23:26:14+00:00",
-          "observed_schema_fingerprint": "eae5bed06423aa859e72caada48d52edbb6597c27a2763130d96af16465ba07e",
-          "resource_id": null,
-          "sample_sha256": "51d8b6a5c163dd55da4cf34d5479cd6c5471e7c7f8f82631c8ed6721758ddc8a",
-          "status": "NO_DRIFT"
-        },
         {
           "contract_version": "1.1",
           "observed_at": "2026-12-02T23:47:05+00:00",
@@ -2022,6 +1956,14 @@
           "resource_id": null,
           "sample_sha256": "e2d99b5baefd05ff4f07273c653698056de0444e19df0e6f11acd03084ed29f3",
           "status": "NO_DRIFT"
+        },
+        {
+          "contract_version": "1.1",
+          "observed_at": "2026-12-07T02:35:16+00:00",
+          "observed_schema_fingerprint": "eae5bed06423aa859e72caada48d52edbb6597c27a2763130d96af16465ba07e",
+          "resource_id": null,
+          "sample_sha256": "d4284c078a388642462f98f362db213571975d4cdccf0cd92a8816593eaf29c2",
+          "status": "NO_DRIFT"
         }
       ],
       "last_known_good": {
@@ -2036,124 +1978,28 @@
     "S-009": {
       "current": {
         "contract_version": "1.1",
-        "declared_total_count": 108,
-        "declared_total_pages": 1,
-        "final_url": "https://yishi.tccc.gov.tw/api/Proposal/FrontList?keywordList=%E8%AD%A6%E5%AF%9F%E5%B1%80&pageNumber=1&pageSize=200",
-        "fingerprint_signature": {
-          "pagination": {
-            "data.totalCount": "integer",
-            "data.totalPages": "integer"
-          },
-          "record_fields": [
-            "billAttribute",
-            "billAttributeSort",
-            "billId",
-            "billNumber",
-            "billType",
-            "billTypeSort",
-            "closureType",
-            "closureTypeSort",
-            "committee",
-            "execution",
-            "executionSort",
-            "jointSignatory",
-            "proposalRationale",
-            "proposalRationaleSort",
-            "resolution",
-            "resolutionSort",
-            "seq",
-            "session",
-            "sponsor"
-          ],
-          "record_types": {
-            "billAttribute": [
-              "string"
-            ],
-            "billAttributeSort": [
-              "integer"
-            ],
-            "billId": [
-              "string"
-            ],
-            "billNumber": [
-              "string"
-            ],
-            "billType": [
-              "string"
-            ],
-            "billTypeSort": [
-              "integer"
-            ],
-            "closureType": [
-              "string"
-            ],
-            "closureTypeSort": [
-              "integer"
-            ],
-            "committee": [
-              "string"
-            ],
-            "execution": [
-              "string"
-            ],
-            "executionSort": [
-              "string"
-            ],
-            "jointSignatory": [
-              "string"
-            ],
-            "proposalRationale": [
-              "string"
-            ],
-            "proposalRationaleSort": [
-              "string"
-            ],
-            "resolution": [
-              "string"
-            ],
-            "resolutionSort": [
-              "string"
-            ],
-            "seq": [
-              "integer"
-            ],
-            "session": [
-              "string"
-            ],
-            "sponsor": [
-              "string"
-            ]
-          },
-          "source_id": "S-009",
-          "transport": "JSON_API"
-        },
-        "http_status": 200,
-        "observed_at": "2026-12-07T02:35:16+00:00",
-        "observed_record_count": 108,
-        "observed_schema_fingerprint": "f8db9d7800ed74e9e057349414c4367bd57fa2503bee2f064076eed11e4ddc15",
+        "final_url": null,
+        "fingerprint_signature": null,
+        "http_status": 0,
+        "observed_at": "2026-12-07T02:41:36+00:00",
+        "observed_schema_fingerprint": null,
         "parser_version": "online_collect:p0-live-1",
-        "reasons": [],
-        "requested_url": "https://yishi.tccc.gov.tw/api/Proposal/FrontList",
+        "reasons": [
+          "LIVE_FETCH_CONNECTTIMEOUT"
+        ],
+        "requested_url": null,
         "resource_id": null,
         "resource_id_changed": false,
-        "review_required": false,
-        "sample_sha256": "20ab12ad1298475a7dda8221edcc9e2bddd46ffab0cbba0b5a83c64bbf0d85d0",
-        "source_health": "PASS",
+        "review_required": true,
+        "sample_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "source_health": "DEGRADED",
         "source_id": "S-009",
         "source_name": "臺中市議會議事資訊系統－各項提案",
-        "status": "NO_DRIFT",
+        "status": "SOURCE_UNAVAILABLE",
         "transport": "JSON_API",
-        "window_completeness": "COMPLETE_WITH_ITEMS"
+        "window_completeness": "PARTIAL"
       },
       "history": [
-        {
-          "contract_version": "1.1",
-          "observed_at": "2026-12-02T23:26:14+00:00",
-          "observed_schema_fingerprint": "f8db9d7800ed74e9e057349414c4367bd57fa2503bee2f064076eed11e4ddc15",
-          "resource_id": null,
-          "sample_sha256": "20ab12ad1298475a7dda8221edcc9e2bddd46ffab0cbba0b5a83c64bbf0d85d0",
-          "status": "NO_DRIFT"
-        },
         {
           "contract_version": "1.1",
           "observed_at": "2026-12-02T23:47:05+00:00",
@@ -2541,6 +2387,14 @@
         {
           "contract_version": "1.1",
           "observed_at": "2026-12-07T02:30:08+00:00",
+          "observed_schema_fingerprint": "f8db9d7800ed74e9e057349414c4367bd57fa2503bee2f064076eed11e4ddc15",
+          "resource_id": null,
+          "sample_sha256": "20ab12ad1298475a7dda8221edcc9e2bddd46ffab0cbba0b5a83c64bbf0d85d0",
+          "status": "NO_DRIFT"
+        },
+        {
+          "contract_version": "1.1",
+          "observed_at": "2026-12-07T02:35:16+00:00",
           "observed_schema_fingerprint": "f8db9d7800ed74e9e057349414c4367bd57fa2503bee2f064076eed11e4ddc15",
           "resource_id": null,
           "sample_sha256": "20ab12ad1298475a7dda8221edcc9e2bddd46ffab0cbba0b5a83c64bbf0d85d0",
@@ -3056,7 +2910,7 @@
           "transport": "DATA_GOV_JSON"
         },
         "http_status": 200,
-        "observed_at": "2026-12-07T02:35:23+00:00",
+        "observed_at": "2026-12-07T02:41:45+00:00",
         "observed_schema_fingerprint": "151d98768fd1e5a1efbf8f4fa21436320b14b2b808cfd2d9bcda78bcf2dd5732",
         "parser_version": "canary-s028-165:1",
         "reasons": [],
@@ -3073,14 +2927,6 @@
         "window_completeness": "COMPLETE_WITH_ITEMS"
       },
       "history": [
-        {
-          "contract_version": "1.1",
-          "observed_at": "2026-12-02T23:26:24+00:00",
-          "observed_schema_fingerprint": "151d98768fd1e5a1efbf8f4fa21436320b14b2b808cfd2d9bcda78bcf2dd5732",
-          "resource_id": "e9ad23b4-ec5a-476e-a866-d276af1200ac",
-          "sample_sha256": "8e2229ce88c98632839f838c1b02d80218b254acfa8cc9f7f547eb2bbf40cf35",
-          "status": "NO_DRIFT"
-        },
         {
           "contract_version": "1.1",
           "observed_at": "2026-12-02T23:47:11+00:00",
@@ -3472,11 +3318,19 @@
           "resource_id": "e9ad23b4-ec5a-476e-a866-d276af1200ac",
           "sample_sha256": "8e2229ce88c98632839f838c1b02d80218b254acfa8cc9f7f547eb2bbf40cf35",
           "status": "NO_DRIFT"
+        },
+        {
+          "contract_version": "1.1",
+          "observed_at": "2026-12-07T02:35:23+00:00",
+          "observed_schema_fingerprint": "151d98768fd1e5a1efbf8f4fa21436320b14b2b808cfd2d9bcda78bcf2dd5732",
+          "resource_id": "e9ad23b4-ec5a-476e-a866-d276af1200ac",
+          "sample_sha256": "8e2229ce88c98632839f838c1b02d80218b254acfa8cc9f7f547eb2bbf40cf35",
+          "status": "NO_DRIFT"
         }
       ],
       "last_known_good": {
         "contract_version": "1.1",
-        "observed_at": "2026-12-07T02:35:23+00:00",
+        "observed_at": "2026-12-07T02:41:45+00:00",
         "observed_schema_fingerprint": "151d98768fd1e5a1efbf8f4fa21436320b14b2b808cfd2d9bcda78bcf2dd5732",
         "resource_id": "e9ad23b4-ec5a-476e-a866-d276af1200ac",
         "sample_sha256": "8e2229ce88c98632839f838c1b02d80218b254acfa8cc9f7f547eb2bbf40cf35",
@@ -3488,45 +3342,46 @@
         "contract_version": "1.1",
         "final_url": "https://www.fire.taichung.gov.tw/caselist/index.asp?Parser=99,8,226",
         "fingerprint_signature": {
-          "entry_fields": [
-            "category",
-            "dispatch_unit",
-            "district",
-            "event_type",
-            "observed_at",
-            "source_modified_at",
-            "stable_key",
-            "status"
-          ],
+          "parse": "failed",
           "source_id": "S-031",
-          "transport": "HTML_LIVE_SNAPSHOT"
+          "transport": "HTML_LIVE_SNAPSHOT",
+          "validation_failure": "HTML_LIVE_REQUIRED_VALUE_MISSING"
         },
         "http_status": 200,
-        "observed_at": "2026-12-07T02:35:04+00:00",
-        "observed_schema_fingerprint": "47c2cbe52471e9c7cc4fa76d13ffe5a01525104560eb434aae287b352d3148ca",
+        "observed_at": "2026-12-07T02:41:25+00:00",
+        "observed_schema_fingerprint": "3e5287d9654002e251f609689532b6e504588ee8b70f060e9e7c882f90b4b105",
+        "parse_diagnostics": {
+          "empty_required_fields": [
+            "派遣分隊"
+          ],
+          "invalid_required_fields": [],
+          "invalid_row_count": 1,
+          "invalid_row_numbers": [
+            4
+          ],
+          "missing_labels": [],
+          "page": 1,
+          "rejected_row_count": 10,
+          "row_numbers_truncated": false,
+          "source_id": "S-031"
+        },
         "parser_version": "online_collect:p0-live-1",
-        "reasons": [],
+        "reasons": [
+          "HTML_LIVE_REQUIRED_VALUE_MISSING"
+        ],
         "requested_url": "https://www.fire.taichung.gov.tw/caselist/index.asp?Parser=99,8,226",
         "resource_id": null,
         "resource_id_changed": false,
-        "review_required": false,
-        "sample_sha256": "ea4b11754e81da5c1ebe9a3c0200dfede222b006cc9a60923ceb1461f8e3e621",
-        "source_health": "PASS",
+        "review_required": true,
+        "sample_sha256": "b1c6128d11178bf39da9040e4bf941178dad3ca6ac7befa86bc7394e739031f3",
+        "source_health": "DEGRADED",
         "source_id": "S-031",
         "source_name": "臺中市政府消防局即時災情",
-        "status": "NO_DRIFT",
+        "status": "CONTENT_SHAPE_UNKNOWN",
         "transport": "HTML_LIVE_SNAPSHOT",
         "window_completeness": "PARTIAL"
       },
       "history": [
-        {
-          "contract_version": "1.1",
-          "observed_at": "2026-12-02T23:26:01+00:00",
-          "observed_schema_fingerprint": "3e5287d9654002e251f609689532b6e504588ee8b70f060e9e7c882f90b4b105",
-          "resource_id": null,
-          "sample_sha256": "ff45b535fbe11fd2386a9def0f761ea5a32d87547240ff3d2c5c1bc75d180c16",
-          "status": "CONTENT_SHAPE_UNKNOWN"
-        },
         {
           "contract_version": "1.1",
           "observed_at": "2026-12-02T23:46:51+00:00",
@@ -3918,6 +3773,14 @@
           "resource_id": null,
           "sample_sha256": "c4928f016f8e3c62f2fedc4c1c9f4bf4047afa19113b80bef7a7e16f4de9ab54",
           "status": "NO_DRIFT"
+        },
+        {
+          "contract_version": "1.1",
+          "observed_at": "2026-12-07T02:35:04+00:00",
+          "observed_schema_fingerprint": "47c2cbe52471e9c7cc4fa76d13ffe5a01525104560eb434aae287b352d3148ca",
+          "resource_id": null,
+          "sample_sha256": "ea4b11754e81da5c1ebe9a3c0200dfede222b006cc9a60923ceb1461f8e3e621",
+          "status": "NO_DRIFT"
         }
       ],
       "last_known_good": {
@@ -3946,7 +3809,7 @@
           "transport": "HTML_LIST_DETAIL"
         },
         "http_status": 200,
-        "observed_at": "2026-12-07T02:35:02+00:00",
+        "observed_at": "2026-12-07T02:41:23+00:00",
         "observed_schema_fingerprint": "98b99108d6e847c3b387b06b279f5c45e59a49fc0eaff89cca1d554647c80a2a",
         "parser_version": "online_collect:p0-live-1",
         "reasons": [
@@ -3956,7 +3819,7 @@
         "resource_id": null,
         "resource_id_changed": false,
         "review_required": false,
-        "sample_sha256": "2b1dea5c47450b294279012abf82e64a7ea3cc35b11435d5831cf895312a5c22",
+        "sample_sha256": "466f7c4986aefe6a5da709a29f8c98b36d1ddfefbe7ee5bc6e058224c4afa2f8",
         "source_health": "PASS",
         "source_id": "S-032",
         "source_name": "臺中市政府交通局最新消息",
@@ -3965,14 +3828,6 @@
         "window_completeness": "PARTIAL"
       },
       "history": [
-        {
-          "contract_version": "1.1",
-          "observed_at": "2026-12-02T23:25:59+00:00",
-          "observed_schema_fingerprint": "98b99108d6e847c3b387b06b279f5c45e59a49fc0eaff89cca1d554647c80a2a",
-          "resource_id": null,
-          "sample_sha256": "3241b3f23c98723c10012abddad9656bf8d7d25959c5d9f778c203f220d2b540",
-          "status": "NO_DRIFT"
-        },
         {
           "contract_version": "1.1",
           "observed_at": "2026-12-02T23:46:49+00:00",
@@ -4364,14 +4219,22 @@
           "resource_id": null,
           "sample_sha256": "5809e191c25d0fc52d97fb0d162ca5ad9af272492a84e2d50f6cdc066c72f078",
           "status": "NO_DRIFT"
+        },
+        {
+          "contract_version": "1.1",
+          "observed_at": "2026-12-07T02:35:02+00:00",
+          "observed_schema_fingerprint": "98b99108d6e847c3b387b06b279f5c45e59a49fc0eaff89cca1d554647c80a2a",
+          "resource_id": null,
+          "sample_sha256": "2b1dea5c47450b294279012abf82e64a7ea3cc35b11435d5831cf895312a5c22",
+          "status": "NO_DRIFT"
         }
       ],
       "last_known_good": {
         "contract_version": "1.1",
-        "observed_at": "2026-12-07T02:35:02+00:00",
+        "observed_at": "2026-12-07T02:41:23+00:00",
         "observed_schema_fingerprint": "98b99108d6e847c3b387b06b279f5c45e59a49fc0eaff89cca1d554647c80a2a",
         "resource_id": null,
-        "sample_sha256": "2b1dea5c47450b294279012abf82e64a7ea3cc35b11435d5831cf895312a5c22",
+        "sample_sha256": "466f7c4986aefe6a5da709a29f8c98b36d1ddfefbe7ee5bc6e058224c4afa2f8",
         "status": "NO_DRIFT"
       }
     },
@@ -4821,5 +4684,5 @@
       }
     }
   },
-  "updated_at": "2026-12-07T02:35:37+00:00"
+  "updated_at": "2026-12-07T02:41:58+00:00"
 }
