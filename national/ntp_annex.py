@@ -1,4 +1,6 @@
 """List New Taipei council written-interpellation PDFs from an ntpbook BookAnnex page."""
+from datetime import date
+import hashlib
 import html
 import re
 from urllib.parse import unquote, urljoin, urlsplit
@@ -57,3 +59,59 @@ def list_written_interpellation_pdfs(page_html, base=NTPBOOK_BASE):
             }
         )
     return results
+
+
+def written_interpellation_records(items, year):
+    """Catalog-only metadata records for source N-COUNCIL-NWT."""
+    if type(year) is not int or not 1990 <= year <= 2100:
+        raise ValueError("year must be an int between 1990 and 2100")
+    if isinstance(items, (str, bytes)):
+        raise ValueError("items must be an iterable of dicts")
+    try:
+        items = list(items)
+    except TypeError:
+        raise ValueError("items must be an iterable of dicts") from None
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("each item must be a dict")
+        if not isinstance(item.get("url"), str):
+            raise ValueError("item url must be a str")
+        if not isinstance(item.get("title"), str):
+            raise ValueError("item title must be a str")
+        if item.get("month_day") is not None and not isinstance(item.get("month_day"), str):
+            raise ValueError("item month_day must be a str or None")
+        if not isinstance(item.get("has_reply"), bool):
+            raise ValueError("item has_reply must be a bool")
+    records = []
+    seen = set()
+    for item in items:
+        url = item["url"]
+        if not url.startswith(NTPBOOK_BASE + "/"):
+            continue
+        title = item["title"]
+        if not title.strip():
+            continue
+        if url in seen:
+            continue
+        seen.add(url)
+        event_date = None
+        month_day = item.get("month_day")
+        if isinstance(month_day, str):
+            value = f"{year:04d}-{month_day}"
+            try:
+                if date.fromisoformat(value).isoformat() == value:
+                    event_date = value
+            except ValueError:
+                pass
+        records.append(
+            {
+                "kind": "council_written_interpellation",
+                "external_id": "ntp-annex:"
+                + hashlib.sha256(url.encode("utf-8")).hexdigest(),
+                "title": title,
+                "case_number": "議員個人書面質詢及答復" if item["has_reply"] else "議員個人書面質詢",
+                "event_date": event_date,
+                "official_url": url,
+            }
+        )
+    return records
