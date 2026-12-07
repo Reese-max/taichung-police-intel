@@ -11,9 +11,9 @@ test("summarize counts verdicts and categories", () => {
     { category: "recent", verdict: "win", fabricated: false },
     { category: "recent", verdict: "loss", fabricated: true },
     { category: "count", verdict: "tie", fabricated: false },
-  ]), { overall: { n: 3, win: 1, tie: 1, loss: 1, fabricated: 1 }, byCategory: {
-    recent: { n: 2, win: 1, tie: 0, loss: 1 }, count: { n: 1, win: 0, tie: 1, loss: 0 },
-  } });
+  ]), { overall: { n: 3, win: 1, tie: 1, loss: 1, invalid: 0, fabricated: 1 }, byCategory: {
+    recent: { n: 2, win: 1, tie: 0, loss: 1, invalid: 0 }, count: { n: 1, win: 0, tie: 1, loss: 0, invalid: 0 },
+  }, counted: true });
   assert.throws(() => summarize([{ category: "x", verdict: "draw", fabricated: false }]), /BAD_VERDICT/);
 });
 
@@ -47,12 +47,12 @@ test("main queries sequentially and writes conservative results", async (t) => {
     assert.deepEqual(JSON.parse(calls[index].options.body), { question });
   }
   const report = JSON.parse(await readFile(out, "utf8"));
-  assert.deepEqual(report.overall, { n: 2, win: 0, tie: 0, loss: 2, fabricated: 0 });
-  assert.deepEqual(report.byCategory, { recent: { n: 1, win: 0, tie: 0, loss: 1 }, count: { n: 1, win: 0, tie: 0, loss: 1 } });
+  assert.deepEqual(report.overall, { n: 2, win: 0, tie: 0, loss: 1, invalid: 1, fabricated: 0 });
+  assert.deepEqual(report.byCategory, { recent: { n: 1, win: 0, tie: 0, loss: 0, invalid: 1 }, count: { n: 1, win: 0, tie: 0, loss: 1, invalid: 0 } });
   assert.equal(report.judged, false);
   assert.deepEqual(report.questions[0].site.record_ids, [5, 7]);
   assert.equal(report.questions[0].site.total, 2);
-  assert.equal(report.questions[0].reason, "not_judged");
+  assert.equal(report.questions[0].reason, "parser_not_llm:rules");
   assert.deepEqual(report.questions[1].site, { ok: false, error: "HTTP_503" });
   assert.equal(report.questions[1].reason, "site_error");
   let savedCache = JSON.parse(await readFile(cache, "utf8"));
