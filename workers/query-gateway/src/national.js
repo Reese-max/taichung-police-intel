@@ -18,14 +18,22 @@ export function encodeRecentCursor(row) {
   return encodeBase64Url({ sort: "recent", id: row.id });
 }
 
-function decodeCursor(value, sortRecent) {
+export function encodeTermCursor(row) {
+  return encodeBase64Url({ sort: "term", term: row.sort_term, session: row.sort_session, id: row.id });
+}
+
+function decodeCursor(value, sort) {
   if (!/^[A-Za-z0-9_-]{1,256}$/.test(value)) throw new Error("invalid cursor");
   const cursor = JSON.parse(atob(value.replaceAll("-", "+").replaceAll("_", "/")));
   if (!cursor || typeof cursor !== "object" || Array.isArray(cursor)
       || typeof cursor.id !== "number" || !positiveId(cursor.id)) throw new Error("invalid cursor");
   const keys = Object.keys(cursor).sort().join(",");
-  if (sortRecent) {
+  if (sort === "recent") {
     if (keys !== "id,sort" || cursor.sort !== "recent") throw new Error("invalid cursor");
+  } else if (sort === "term" || cursor.sort === "term") {
+    if (keys !== "id,session,sort,term" || cursor.sort !== "term"
+        || !Number.isSafeInteger(cursor.term) || cursor.term < 0
+        || !Number.isSafeInteger(cursor.session) || cursor.session < 0) throw new Error("invalid cursor");
   } else if (keys !== "date,id" || (cursor.date !== null && !validDate(cursor.date))) throw new Error("invalid cursor");
   return cursor;
 }
@@ -36,6 +44,8 @@ function decodeCursor(value, sortRecent) {
 // A short term with scope=council gets a capped total and facet because it is bounded by COUNCIL_KINDS.
 // A first page that already holds every result reports its exact row count instead.
 const TOTAL_CAP = 1000;
+const TERM_SQL = "(CASE WHEN substr(r.case_number,1,1) = '第' AND instr(r.case_number,'屆') > 2 THEN CAST(substr(r.case_number,2,instr(r.case_number,'屆') - 2) AS INTEGER) ELSE 0 END)";
+const SESSION_SQL = "(CASE WHEN instr(r.case_number,'屆') > 0 AND instr(r.case_number,'次') > instr(r.case_number,'屆') THEN CAST(replace(substr(r.case_number,instr(r.case_number,'屆') + 1,instr(r.case_number,'次') - instr(r.case_number,'屆') - 1),'第','') AS INTEGER) ELSE 0 END)";
 const COUNCIL_KINDS = ["bill", "bill_gov", "bill_other", "ly_bill", "ly_interp"];
 const SIX_MUNICIPALITIES = ["臺北市", "新北市", "桃園市", "臺中市", "臺南市", "高雄市"];
 
@@ -100,8 +110,9 @@ function searchQuery(params, feed = false) {
   }
   if (params.has("from") && params.has("to") && params.get("from") > params.get("to")) throw new Error("invalid range");
   const sortValues = feed ? [] : params.getAll("sort");
-  if (sortValues.length > 1 || (sortValues.length === 1 && sortValues[0] !== "recent")) throw new Error("invalid sort");
-  const sortRecent = sortValues.length === 1;
+  if (sortValues.length > 1 || (sortValues.length === 1 && sortValues[0] !== "recent" && sortValues[0] !== "term")) throw new Error("invalid sort");
+  const sortRecent = sortValues[0] === "recent";
+  let sortTerm = sortValues[0] === "term";
   if (feed) return { sql: `SELECT r.id,r.title,r.official_url,r.fetched_at,r.event_date,r.jurisdiction,r.kind,r.case_number FROM records r${conditions.length ? " WHERE " + conditions.join(" AND ") : ""} ORDER BY r.id DESC LIMIT 50`, values };
   const topicCount = longTerms.length === 0 && params.has("topic");
   const shortCount = !topicCount && longTerms.length === 0 && shortTerms.length > 0 && params.has("jurisdiction");
@@ -126,8 +137,12 @@ function searchQuery(params, feed = false) {
     }
   }
   if (params.has("cursor")) {
-    const cursor = decodeCursor(params.get("cursor"), sortRecent);
-    if (sortRecent) {
+    const cursor = decodeCursor(params.get("cursor"), sortValues[0] ?? null);
+    if (sortValues.length === 0 && cursor.sort === "term") sortTerm = true;
+    if (sortTerm) {
+      conditions.push(`(${TERM_SQL}, ${SESSION_SQL}, r.id) < (?, ?, ?)`);
+      values.push(cursor.term, cursor.session, cursor.id);
+    } else if (sortRecent) {
       conditions.push("r.id < ?");
       values.push(cursor.id);
     } else if (cursor.date === null) {
@@ -143,7 +158,7 @@ function searchQuery(params, feed = false) {
   if (!/^\d+$/.test(rawLimit) || !Number.isSafeInteger(Number(rawLimit)) || Number(rawLimit) < 1) throw new Error("invalid limit");
   const limit = Math.min(50, Number(rawLimit));
   values.push(limit + 1);
-  return { sql: `SELECT ${SELECT} FROM records r${conditions.length ? " WHERE " + conditions.join(" AND ") : ""} ORDER BY ${sortRecent ? "r.id DESC" : "r.event_date DESC,r.id DESC"} LIMIT ?`, values, limit, count, facet, sortRecent };
+  return { sql: `SELECT ${sortTerm ? `${SELECT}, ${TERM_SQL} AS sort_term, ${SESSION_SQL} AS sort_session` : SELECT} FROM records r${conditions.length ? " WHERE " + conditions.join(" AND ") : ""} ORDER BY ${sortTerm ? `${TERM_SQL} DESC, ${SESSION_SQL} DESC, r.id DESC` : sortRecent ? "r.id DESC" : "r.event_date DESC,r.id DESC"} LIMIT ?`, values, limit, count, facet, sortRecent, sortTerm };
 }
 
 const xml = value => String(value ?? "").replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[char]);
@@ -218,7 +233,7 @@ export async function handleNational(request, env, responseJson) {
       } catch { jurisdiction_counts = undefined; }
     }
     return reply({ records: rows.map(project), next_cursor: result.results.length > query.limit
-      ? (query.sortRecent ? encodeRecentCursor(rows.at(-1)) : encodeCursor(rows.at(-1))) : null,
+      ? (query.sortTerm ? encodeTermCursor(rows.at(-1)) : query.sortRecent ? encodeRecentCursor(rows.at(-1)) : encodeCursor(rows.at(-1))) : null,
       ...(Number.isSafeInteger(total) && total >= 0 ? { total: Math.min(total, TOTAL_CAP), total_capped: total > TOTAL_CAP } : {}),
       ...(jurisdiction_counts ? { jurisdiction_counts } : {}) }, 200);
   } catch {

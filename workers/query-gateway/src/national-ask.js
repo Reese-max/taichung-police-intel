@@ -241,9 +241,10 @@ export async function handleNationalAsk(request, env, responseJson) {
     }
   }
   if (parser.fallback_reason) console.error(`national ask fallback: ${parser.fallback_reason}${fetchError !== undefined ? ` error: ${fetchError}` : ""}${modelSnippet !== undefined ? ` reply: ${modelSnippet}` : ""}`);
-  const searchWith = async searchFilters => {
+  const searchWith = async (searchFilters, sort) => {
     const url = new URL("/national/search", request.url);
     for (const [key, value] of Object.entries(searchFilters)) url.searchParams.set(key, value);
+    if (typeof sort === "string") url.searchParams.set("sort", sort);
     if (councilScope) url.searchParams.set("scope", "council");
     url.searchParams.set("limit", "20");
     if (!searchFilters.jurisdiction) url.searchParams.set("facet", "jurisdiction");
@@ -272,13 +273,15 @@ export async function handleNationalAsk(request, env, responseJson) {
   let droppedRange;
   if (parser.kind === "llm" && result.records.length === 0 && (filters.from !== undefined || filters.to !== undefined)) {
     let retryFilters = { ...(filters.q !== undefined ? { q: filters.q } : {}), ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.topic ? { topic: filters.topic } : {}), ...(filters.region ? { region: filters.region } : {}) };
-    search = await searchWith(retryFilters);
+    // Term numbers are only comparable within one council; cross-jurisdiction retries keep the old order.
+    const termSort = typeof retryFilters.jurisdiction === "string" && retryFilters.jurisdiction ? "term" : undefined;
+    search = await searchWith(retryFilters, termSort);
     if (!search.ok) return search;
     result = await search.json();
     if (result.records.length === 0) {
       const split = splitKeyword(retryFilters.q);
       if (split !== null) {
-        const retry = await searchWith({ ...retryFilters, q: split });
+        const retry = await searchWith({ ...retryFilters, q: split }, termSort);
         if (!retry.ok) return retry;
         const retryResult = await retry.json();
         if (retryResult.records.length > 0) {
