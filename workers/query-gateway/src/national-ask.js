@@ -78,6 +78,15 @@ function rulesFilters(question) {
   return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police ? { topic: "police" } : {}), ...(/六都/.test(question) ? { region: "six" } : {}) };
 }
 
+export function splitKeyword(q) {
+  if (typeof q !== "string" || /\s/.test(q) || [...q].length < 4) return null;
+  const words = [...new Intl.Segmenter("zh-Hant", { granularity: "word" }).segment(q)]
+    .filter(item => item.isWordLike && [...item.segment].length >= 2)
+    .map(item => item.segment);
+  const unique = [...new Set(words)].slice(0, 5);
+  return unique.length < 2 ? null : unique.join(" ");
+}
+
 function stripThinking(content) {
   if (typeof content !== "string") return "";
   const lower = content.toLowerCase();
@@ -229,7 +238,23 @@ export async function handleNationalAsk(request, env, responseJson) {
   let search = await searchWith(filters);
   if (!search.ok) return search;
   let result = await search.json();
+  let splitFrom;
+  if (result.records.length === 0) {
+    const split = splitKeyword(filters.q);
+    if (split !== null) {
+      const splitFilters = { ...filters, q: split };
+      const retry = await searchWith(splitFilters);
+      if (!retry.ok) return retry;
+      const retryResult = await retry.json();
+      if (retryResult.records.length > 0) {
+        splitFrom = filters.q;
+        filters = splitFilters;
+        result = retryResult;
+      }
+    }
+  }
   let notice = "篩選條件可能由 AI（MiniMax-M2.7）解析；每筆紀錄均為官方來源資料，請透過官方連結查證。";
+  if (splitFrom !== undefined) notice += ` 原關鍵字「${splitFrom}」查無結果，已改為同時比對「${filters.q}」的各個詞。`;
   let droppedRange;
   if (parser.kind === "llm" && result.records.length === 0 && (filters.from !== undefined || filters.to !== undefined)) {
     const retryFilters = { q: filters.q, ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.topic ? { topic: filters.topic } : {}), ...(filters.region ? { region: filters.region } : {}) };
