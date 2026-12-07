@@ -130,9 +130,9 @@ test("a failed facet query does not fail the search", async () => {
     return { ...wrap([]), bind: (...values) => wrap(values) };
   } };
   try {
-    const { status, json } = await search(`q=${encodeURIComponent("詐騙防制")}&facet=jurisdiction`, db);
+    const { status, json } = await search(`q=${encodeURIComponent("詐騙防制")}&facet=jurisdiction&limit=2`, db);
     assert.equal(status, 200);
-    assert.equal(json.records.length, 6);
+    assert.equal(json.records.length, 2);
     assert.equal("jurisdiction_counts" in json, false);
   } finally { sqlite.close(); }
 });
