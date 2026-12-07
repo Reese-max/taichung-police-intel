@@ -189,9 +189,18 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
       if (row.criteria?.[key] === "gpt") loss_breakdown.criteria_gpt[key]++;
     }
   }
-  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged, judge_model: judged ? effectiveJudgeModel : null, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, invalid_reasons: Object.fromEntries(invalidReasons), site_retried: siteRetried, site_error_reasons, loss_breakdown, ...summarize(rows), questions: rows };
+  const { overall, byCategory, counted } = summarize(rows);
+  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged, judge_model: judged ? effectiveJudgeModel : null, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, invalid_reasons: Object.fromEntries(invalidReasons), site_retried: siteRetried, site_error_reasons, loss_breakdown, overall, byCategory, counted, questions: rows };
   await mkdir(path.dirname(args.out), { recursive: true });
   await writeFile(args.out, JSON.stringify(report, null, 2) + "\n");
+  const pairs = (entries) => entries.length === 0 ? "none" : entries.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([key, count]) => `${key}=${count}`).join(",");
+  const invalidCounts = new Map();
+  for (const row of rows) {
+    if (row.verdict !== "invalid") continue;
+    const key = String(row.reason).split(" ", 1)[0].replace(/:$/, "").slice(0, 60);
+    invalidCounts.set(key, (invalidCounts.get(key) ?? 0) + 1);
+  }
+  log(`ask-vs-gpt summary: n=${overall.n} win=${overall.win} tie=${overall.tie} loss=${overall.loss} invalid=${overall.invalid} fabricated=${overall.fabricated} counted=${counted} | losses site_error=${loss_breakdown.site_error} fabricated=${loss_breakdown.fabricated} judged=${loss_breakdown.judged} | site_errors ${pairs(Object.entries(site_error_reasons))} | invalid ${pairs([...invalidCounts.entries()])}`);
   return 0;
 }
 
