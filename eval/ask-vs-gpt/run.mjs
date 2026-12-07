@@ -62,7 +62,7 @@ export async function askSite(question, { gatewayUrl, fetchImpl }) {
   try {
     response = await fetchImpl(new URL("/national/ask", gatewayUrl).href, {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ question }), signal: AbortSignal.timeout(30000),
+      body: JSON.stringify({ question }), signal: AbortSignal.timeout(60000),
     });
   } catch (error) {
     return { ok: false, error: "FETCH_ERROR: " + String(error?.message ?? error).slice(0, 200) };
@@ -113,7 +113,7 @@ export function summarize(results) {
   return { overall, byCategory, counted: overall.n > 0 && overall.invalid * 2 <= overall.n };
 }
 
-export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new Date(), log = console.error, runGpt = runCodex, judge = judgeQuestion, judgeModel = undefined, defaultJudgeModel = undefined } = {}) {
+export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new Date(), log = console.error, runGpt = runCodex, judge = judgeQuestion, judgeModel = undefined, defaultJudgeModel = undefined, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), siteRetryDelayMs = 5000 } = {}) {
   let args, questions;
   try {
     args = parseArgs(argv);
@@ -128,8 +128,14 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
   if (typeof effectiveJudgeModel === "string" && effectiveJudgeModel.trim().toLowerCase() === "none") effectiveJudgeModel = undefined;
   const judged = typeof effectiveJudgeModel === "string" && effectiveJudgeModel.length > 0;
   const rows = [];
+  let siteRetried = 0;
   for (const { id, category, question } of questions) {
-    const site = await askSite(question, { gatewayUrl: args.gatewayUrl, fetchImpl });
+    let site = await askSite(question, { gatewayUrl: args.gatewayUrl, fetchImpl });
+    if (site.ok === false && typeof site.error === "string" && site.error.startsWith("FETCH_ERROR")) {
+      siteRetried++;
+      await sleep(siteRetryDelayMs);
+      site = await askSite(question, { gatewayUrl: args.gatewayUrl, fetchImpl });
+    }
     let gpt;
     try {
       gpt = { ok: true, ...await getGptAnswer(question, { cache, now: now().getTime(), run: runGpt }) };
@@ -165,6 +171,13 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
   if (questions.length === 0) await writeGptCache(args.gptCache, cache);
   const invalidReasons = new Map();
   for (const row of rows) if (row.verdict === "invalid") invalidReasons.set(row.reason, (invalidReasons.get(row.reason) ?? 0) + 1);
+  const site_error_reasons = {};
+  for (const row of rows) {
+    if (row.reason === "site_error") {
+      const key = String(row.site?.error ?? "").split(":", 1)[0].trim();
+      site_error_reasons[key] = (site_error_reasons[key] ?? 0) + 1;
+    }
+  }
   const loss_breakdown = { site_error: 0, fabricated: 0, judged: 0, criteria_gpt: { correct: 0, complete: 0, cited: 0, fresh: 0 } };
   for (const row of rows) {
     if (row.verdict === "loss") {
@@ -176,7 +189,7 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
       if (row.criteria?.[key] === "gpt") loss_breakdown.criteria_gpt[key]++;
     }
   }
-  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged, judge_model: judged ? effectiveJudgeModel : null, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, invalid_reasons: Object.fromEntries(invalidReasons), loss_breakdown, ...summarize(rows), questions: rows };
+  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged, judge_model: judged ? effectiveJudgeModel : null, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, invalid_reasons: Object.fromEntries(invalidReasons), site_retried: siteRetried, site_error_reasons, loss_breakdown, ...summarize(rows), questions: rows };
   await mkdir(path.dirname(args.out), { recursive: true });
   await writeFile(args.out, JSON.stringify(report, null, 2) + "\n");
   return 0;
