@@ -276,6 +276,46 @@ def exchanges(db, *, councilor=None, start=None, end=None, limit=50):
     return results
 
 
+def councilor_summary(db, *, start=None, end=None, limit=50):
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+        raise ValueError("limit must be an integer between 1 and 500")
+    date_range(start, end)
+    conditions = ["meeting_type IN (?,?,?)"]
+    values = list(EXCHANGE_MEETING_TYPES)
+    if start is not None:
+        conditions.append("date >= ?")
+        values.append(start)
+    if end is not None:
+        conditions.append("date <= ?")
+        values.append(end)
+    meetings = db.execute("SELECT proceedings_id, date FROM meetings WHERE "
+                          + " AND ".join(conditions)
+                          + " ORDER BY date DESC, proceedings_id", values)
+    base = origin(source_config())
+    summary = {}
+    for pid, day in meetings:
+        paragraphs = [dict(ordinal=ordinal, speaker=speaker, content=content)
+                      for ordinal, speaker, content in db.execute(
+                          "SELECT ordinal, speaker, content FROM paragraphs "
+                          "WHERE proceedings_id=? ORDER BY ordinal", (pid,))]
+        for exchange in pair_police_exchanges(paragraphs):
+            item = summary.setdefault(exchange["councilor"], dict(
+                exchanges=0, proceedings=set(), earliest_date=day, latest_date=day,
+                latest_official_url=base + "/meeting-records/" + pid))
+            item["exchanges"] += 1
+            item["proceedings"].add(pid)
+            item["earliest_date"] = min(item["earliest_date"], day)
+            item["latest_date"] = max(item["latest_date"], day)
+    result = [dict(councilor=councilor, exchanges=item["exchanges"],
+                   meetings=len(item["proceedings"]), earliest_date=item["earliest_date"],
+                   latest_date=item["latest_date"],
+                   latest_official_url=item["latest_official_url"])
+              for councilor, item in summary.items()]
+    result.sort(key=lambda row: row["councilor"])
+    result.sort(key=lambda row: (row["exchanges"], row["latest_date"]), reverse=True)
+    return result[:limit]
+
+
 def stats(db, path):
     count, earliest, latest = db.execute("SELECT COUNT(*), MIN(date), MAX(date) FROM meetings").fetchone()
     return dict(meetings=count, paragraphs=db.execute("SELECT COUNT(*) FROM paragraphs").fetchone()[0],
@@ -303,7 +343,11 @@ def main(argv=None):
     exchanges_parser.add_argument("--from", dest="start")
     exchanges_parser.add_argument("--to", dest="end")
     exchanges_parser.add_argument("--limit", type=int, default=50)
-    for command in (sync_parser, search_parser, stats_parser, exchanges_parser):
+    councilors_parser = commands.add_parser("councilors")
+    councilors_parser.add_argument("--from", dest="start")
+    councilors_parser.add_argument("--to", dest="end")
+    councilors_parser.add_argument("--limit", type=int, default=50)
+    for command in (sync_parser, search_parser, stats_parser, exchanges_parser, councilors_parser):
         command.add_argument("--db", default=str(DEFAULT_DB))
     args = parser.parse_args(argv)
     try:
@@ -326,6 +370,9 @@ def main(argv=None):
                 elif args.command == "exchanges":
                     result = exchanges(db, councilor=args.councilor, start=args.start,
                                        end=args.end, limit=args.limit)
+                elif args.command == "councilors":
+                    result = councilor_summary(db, start=args.start, end=args.end,
+                                               limit=args.limit)
                 else:
                     result = search(db, args.query, limit=args.limit, speaker=args.speaker,
                                     start=args.start, end=args.end)
