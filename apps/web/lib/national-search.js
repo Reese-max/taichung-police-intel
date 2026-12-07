@@ -50,6 +50,16 @@ export function buildSearchUrl(base, filters = {}, cursor = null) {
     if (filters.sort !== "recent") fail("INVALID_ARGUMENTS");
     url.searchParams.set("sort", "recent");
   }
+  if (filters.scope != null && filters.scope !== "") {
+    // Exact value only: the gateway accepts scope=council and nothing else, so do not normalize.
+    if (filters.scope !== "council") fail("INVALID_ARGUMENTS");
+    url.searchParams.set("scope", "council");
+  }
+  if (filters.region != null && filters.region !== "") {
+    // Exact value only: the gateway accepts region=six and nothing else, so do not normalize.
+    if (filters.region !== "six") fail("INVALID_ARGUMENTS");
+    url.searchParams.set("region", "six");
+  }
   if (url.searchParams.has("from") && url.searchParams.has("to")
     && url.searchParams.get("from") > url.searchParams.get("to")) fail("INVALID_ARGUMENTS");
   if (!validCursor(cursor)) fail("INVALID_ARGUMENTS");
@@ -106,7 +116,8 @@ export function validateAskResponse(json) {
     total_capped: json.total_capped,
   });
   const { records, next_cursor, ...total } = data;
-  return { parser: json.parser, filters: json.filters, records, notice: json.notice, next_cursor, ...total, answer: validateAskAnswer(json.answer) };
+  return { parser: json.parser, filters: json.filters, records, notice: json.notice, next_cursor, ...total, answer: validateAskAnswer(json.answer),
+    paging: { ...(json.scope === "council" ? { scope: "council" } : {}), ...(json.filters.region === "six" ? { region: "six" } : {}) } };
 }
 
 export function validateNationalResponse(json) {

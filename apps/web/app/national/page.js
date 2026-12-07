@@ -51,7 +51,7 @@ export default function NationalPage() {
     setError("");
     if (!cursor) setResults(null);
     try {
-      const url = buildSearchUrl(GATEWAY, submitted, cursor);
+      const url = buildSearchUrl(GATEWAY, cursor ? { ...submitted, ...(results.paging ?? {}) } : submitted, cursor);
       const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(12000) });
       let json;
       try { json = await response.json(); }
@@ -66,6 +66,7 @@ export default function NationalPage() {
         next_cursor: data.next_cursor, filters: submitted,
         total: cursor ? previous.total : data.total, total_capped: cursor ? previous.total_capped : data.total_capped,
         answer: cursor ? previous.answer : null,
+        paging: cursor ? previous.paging : undefined,
       }));
       setState("ready");
     } catch (reason) {
