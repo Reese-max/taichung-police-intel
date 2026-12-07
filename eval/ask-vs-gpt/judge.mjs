@@ -6,10 +6,22 @@ export function assertCrossFamilyJudge(model) {
   return true;
 }
 
+export const KIND_LABELS = Object.freeze({
+  bill: "議會議案", bill_gov: "議會市府提案", bill_other: "議會其他議案", ly_bill: "立法院議案", ly_interp: "立法院質詢",
+  tender: "招標", award: "決標", dataset: "開放資料集", traffic_event: "即時路況事件",
+});
+
 export function siteRecordLines(records, { limit = 20 } = {}) {
   return (Array.isArray(records) ? records : []).slice(0, limit).map((r) => {
     const field = (name) => typeof r?.[name] === "string" ? r[name] : "-";
-    return `[${String(r?.id)}] ${field("jurisdiction")} | ${field("case_number")} | ${field("event_date")} | ${field("title").slice(0, 120)} | ${field("official_url")}`;
+    let line = `[${String(r?.id)}] ${field("jurisdiction")} | ${field("case_number")} | ${field("event_date")} | ${field("title").slice(0, 120)} | ${field("official_url")}`;
+    if (typeof r?.kind === "string" && r.kind.length > 0) {
+      line += ` | 類型 ${Object.hasOwn(KIND_LABELS, r.kind) ? KIND_LABELS[r.kind] : r.kind.slice(0, 40)}`;
+    }
+    if (typeof r?.outcome === "string" && r.outcome.length > 0) {
+      line += ` | 結果 ${r.outcome.slice(0, 40)}`;
+    }
+    return line;
   });
 }
 
