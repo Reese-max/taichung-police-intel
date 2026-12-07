@@ -36,6 +36,14 @@ export function describeFilters(filters) {
 export const COUNCIL_INTERPELLATION_NOTE = "本站收錄的縣市議會資料只有議案，沒有縣市議會質詢紀錄。";
 export const DATED_ONLY_NOTE = "日期範圍只能比對有標示日期的紀錄，沒有標示日期的紀錄不計入這個筆數。";
 
+// Mirrors the `terms` array in national/police-terms.json, in the same order.
+export const POLICE_SUBTOPIC_TERMS = Object.freeze([
+  "警察", "警政", "警局", "警員", "員警", "警力", "警用", "警車", "義警", "派出所", "分駐所",
+  "治安", "詐騙", "詐欺", "反詐", "毒品", "毒駕", "酒駕", "酒後駕車", "竊盜", "槍砲", "槍枝",
+  "監視器", "錄影監視", "家暴", "家庭暴力", "性侵", "交通事故", "交通違規", "闖紅燈", "測速",
+  "飆車", "拖吊", "刑案", "犯罪", "鑑識", "民防", "婦幼安全", "少年輔導",
+]);
+
 export function lySessionStart(caseNumber) {
   if (typeof caseNumber !== "string") return null;
   const match = /^第(\d+)屆第(\d+)會期/.exec(caseNumber);
@@ -99,13 +107,29 @@ export function buildAskAnswer(records, options = {}) {
   const outcomeText = outcomeCount === 0 ? ""
     : `本頁有標示審議結果的 ${outcomeCount} 筆：${outcomeRanked.slice(0, 3).map(([label, count]) => `${clipOutcome(label)} ${count} 筆`).join("、")}${outcomeRanked.length > 3 ? `等 ${outcomeRanked.length} 種結果` : ""}。`;
 
+  const subtopicHits = (proto === Object.prototype || proto === null) && filters.topic === "police"
+    ? POLICE_SUBTOPIC_TERMS
+        .map((term, index) => ({
+          term,
+          index,
+          count: list.reduce((n, record) => {
+            const title = typeof record.title === "string" ? record.title.trim() : "";
+            return n + (title.includes(term) ? 1 : 0);
+          }, 0),
+        }))
+        .filter(entry => entry.count > 0)
+        .sort((a, b) => b.count - a.count || a.index - b.index)
+    : [];
+  const subtopicText = subtopicHits.length === 0 ? ""
+    : `本頁紀錄標題涉及的警政詞：${subtopicHits.slice(0, 5).map(entry => `${entry.term} ${entry.count} 筆`).join("、")}${subtopicHits.length > 5 ? `等 ${subtopicHits.length} 個詞` : ""}（一筆可能涉及多個詞）。`;
+
   const sentences = [];
   sentences.push({
     text: prefix + (Number.isSafeInteger(total)
       ? `共找到 ${total}${total_capped === true ? "+" : ""} 筆符合條件的紀錄，本頁列出 ${list.length} 筆。`
       : has_more === true
         ? `本頁列出 ${list.length} 筆符合條件的紀錄，另有更多結果可載入，總數未計算。`
-        : `本頁列出 ${list.length} 筆符合條件的紀錄。`) + outcomeText + (datedOnly ? DATED_ONLY_NOTE : "") + note,
+        : `本頁列出 ${list.length} 筆符合條件的紀錄。`) + outcomeText + subtopicText + (datedOnly ? DATED_ONLY_NOTE : "") + note,
     record_ids: list.map(record => record.id),
   });
 
