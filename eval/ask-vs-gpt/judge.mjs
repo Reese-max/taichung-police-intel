@@ -55,6 +55,13 @@ export function buildJudgePrompt({ question, site, gptAnswer, mechanical, today,
     "【本站摘要】",
     ...answerLines,
     `機械檢查：date_check=${mechanical?.date_check ?? "-"} fabricated=${mechanical?.fabricated ?? "-"} out_of_window=${mechanical?.out_of_window ?? "-"} undated=${mechanical?.undated ?? "-"}`,
+    ...(mechanical?.gpt_links !== null && typeof mechanical?.gpt_links === "object" && !Array.isArray(mechanical.gpt_links)
+      && Number.isSafeInteger(mechanical.gpt_links.total) && mechanical.gpt_links.total > 0
+      ? [
+          `GPT 引用連結檢查：共 ${mechanical.gpt_links.total} 個，可開啟 ${mechanical.gpt_links.ok} 個，打不開 ${mechanical.gpt_links.broken} 個，無法確認 ${mechanical.gpt_links.unknown} 個`,
+          "GPT 回答中打不開的連結視為無法查證的引用。",
+        ]
+      : []),
     "【GPT 回答】",
     typeof gptAnswer === "string" && gptAnswer ? gptAnswer.slice(0, 4000) : "(GPT 無回答)",
     "【評分標準】",

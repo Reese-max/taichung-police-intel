@@ -66,6 +66,64 @@ export function checkSiteRecords(records, window) {
   return { cited: list.length, missing_id, bad_url, in_window, out_of_window, undated, date_check, fabricated: missing_id > 0 || bad_url > 0 };
 }
 
+const GPT_URL_RE = /https?:\/\/[^\s<>"'`()\[\]{}，。、；：！？「」『』（）【】]+/g;
+const IPV4_RE = /^\d{1,3}(\.\d{1,3}){3}$/;
+
+export function extractGptLinks(text) {
+  if (typeof text !== "string") return [];
+  const seen = new Set();
+  const urls = [];
+  for (const match of text.match(GPT_URL_RE) ?? []) {
+    const url = match.replace(/[.,;:!?]+$/, "");
+    if (seen.has(url)) continue;
+    seen.add(url);
+    urls.push(url);
+    if (urls.length >= 10) break;
+  }
+  return urls;
+}
+
+export async function checkGptLinks(text, { fetchImpl = globalThis.fetch, timeoutMs = 10000 } = {}) {
+  const urls = extractGptLinks(text);
+  if (urls.length === 0 || typeof fetchImpl !== "function") return null;
+  const broken_urls = [];
+  let ok = 0, broken = 0, unknown = 0;
+  for (const url of urls) {
+    let host = null;
+    try {
+      host = new URL(url).hostname;
+    } catch {
+      host = null;
+    }
+    if (host === null || host === "localhost" || host.endsWith(".local") || IPV4_RE.test(host) || host.startsWith("[")) {
+      unknown += 1;
+      continue;
+    }
+    let kind = "unknown";
+    try {
+      const response = await fetchImpl(url, { method: "GET", redirect: "follow", signal: AbortSignal.timeout(timeoutMs) });
+      if (response.status >= 200 && response.status <= 399) kind = "ok";
+      else if (response.status === 404 || response.status === 410) kind = "broken";
+      try {
+        await response.body?.cancel?.();
+      } catch {
+        // ignore
+      }
+    } catch (error) {
+      kind = (error?.name === "TimeoutError" || error?.name === "AbortError") ? "unknown" : "broken";
+    }
+    if (kind === "ok") {
+      ok += 1;
+    } else if (kind === "broken") {
+      broken += 1;
+      if (broken_urls.length < 5) broken_urls.push(url.slice(0, 200));
+    } else {
+      unknown += 1;
+    }
+  }
+  return { total: urls.length, ok, broken, unknown, broken_urls };
+}
+
 export function unknownAnswerIds(answer, records) {
   if (answer === null || typeof answer !== "object" || Array.isArray(answer)) return [];
   if (!Array.isArray(answer.sentences)) return [];
