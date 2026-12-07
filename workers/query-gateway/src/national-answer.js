@@ -137,9 +137,13 @@ export function buildAskAnswer(records, options = {}) {
   }
 
   const outside = (Array.isArray(outside_range_counts) ? outside_range_counts : [])
-    .filter(entry => entry !== null && typeof entry === "object" && !Array.isArray(entry)
-      && typeof entry.jurisdiction === "string" && entry.jurisdiction
-      && Number.isSafeInteger(entry.count) && entry.count > 0);
+    .filter(entry => {
+      if (entry === null || typeof entry !== "object" || Array.isArray(entry)) return false;
+      const proto = Object.getPrototypeOf(entry);
+      return (proto === Object.prototype || proto === null)
+        && typeof entry.jurisdiction === "string" && entry.jurisdiction
+        && Number.isSafeInteger(entry.count) && entry.count > 0;
+    });
   if (outside.length > 0) {
     const shown = outside.slice(0, 5).map(entry => `${entry.jurisdiction} ${entry.count} 筆`).join("、")
       + (outside.length > 5 ? `等 ${outside.length} 個轄區` : "");
