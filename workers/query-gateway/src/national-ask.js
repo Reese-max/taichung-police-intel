@@ -65,12 +65,16 @@ function rulesFilters(question) {
     .replace(POLICE_TOPIC, "")
     .replace(/(?:最近|近期|過去|近|前)[0-9０-９一二兩三四五六七八九十半]+個?(?:月|週|周|星期|年|天|日)(?:內|以來|來)?|我想找|有沒有人|有什麼|市議會|議會|[市縣]?議員|關於|有關|相關|(?:最近|近期|近|過去)?(?:一個月|這個月|本月|上個月|一週|一周|這週|這周|本週|本周|上週|上周)|最近|近期|今年度|去年度|本年度|今年|去年|請問|查詢|的/g, "");
   const words = Array.from(new Intl.Segmenter("zh-Hant", { granularity: "word" }).segment(text), item => item.segment);
-  const q = words.filter((word, i) => !/^(?:跟|對|和|與|及|或|有沒有|有哪些|哪些|是否|什麼|嗎)$/.test(word)
+  let q = words.filter((word, i) => !/^(?:跟|對|和|與|及|或|有沒有|有哪些|哪些|是否|什麼|嗎)$/.test(word)
       && !(word === "有" && words[i + 1] === "哪些")
       && !/^(?:質詢|提案|議案)$/.test(word))
-    .join("")
-    .replace(/(?:採購案|採購|標案|質詢|提案|議案|草案)(?=[\s，。！？、,.!?：:]*$)/g, "")
-    .replace(/^[\s，。！？、,.!?：:]+|[\s，。！？、,.!?：:]+$/g, "").trim();
+    .join("");
+  for (;;) {
+    const stripped = q.replace(/(?:採購案|採購|標案|質詢|提案|議案|草案|法案|修法|委員|立委)(?=[\s，。！？、,.!?：:]*$)/g, "");
+    if (stripped === q) break;
+    q = stripped;
+  }
+  q = q.replace(/^[\s，。！？、,.!?：:]+|[\s，。！？、,.!?：:]+$/g, "").trim();
   return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police ? { topic: "police" } : {}), ...(/六都/.test(question) ? { region: "six" } : {}) };
 }
 
