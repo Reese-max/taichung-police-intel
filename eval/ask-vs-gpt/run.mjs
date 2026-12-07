@@ -163,6 +163,7 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
       row.fabricated = scored.fabricated;
       row.mechanical = scored.mechanical;
       row.judge_model = scored.judge_model;
+      if (scored.judge_retried === true) row.judge_retried = true;
       if (scored.criteria !== undefined) row.criteria = scored.criteria;
     }
     rows.push(row);
