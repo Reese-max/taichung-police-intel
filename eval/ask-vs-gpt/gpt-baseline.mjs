@@ -3,6 +3,7 @@ import { dirname } from "node:path";
 import { spawn } from "node:child_process";
 
 export const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const CODEX_TIMEOUT_MS = 600000;
 
 export async function readGptCache(file) {
   let text;
@@ -39,7 +40,7 @@ export async function getGptAnswer(question, { cache, now = Date.now(), run = ru
   return { answer: text, asked_at, cached: false };
 }
 
-export function runCodex(question, { spawnImpl = spawn, platform = process.platform, timeoutMs = 300000, command = "codex" } = {}) {
+export function runCodex(question, { spawnImpl = spawn, platform = process.platform, timeoutMs = CODEX_TIMEOUT_MS, command = "codex" } = {}) {
   return new Promise((resolve, reject) => {
     const windows = platform === "win32";
     if (windows && /["&|<>^%!\r\n]/.test(question)) {
