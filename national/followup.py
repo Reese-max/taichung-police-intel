@@ -23,3 +23,36 @@ def followup_terms(text):
 
 def has_followup(text):
     return bool(followup_terms(text))
+
+
+SNIPPET_LIMIT = 120
+
+
+def followup_snippet(text, limit=SNIPPET_LIMIT):
+    if not isinstance(text, str):
+        raise ValueError("text must be a str")
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 20:
+        raise ValueError("limit must be an int >= 20")
+    compact = "".join(text.split())
+    pos = None
+    phrase = None
+    for candidate in FOLLOWUP_PHRASES:
+        found = compact.find(candidate)
+        if found == -1:
+            continue
+        if pos is None or found < pos or (
+            found == pos and len(candidate) > len(phrase)
+        ):
+            pos = found
+            phrase = candidate
+    if phrase is None:
+        return None
+    if len(compact) <= limit:
+        return compact
+    width = limit - 2
+    start = max(0, pos - (width - len(phrase)) // 2)
+    start = min(start, len(compact) - width)
+    end = start + width
+    return ("…" if start > 0 else "") + compact[start:end] + (
+        "…" if end < len(compact) else ""
+    )
