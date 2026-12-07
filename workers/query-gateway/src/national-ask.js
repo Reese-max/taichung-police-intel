@@ -7,6 +7,8 @@ export const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
 // 連同後面的泛稱尾詞（的議題／的問題…）一起移除，否則會殘留成 q 而把主題搜尋變空
 const POLICE_TOPIC = /(?:警政|警察|治安)(?:相關|有關|議題|方面)(?:的)?(?:議題|問題|事項|事務)?/g;
 const JURISDICTIONS = new Set(["臺北市", "新北市", "桃園市", "臺中市", "臺南市", "高雄市", "基隆市", "新竹市", "嘉義市", "新竹縣", "苗栗縣", "彰化縣", "南投縣", "雲林縣", "嘉義縣", "屏東縣", "宜蘭縣", "花蓮縣", "臺東縣", "澎湖縣", "金門縣", "連江縣", "立法院", "全國"]);
+const CROSS_COUNCIL = /全國各?縣?市?議會|全國各縣市|各縣市|各議會|哪些縣市|六都/;
+const CROSS_COUNCIL_ALL = /全國各?縣?市?議會|全國各縣市|各縣市|各議會|哪些縣市|六都/g;
 const validDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 
@@ -39,16 +41,17 @@ async function reserve(env, day, ip) {
 
 function rulesFilters(question) {
   const police = /(?:警政|警察|治安)(?:相關|有關|議題|方面)/.test(question);
-  const match = question.match(/(?:[台臺](?:北|中|南|東)|新北|桃園|高雄|基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|澎湖|金門|連江)[市縣]?|立法院|全國/);
+  const cross = CROSS_COUNCIL.test(question);
+  const match = cross ? null : question.match(/(?:[台臺](?:北|中|南|東)|新北|桃園|高雄|基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|澎湖|金門|連江)[市縣]?|立法院|全國/);
   const base = match?.[0].replace(/^台/, "臺");
   let jurisdiction = JURISDICTIONS.has(base) ? base : undefined;
   if (base && !jurisdiction && !/[市縣]$/.test(base)) {
     const candidates = [base + "市", base + "縣"].filter(value => JURISDICTIONS.has(value));
     if (candidates.length === 1) jurisdiction = candidates[0];
   }
-  const text = (jurisdiction ? question.replace(match[0], "") : question)
+  const text = (cross ? question.replace(CROSS_COUNCIL_ALL, "") : jurisdiction ? question.replace(match[0], "") : question)
     .replace(POLICE_TOPIC, "")
-    .replace(/(?:最近|近期|過去|近|前)[0-9０-９一二兩三四五六七八九十半]+個?(?:月|週|周|星期|年|天|日)(?:內|以來|來)?|我想找|市議會|議會|[市縣]?議員|關於|有關|相關|(?:最近|近期|近|過去)?(?:一個月|這個月|本月|上個月|一週|一周|這週|這周|本週|本周|上週|上周)|最近|近期|今年度|去年度|本年度|今年|去年|請問|查詢|的/g, "");
+    .replace(/(?:最近|近期|過去|近|前)[0-9０-９一二兩三四五六七八九十半]+個?(?:月|週|周|星期|年|天|日)(?:內|以來|來)?|我想找|有沒有人|有什麼|市議會|議會|[市縣]?議員|關於|有關|相關|(?:最近|近期|近|過去)?(?:一個月|這個月|本月|上個月|一週|一周|這週|這周|本週|本周|上週|上周)|最近|近期|今年度|去年度|本年度|今年|去年|請問|查詢|的/g, "");
   const words = Array.from(new Intl.Segmenter("zh-Hant", { granularity: "word" }).segment(text), item => item.segment);
   const q = words.filter((word, i) => !/^(?:跟|對|和|與|及|或|有沒有|有哪些|哪些|是否|什麼|嗎)$/.test(word)
       && !(word === "有" && words[i + 1] === "哪些")
@@ -180,7 +183,8 @@ export async function handleNationalAsk(request, env, responseJson) {
     catch { parser.fallback_reason = "BUDGET_STORE_ERROR"; }
     if (reserved === false) parser.fallback_reason = "DAILY_BUDGET_EXCEEDED";
     else if (reserved) {
-      try { filters = await parseWithModel(question, day, env); if (ruleTopic) filters.topic = ruleTopic; parser = { kind: "llm", model: MODEL }; }
+      try { filters = await parseWithModel(question, day, env); if (CROSS_COUNCIL.test(question)) delete filters.jurisdiction;
+        if (ruleTopic) filters.topic = ruleTopic; parser = { kind: "llm", model: MODEL }; }
       catch (error) {
         modelSnippet = error?.modelSnippet;
         if (error?.message === "MODEL_FETCH_ERROR") {
