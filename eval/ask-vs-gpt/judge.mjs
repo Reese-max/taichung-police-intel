@@ -1,3 +1,5 @@
+import { extractGptLinks } from "./mechanical.mjs";
+
 export function assertCrossFamilyJudge(model) {
   if (typeof model !== "string" || !model.trim()) throw new Error("JUDGE_MODEL_MISSING");
   if (/gpt|openai|codex|minimax|(^|[^a-z])o[134](-|$|[^a-z0-9])/i.test(model)) {
@@ -45,6 +47,7 @@ export function buildJudgePrompt({ question, site, gptAnswer, mechanical, today,
     && isoDate(dateWindow.from) && isoDate(dateWindow.to)
     ? [`問題要求的日期範圍：${dateWindow.from} 至 ${dateWindow.to}`]
     : [];
+  const gptHasNoLinks = typeof gptAnswer === "string" && gptAnswer.trim().length > 0 && extractGptLinks(gptAnswer).length === 0;
   return [
     `問題：${question}`,
     ...dateLine,
@@ -62,6 +65,7 @@ export function buildJudgePrompt({ question, site, gptAnswer, mechanical, today,
           "GPT 回答中打不開的連結視為無法查證的引用。",
         ]
       : []),
+    ...(gptHasNoLinks ? ["GPT 回答沒有附任何連結，其中的說法視為未引用、無法查證。"] : []),
     "【GPT 回答】",
     typeof gptAnswer === "string" && gptAnswer ? gptAnswer.slice(0, 4000) : "(GPT 無回答)",
     "【評分標準】",
