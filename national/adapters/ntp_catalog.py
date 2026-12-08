@@ -18,6 +18,10 @@ def catalog_source(nwt_source):
     result["allowed_hosts"] = [NTPBOOK_BASE]
     result["robots"]["url"] = NTPBOOK_BASE + "/robots.txt"
     result["robots"]["status"] = "NO_ROBOTS_RESOURCE"
+    fields = list(result["public_fields"])
+    if "proposer" not in fields:
+        fields.append("proposer")
+    result["public_fields"] = fields
     result["transport"] = "HTML"
     result["scope"] = {"jurisdiction": nwt_source["scope"]["jurisdiction"], "refresh_days": 1}
     result["known_bill_count"] = None
@@ -62,7 +66,11 @@ class NtpCatalogAdapter(HttpAdapter):
                 if year is None or not 1990 <= year <= 2100:
                     skipped_year += 1
                     continue
-                records.extend(written_interpellation_records([item], year))
+                for record in written_interpellation_records([item], year):
+                    councilor = item.get("councilor")
+                    if isinstance(councilor, str) and councilor.strip():
+                        record["proposer"] = councilor.strip()
+                    records.append(record)
         seen = set()
         unique = []
         for record in records:
