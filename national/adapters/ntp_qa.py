@@ -35,13 +35,21 @@ class NtpQaAdapter(HttpAdapter):
 
     Only 書面質詢及答復 links with a named councilor are fetched; PDF text is
     parsed in a temp file and never stored — records hold only <=120-char
-    excerpts and the official PDF link.
+    excerpts and the official PDF link. With backfill=True up to
+    BACKFILL_MAX_PDFS reply PDFs are fetched instead of MAX_PDFS.
     """
 
     MAX_BOOKS = 80
     MAX_PDFS = 20
+    BACKFILL_MAX_PDFS = 200
     PAGE_MAX_BYTES = 4 * 1024 * 1024
     PDF_MAX_BYTES = 20 * 1024 * 1024
+
+    def __init__(self, source, *, session=None, backfill=False):
+        super().__init__(source, session=session)
+        if type(backfill) is not bool:
+            raise ValueError("backfill must be a bool")
+        self.backfill = backfill
 
     def _read(self, url):
         response = self.response(url, max_bytes=self.PAGE_MAX_BYTES)
@@ -59,10 +67,11 @@ class NtpQaAdapter(HttpAdapter):
             self.warnings.append(
                 f"NTP QA book cap reached: kept {self.MAX_BOOKS} of {len(books)}")
             books = books[: self.MAX_BOOKS]
+        max_pdfs = self.BACKFILL_MAX_PDFS if self.backfill else self.MAX_PDFS
         candidates = []
         seen_urls = set()
         for book in books:
-            if len(candidates) >= self.MAX_PDFS:
+            if len(candidates) >= max_pdfs:
                 break
             for item in list_written_interpellation_pdfs(self._read(book["annex_url"])):
                 if (not item["has_reply"]
@@ -72,9 +81,9 @@ class NtpQaAdapter(HttpAdapter):
                     continue
                 seen_urls.add(item["url"])
                 candidates.append(item)
-        if len(candidates) >= self.MAX_PDFS:
-            candidates = candidates[: self.MAX_PDFS]
-            self.warnings.append(f"NTP QA PDF cap reached: kept {self.MAX_PDFS}")
+        if len(candidates) >= max_pdfs:
+            candidates = candidates[: max_pdfs]
+            self.warnings.append(f"NTP QA PDF cap reached: kept {max_pdfs}")
         if not candidates:
             self.warnings.append("NTP QA listed no written-reply PDFs")
             return [], None
