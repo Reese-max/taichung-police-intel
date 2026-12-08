@@ -313,6 +313,85 @@
       "documented_open_api": false
     },
     {
+      "national_source_id": "N-COUNCIL-TXG-QA",
+      "provider": "臺中市議會",
+      "official_authority": "臺中市議會",
+      "tier": "REFERENCE",
+      "status": "IMPLEMENTED_API",
+      "transport": "OFFICIAL_JSON_API",
+      "endpoints": [
+        "https://yishi.tccc.gov.tw/api/ProceedingsBackWeb/FrontList"
+      ],
+      "allowed_hosts": [
+        "https://yishi.tccc.gov.tw"
+      ],
+      "official_url_hosts": [
+        "https://yishi.tccc.gov.tw"
+      ],
+      "robots": {
+        "status": "EMPTY_ROBOTS",
+        "failure_disallow_prefixes": [
+          "/"
+        ],
+        "url": "https://yishi.tccc.gov.tw/robots.txt",
+        "observed_text": "HTTP 200; empty robots (CRLF only).",
+        "observed_at": "2026-11-17",
+        "observed_runner": "github-actions",
+        "http_status": 200
+      },
+      "min_request_interval_seconds": 3,
+      "license": "非開放授權；依網站條款",
+      "license_source_url": null,
+      "rights_note": "All rights reserved，無開放宣告；僅公開 120 字內引文與官方連結",
+      "rights_class": "METADATA_ONLY",
+      "public_fields": [
+        "title",
+        "case_number",
+        "event_date",
+        "jurisdiction",
+        "authority",
+        "official_url",
+        "provider_url",
+        "license",
+        "proposer",
+        "outcome"
+      ],
+      "required_secret": null,
+      "scope": {
+        "kind": "council_qa",
+        "jurisdiction": "臺中市",
+        "available_data_types": [
+          "議事錄（發言段落）"
+        ],
+        "transcripts": "逐字稿全文不進 D1；僅配對成功的議員質詢／警察局答復引文入庫",
+        "api_method": "GET",
+        "field_mapping": {
+          "external_id": "txg-qa:{proceedingsId}:{question_ordinal}",
+          "title": "議員姓名 + 議員問警察局：+ 至多 120 字質詢引文",
+          "case_number": "sessionDisplay and meetingTypeName joined with a space",
+          "proposer": "speaker name without the 議員 infix",
+          "outcome": "至多 120 字警察局答復引文",
+          "event_date": "FrontList date (YYYY-MM-DD)",
+          "official_url": "https://yishi.tccc.gov.tw/meeting-records/{proceedingsId}"
+        }
+      },
+      "capacity_estimate_mb": null,
+      "verified_at": "2026-12-08",
+      "notes": [
+        "依 XISX 2026-12-07 決定（NATIONAL_DATA_LAYER.md、PR #472）：僅公開至多 120 字的議員質詢引文、警察局答復引文與官方連結，絕不公開或轉存逐字稿全文。",
+        "與 N-COUNCIL-TXG 共用主機、robots 觀測與授權註記；每日同步預設回溯 30 天、至多 60 場會議（TxgQaAdapter lookback_days=30、MAX_MEETINGS=60）。",
+        "容量未實測，待 W2 盤點後回填；每筆僅中繼資料與兩段至多 120 字引文。"
+      ],
+      "official_url": "https://yishi.tccc.gov.tw",
+      "official_system_urls": [
+        "https://yishi.tccc.gov.tw"
+      ],
+      "preflight_url": "https://yishi.tccc.gov.tw",
+      "known_bill_count": null,
+      "runner": "github-actions",
+      "documented_open_api": false
+    },
+    {
       "national_source_id": "N-COUNCIL-TNN",
       "provider": "臺南市議會",
       "official_authority": "臺南市議會",

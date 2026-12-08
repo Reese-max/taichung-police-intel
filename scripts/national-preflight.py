@@ -30,7 +30,8 @@ def configuration(runner=None):
     registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
     validator["validate"](registry)
     rows = {r["national_source_id"]: r for r in registry["sources"]}
-    councils = [r for r in rows.values() if r["national_source_id"].startswith("N-COUNCIL-")]
+    councils = [r for r in rows.values() if r["national_source_id"].startswith("N-COUNCIL-")
+                and r["national_source_id"].count("-") == 2]
     if len(councils) != 22:
         raise ValueError("preflight requires 22 councils")
     if runner is None:

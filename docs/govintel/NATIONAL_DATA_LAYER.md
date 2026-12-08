@@ -18,7 +18,7 @@
 
 依使用者 2026-11-17 決定，資料層只直連各機關官方系統。data.gov.tw 是官方平台，可以作資料集目錄及官方資源發現入口。22 個地方議會全部登記，但 robots 明文禁止者不得抓取，列入待取得同意項目。任何 token 都不構成繞過 robots 的許可。
 
-來源登記獨立放在 `docs/govintel/national-sources.v1.json`，目前共 29 筆。它是參考與發現層，不能作為現行治理回答的唯一證據；現行 catalog、policy、publication、`online_collect.py` 與 `schema_drift.py` 不改動。全國規模及不同議會格式需要獨立儲存與查詢，避免擴充既有 `S-###`、單一 origin 及發布容量限制時連動治理 hash 鏈。
+來源登記獨立放在 `docs/govintel/national-sources.v1.json`，目前共 30 筆。它是參考與發現層，不能作為現行治理回答的唯一證據；現行 catalog、policy、publication、`online_collect.py` 與 `schema_drift.py` 不改動。全國規模及不同議會格式需要獨立儲存與查詢，避免擴充既有 `S-###`、單一 origin 及發布容量限制時連動治理 hash 鏈。
 
 公開輸出限中繼資料（標題、案號、日期、轄區、機關、授權）與官方連結，不公開全文、摘錄或逐字稿。例外（XISX 2026-12-07 決定，議會備詢）：議員質詢與警察局答復可公開摘要、每則不超過 120 字的引文與原文連結，經每日同步寫入 D1；仍不轉存或公開全文，高雄只放目錄資料與連結。詳見 `COUNCIL_PREP_SOURCES.md`。內部保留 `official_url`、`provider_url`（官方提供端）、`fetched_at`、`content_sha256`、`license`、`rights_class`。本輪僅 W0：沒有建庫、部署、匯入或建立雲端資源。
 

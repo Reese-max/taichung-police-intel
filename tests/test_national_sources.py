@@ -28,12 +28,13 @@ class NationalSourcesTests(unittest.TestCase):
 
     def test_registry_has_22_councils_and_bounded_budget_with_unknowns(self):
         report = sources.validate(self.registry)
-        self.assertEqual(report["source_count"], 29)
+        self.assertEqual(report["source_count"], 30)
         self.assertEqual(report["capacity_estimate_mb"], 286.71)
-        self.assertEqual(report["unknown_capacity_sources"], 18)
+        self.assertEqual(report["unknown_capacity_sources"], 19)
         self.assertEqual(report["capacity_reserve_mb"], 170)
         codes = "TPE NWT TAO TXG TNN KHH KEE HSZ CYI HSQ MIA CHA NAN YUN CYQ PIF ILA HUA TTT PEN KIN LIE".split()
-        councils = {sid: row for sid, row in self.rows.items() if sid.startswith("N-COUNCIL-")}
+        councils = {sid: row for sid, row in self.rows.items()
+                    if sid.startswith("N-COUNCIL-") and sid.count("-") == 2}
         self.assertEqual(set(councils), {"N-COUNCIL-" + c for c in codes})
         for code, count in {"TXG": 15496, "KEE": 4998, "CYQ": 1246, "KHH": 1636, "ILA": 8022}.items():
             self.assertEqual(councils["N-COUNCIL-" + code]["known_bill_count"], count)
