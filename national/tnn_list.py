@@ -51,8 +51,8 @@ def list_proceedings_pdfs(page_html):
             value = html.unescape(href).strip()
             if "?" in value or "#" in value:
                 continue
-            url = urljoin(TNCC_BASE, value)
             try:
+                url = urljoin(TNCC_BASE, value)
                 parts = urlsplit(url)
             except ValueError:
                 continue
