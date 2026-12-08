@@ -25,28 +25,22 @@ def qa_source(tpe_source):
 
 
 class TpeDqQaAdapter(TpeDqCatalogAdapter):
-    """Fetches police docReply pages for the newest Taipei written interpellations.
+    """Fetches police docReply pages for Taipei written interpellations.
 
-    Walks the same first three 警政衛生 list pages and doc_viewer pages as the
-    catalog adapter, then fetches each police row's docReply page (at most
-    MAX_REPLIES) and emits one council_qa record per police-answered reply.
-    Never fetches PDFs; reply text is parsed in memory and never stored.
+    Daily runs walk the same first three 警政衛生 list pages and doc_viewer
+    pages as the catalog adapter, then fetch each police row's docReply page
+    (at most MAX_REPLIES) and emit one council_qa record per police-answered
+    reply. With backfill=True — or when resuming through an int page cursor —
+    each fetch walks one older list page, that page's viewers and its police
+    docReply pages, returning the next page number until BACKFILL_PAGES pages
+    have been walked. Never fetches PDFs; reply text is parsed in memory and
+    never stored.
     """
 
     REQUEST_PATHS = TpeDqCatalogAdapter.REQUEST_PATHS | {"/pdf/docReply.html"}
     MAX_REPLIES = 30
 
-    def fetch(self, source, cursor):
-        if cursor is not None:
-            raise ValueError("TPE QA has no resume cursor")
-        self.warnings = []
-        rows = []
-        viewers = 0
-        for page in range(1, self.MAX_PAGES + 1):
-            page_rows, viewers = self._fetch_page(page, viewers)
-            if not page_rows:
-                break
-            rows.extend(page_rows)
+    def _reply_records(self, rows):
         records = []
         seen = set()
         requested = 0
@@ -79,6 +73,30 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
                 continue
             if record is not None:
                 records.append(record)
-        if not records:
-            self.warnings.append("TPE QA found no police replies")
-        return records, None
+        return records
+
+    def fetch(self, source, cursor):
+        if (cursor is not None
+                and (isinstance(cursor, bool) or not isinstance(cursor, int)
+                     or not 2 <= cursor <= self.BACKFILL_PAGES)):
+            raise ValueError("invalid TPE QA resume cursor")
+        self.warnings = []
+        if cursor is None and not self.backfill:
+            rows = []
+            viewers = 0
+            for page in range(1, self.MAX_PAGES + 1):
+                page_rows, viewers = self._fetch_page(page, viewers)
+                if not page_rows:
+                    break
+                rows.extend(page_rows)
+            records = self._reply_records(rows)
+            if not records:
+                self.warnings.append("TPE QA found no police replies")
+            return records, None
+        page = 1 if cursor is None else cursor
+        rows, _ = self._fetch_page(page, 0)
+        if not rows:
+            return [], None
+        records = self._reply_records(rows)
+        next_cursor = page + 1 if page < self.BACKFILL_PAGES else None
+        return records, next_cursor
