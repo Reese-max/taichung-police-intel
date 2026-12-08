@@ -1,4 +1,4 @@
-"""Parse Tainan proceedings page text into councilor Q / police A exchanges."""
+"""Parse Tainan council proceedings page text into councilor Q / police A exchanges."""
 import re
 
 from national.tao_qa import excerpt
