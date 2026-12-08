@@ -34,7 +34,7 @@ def detail(pid):
                 {"speaker": {"name": "陳議員淑華"},
                  "content": "請問警察局，詐騙案件今年增加多少？", "isDeleted": False},
                 {"speaker": {"name": "警察局局長"},
-                 "content": "報告議員，本局會後提供統計資料。", "isDeleted": False},
+                 "content": "報告議員，本局會後提供完整統計資料供參。", "isDeleted": False},
                 {"speaker": {"name": "陳議員淑華"},
                  "content": "已刪除發言", "isDeleted": True},
             ],
@@ -125,7 +125,7 @@ class TxgQaAdapterTests(unittest.TestCase):
                         {"speaker": {"name": "陳議員淑華"},
                          "content": "請問警察局，詐騙案件今年增加多少？", "isDeleted": False},
                         {"speaker": {"name": "警察局局長"},
-                         "content": "報告議員，本局會後提供統計資料。", "isDeleted": False},
+                         "content": "報告議員，本局會後提供完整統計資料供參。", "isDeleted": False},
                     ],
                 }}
             raise AssertionError("unexpected URL " + url)
