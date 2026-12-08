@@ -3,6 +3,7 @@ import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 export const FORECAST_NOTE = "排序只依本頁質詢問答的出現次數，不代表一定會被問；請以各紀錄官方連結查證原文。";
 export const COUNCILOR_NOTE = "只統計本頁列出的質詢問答，不代表該議員全部質詢紀錄；請以各紀錄官方連結查證原文。";
 export const TIMELINE_NOTE = "時間軸只依本頁質詢問答排列，說法是否前後一致請比對各紀錄官方原文；本站不判斷說法是否改變。";
+export const REPEAT_NOTE = "只比對本頁質詢問答標題中的警政詞，重複提問不代表前次答復未辦結；請以各紀錄官方連結查證原文。";
 
 const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 
@@ -130,12 +131,63 @@ export function councilQaAnswerTimelineSentence(records) {
   return { text, record_ids: shown.map(record => record.id) };
 }
 
+export function councilQaRepeatSentence(records) {
+  if (!Array.isArray(records)) return null;
+  const qa = records.filter(record =>
+    record !== null && typeof record === "object"
+    && Number.isSafeInteger(record.id) && record.kind === "council_qa"
+    && typeof record.proposer === "string" && record.proposer.trim() !== ""
+    && typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date));
+  const groups = new Map();
+  qa.forEach((record, index) => {
+    const name = record.proposer.trim();
+    const question = questionOf(record);
+    POLICE_SUBTOPIC_TERMS.forEach((term, termIndex) => {
+      if (!question.includes(term)) return;
+      const key = `${name} ${term}`;
+      let group = groups.get(key);
+      if (!group) {
+        group = { name, term, termIndex, dates: new Set(), firstIndex: index };
+        groups.set(key, group);
+      }
+      group.dates.add(record.event_date.slice(0, 10));
+    });
+  });
+  const ranked = [...groups.values()]
+    .filter(group => group.dates.size >= 2)
+    .map(group => ({ ...group, dates: [...group.dates].sort().reverse() }))
+    .sort((a, b) =>
+      b.dates.length - a.dates.length
+      || (a.dates[0] < b.dates[0] ? 1 : a.dates[0] > b.dates[0] ? -1 : 0)
+      || a.termIndex - b.termIndex
+      || a.firstIndex - b.firstIndex);
+  if (ranked.length === 0) return null;
+  const shown = ranked.slice(0, 3);
+  const items = shown.map(group =>
+    `${group.name}問「${group.term}」${group.dates.length} 次（${group.dates.slice(0, 3).join("、")}${group.dates.length > 3 ? `等 ${group.dates.length} 個日期` : ""}）`);
+  const text = "依本頁質詢問答，同一議員在不同日期重複問的警政詞：" + items.join("、")
+    + (ranked.length > 3 ? `等 ${ranked.length} 組` : "") + "。" + REPEAT_NOTE;
+  const seen = new Set();
+  const record_ids = [];
+  for (const record of qa) {
+    if (seen.has(record.id)) continue;
+    const name = record.proposer.trim();
+    const question = questionOf(record);
+    if (shown.some(group => group.name === name && question.includes(group.term))) {
+      seen.add(record.id);
+      record_ids.push(record.id);
+    }
+  }
+  return { text, record_ids };
+}
+
 export const COUNCIL_QA_SENTENCE_PREFIXES = Object.freeze([
   "質詢問答（依日期由新到舊）：",
   "答復中含會後追蹤承諾",
   "依本頁質詢問答，提問議員與質詢日期：",
   "依本頁質詢問答排序，議員較常問警察局的警政詞：",
   "警察局答復時間軸",
+  "依本頁質詢問答，同一議員在不同日期重複問的警政詞：",
 ]);
 
 export function prioritizeCouncilQaSentences(sentences) {
