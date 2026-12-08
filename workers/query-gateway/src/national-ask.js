@@ -1,6 +1,6 @@
 import { handleNational } from "./national.js";
 import { buildAskAnswer } from "./national-answer.js";
-import { councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence } from "./national-forecast.js";
+import { councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence } from "./national-forecast.js";
 import { parseResearchInput, readBoundedJson } from "./research.js";
 
 export const MODEL = "MiniMax-M2.7";
@@ -431,6 +431,14 @@ export async function handleNationalAsk(request, env, responseJson) {
       answer.sentences.splice(answer.sentences.length - 1, 0, reask);
     } else {
       answer.sentences.push(reask);
+    }
+  }
+  const figures = councilQaAnswerFiguresSentence(result.records);
+  if (figures !== null) {
+    if (answer.sentences[answer.sentences.length - 1].text.startsWith("這些紀錄最近一次同步於")) {
+      answer.sentences.splice(answer.sentences.length - 1, 0, figures);
+    } else {
+      answer.sentences.push(figures);
     }
   }
   const catalogCouncilors = councilCatalogSpeakerSentence(result.records);

@@ -7,6 +7,8 @@ export const REPEAT_NOTE = "只比對本頁質詢問答標題中的警政詞，�
 export const REASK_PREFIX = "承諾後同一議員再追問：";
 export const REASK_NOTE = "只比對本頁質詢問答標題中的警政詞與答復中的承諾用語；再追問不代表承諾未辦結，市府後續辦理情形不在本站公開資料內。";
 export const CATALOG_COUNCILOR_NOTE = "議員名單取自官方會議目錄或附錄標題，只統計本頁列出的紀錄，不代表全部發言或質詢紀錄；請以各紀錄官方連結查證原文。";
+export const COUNCIL_QA_FIGURES_PREFIX = "答復摘錄中提到的數字與時程";
+export const FIGURES_NOTE = "只摘出答復引文中的數字與時程用語，前後文與是否兌現請以各紀錄官方原文查證。";
 
 const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 
@@ -242,6 +244,47 @@ export function councilQaFollowupReaskSentence(records) {
   return { text, record_ids };
 }
 
+export function councilQaAnswerFiguresSentence(records) {
+  if (!Array.isArray(records)) return null;
+  const entries = [];
+  for (const record of records) {
+    if (record === null || typeof record !== "object"
+      || !Number.isSafeInteger(record.id) || record.kind !== "council_qa"
+      || typeof record.outcome !== "string" || record.outcome.trim() === "") continue;
+    const compact = record.outcome.replace(/\s+/g, "");
+    const seen = new Set();
+    const figures = [];
+    for (const match of compact.matchAll(/[0-9０-９]+(?:[.,，][0-9０-９]+)*(?:年底|年度|個月|年|月底|月|日|名|人|件|處|支|座|輛|部|萬|億|元|%|％)/g)) {
+      if (seen.has(match[0])) continue;
+      seen.add(match[0]);
+      figures.push(match[0]);
+      if (figures.length >= 4) break;
+    }
+    if (figures.length === 0) continue;
+    const day = typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date)
+      ? record.event_date.slice(0, 10) : null;
+    entries.push({ record, figures, day });
+  }
+  if (entries.length === 0) return null;
+  const ranked = [...entries].sort((a, b) => {
+    if (a.day === null && b.day === null) return 0;
+    if (a.day === null) return 1;
+    if (b.day === null) return -1;
+    return a.day < b.day ? 1 : a.day > b.day ? -1 : 0;
+  });
+  const shown = ranked.slice(0, 3);
+  const items = shown.map(({ record, figures, day }) => {
+    const asker = typeof record.proposer === "string" && record.proposer.trim() !== ""
+      ? `${record.proposer.trim()}議員問，` : "";
+    const who = typeof record.authority === "string" && record.authority.trim() !== ""
+      ? record.authority.trim() : "警察局";
+    return `${day ?? "日期未標示"} ${asker}${who}答復提到「${figures.join("」「")}」`;
+  });
+  const text = `${COUNCIL_QA_FIGURES_PREFIX}（共 ${entries.length} 筆答復，依日期由新到舊列前 ${shown.length} 筆）：`
+    + items.join("；") + "。" + FIGURES_NOTE;
+  return { text, record_ids: shown.map(entry => entry.record.id) };
+}
+
 export const COUNCIL_QA_SENTENCE_PREFIXES = Object.freeze([
   "質詢問答（依日期由新到舊）：",
   "答復中含會後追蹤承諾",
@@ -274,6 +317,7 @@ export function councilQaIntentPrefix(question) {
   if (/追蹤|承諾|會後|列管|結案|辦結|研究辦理/.test(text)) return "答復中含會後追蹤承諾";
   if (/可能被問|會被問|可能會問|預測|下次/.test(text)) return "依本頁質詢問答排序，議員較常問警察局的警政詞：";
   if (/一致|前後|改口/.test(text)) return "警察局答復時間軸";
+  if (/數字|時程|進度/.test(text)) return COUNCIL_QA_FIGURES_PREFIX;
   if (/哪些議員|哪位議員|誰問|問過|質詢過/.test(text)) return "依本頁質詢問答，提問議員與質詢日期：";
   if (/怎麼答|如何答|怎麼說明|答復|回答|回應/.test(text)) return "質詢問答（依日期由新到舊）：";
   return null;
