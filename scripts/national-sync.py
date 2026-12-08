@@ -27,6 +27,8 @@ from national.adapters.tpe_dq_catalog import (CATALOG_SOURCE_ID as TPE_DQ_CATALO
                                             TpeDqCatalogAdapter, catalog_source as tpe_dq_catalog_source)
 from national.adapters.khh_catalog import (CATALOG_SOURCE_ID as KHH_CATALOG_SOURCE_ID,
                                          KhhCatalogAdapter, catalog_source as khh_catalog_source)
+from national.adapters.tnn_qa import (QA_SOURCE_ID as TNN_QA_SOURCE_ID,
+                                      TnnQaAdapter, qa_source as tnn_qa_source)
 from national.adapters.tnn import TnnAdapter
 from national.adapters.khh import KhhAdapter
 from national.adapters.hua import HuaAdapter
@@ -42,14 +44,16 @@ ADAPTERS = {"txg": TxgAdapter, "kee": KeeAdapter, "tnn": TnnAdapter, "khh": KhhA
             "hsz": HszAdapter, "ila": IlaAdapter, "tpe": TpeAdapter, "ly20": Ly20Adapter, "ly6": Ly6Adapter, "pcc_gpa": PccGpaAdapter,
             "pcc_web": PccWebAdapter, "tdx": TdxAdapter, "odp": OdpCatalogAdapter,
             "txg_qa": TxgQaAdapter, "tao_cat": TaoCatalogAdapter, "ntp_cat": NtpCatalogAdapter,
-            "khh_cat": KhhCatalogAdapter, "tao_qa": TaoQaAdapter, "tpe_dq": TpeDqCatalogAdapter}
+            "khh_cat": KhhCatalogAdapter, "tao_qa": TaoQaAdapter, "tpe_dq": TpeDqCatalogAdapter,
+            "tnn_qa": TnnQaAdapter}
 SOURCE_ADAPTERS = {**{"N-COUNCIL-" + code.upper(): code for code in ("txg", "kee", "tnn", "khh", "hua", "hsz", "ila", "tpe")},
                    "N-LY-ID20-BILLS": "ly20", "N-LY-ID6-INTERP": "ly6",
                    "N-PCC-GPA": "pcc_gpa", "N-PCC-WEB": "pcc_web",
                    "N-TDX-EVENTS": "tdx", "N-ODP-CATALOG": "odp",
                    QA_SOURCE_ID: "txg_qa", TAO_CATALOG_SOURCE_ID: "tao_cat",
                    NTP_CATALOG_SOURCE_ID: "ntp_cat", KHH_CATALOG_SOURCE_ID: "khh_cat",
-                   TAO_QA_SOURCE_ID: "tao_qa", TPE_DQ_CATALOG_SOURCE_ID: "tpe_dq"}
+                   TAO_QA_SOURCE_ID: "tao_qa", TPE_DQ_CATALOG_SOURCE_ID: "tpe_dq",
+                   TNN_QA_SOURCE_ID: "tnn_qa"}
 # With less than one full batch (~100 records) of budget left, a source would fetch everything and then stop.
 MIN_SOURCE_BUDGET = 100 * RECORD_WRITE_ESTIMATE
 
@@ -105,6 +109,9 @@ def main():
     tpe = next((s for s in sources if s["national_source_id"] == "N-COUNCIL-TPE"), None)
     if tpe is not None:
         sources = [*sources, tpe_dq_catalog_source(tpe)]
+    tnn = next((s for s in sources if s["national_source_id"] == "N-COUNCIL-TNN"), None)
+    if tnn is not None:
+        sources = [*sources, tnn_qa_source(tnn)]
     if args.source:
         sources = [source for source in sources if source["national_source_id"] == args.source]
         if not sources:
