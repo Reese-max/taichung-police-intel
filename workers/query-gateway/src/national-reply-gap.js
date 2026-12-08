@@ -12,7 +12,7 @@ export function councilCatalogReplyGapSentence(records, question) {
   const seen = new Set();
   const eligible = [];
   for (const record of records) {
-    if (record === null || typeof record !== "object" || Array.isArray(record)) continue;
+    if (record === null || typeof record !== "object") continue;
     if (!Number.isSafeInteger(record.id) || !REPLY_GAP_KINDS.includes(record.kind) || seen.has(record.id)) continue;
     seen.add(record.id);
     eligible.push(record);
