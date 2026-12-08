@@ -1,6 +1,6 @@
 import { handleNational } from "./national.js";
 import { buildAskAnswer } from "./national-answer.js";
-import { councilQaTopicSentence } from "./national-forecast.js";
+import { councilQaTopicSentence, councilQaCouncilorSentence } from "./national-forecast.js";
 import { parseResearchInput, readBoundedJson } from "./research.js";
 
 export const MODEL = "MiniMax-M2.7";
@@ -377,6 +377,14 @@ export async function handleNationalAsk(request, env, responseJson) {
       answer.sentences.splice(answer.sentences.length - 1, 0, forecast);
     } else {
       answer.sentences.push(forecast);
+    }
+  }
+  const councilors = councilQaCouncilorSentence(result.records);
+  if (councilors !== null) {
+    if (answer.sentences[answer.sentences.length - 1].text.startsWith("這些紀錄最近一次同步於")) {
+      answer.sentences.splice(answer.sentences.length - 1, 0, councilors);
+    } else {
+      answer.sentences.push(councilors);
     }
   }
   return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);

@@ -1,6 +1,7 @@
 import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 
 export const FORECAST_NOTE = "排序只依本頁質詢問答的出現次數，不代表一定會被問；請以各紀錄官方連結查證原文。";
+export const COUNCILOR_NOTE = "只統計本頁列出的質詢問答，不代表該議員全部質詢紀錄；請以各紀錄官方連結查證原文。";
 
 const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 
@@ -43,6 +44,54 @@ export function councilQaTopicSentence(records) {
       seen.add(record.id);
       record_ids.push(record.id);
     }
+  }
+  return { text, record_ids };
+}
+
+export function councilQaCouncilorSentence(records) {
+  if (!Array.isArray(records)) return null;
+  const qa = records.filter(record =>
+    record !== null && typeof record === "object"
+    && Number.isSafeInteger(record.id) && record.kind === "council_qa"
+    && typeof record.proposer === "string" && record.proposer.trim() !== "");
+  if (qa.length === 0) return null;
+  const groups = new Map();
+  qa.forEach((record, index) => {
+    const name = record.proposer.trim();
+    let group = groups.get(name);
+    if (!group) {
+      group = { name, count: 0, dates: new Set(), firstIndex: index };
+      groups.set(name, group);
+    }
+    group.count++;
+    if (typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date)) {
+      group.dates.add(record.event_date.slice(0, 10));
+    }
+  });
+  const ranked = [...groups.values()]
+    .map(group => ({ name: group.name, count: group.count, firstIndex: group.firstIndex,
+      dates: [...group.dates].sort().reverse() }))
+    .sort((a, b) => {
+      if (a.count !== b.count) return b.count - a.count;
+      const aNewest = a.dates.length ? a.dates[0] : null;
+      const bNewest = b.dates.length ? b.dates[0] : null;
+      if (aNewest !== null && bNewest !== null && aNewest !== bNewest) return aNewest < bNewest ? 1 : -1;
+      if ((aNewest === null) !== (bNewest === null)) return aNewest === null ? 1 : -1;
+      return a.firstIndex - b.firstIndex;
+    });
+  const shown = ranked.slice(0, 5);
+  const items = shown.map(group => group.dates.length === 0
+    ? `${group.name} ${group.count} 筆（日期未標示）`
+    : `${group.name} ${group.count} 筆（${group.dates.slice(0, 3).join("、")}${group.dates.length > 3 ? `等 ${group.dates.length} 個日期` : ""}）`);
+  const text = "依本頁質詢問答，提問議員與質詢日期：" + items.join("、")
+    + (ranked.length > 5 ? `等 ${ranked.length} 位議員` : "") + "。" + COUNCILOR_NOTE;
+  const shownNames = new Set(shown.map(group => group.name));
+  const seen = new Set();
+  const record_ids = [];
+  for (const record of qa) {
+    if (seen.has(record.id) || !shownNames.has(record.proposer.trim())) continue;
+    seen.add(record.id);
+    record_ids.push(record.id);
   }
   return { text, record_ids };
 }
