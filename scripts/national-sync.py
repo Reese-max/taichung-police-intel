@@ -68,7 +68,8 @@ def main():
     parser.add_argument("--backfill", action="store_true",
                         help="Use the full PCC web month window, a full LY term scan, "
                              "a one-year Taichung council_qa window walk and up to 30 "
-                             "older Taipei written-interpellation list pages")
+                             "older Taipei written-interpellation list pages "
+                             "and up to 200 New Taipei written-reply PDFs")
     parser.add_argument("--apply-schema", action="store_true")
     parser.add_argument("--check-guards", action="store_true")
     parser.add_argument("--reserve-rows", type=int, default=0,
@@ -204,7 +205,7 @@ def main():
                         print("SKIP", source["national_source_id"], skip, file=sys.stderr, flush=True)
                     continue
                 options = ({"backfill": args.backfill}
-                           if adapter_name in ("pcc_web", "txg_qa", "tpe_dq") else {})
+                           if adapter_name in ("pcc_web", "txg_qa", "tpe_dq", "ntp_qa") else {})
                 if adapter_name in ("ly20", "ly6"):
                     # shortcut: a missed Monday run delays the full LY scan a week; track last full scan if that matters.
                     options = {"full": args.backfill or datetime.now(timezone.utc).weekday() == 0}
