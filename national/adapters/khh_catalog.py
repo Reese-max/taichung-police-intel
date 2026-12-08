@@ -21,6 +21,10 @@ def catalog_source(khh_source):
     result = copy.deepcopy(khh_source)
     result["national_source_id"] = CATALOG_SOURCE_ID
     result["endpoints"] = [MUNICIPAL_URL]
+    fields = list(result["public_fields"])
+    if "proposer" not in fields:
+        fields.append("proposer")
+    result["public_fields"] = fields
     result["scope"] = {"jurisdiction": khh_source["scope"]["jurisdiction"], "refresh_days": 1}
     result["known_bill_count"] = None
     result["capacity_estimate_mb"] = None
@@ -67,9 +71,20 @@ class KhhCatalogAdapter(HttpAdapter):
                 pages.append(page)
         pages = sorted(pages, key=lambda p: p["meetcode"], reverse=True)[:self.MAX_DRAFT_PAGES]
         drafts = []
+        councilors_by_url = {}
         for page in pages:
-            drafts.extend(list_bulletin_drafts(self._read(page["url"])))
+            councilor = page["councilor"]
+            for draft in list_bulletin_drafts(self._read(page["url"])):
+                drafts.append(draft)
+                if isinstance(councilor, str) and councilor.strip():
+                    names = councilors_by_url.setdefault(draft["url"], [])
+                    if councilor.strip() not in names:
+                        names.append(councilor.strip())
         records = bulletin_draft_records(drafts)
+        for record in records:
+            names = councilors_by_url.get(record["official_url"])
+            if names:
+                record["proposer"] = "、".join(names)
         if not records:
             self.warnings.append(
                 "KHH catalog found no 警消衛環 or 市政總質詢 BulletinDraft PDF links")
