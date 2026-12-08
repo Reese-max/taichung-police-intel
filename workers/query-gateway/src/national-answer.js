@@ -215,7 +215,11 @@ export function buildAskAnswer(records, options = {}) {
         if (term !== null) parts.push(`屆期始於 ${term.year} 年 ${term.month} 月`);
       }
     }
-    if (proposer) parts.push(`提案人 ${proposer}`);
+    if (proposer) {
+      const label = typeof record.kind === "string" && COUNCIL_INTERPELLATION_KINDS.includes(record.kind)
+        ? "議員" : "提案人";
+      parts.push(`${label} ${proposer}`);
+    }
     if (outcome) parts.push(`結果 ${outcome}`);
     return { jurisdiction, title, parts };
   };
