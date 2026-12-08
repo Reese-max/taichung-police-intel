@@ -18,6 +18,10 @@ POLICE_LIST_URL = (
 ROC_DATE_RE = re.compile(r"(?<!\d)(\d{2,3})([-/.])(\d{1,2})\2(\d{1,2})(?!\d)")
 SESSION_RE = re.compile(r"第\d+屆第\d+次\S*")
 NUM_RE = re.compile(r"\d+")
+DQ_PDF_RE = re.compile(r"/pdf/viewer\.html\?id=([0-9A-Za-z]+)")
+DQ_REPLY_CALL_RE = re.compile(r"doReply\(\s*['\"]?(\d+)['\"]?\s*\)")
+DQ_REPLY_URL_RE = re.compile(r"/pdf/docReply\.html\?rid=(\d+)")
+DQ_AQ_RE = re.compile(r"AQ\d{4,}")
 
 
 def _has_class(node, token):
@@ -155,3 +159,28 @@ def dq_catalog_records(rows, list_url=POLICE_LIST_URL):
             record["proposer"] = councilor
         records.append(record)
     return records
+
+
+def parse_dq_viewer(page_html):
+    """Parse a doc_viewer detail page into stable PDF and reply links."""
+    if not isinstance(page_html, str):
+        raise ValueError("page_html must be a str")
+    pdf_match = DQ_PDF_RE.search(page_html)
+    call_match = DQ_REPLY_CALL_RE.search(page_html)
+    url_match = DQ_REPLY_URL_RE.search(page_html)
+    candidates = [m for m in (call_match, url_match) if m is not None]
+    reply_match = min(candidates, key=lambda m: m.start()) if candidates else None
+    aq_match = DQ_AQ_RE.search(page_html)
+    return {
+        "question_pdf_url": (
+            GAZ_BASE + "/pdf/viewer.html?id=" + pdf_match.group(1)
+            if pdf_match
+            else None
+        ),
+        "reply_url": (
+            GAZ_BASE + "/pdf/docReply.html?rid=" + reply_match.group(1)
+            if reply_match
+            else None
+        ),
+        "aq_number": aq_match.group(0) if aq_match else None,
+    }
