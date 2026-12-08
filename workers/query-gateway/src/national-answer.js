@@ -33,8 +33,13 @@ export function describeFilters(filters) {
   return "查詢條件：" + parts.join("、");
 }
 
-export const COUNCIL_INTERPELLATION_NOTE = "本站收錄的縣市議會資料只有議案，沒有縣市議會質詢紀錄。";
+export const COUNCIL_INTERPELLATION_NOTE = "本頁結果沒有縣市議會質詢紀錄；本站的縣市議會質詢資料只涵蓋部分議會，其餘只有議案。";
+export const COUNCIL_INTERPELLATION_KINDS = Object.freeze(["council_transcript", "council_written_interpellation"]);
 export const DATED_ONLY_NOTE = "日期範圍只能比對有標示日期的紀錄，沒有標示日期的紀錄不計入這個筆數。";
+
+export function councilInterpellationFoundNote(count) {
+  return `本頁含 ${count} 筆縣市議會質詢紀錄，內容請以官方原文為準。`;
+}
 
 // Mirrors the `terms` array in national/police-terms.json, in the same order.
 export const POLICE_SUBTOPIC_TERMS = Object.freeze([
@@ -72,10 +77,14 @@ export function buildAskAnswer(records, options = {}) {
   const conditions = describeFilters(filters);
   const proto = typeof filters === "object" && filters !== null ? Object.getPrototypeOf(filters) : undefined;
   const lyOnly = (proto === Object.prototype || proto === null) && filters.jurisdiction === "立法院";
-  const noteNeeded = asks_interpellation === true && !lyOnly;
-  const note = noteNeeded ? COUNCIL_INTERPELLATION_NOTE : "";
   const list = (Array.isArray(records) ? records : [])
     .filter(record => record !== null && typeof record === "object" && Number.isSafeInteger(record.id));
+  const interpCount = list.reduce((count, record) =>
+    count + (typeof record.kind === "string" && COUNCIL_INTERPELLATION_KINDS.includes(record.kind) ? 1 : 0), 0);
+  const noteNeeded = asks_interpellation === true && !lyOnly;
+  const note = !noteNeeded ? ""
+    : interpCount > 0 ? councilInterpellationFoundNote(interpCount)
+    : COUNCIL_INTERPELLATION_NOTE;
   if (list.length === 0) {
     return { as_of: null, sentences: [{ text: (conditions ? `${conditions}；查不到符合條件的紀錄。` : "查不到符合條件的紀錄。") + note, record_ids: [] }] };
   }
