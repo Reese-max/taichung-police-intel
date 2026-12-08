@@ -1,0 +1,157 @@
+"""Parse Taipei gaz.tcc.gov.tw written-interpellation (書面質詢) list pages.
+
+Catalog-only: returns list-row metadata and normalized catalog records.
+Never fetches anything.
+"""
+import hashlib
+import re
+from datetime import date as _date
+
+from national.adapters.html import Document, Node
+
+GAZ_BASE = "https://gaz.tcc.gov.tw"
+POLICE_LIST_URL = (
+    "https://gaz.tcc.gov.tw/search/dq/deptID/"
+    "%E8%AD%A6%E6%94%BF%E8%A1%9B%E7%94%9F/result.html?sort=desc&sortField=date"
+)
+
+ROC_DATE_RE = re.compile(r"(?<!\d)(\d{2,3})([-/.])(\d{1,2})\2(\d{1,2})(?!\d)")
+SESSION_RE = re.compile(r"第\d+屆第\d+次\S*")
+NUM_RE = re.compile(r"\d+")
+
+
+def _has_class(node, token):
+    return token in (node.attrs.get("class") or "").split()
+
+
+def _collapse(text):
+    return " ".join(text.split())
+
+
+def _walk(node, ancestors=()):
+    for child in node.children:
+        if isinstance(child, Node):
+            yield child, ancestors
+            yield from _walk(child, ancestors + (child,))
+
+
+def _roc_date(text):
+    match = ROC_DATE_RE.search(text)
+    if not match:
+        return None
+    year, month, day = int(match.group(1)), int(match.group(3)), int(match.group(4))
+    try:
+        return _date(year + 1911, month, day).isoformat()
+    except ValueError:
+        return None
+
+
+def _row_dict(members):
+    num_match = NUM_RE.search(members[0][0].text())
+    date_text = ""
+    dept_parts = []
+    anchor_title = ""
+    taghover_text = ""
+    summary = ""
+    starpage_text = ""
+    seen = set()
+    for node, ancestors in members:
+        if "date" not in seen and _has_class(node, "date"):
+            seen.add("date")
+            date_text = node.text()
+        if _has_class(node, "dept") and not any(
+            _has_class(a, "dept") for a in ancestors
+        ):
+            dept_parts.append(_collapse(node.text()))
+        if not anchor_title and node.tag == "a":
+            attr = (node.attrs.get("title") or "").strip()
+            if attr:
+                anchor_title = _collapse(attr)
+        if "taghover" not in seen and _has_class(node, "taghover"):
+            seen.add("taghover")
+            taghover_text = node.text()
+        if "readset" not in seen and _has_class(node, "readset"):
+            seen.add("readset")
+            paragraphs = node.find("p")
+            summary = paragraphs[0].text() if paragraphs else node.text()
+        if "starpage" not in seen and _has_class(node, "starpage"):
+            seen.add("starpage")
+            starpage_text = node.text()
+    dept_text = " ".join(dept_parts)
+    session_match = SESSION_RE.search(dept_text)
+    return {
+        "num": int(num_match.group(0)) if num_match else None,
+        "date": _roc_date(date_text),
+        "dept_text": dept_text,
+        "session": session_match.group(0) if session_match else None,
+        "is_police_dept": "警政衛生" in dept_text,
+        "title": anchor_title or _collapse(taghover_text),
+        "summary": _collapse(summary),
+        "councilor": "".join(starpage_text.split()),
+    }
+
+
+def list_dq_rows(page_html):
+    if not isinstance(page_html, str):
+        raise ValueError("page_html must be a str")
+    rows = []
+    current = None
+    for pair in _walk(Document(page_html).root):
+        if _has_class(pair[0], "num"):
+            if current is not None:
+                rows.append(current)
+            current = [pair]
+        elif current is not None:
+            current.append(pair)
+    if current is not None:
+        rows.append(current)
+    result = []
+    for members in rows:
+        row = _row_dict(members)
+        if row["title"]:
+            result.append(row)
+    return result
+
+
+def dq_catalog_records(rows, list_url=POLICE_LIST_URL):
+    """Catalog records for Taipei written interpellations."""
+    if isinstance(rows, (str, bytes)):
+        raise ValueError("rows must be an iterable of dicts")
+    try:
+        items = list(rows)
+    except TypeError:
+        raise ValueError("rows must be an iterable of dicts") from None
+    records = []
+    seen = set()
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("each row must be a dict")
+        title = item.get("title")
+        if not isinstance(title, str) or not title.strip():
+            continue
+        if not item.get("is_police_dept"):
+            continue
+        row_date = item.get("date")
+        row_councilor = item.get("councilor")
+        external_id = "tpe-dq:" + hashlib.sha256(
+            f"{'' if row_date is None else row_date}"
+            f"|{'' if row_councilor is None else row_councilor}"
+            f"|{title}".encode("utf-8")
+        ).hexdigest()
+        if external_id in seen:
+            continue
+        seen.add(external_id)
+        session = item.get("session")
+        record = {
+            "kind": "council_written_interpellation",
+            "external_id": external_id,
+            "title": title[:120],
+            "case_number": "書面質詢 " + session if session else "書面質詢",
+            "event_date": item.get("date"),
+            "official_url": list_url,
+        }
+        councilor = item.get("councilor")
+        if councilor:
+            record["proposer"] = councilor
+        records.append(record)
+    return records
