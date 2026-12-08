@@ -6,6 +6,7 @@ export const TIMELINE_NOTE = "時間軸只依本頁質詢問答排列，說法�
 export const REPEAT_NOTE = "只比對本頁質詢問答標題中的警政詞，重複提問不代表前次答復未辦結；請以各紀錄官方連結查證原文。";
 export const REASK_PREFIX = "承諾後同一議員再追問：";
 export const REASK_NOTE = "只比對本頁質詢問答標題中的警政詞與答復中的承諾用語；再追問不代表承諾未辦結，市府後續辦理情形不在本站公開資料內。";
+export const CATALOG_COUNCILOR_NOTE = "議員名單取自官方會議目錄或附錄標題，只統計本頁列出的紀錄，不代表全部發言或質詢紀錄；請以各紀錄官方連結查證原文。";
 
 const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 
@@ -293,4 +294,79 @@ export function promoteCouncilQaIntentSentence(sentences, question) {
   }
   if (index <= 1) return sentences;
   return [sentences[0], sentences[index], ...sentences.slice(1, index), ...sentences.slice(index + 1)];
+}
+
+export function councilCatalogSpeakerSentence(records) {
+  if (!Array.isArray(records)) return null;
+  const eligible = [];
+  for (const record of records) {
+    if (record === null || typeof record !== "object" || !Number.isSafeInteger(record.id)) continue;
+    if (record.kind !== "council_transcript" && record.kind !== "council_written_interpellation") continue;
+    if (typeof record.proposer !== "string" || record.proposer.trim() === "") continue;
+    const seen = new Set();
+    const names = [];
+    for (const part of record.proposer.trim().split(/[、，,]/)) {
+      const name = part.trim();
+      if (name === "" || seen.has(name)) continue;
+      seen.add(name);
+      names.push(name);
+    }
+    if (names.length === 0) continue;
+    eligible.push({ record, names });
+  }
+  if (eligible.length === 0) return null;
+  const groups = new Map();
+  let order = 0;
+  eligible.forEach(({ record, names }) => {
+    const day = typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date)
+      ? record.event_date.slice(0, 10) : null;
+    for (const name of names) {
+      let group = groups.get(name);
+      if (!group) {
+        group = { name, count: 0, dates: new Set(), order: order++ };
+        groups.set(name, group);
+      }
+      group.count++;
+      if (day !== null) group.dates.add(day);
+    }
+  });
+  const ranked = [...groups.values()]
+    .map(group => ({ name: group.name, count: group.count, order: group.order,
+      dates: [...group.dates].sort().reverse() }))
+    .sort((a, b) => {
+      if (a.count !== b.count) return b.count - a.count;
+      const aNewest = a.dates.length ? a.dates[0] : null;
+      const bNewest = b.dates.length ? b.dates[0] : null;
+      if (aNewest !== null && bNewest !== null && aNewest !== bNewest) return aNewest < bNewest ? 1 : -1;
+      if ((aNewest === null) !== (bNewest === null)) return aNewest === null ? 1 : -1;
+      return a.order - b.order;
+    });
+  const shown = ranked.slice(0, 5);
+  const items = shown.map(group => group.dates.length === 0
+    ? `${group.name} ${group.count} 筆（日期未標示）`
+    : `${group.name} ${group.count} 筆（${group.dates.slice(0, 3).join("、")}${group.dates.length > 3 ? `等 ${group.dates.length} 個日期` : ""}）`);
+  let latestEntry = null, latestDay = null;
+  for (const entry of eligible) {
+    const date = entry.record.event_date;
+    if (typeof date !== "string" || !DATE_PREFIX.test(date)) continue;
+    const day = date.slice(0, 10);
+    if (latestDay === null || day > latestDay) {
+      latestEntry = entry;
+      latestDay = day;
+    }
+  }
+  const latestPart = latestEntry === null ? ""
+    : `日期最新的一筆是 ${latestDay}「${clip40(typeof latestEntry.record.title === "string" && latestEntry.record.title.trim() !== "" ? latestEntry.record.title.trim() : "（無標題）")}」，列名議員：${latestEntry.names.join("、")}。`;
+  const text = `依本頁議會目錄紀錄（共 ${eligible.length} 筆），列名議員與日期：` + items.join("、")
+    + (ranked.length > 5 ? `等 ${ranked.length} 位議員` : "") + "。" + latestPart + CATALOG_COUNCILOR_NOTE;
+  const shownNames = new Set(shown.map(group => group.name));
+  const seen = new Set();
+  const record_ids = [];
+  for (const { record, names } of eligible) {
+    if (seen.has(record.id) || !names.some(name => shownNames.has(name))) continue;
+    seen.add(record.id);
+    record_ids.push(record.id);
+  }
+  if (latestEntry !== null && !seen.has(latestEntry.record.id)) record_ids.push(latestEntry.record.id);
+  return { text, record_ids };
 }
