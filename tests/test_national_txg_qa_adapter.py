@@ -93,12 +93,57 @@ class TxgQaAdapterTests(unittest.TestCase):
         source, adapter, urls = self.adapter()
         adapter.fetch(source, None)
         query = parse_qs(urlsplit(urls[0]).query)
-        self.assertEqual(query["dateStart"], ["2026-07-11"])
+        self.assertEqual(query["dateStart"], ["2026-03-13"])
         self.assertEqual(query["dateEnd"], ["2026-08-10"])
         for url in urls:
             self.assertTrue(url.startswith("https://yishi.tccc.gov.tw/api/ProceedingsBackWeb/"), url)
         details = [url for url in urls if urlsplit(url).path.endswith("/FrontDetail")]
         self.assertEqual(len(details), 2)
+
+    def test_daily_fetch_covers_transcript_publication_lag(self):
+        source = copy.deepcopy(SOURCES["N-COUNCIL-TXG"])
+        adapter = TxgQaAdapter(source, session=Mock(headers={}),
+                               today=date(2026, 12, 8))
+        urls = []
+        lag_meeting = "33333333-3333-3333-3333-333333333333"
+
+        def fake(url, max_bytes):
+            urls.append(url)
+            path = urlsplit(url).path
+            if path.endswith("/FrontList"):
+                return {"success": True, "data": {"pageNumber": 1, "pageSize": 1000,
+                                                  "totalCount": 1, "totalPages": 1,
+                                                  "data": [{"proceedingsId": lag_meeting,
+                                                            "date": "2026-09-03T00:00:00"}]}}
+            if path.endswith("/FrontDetail"):
+                self.assertEqual(parse_qs(urlsplit(url).query)["id"], [lag_meeting])
+                return {"success": True, "data": {
+                    "proceedingsId": lag_meeting,
+                    "meetingTypeName": "業務質詢",
+                    "sessionDisplay": "第4屆第9次定期會",
+                    "proceedingContents": [
+                        {"speaker": {"name": "陳議員淑華"},
+                         "content": "請問警察局，詐騙案件今年增加多少？", "isDeleted": False},
+                        {"speaker": {"name": "警察局局長"},
+                         "content": "報告議員，本局會後提供統計資料。", "isDeleted": False},
+                    ],
+                }}
+            raise AssertionError("unexpected URL " + url)
+
+        with patch.object(adapter, "request", side_effect=fake):
+            records, cursor = adapter.fetch(source, None)
+        self.assertIsNone(cursor)
+        query = parse_qs(urlsplit(urls[0]).query)
+        self.assertEqual(query["dateStart"], ["2026-07-11"])
+        self.assertEqual(query["dateEnd"], ["2026-12-08"])
+        self.assertEqual(len(records), 1)
+        record = records[0]
+        self.assertEqual(record["kind"], "council_qa")
+        self.assertEqual(record["external_id"], "txg-qa:" + lag_meeting + ":0")
+        self.assertEqual(record["event_date"], "2026-09-03")
+        self.assertEqual(record["proposer"], "陳淑華")
+        self.assertEqual(record["case_number"], "第4屆第9次定期會 業務質詢")
+        normalize(source, record)
 
     def test_resume_cursor_is_rejected(self):
         source, adapter, _ = self.adapter()
