@@ -20,7 +20,7 @@
 
 來源登記獨立放在 `docs/govintel/national-sources.v1.json`，目前共 29 筆。它是參考與發現層，不能作為現行治理回答的唯一證據；現行 catalog、policy、publication、`online_collect.py` 與 `schema_drift.py` 不改動。全國規模及不同議會格式需要獨立儲存與查詢，避免擴充既有 `S-###`、單一 origin 及發布容量限制時連動治理 hash 鏈。
 
-公開輸出限中繼資料（標題、案號、日期、轄區、機關、授權）與官方連結，不公開全文、摘錄或逐字稿。內部保留 `official_url`、`provider_url`（官方提供端）、`fetched_at`、`content_sha256`、`license`、`rights_class`。本輪僅 W0：沒有建庫、部署、匯入或建立雲端資源。
+公開輸出限中繼資料（標題、案號、日期、轄區、機關、授權）與官方連結，不公開全文、摘錄或逐字稿。例外（XISX 2026-12-07 決定，議會備詢）：議員質詢與警察局答復可公開摘要、每則不超過 120 字的引文與原文連結，經每日同步寫入 D1；仍不轉存或公開全文，高雄只放目錄資料與連結。詳見 `COUNCIL_PREP_SOURCES.md`。內部保留 `official_url`、`provider_url`（官方提供端）、`fetched_at`、`content_sha256`、`license`、`rights_class`。本輪僅 W0：沒有建庫、部署、匯入或建立雲端資源。
 
 ## 官方來源
 
@@ -488,6 +488,7 @@ ODP fixture 從提供的 `export-csv.head300k.csv` 留下 136493、135546、1359
 ### W7 逐字稿本機索引
 
 `scripts/national-transcript-index.py` 只供內部研究：**不進 D1、不進 CI、不公開全文**。
+（2026-12-07 起由議會備詢例外取代：從逐字稿配對出的質詢／答復可依上段例外，以摘要、120 字內引文與原文連結進 D1 與每日同步；全文與本機索引仍不公開。）
 不接入 loader、公開 gateway 或任何 workflow；全文、搜尋片段與資料庫留在本機。
 沿用 `N-COUNCIL-TXG` 登記的主機、robots 與 3 秒請求間隔，以及既有
 `HttpAdapter`／`http_fetch.get`。執行時仍檢查 robots；列表最多 8MiB，detail 最多 4MiB。
