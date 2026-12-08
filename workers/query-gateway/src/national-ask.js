@@ -539,6 +539,7 @@ export async function handleNationalAsk(request, env, responseJson) {
       }
     }
   }
+  const citedExtras = [];
   const catalogCouncilors = councilCatalogSpeakerSentence(result.records);
   if (catalogCouncilors !== null) answer.sentences.splice(1, 0, catalogCouncilors);
   const reviewTarget = txgBillReviewSession(result.records);
@@ -547,7 +548,18 @@ export async function handleNationalAsk(request, env, responseJson) {
       const rows = await env.NATIONAL_DB.prepare("SELECT substr(event_date, 1, 10) AS day, MIN(id) AS id FROM records WHERE source_id = ? AND case_number = ? AND event_date IS NOT NULL GROUP BY day ORDER BY day LIMIT 100")
         .bind("N-COUNCIL-TXG-QA", reviewTarget.session + " 各委員會審查議案").all();
       const reviewDates = councilBillReviewDatesSentence(reviewTarget, rows?.success !== false && Array.isArray(rows?.results) ? rows.results : []);
-      if (reviewDates !== null) answer.sentences.splice(1, 0, reviewDates);
+      if (reviewDates !== null) {
+        const pageIds = new Set(result.records.map(record => record?.id));
+        const kept = [];
+        for (const id of reviewDates.record_ids) {
+          if (kept.includes(id)) continue;
+          if (pageIds.has(id)) { kept.push(id); continue; }
+          const res = await handleNational(new Request(new URL("/national/record/" + id, request.url)), env, responseJson);
+          if (res.ok) { citedExtras.push(await res.json()); kept.push(id); }
+        }
+        reviewDates.record_ids = kept;
+        answer.sentences.splice(1, 0, reviewDates);
+      }
     } catch { /* omit the sentence when the lookup fails */ }
   }
   const replyGap = councilCatalogReplyGapSentence(result.records, question);
@@ -560,5 +572,5 @@ export async function handleNationalAsk(request, env, responseJson) {
     const growth = councilTermGrowthSentence(result.records);
     if (growth !== null) answer.sentences.splice(1, 0, growth);
   }
-  return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
+  return reply({ parser, filters, records: [...result.records, ...citedExtras], next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
 }
