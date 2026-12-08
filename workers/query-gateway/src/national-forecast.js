@@ -371,6 +371,68 @@ export function councilQaUnclearReplySentence(records) {
   return { text, record_ids: shown.map(entry => entry.record.id) };
 }
 
+export const TERM_GROWTH_PREFIX = "警政詞筆數前後比較：";
+export const TERM_GROWTH_NOTE = "只比對本頁紀錄標題（質詢問答取提問摘錄）中的警政詞，本頁筆數有限，不代表議會全部質詢的趨勢；請以各紀錄官方連結查證原文。";
+
+export function asksTermGrowth(question) {
+  if (typeof question !== "string") return false;
+  const text = question.replace(/\s+/g, "");
+  return /增加|增多|變多|成長|上升/.test(text) && /最多|趨勢|數量|次數|筆數/.test(text);
+}
+
+export function councilTermGrowthSentence(records) {
+  if (!Array.isArray(records)) return null;
+  const dated = records.filter(record =>
+    record !== null && typeof record === "object"
+    && Number.isSafeInteger(record.id)
+    && typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date));
+  const sorted = dated.map((record, order) => ({ record, order }))
+    .sort((a, b) => {
+      const aDay = a.record.event_date.slice(0, 10), bDay = b.record.event_date.slice(0, 10);
+      return aDay < bDay ? -1 : aDay > bDay ? 1 : a.order - b.order;
+    })
+    .map(entry => entry.record);
+  const n = sorted.length;
+  if (n < 4) return null;
+  const older = sorted.slice(0, Math.floor(n / 2));
+  const recent = sorted.slice(Math.floor(n / 2));
+  const matchText = record => record.kind === "council_qa"
+    ? questionOf(record)
+    : (typeof record.title === "string" ? record.title.trim() : "");
+  const olderTexts = older.map(matchText);
+  const recentTexts = recent.map(matchText);
+  const ranked = POLICE_SUBTOPIC_TERMS
+    .map((term, index) => ({
+      term,
+      index,
+      olderCount: olderTexts.filter(text => text.includes(term)).length,
+      recentCount: recentTexts.filter(text => text.includes(term)).length,
+    }))
+    .map(entry => ({ ...entry, growth: entry.recentCount - entry.olderCount }))
+    .filter(entry => entry.growth > 0)
+    .sort((a, b) => b.growth - a.growth || b.recentCount - a.recentCount || a.index - b.index);
+  if (ranked.length === 0) return null;
+  const shown = ranked.slice(0, 3);
+  const items = shown.map(({ term, olderCount, recentCount, growth }) =>
+    `${term} ${olderCount}→${recentCount} 筆（+${growth}）`);
+  const text = TERM_GROWTH_PREFIX
+    + `本頁有日期的 ${n} 筆紀錄分成較舊 ${older.length} 筆（至 ${older[older.length - 1].event_date.slice(0, 10)}）與較新 ${recent.length} 筆（${recent[0].event_date.slice(0, 10)} 起），標題出現次數增加最多的警政詞：`
+    + items.join("、")
+    + (ranked.length > 3 ? `等 ${ranked.length} 個詞` : "")
+    + "。" + TERM_GROWTH_NOTE;
+  const shownTerms = shown.map(entry => entry.term);
+  const seen = new Set();
+  const record_ids = [];
+  for (const record of recent) {
+    if (seen.has(record.id)) continue;
+    if (shownTerms.some(term => matchText(record).includes(term))) {
+      seen.add(record.id);
+      record_ids.push(record.id);
+    }
+  }
+  return { text, record_ids };
+}
+
 export function councilCrossCityTermSentence(records) {
   if (!Array.isArray(records)) return null;
   const eligible = [];
