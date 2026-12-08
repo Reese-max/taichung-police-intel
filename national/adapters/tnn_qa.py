@@ -1,0 +1,100 @@
+"""Tainan council proceedings PDFs: download the newest regular-session 議事錄 and emit council_qa records."""
+import copy
+import tempfile
+
+from national.tnn_list import list_proceedings_pdfs
+from national.tnn_qa import proceedings_qa_records
+from .http import HttpAdapter
+
+QA_SOURCE_ID = "N-COUNCIL-TNN-QA"
+LIST_URL = "https://www.tncc.gov.tw/download.asp?orcaid=391D237B-D89E-47F6-8063-23B7B7AE57C3"
+
+
+def qa_source(tnn_source):
+    if not isinstance(tnn_source, dict) or tnn_source.get("national_source_id") != "N-COUNCIL-TNN":
+        raise ValueError("qa_source expects the N-COUNCIL-TNN registry row")
+    result = copy.deepcopy(tnn_source)
+    result["national_source_id"] = QA_SOURCE_ID
+    result["endpoints"] = [LIST_URL]
+    fields = list(result["public_fields"])
+    for field in ("proposer", "outcome"):
+        if field not in fields:
+            fields.append(field)
+    result["public_fields"] = fields
+    result["scope"] = {"jurisdiction": tnn_source["scope"]["jurisdiction"], "refresh_days": 7}
+    result["known_bill_count"] = None
+    result["capacity_estimate_mb"] = None
+    result["notes"] = ["Derived in code from N-COUNCIL-TNN: proceedings PDFs on the "
+                       "tncc.gov.tw download list become council_qa records holding only "
+                       "<=120-char excerpts and the official PDF page link; PDF text is "
+                       "parsed in memory/temp file and never stored."]
+    return result
+
+
+def pdf_pages(handle):
+    try:
+        import pypdf
+        reader = pypdf.PdfReader(handle)
+        if reader.is_encrypted:
+            raise ValueError("encrypted PDF")
+        return [page.extract_text() or "" for page in reader.pages]
+    except Exception:
+        raise ValueError("unreadable PDF") from None
+
+
+class TnnQaAdapter(HttpAdapter):
+    """Downloads the newest Tainan regular-session proceedings PDFs.
+
+    Only 定期會 links are fetched; PDF text is parsed in a temp file and
+    never stored — records hold only <=120-char excerpts and the official
+    PDF page link.
+    """
+
+    MAX_PDFS = 1
+    PAGE_MAX_BYTES = 4 * 1024 * 1024
+    PDF_MAX_BYTES = 400 * 1024 * 1024
+
+    def fetch(self, source, cursor):
+        if cursor is not None:
+            raise ValueError("TNN QA has no resume cursor")
+        self.warnings = []
+        response = self.response(LIST_URL, max_bytes=self.PAGE_MAX_BYTES)
+        try:
+            page = response.content.decode("utf-8-sig", errors="replace")
+        finally:
+            response.close()
+        entries = [item for item in list_proceedings_pdfs(page)
+                   if item["kind"] == "regular"]
+        entries.sort(key=lambda item: (item["published_on"] or "", item["url"]),
+                     reverse=True)
+        if not entries:
+            self.warnings.append(
+                "TNN QA list page listed no regular-session proceedings PDFs")
+            return [], None
+        if len(entries) > self.MAX_PDFS:
+            total = len(entries)
+            entries = entries[: self.MAX_PDFS]
+            self.warnings.append(
+                f"TNN QA PDF cap reached: kept {len(entries)} of {total}")
+        records = []
+        for entry in entries:
+            with tempfile.TemporaryFile() as handle:
+                response = self.response(entry["url"], max_bytes=self.PDF_MAX_BYTES,
+                                         output_file=handle)
+                try:
+                    handle.flush()
+                finally:
+                    response.close()
+                handle.seek(0)
+                try:
+                    pages = pdf_pages(handle)
+                except ValueError:
+                    self.warnings.append(
+                        "TNN QA could not read PDF text: " + entry["title"])
+                    continue
+                found = proceedings_qa_records(pages, entry["url"])
+                if not found:
+                    self.warnings.append(
+                        "TNN QA proceedings yielded no exchanges: " + entry["title"])
+                records.extend(found)
+        return records, None
