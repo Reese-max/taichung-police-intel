@@ -6,7 +6,7 @@ Never fetches, downloads or stores PDF text.
 import hashlib
 import html
 import re
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
 KCC_BASE = "https://cissearch.kcc.gov.tw"
 
@@ -18,6 +18,7 @@ LINK_RE = re.compile(
 ROW_RE = re.compile(r"<tr\b.*?</tr\s*>", re.IGNORECASE | re.DOTALL)
 TAG_RE = re.compile(r"<[^>]+>")
 DATE_RE = re.compile(r"(\d{2,3})/(\d{1,2})/(\d{1,2})")
+MEETCODE_RE = re.compile(r"[0-9A-Za-z]{1,20}")
 
 
 def list_bulletin_drafts(page_html, base=KCC_BASE):
@@ -107,3 +108,35 @@ def bulletin_draft_records(drafts):
             }
         )
     return records
+
+
+def list_draft_pages(page_html, base=KCC_BASE):
+    """List BulletinDraft Default.aspx listing-page links on a cissearch page.
+
+    Enumerates the per-councilor listing pages a daily catalog adapter can
+    then fetch; never fetches anything itself.
+    """
+    if not isinstance(page_html, str):
+        raise ValueError("page_html must be a str")
+    results = []
+    seen = set()
+    for match in LINK_RE.finditer(page_html):
+        href = html.unescape(match.group(2)).strip()
+        url = urljoin(base + "/", href)
+        parts = urlsplit(url)
+        if parts.scheme + "://" + parts.netloc.lower() != base:
+            continue
+        if not parts.path.lower().endswith("/system/bulletindraft/default.aspx"):
+            continue
+        query = parse_qs(parts.query, keep_blank_values=True)
+        meetcode = query.get("meetcode", [""])[0].strip()
+        if not MEETCODE_RE.fullmatch(meetcode):
+            continue
+        councilor = query.get("councilorfullname", [""])[0].strip() or None
+        if url in seen:
+            continue
+        seen.add(url)
+        results.append(
+            {"councilor": councilor, "meetcode": meetcode, "url": url}
+        )
+    return results
