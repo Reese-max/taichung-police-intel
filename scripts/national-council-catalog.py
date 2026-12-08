@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn a saved KHH BulletinDraft or NTP BookAnnex page into loader fixture records (offline)."""
+"""Turn a saved KHH BulletinDraft, NTP BookAnnex or TAO meeting page into loader fixture records (offline)."""
 import argparse
 import json
 from pathlib import Path
@@ -13,6 +13,7 @@ from national.ntp_annex import (
     list_written_interpellation_pdfs,
     written_interpellation_records,
 )
+from national.tao_qa import list_report_pdfs, report_pdf_records
 
 
 def build_records(page_html, city, year=None):
@@ -25,12 +26,16 @@ def build_records(page_html, city, year=None):
             raise ValueError("--year is required for ntp")
         return written_interpellation_records(
             list_written_interpellation_pdfs(page_html), year)
-    raise ValueError("city must be khh or ntp")
+    if city == "tao":
+        if year is not None:
+            raise ValueError("--year is only valid for ntp")
+        return report_pdf_records(list_report_pdfs(page_html))
+    raise ValueError("city must be khh, ntp or tao")
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("city", choices=["khh", "ntp"])
+    parser.add_argument("city", choices=["khh", "ntp", "tao"])
     parser.add_argument("html_file")
     parser.add_argument("--year", type=int)
     parser.add_argument("--out", type=Path)
