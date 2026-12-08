@@ -90,8 +90,23 @@ export function councilQaTopicSentence(records) {
     }, null);
     return latest === null ? `${term} ${matches.length} 筆` : `${term} ${matches.length} 筆（最近 ${latest}）`;
   });
+  const top = shown[0];
+  let basis = null, basisDay = null;
+  for (const record of top.matches) {
+    const day = typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date)
+      ? record.event_date.slice(0, 10) : null;
+    if (day !== null && (basisDay === null || day > basisDay)) {
+      basis = record;
+      basisDay = day;
+    }
+  }
+  if (basis === null) basis = top.matches[0];
+  const basisTitle = clip40(basis.title.trim());
+  const basisText = basisDay === null
+    ? `最常見的「${top.term}」依據：「${basisTitle}」（日期未標示）。`
+    : `最常見的「${top.term}」最近一筆依據：${basisDay}「${basisTitle}」。`;
   const text = "依本頁質詢問答排序，議員較常問警察局的警政詞：" + items.join("、")
-    + (ranked.length > 3 ? `等 ${ranked.length} 個詞` : "") + "。" + FORECAST_NOTE;
+    + (ranked.length > 3 ? `等 ${ranked.length} 個詞` : "") + "。" + basisText + FORECAST_NOTE;
   const shownTerms = shown.map(entry => entry.term);
   const seen = new Set();
   const record_ids = [];
