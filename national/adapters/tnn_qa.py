@@ -82,14 +82,16 @@ class TnnQaAdapter(HttpAdapter):
                 response = self.response(entry["url"], max_bytes=self.PDF_MAX_BYTES,
                                          output_file=handle)
                 try:
-                    handle.seek(0)
+                    handle.flush()
+                finally:
+                    response.close()
+                handle.seek(0)
+                try:
                     pages = pdf_pages(handle)
                 except ValueError:
                     self.warnings.append(
                         "TNN QA could not read PDF text: " + entry["title"])
                     continue
-                finally:
-                    response.close()
                 found = proceedings_qa_records(pages, entry["url"])
                 if not found:
                     self.warnings.append(
