@@ -23,6 +23,18 @@ function taipeiDay() {
 export function impliedDateRange(question, day) {
   if (typeof question !== "string") return {};
   const back = n => new Date(Date.parse(day + "T00:00:00Z") - n * 86400000).toISOString().slice(0, 10);
+  const westernYear = value => { const n = Number(value); return n < 200 ? n + 1911 : n; };
+  const yearMonth = question.match(/(?<![0-9])(20\d{2}|1[01]\d)\s*年\s*(1[0-2]|0?[1-9])\s*月/);
+  if (yearMonth) {
+    const year = westernYear(yearMonth[1]), month = Number(yearMonth[2]);
+    return { from: `${year}-${String(month).padStart(2, "0")}-01`, to: new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10) };
+  }
+  const wholeYear = question.match(/(?<![0-9])(20\d{2}|1[01]\d)\s*年(?:度)?(?!\s*[0-9])/);
+  if (wholeYear) {
+    const year = westernYear(wholeYear[1]);
+    const since = /^\s*(?:以來|起|迄今|至今)/.test(question.slice(wholeYear.index + wholeYear[0].length));
+    return { from: `${year}-01-01`, to: since ? day : `${year}-12-31` };
+  }
   if (/今年度|本年度|今年/.test(question)) return { from: day.slice(0, 4) + "-01-01", to: day };
   if (/去年度|去年/.test(question)) return { from: (Number(day.slice(0, 4)) - 1) + "-01-01", to: (Number(day.slice(0, 4)) - 1) + "-12-31" };
   if (/上個月|上月/.test(question)) {
