@@ -76,7 +76,9 @@ def main():
                              "older Taipei written-interpellation list pages "
                              "and up to 200 New Taipei written-reply PDFs"
                              " and up to 8 Tainan regular-session proceedings PDFs"
-                             " and up to 16 Taoyuan police work-report PDFs")
+                             " and up to 16 Taoyuan police work-report PDFs"
+                             " and up to 30 older Taipei written-reply list pages"
+                             " with their police docReply pages")
     parser.add_argument("--apply-schema", action="store_true")
     parser.add_argument("--check-guards", action="store_true")
     parser.add_argument("--reserve-rows", type=int, default=0,
@@ -212,7 +214,7 @@ def main():
                         print("SKIP", source["national_source_id"], skip, file=sys.stderr, flush=True)
                     continue
                 options = ({"backfill": args.backfill}
-                           if adapter_name in ("pcc_web", "txg_qa", "tpe_dq", "ntp_qa", "tnn_qa", "tao_qa") else {})
+                           if adapter_name in ("pcc_web", "txg_qa", "tpe_dq", "ntp_qa", "tnn_qa", "tao_qa", "tpe_qa") else {})
                 if adapter_name in ("ly20", "ly6"):
                     # shortcut: a missed Monday run delays the full LY scan a week; track last full scan if that matters.
                     options = {"full": args.backfill or datetime.now(timezone.utc).weekday() == 0}
