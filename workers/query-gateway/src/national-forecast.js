@@ -469,6 +469,41 @@ export function councilQaImprovementPledgeSentence(records) {
   return { text, record_ids: shown.map(entry => entry.record.id) };
 }
 
+export const LATEST_DAY_PREFIX = "最近一次質詢日的質詢問答";
+export const LATEST_DAY_NOTE = "只依本頁質詢問答的日期判斷最近一次，不代表議會全部會議；請以各紀錄官方連結查證原文。";
+
+export function councilQaLatestDaySentence(records) {
+  if (!Array.isArray(records)) return null;
+  const eligible = records.filter(record =>
+    record !== null && typeof record === "object"
+    && Number.isSafeInteger(record.id) && record.kind === "council_qa"
+    && typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date));
+  if (eligible.length === 0) return null;
+  const latestDay = eligible.reduce((max, record) => {
+    const day = record.event_date.slice(0, 10);
+    return day > max ? day : max;
+  }, eligible[0].event_date.slice(0, 10));
+  const sameDay = eligible.filter(record => record.event_date.slice(0, 10) === latestDay);
+  const shown = sameDay.slice(0, 3);
+  const items = shown.map(record => {
+    const asker = typeof record.proposer === "string" && record.proposer.trim() !== ""
+      ? `${record.proposer.trim()}議員` : "議員";
+    const question = clip40(questionOf(record)) || "（無標題）";
+    let item = `${asker}問「${question}」`;
+    if (typeof record.outcome === "string" && record.outcome.trim() !== "") {
+      const who = typeof record.authority === "string" && record.authority.trim() !== ""
+        ? record.authority.trim() : "警察局";
+      item += `，${who}答「${clip40(record.outcome.trim())}」`;
+    }
+    const compact = typeof record.outcome === "string" ? record.outcome.replace(/\s+/g, "") : "";
+    const phrases = FOLLOWUP_PHRASES.filter(phrase => compact.includes(phrase));
+    if (phrases.length > 0) item += `（承諾用語：${phrases.join("、")}）`;
+    return item;
+  });
+  const text = `${LATEST_DAY_PREFIX}：${latestDay} 共 ${sameDay.length} 筆${sameDay.length > 3 ? "（列前 3 筆）" : ""}：${items.join("；")}。${LATEST_DAY_NOTE}`;
+  return { text, record_ids: shown.map(record => record.id) };
+}
+
 export const TERM_GROWTH_PREFIX = "警政詞筆數前後比較：";
 export const TERM_GROWTH_NOTE = "只比對本頁紀錄標題（質詢問答取提問摘錄）中的警政詞，本頁筆數有限，不代表議會全部質詢的趨勢；請以各紀錄官方連結查證原文。";
 
@@ -637,6 +672,7 @@ export function councilQaIntentPrefix(question) {
   if (/明確|具體|含糊|模糊|籠統/.test(text) && /答|回應|說明/.test(text)) return UNCLEAR_REPLY_PREFIX;
   if (/改善|加強|改進/.test(text)) return IMPROVEMENT_PLEDGE_PREFIX;
   if (/追蹤|承諾|會後|列管|結案|辦結|研究辦理/.test(text)) return "答復中含會後追蹤承諾";
+  if (/最近一次|最近一場|上一次|上次/.test(text)) return LATEST_DAY_PREFIX;
   if (/六都|各市|跨市|同時都/.test(text)) return CROSS_CITY_PREFIX;
   if (/可能被問|會被問|可能會問|預測|下次|下一?個?會期|可能會?被/.test(text)) return "依本頁質詢問答排序，議員較常問警察局的警政詞：";
   if (/(?:兩|各|歷|跨)屆|屆別/.test(text) || (/變化|改變/.test(text) && /答/.test(text))) return TERM_ANSWER_PREFIX;
