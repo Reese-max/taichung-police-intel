@@ -34,7 +34,7 @@ def _role(speaker):
     if name is not None:
         return ("councilor", name)
     if is_police(speaker):
-        return ("police",)
+        return ("police", speaker.strip())
     return ("other",)
 
 
