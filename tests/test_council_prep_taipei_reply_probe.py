@@ -69,6 +69,22 @@ class TaipeiReplyProbeSectionTests(unittest.TestCase):
         self.assertGreaterEqual(int(match.group(0)), 1)
         self.assertLessEqual(int(match.group(0)), 6)
 
+    def test_request_breakdown_matches_probe_sequence(self):
+        value = self._value("- 請求次數：").strip()
+        head = re.match(r"^(\d+)（(.*)）$", value)
+        self.assertIsNotNone(head, value)
+        total = int(head.group(1))
+        parts = re.findall(r"([^、×]+)×(\d+)", head.group(2))
+        self.assertTrue(parts, value)
+        counts = {name.strip(): int(n) for name, n in parts}
+        self.assertEqual(
+            set(counts), {"清單頁", "doc_viewer 頁", "docReply 頁"})
+        self.assertEqual(counts["清單頁"], 1)
+        self.assertGreaterEqual(counts["doc_viewer 頁"], 1)
+        self.assertLessEqual(counts["doc_viewer 頁"], 4)
+        self.assertEqual(counts["docReply 頁"], 1)
+        self.assertEqual(sum(counts.values()), total)
+
     def test_reply_url_value(self):
         value = self._value("- 答復頁網址：").strip()
         self.assertIn("docReply.html?rid=", value)
