@@ -98,6 +98,15 @@ export function splitKeyword(q) {
   return unique.length < 2 ? null : unique.join(" ");
 }
 
+export function councilorNameFromQuestion(question) {
+  if (typeof question !== "string") return null;
+  const compact = question.replace(/\s+/g, "");
+  for (const match of compact.matchAll(/([一-鿿]{3})議員/g)) {
+    if (![...match[1]].some(char => "議會市縣哪些幾位的各與和及跟或等問對答復覆名個多少有是被這那該此每".includes(char))) return match[1];
+  }
+  return null;
+}
+
 function stripThinking(content) {
   if (typeof content !== "string") return "";
   const lower = content.toLowerCase();
@@ -315,6 +324,19 @@ export async function handleNationalAsk(request, env, responseJson) {
     search = await searchWith(filters);
     if (!search.ok) return search;
     result = await search.json();
+  }
+  const councilorName = councilorNameFromQuestion(question);
+  if (councilorName !== null && !result.records.some(record => typeof record?.proposer === "string" && record.proposer.includes(councilorName))) {
+    const byName = { ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.from !== undefined ? { from: filters.from } : {}), ...(filters.to !== undefined ? { to: filters.to } : {}), proposer: councilorName };
+    const retry = await searchWith(byName);
+    if (retry.ok) {
+      const retryResult = await retry.json();
+      if (Array.isArray(retryResult.records) && retryResult.records.length > 0) {
+        filters = byName;
+        result = retryResult;
+        notice += ` 原條件查不到列名「${councilorName}」議員的紀錄，已改依議員姓名查詢。`;
+      }
+    }
   }
   if (droppedRange === undefined && filters.from === undefined && filters.to === undefined
     && typeof filters.jurisdiction === "string" && filters.jurisdiction
