@@ -1,6 +1,6 @@
 import { handleNational } from "./national.js";
 import { buildAskAnswer } from "./national-answer.js";
-import { councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence } from "./national-forecast.js";
+import { councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence, txgBillReviewSession, councilBillReviewDatesSentence } from "./national-forecast.js";
 import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence } from "./national-reply-gap.js";
 
@@ -474,6 +474,15 @@ export async function handleNationalAsk(request, env, responseJson) {
   }
   const catalogCouncilors = councilCatalogSpeakerSentence(result.records);
   if (catalogCouncilors !== null) answer.sentences.splice(1, 0, catalogCouncilors);
+  const reviewTarget = txgBillReviewSession(result.records);
+  if (reviewTarget !== null) {
+    try {
+      const rows = await env.NATIONAL_DB.prepare("SELECT substr(event_date, 1, 10) AS day, MIN(id) AS id FROM records WHERE source_id = ? AND case_number = ? AND event_date IS NOT NULL GROUP BY day ORDER BY day LIMIT 100")
+        .bind("N-COUNCIL-TXG-QA", reviewTarget.session + " 各委員會審查議案").all();
+      const reviewDates = councilBillReviewDatesSentence(reviewTarget, rows?.success !== false && Array.isArray(rows?.results) ? rows.results : []);
+      if (reviewDates !== null) answer.sentences.splice(1, 0, reviewDates);
+    } catch { /* omit the sentence when the lookup fails */ }
+  }
   const replyGap = councilCatalogReplyGapSentence(result.records, question);
   if (replyGap !== null) answer.sentences.splice(catalogCouncilors !== null ? 2 : 1, 0, replyGap);
   answer.sentences = prioritizeCouncilQaSentences(answer.sentences);
