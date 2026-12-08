@@ -9,8 +9,10 @@ from datetime import date as _date
 from urllib.parse import parse_qs, urlsplit
 
 from national.adapters.html import Document, Node
+from national.tao_qa import excerpt
 
 GAZ_BASE = "https://gaz.tcc.gov.tw"
+TPE_POLICE_AUTHORITY = "臺北市政府警察局"
 DQ_VIEWER_PATH = "/pdf/index/doc_viewer.html"
 POLICE_LIST_URL = (
     "https://gaz.tcc.gov.tw/search/dq/deptID/"
@@ -291,4 +293,61 @@ def parse_dq_reply(page_html):
         "doc_number": doc_number,
         "is_police": doc_number is not None and "警" in doc_number,
         "excerpt": excerpt,
+    }
+
+
+def _iso_date(value):
+    if not isinstance(value, str):
+        return None
+    try:
+        if value == _date.fromisoformat(value).isoformat():
+            return value
+    except ValueError:
+        pass
+    return None
+
+
+def dq_qa_record(row, reply_url, reply):
+    """One council_qa record for a police-answered Taipei written interpellation, or None."""
+    if not isinstance(row, dict):
+        raise ValueError("row must be a dict")
+    if not isinstance(reply, dict):
+        raise ValueError("reply must be a dict")
+    reply_prefix = GAZ_BASE + "/pdf/docReply.html?rid="
+    if not isinstance(reply_url, str) or not reply_url.startswith(reply_prefix):
+        raise ValueError("reply_url must be a gaz.tcc.gov.tw docReply link")
+    rid = reply_url[len(reply_prefix):]
+    if not (rid.isascii() and rid.isdigit()):
+        raise ValueError("reply_url must be a gaz.tcc.gov.tw docReply link")
+    if not row.get("is_police_dept"):
+        return None
+    if reply.get("is_police") is not True:
+        return None
+    title = row.get("title")
+    if not isinstance(title, str) or not title.strip():
+        return None
+    councilor = row.get("councilor")
+    if not isinstance(councilor, str) or not councilor.strip():
+        return None
+    reply_excerpt = reply.get("excerpt")
+    if not isinstance(reply_excerpt, str) or not reply_excerpt.strip():
+        return None
+    session = row.get("session")
+    event_date = _iso_date(row.get("date"))
+    if event_date is None:
+        event_date = _iso_date(reply.get("reply_date"))
+    return {
+        "kind": "council_qa",
+        "external_id": "tpe-dq-qa:" + rid,
+        "title": councilor.strip() + "議員問警察局：" + excerpt(title.strip()),
+        "case_number": (
+            "書面質詢 " + session.strip()
+            if isinstance(session, str) and session.strip()
+            else "書面質詢"
+        ),
+        "event_date": event_date,
+        "proposer": councilor.strip(),
+        "authority": TPE_POLICE_AUTHORITY,
+        "outcome": excerpt(reply_excerpt.strip()),
+        "official_url": reply_url,
     }
