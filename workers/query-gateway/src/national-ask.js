@@ -1,6 +1,6 @@
 import { handleNational } from "./national.js";
 import { buildAskAnswer } from "./national-answer.js";
-import { councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilQaUnclearReplySentence, UNCLEAR_REPLY_PREFIX, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence, txgBillReviewSession, councilBillReviewDatesSentence } from "./national-forecast.js";
+import { councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilQaUnclearReplySentence, UNCLEAR_REPLY_PREFIX, councilCatalogSpeakerSentence, councilCatalogEveryMeetingSentence, CATALOG_EVERY_MEETING_PREFIX, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence, txgBillReviewSession, councilBillReviewDatesSentence } from "./national-forecast.js";
 import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence } from "./national-reply-gap.js";
 
@@ -469,6 +469,16 @@ export async function handleNationalAsk(request, env, responseJson) {
         answer.sentences.splice(answer.sentences.length - 1, 0, crossCity);
       } else {
         answer.sentences.push(crossCity);
+      }
+    }
+  }
+  if (councilQaIntentPrefix(question) === CATALOG_EVERY_MEETING_PREFIX) {
+    const everyMeeting = councilCatalogEveryMeetingSentence(result.records);
+    if (everyMeeting !== null) {
+      if (answer.sentences[answer.sentences.length - 1].text.startsWith("這些紀錄最近一次同步於")) {
+        answer.sentences.splice(answer.sentences.length - 1, 0, everyMeeting);
+      } else {
+        answer.sentences.push(everyMeeting);
       }
     }
   }
