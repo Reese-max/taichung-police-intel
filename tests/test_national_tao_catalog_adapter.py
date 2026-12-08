@@ -1,0 +1,98 @@
+import copy
+import importlib.util
+import json
+import unittest
+from unittest.mock import Mock, patch
+
+from national.adapters.tao_catalog import (
+    CATALOG_SOURCE_ID, MEETING_URL, TaoCatalogAdapter, catalog_source)
+from national.loader import normalize
+from national.store import ROOT
+
+SOURCES = {s["national_source_id"]: s for s in json.loads(
+    (ROOT / "docs/govintel/national-sources.v1.json").read_text(encoding="utf-8"))["sources"]}
+
+PAGE = """<html><body>
+<a href="/upload/41/2026092314112461917第20次會議：警察局工作報告及說明.pdf">警察局工作報告</a>
+<a href="/upload/41/20260601093000000市政總質詢第3次.pdf">市政總質詢</a>
+<a href="/upload/41/20260602000000000教育局工作報告.pdf">教育局工作報告</a>
+</body></html>"""
+
+EMPTY_PAGE = "<html><body><a href=\"/TC/other.aspx\">無 PDF</a></body></html>"
+
+
+def derived_source():
+    return catalog_source(copy.deepcopy(SOURCES["N-COUNCIL-TAO"]))
+
+
+class CatalogSourceTests(unittest.TestCase):
+    def test_derives_registry_row(self):
+        row = SOURCES["N-COUNCIL-TAO"]
+        before = copy.deepcopy(row)
+        source = catalog_source(row)
+        self.assertEqual(source["national_source_id"], CATALOG_SOURCE_ID)
+        self.assertEqual(source["endpoints"],
+                         ["https://www.tycc.gov.tw/TC/meeting.aspx?mid=41"])
+        self.assertEqual(source["robots"]["status"], "NO_ROBOTS_RESOURCE")
+        self.assertEqual(source["robots"]["absent_when_redirect_to"],
+                         "https://www.tycc.gov.tw/TC/404.html")
+        self.assertEqual(source["scope"], {"jurisdiction": "桃園市", "refresh_days": 1})
+        self.assertEqual(source["runner"], "xisx-pc")
+        self.assertEqual(row, before)
+
+    def test_rejects_other_rows(self):
+        with self.assertRaises(ValueError):
+            catalog_source(SOURCES["N-COUNCIL-TXG"])
+        with self.assertRaises(ValueError):
+            catalog_source(None)
+
+
+class TaoCatalogAdapterTests(unittest.TestCase):
+    def adapter(self, page=PAGE):
+        source = derived_source()
+        adapter = TaoCatalogAdapter(source, session=Mock(headers={}))
+        response = Mock(content=page.encode("utf-8"))
+        patcher = patch.object(adapter, "response", return_value=response)
+        mock_response = patcher.start()
+        self.addCleanup(patcher.stop)
+        return source, adapter, mock_response, response
+
+    def test_fetch_emits_catalog_records(self):
+        source, adapter, mock_response, response = self.adapter()
+        records, cursor = adapter.fetch(source, None)
+        self.assertIsNone(cursor)
+        self.assertEqual(len(records), 2)
+        police, interpellation = records
+        self.assertEqual(police["kind"], "council_transcript")
+        self.assertEqual(police["case_number"], "警察局工作報告及說明")
+        self.assertEqual(police["event_date"], "2026-09-23")
+        self.assertEqual(interpellation["case_number"], "市政總質詢")
+        self.assertEqual(interpellation["event_date"], "2026-06-01")
+        for record in records:
+            normalized = normalize(source, record)
+            self.assertEqual(normalized["source_id"], CATALOG_SOURCE_ID)
+        mock_response.assert_called_once()
+        self.assertEqual(mock_response.call_args.args[0], MEETING_URL)
+        response.close.assert_called_once_with()
+
+    def test_empty_page_warns_and_returns_no_records(self):
+        source, adapter, _, _ = self.adapter(page=EMPTY_PAGE)
+        records, cursor = adapter.fetch(source, None)
+        self.assertEqual((records, cursor), ([], None))
+        self.assertTrue(adapter.warnings)
+
+    def test_resume_cursor_is_rejected(self):
+        source, adapter, _, _ = self.adapter()
+        with self.assertRaises(ValueError):
+            adapter.fetch(source, "2026-01-01")
+
+    def test_cli_wires_tao_cat_adapter(self):
+        spec = importlib.util.spec_from_file_location("tao_cat_sync", ROOT / "scripts/national-sync.py")
+        cli = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cli)
+        self.assertEqual(cli.SOURCE_ADAPTERS["N-COUNCIL-TAO-CAT"], "tao_cat")
+        self.assertEqual(cli.ADAPTERS["tao_cat"].__name__, "TaoCatalogAdapter")
+
+
+if __name__ == "__main__":
+    unittest.main()
