@@ -282,6 +282,19 @@ export async function handleNationalAsk(request, env, responseJson) {
   }
   let notice = "篩選條件可能由 AI（MiniMax-M2.7）解析；每筆紀錄均為官方來源資料，請透過官方連結查證。";
   if (splitFrom !== undefined) notice += ` 原關鍵字「${splitFrom}」查無結果，已改為同時比對「${filters.q}」的各個詞。`;
+  const councilorName = councilorNameFromQuestion(question);
+  if (parser.kind === "llm" && result.records.length === 0 && councilorName !== null) {
+    const byName = { ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.from !== undefined ? { from: filters.from } : {}), ...(filters.to !== undefined ? { to: filters.to } : {}), proposer: councilorName };
+    const retry = await searchWith(byName);
+    if (retry.ok) {
+      const retryResult = await retry.json();
+      if (Array.isArray(retryResult.records) && retryResult.records.length > 0) {
+        filters = byName;
+        result = retryResult;
+        notice += ` 原條件查不到列名「${councilorName}」議員的紀錄，已改依議員姓名查詢。`;
+      }
+    }
+  }
   let droppedRange;
   let termSorted = false;
   if (parser.kind === "llm" && result.records.length === 0 && (filters.from !== undefined || filters.to !== undefined)) {
@@ -325,7 +338,6 @@ export async function handleNationalAsk(request, env, responseJson) {
     if (!search.ok) return search;
     result = await search.json();
   }
-  const councilorName = councilorNameFromQuestion(question);
   if (councilorName !== null && !result.records.some(record => typeof record?.proposer === "string" && record.proposer.includes(councilorName))) {
     const byName = { ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.from !== undefined ? { from: filters.from } : {}), ...(filters.to !== undefined ? { to: filters.to } : {}), proposer: councilorName };
     const retry = await searchWith(byName);
