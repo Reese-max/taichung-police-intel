@@ -9,6 +9,7 @@ from national.followup import followup_terms
 
 EXCERPT_LIMIT = 120
 TYCC_BASE = "https://www.tycc.gov.tw"
+TAO_QA_CASE_NUMBER = "警察局工作報告及說明"
 
 DATE_RE = re.compile(r"[（(]\s*(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*[）)]")
 MARKER_RE = re.compile(
@@ -89,6 +90,53 @@ def followup_exchanges(text):
         for exchange, body in _pairs(text)
         if (terms := followup_terms(body))
     ]
+
+
+def report_qa_records(text, url):
+    """Loader-ready council_qa records for one Taoyuan police work-report PDF."""
+    valid = False
+    if isinstance(url, str):
+        try:
+            parts = urlsplit(url)
+        except ValueError:
+            parts = None
+        valid = (
+            parts is not None
+            and parts.scheme == "https"
+            and parts.netloc == "www.tycc.gov.tw"
+            and not parts.query
+            and not parts.fragment
+            and unquote(parts.path).startswith("/upload/41/")
+            and parts.path.lower().endswith(".pdf")
+        )
+    if not valid:
+        raise ValueError("url must be a tycc.gov.tw /upload/41/ PDF link")
+    if not isinstance(text, str):
+        raise ValueError("text must be a str")
+    event_date = report_date(text)
+    url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()
+    records = []
+    for index, exchange in enumerate(parse_exchanges(text)):
+        councilor = exchange["councilor"].strip()
+        question = exchange["question_excerpt"].strip()
+        answer = exchange["answer_excerpt"].strip()
+        answerer = exchange["answerer"].strip()
+        if not councilor or not question or not answer:
+            continue
+        records.append(
+            {
+                "kind": "council_qa",
+                "external_id": "tao-qa:" + url_hash + ":" + str(index),
+                "title": councilor + "議員問警察局：" + question,
+                "case_number": TAO_QA_CASE_NUMBER,
+                "event_date": event_date,
+                "proposer": councilor,
+                "authority": answerer or "警察局",
+                "outcome": answer,
+                "official_url": url,
+            }
+        )
+    return records
 
 
 def list_report_pdfs(page_html, base=TYCC_BASE):
