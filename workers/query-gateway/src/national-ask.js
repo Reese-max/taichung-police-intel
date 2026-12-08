@@ -1,5 +1,6 @@
 import { handleNational } from "./national.js";
 import { buildAskAnswer } from "./national-answer.js";
+import { councilQaTopicSentence } from "./national-forecast.js";
 import { parseResearchInput, readBoundedJson } from "./research.js";
 
 export const MODEL = "MiniMax-M2.7";
@@ -369,5 +370,14 @@ export async function handleNationalAsk(request, env, responseJson) {
       }
     }
   } catch { source_synced = undefined; }
-  return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer: buildAskAnswer(result.records, { ...total, has_more: typeof result.next_cursor === "string", dropped_range: droppedRange, term_sorted: termSorted, filters: { ...filters, ...(councilScope ? { scope: "council" } : {}) }, jurisdiction_counts: result.jurisdiction_counts, outside_range_counts: outsideRange, asks_interpellation: /質詢/.test(question), source_synced }) }, 200);
+  const answer = buildAskAnswer(result.records, { ...total, has_more: typeof result.next_cursor === "string", dropped_range: droppedRange, term_sorted: termSorted, filters: { ...filters, ...(councilScope ? { scope: "council" } : {}) }, jurisdiction_counts: result.jurisdiction_counts, outside_range_counts: outsideRange, asks_interpellation: /質詢/.test(question), source_synced });
+  const forecast = councilQaTopicSentence(result.records);
+  if (forecast !== null) {
+    if (answer.sentences[answer.sentences.length - 1].text.startsWith("這些紀錄最近一次同步於")) {
+      answer.sentences.splice(answer.sentences.length - 1, 0, forecast);
+    } else {
+      answer.sentences.push(forecast);
+    }
+  }
+  return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
 }
