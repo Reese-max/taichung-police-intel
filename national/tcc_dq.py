@@ -15,7 +15,7 @@ POLICE_LIST_URL = (
     "%E8%AD%A6%E6%94%BF%E8%A1%9B%E7%94%9F/result.html?sort=desc&sortField=date"
 )
 
-ROC_DATE_RE = re.compile(r"(?<!\d)(\d{2,3})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)")
+ROC_DATE_RE = re.compile(r"(?<!\d)(\d{2,3})([-/.])(\d{1,2})\2(\d{1,2})(?!\d)")
 SESSION_RE = re.compile(r"第\d+屆第\d+次\S*")
 NUM_RE = re.compile(r"\d+")
 
@@ -39,7 +39,7 @@ def _roc_date(text):
     match = ROC_DATE_RE.search(text)
     if not match:
         return None
-    year, month, day = (int(g) for g in match.groups())
+    year, month, day = int(match.group(1)), int(match.group(3)), int(match.group(4))
     try:
         return _date(year + 1911, month, day).isoformat()
     except ValueError:
@@ -62,7 +62,7 @@ def _row_dict(members):
         if _has_class(node, "dept") and not any(
             _has_class(a, "dept") for a in ancestors
         ):
-            dept_parts.append(node.text())
+            dept_parts.append(_collapse(node.text()))
         if not anchor_title and node.tag == "a":
             attr = (node.attrs.get("title") or "").strip()
             if attr:
@@ -126,15 +126,17 @@ def dq_catalog_records(rows, list_url=POLICE_LIST_URL):
     for item in items:
         if not isinstance(item, dict):
             raise ValueError("each row must be a dict")
-        title = item.get("title") or ""
+        title = item.get("title")
         if not isinstance(title, str) or not title.strip():
             continue
         if not item.get("is_police_dept"):
             continue
+        row_date = item.get("date")
+        row_councilor = item.get("councilor")
         external_id = "tpe-dq:" + hashlib.sha256(
-            f"{item.get('date') or ''}|{item.get('councilor') or ''}|{title}".encode(
-                "utf-8"
-            )
+            f"{'' if row_date is None else row_date}"
+            f"|{'' if row_councilor is None else row_councilor}"
+            f"|{title}".encode("utf-8")
         ).hexdigest()
         if external_id in seen:
             continue
@@ -148,8 +150,8 @@ def dq_catalog_records(rows, list_url=POLICE_LIST_URL):
             "event_date": item.get("date"),
             "official_url": list_url,
         }
-        councilor = item.get("councilor") or ""
-        if councilor.strip():
+        councilor = item.get("councilor")
+        if councilor:
             record["proposer"] = councilor
         records.append(record)
     return records
