@@ -24,7 +24,7 @@ class TxgQaAdapter(HttpAdapter):
             raise ValueError("lookback_days must be an int between 1 and 366")
         if today is None:
             today = datetime.now(timezone.utc).date()
-        elif not isinstance(today, date):
+        elif not isinstance(today, date) or isinstance(today, datetime):
             raise ValueError("today must be a datetime.date")
         self.today = today
         self.lookback_days = lookback_days
