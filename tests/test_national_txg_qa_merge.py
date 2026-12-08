@@ -75,6 +75,32 @@ class MergedExchangeTests(unittest.TestCase):
         self.assertEqual(exchange["answer_excerpt"], LONG_ANSWER + "謝謝。")
         self.assertEqual(exchange["answer_ordinal"], 3)
 
+    def test_underscore_is_punctuation_and_does_not_count(self):
+        thin = "南屯區今年1月到7月640件_"  # 14 real chars + "_" (connector punctuation)
+        paragraphs = [
+            para(0, "何議員文海", "請問警察局南屯區詐騙案件數量為何？"),
+            para(1, "警察局局長", thin),
+        ]
+        self.assertEqual(pair_police_exchanges(paragraphs), [])
+
+    def test_exactly_15_chars_is_substantive(self):
+        answer = "南屯區今年1月到7月640件增"  # exactly 15 chars
+        paragraphs = [
+            para(0, "何議員文海", "請問警察局南屯區詐騙案件數量為何？"),
+            para(1, "警察局局長", answer),
+        ]
+        (exchange,) = pair_police_exchanges(paragraphs)
+        self.assertEqual(exchange["answer_excerpt"], answer)
+
+    def test_symbols_count_toward_substantive(self):
+        answer = "★" * 15  # symbols are not punctuation -> they count
+        paragraphs = [
+            para(0, "何議員文海", "請問警察局南屯區詐騙案件數量為何？"),
+            para(1, "警察局局長", answer),
+        ]
+        (exchange,) = pair_police_exchanges(paragraphs)
+        self.assertEqual(exchange["answer_excerpt"], answer)
+
 
 if __name__ == "__main__":
     unittest.main()

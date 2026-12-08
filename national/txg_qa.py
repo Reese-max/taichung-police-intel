@@ -1,6 +1,7 @@
 """Merge Taichung council transcript turns into councilor question / police answer exchanges."""
 from datetime import date
 import re
+import unicodedata
 import uuid
 
 EXCERPT_LIMIT = 120
@@ -8,7 +9,6 @@ SUBSTANTIVE_MIN_CHARS = 15
 TXG_MEETING_RECORD_BASE = "https://yishi.tccc.gov.tw/meeting-records/"
 
 _COUNCILOR_RE = re.compile(r"^([一-鿿])議員([一-鿿]{1,3})$")
-_NON_WORD_RE = re.compile(r"\W")
 
 
 def excerpt(text, limit=EXCERPT_LIMIT):
@@ -40,7 +40,11 @@ def _role(speaker):
 
 def _substantive(text):
     """A turn counts only if >=15 chars survive once whitespace and punctuation go."""
-    return len(_NON_WORD_RE.sub("", text)) >= SUBSTANTIVE_MIN_CHARS
+    kept = [
+        ch for ch in text
+        if not ch.isspace() and not unicodedata.category(ch).startswith("P")
+    ]
+    return len(kept) >= SUBSTANTIVE_MIN_CHARS
 
 
 def pair_police_exchanges(paragraphs):
