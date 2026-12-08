@@ -47,12 +47,20 @@ class TnnQaAdapter(HttpAdapter):
 
     Only 定期會 links are fetched; PDF text is parsed in a temp file and
     never stored — records hold only <=120-char excerpts and the official
-    PDF page link.
+    PDF page link. With backfill=True up to BACKFILL_MAX_PDFS PDFs are
+    fetched instead of MAX_PDFS.
     """
 
     MAX_PDFS = 1
+    BACKFILL_MAX_PDFS = 8
     PAGE_MAX_BYTES = 4 * 1024 * 1024
     PDF_MAX_BYTES = 400 * 1024 * 1024
+
+    def __init__(self, source, *, session=None, backfill=False):
+        super().__init__(source, session=session)
+        if type(backfill) is not bool:
+            raise ValueError("backfill must be a bool")
+        self.backfill = backfill
 
     def fetch(self, source, cursor):
         if cursor is not None:
@@ -71,9 +79,10 @@ class TnnQaAdapter(HttpAdapter):
             self.warnings.append(
                 "TNN QA list page listed no regular-session proceedings PDFs")
             return [], None
-        if len(entries) > self.MAX_PDFS:
+        max_pdfs = self.BACKFILL_MAX_PDFS if self.backfill else self.MAX_PDFS
+        if len(entries) > max_pdfs:
             total = len(entries)
-            entries = entries[: self.MAX_PDFS]
+            entries = entries[: max_pdfs]
             self.warnings.append(
                 f"TNN QA PDF cap reached: kept {len(entries)} of {total}")
         records = []
