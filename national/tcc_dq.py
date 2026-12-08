@@ -55,7 +55,10 @@ def _roc_date(text):
 def _viewer_path(href):
     if not isinstance(href, str):
         return None
-    parts = urlsplit(href.strip())
+    try:
+        parts = urlsplit(href.strip())
+    except ValueError:
+        return None
     if parts.path != DQ_VIEWER_PATH:
         return None
     if parts.scheme == "" and parts.netloc == "":
@@ -70,11 +73,14 @@ def _viewer_path(href):
     for value in (data_index, from_page):
         if not (isinstance(value, str) and value.isascii() and value.isdigit()):
             return None
-    return (
-        DQ_VIEWER_PATH
-        + "?dataIndex=" + str(int(data_index))
-        + "&fromPage=" + str(int(from_page))
-    )
+    try:
+        return (
+            DQ_VIEWER_PATH
+            + "?dataIndex=" + str(int(data_index))
+            + "&fromPage=" + str(int(from_page))
+        )
+    except ValueError:
+        return None
 
 
 def _row_dict(members):
