@@ -34,7 +34,8 @@ class TxgQaAdapter(HttpAdapter):
     backfill=True, or when resuming from a string date cursor, each fetch
     covers one lookback_days window ending at the cursor and returns the
     previous window's end date until BACKFILL_DAYS of history have been
-    walked.
+    walked. The listing is filtered by keywordList=警察局 and by the list
+    row's meetingTypeName before the meeting cap.
     """
 
     MEETING_TYPES = ("市政總質詢", "業務質詢", "各委員會審查議案")
@@ -69,11 +70,13 @@ class TxgQaAdapter(HttpAdapter):
 
     def _meetings(self, since, until):
         meetings = {}
+        excluded = set()
         page = 1
         while True:
             payload = self.request(self.origin + "/api/ProceedingsBackWeb/FrontList?" + urlencode(
                 {"pageNumber": page, "pageSize": self.PAGE_SIZE,
-                 "dateStart": since, "dateEnd": until}), max_bytes=self.LIST_MAX_BYTES)
+                 "dateStart": since, "dateEnd": until,
+                 "keywordList": "警察局"}), max_bytes=self.LIST_MAX_BYTES)
             if not isinstance(payload, dict):
                 raise ValueError("invalid transcript list payload")
             data = payload.get("data")
@@ -92,7 +95,12 @@ class TxgQaAdapter(HttpAdapter):
                 if pid in meetings and meetings[pid] != day:
                     raise ValueError("conflicting dates for the same meeting")
                 meetings[pid] = day
+                meeting_type = text(row, "meetingTypeName").strip()
+                if meeting_type and meeting_type not in self.MEETING_TYPES:
+                    excluded.add(pid)
             if page >= total_pages:
+                for pid in excluded:
+                    meetings.pop(pid, None)
                 return meetings
             page += 1
 
