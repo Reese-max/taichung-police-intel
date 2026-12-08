@@ -6,10 +6,12 @@ Never fetches anything.
 import hashlib
 import re
 from datetime import date as _date
+from urllib.parse import parse_qs, urlsplit
 
 from national.adapters.html import Document, Node
 
 GAZ_BASE = "https://gaz.tcc.gov.tw"
+DQ_VIEWER_PATH = "/pdf/index/doc_viewer.html"
 POLICE_LIST_URL = (
     "https://gaz.tcc.gov.tw/search/dq/deptID/"
     "%E8%AD%A6%E6%94%BF%E8%A1%9B%E7%94%9F/result.html?sort=desc&sortField=date"
@@ -50,11 +52,43 @@ def _roc_date(text):
         return None
 
 
+def _viewer_path(href):
+    if not isinstance(href, str):
+        return None
+    try:
+        parts = urlsplit(href.strip())
+    except ValueError:
+        return None
+    if parts.path != DQ_VIEWER_PATH:
+        return None
+    if parts.scheme == "" and parts.netloc == "":
+        pass
+    elif parts.scheme == "https" and parts.netloc == "gaz.tcc.gov.tw":
+        pass
+    else:
+        return None
+    query = parse_qs(parts.query)
+    data_index = query.get("dataIndex", [None])[0]
+    from_page = query.get("fromPage", [None])[0]
+    for value in (data_index, from_page):
+        if not (isinstance(value, str) and value.isascii() and value.isdigit()):
+            return None
+    try:
+        return (
+            DQ_VIEWER_PATH
+            + "?dataIndex=" + str(int(data_index))
+            + "&fromPage=" + str(int(from_page))
+        )
+    except ValueError:
+        return None
+
+
 def _row_dict(members):
     num_match = NUM_RE.search(members[0][0].text())
     date_text = ""
     dept_parts = []
     anchor_title = ""
+    viewer_path = None
     taghover_text = ""
     summary = ""
     starpage_text = ""
@@ -71,6 +105,8 @@ def _row_dict(members):
             attr = (node.attrs.get("title") or "").strip()
             if attr:
                 anchor_title = _collapse(attr)
+        if viewer_path is None and node.tag == "a":
+            viewer_path = _viewer_path(node.attrs.get("href"))
         if "taghover" not in seen and _has_class(node, "taghover"):
             seen.add("taghover")
             taghover_text = node.text()
@@ -90,6 +126,7 @@ def _row_dict(members):
         "session": session_match.group(0) if session_match else None,
         "is_police_dept": "警政衛生" in dept_text,
         "title": anchor_title or _collapse(taghover_text),
+        "viewer_path": viewer_path,
         "summary": _collapse(summary),
         "councilor": "".join(starpage_text.split()),
     }
