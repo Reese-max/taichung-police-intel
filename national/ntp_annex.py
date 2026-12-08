@@ -3,7 +3,7 @@ from datetime import date
 import hashlib
 import html
 import re
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
 NTPBOOK_BASE = "https://ntpbook.ntp.gov.tw"
 
@@ -15,6 +15,13 @@ LINK_RE = re.compile(
 TAG_RE = re.compile(r"<[^>]+>")
 COUNCILOR_RE = re.compile(r"([一-鿿])議員([一-鿿]{1,3}?)(?=個人|書面)")
 MONTH_DAY_RE = re.compile(r"(\d{1,2})月(\d{1,2})日")
+GUID_RE = re.compile(
+    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+    r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+)
+TERM_SESSION_RE = re.compile(r"第(\d+)屆第(\d+)次")
+ANNEX_FOLDER_RE = re.compile(r"/Mam/BookAnnex/(\d{4})(\d{2})/")
+MONTH_DAY_FMT_RE = re.compile(r"\d{2}-\d{2}")
 
 
 def list_written_interpellation_pdfs(page_html, base=NTPBOOK_BASE):
@@ -115,3 +122,69 @@ def written_interpellation_records(items, year):
             }
         )
     return records
+
+
+def list_annex_books(page_html, base=NTPBOOK_BASE):
+    """List council session books linked from the ntpbook index page."""
+    if not isinstance(page_html, str):
+        raise ValueError("page_html must be a str")
+    results = []
+    seen = set()
+    for match in LINK_RE.finditer(page_html):
+        href = html.unescape(match.group(2)).strip()
+        url = urljoin(base + "/", href)
+        parts = urlsplit(url)
+        if parts.scheme + "://" + parts.netloc != base:
+            continue
+        if unquote(parts.path).lower() not in ("/home/bookagenda", "/home/bookannex"):
+            continue
+        book_id = None
+        for name, values in parse_qs(parts.query).items():
+            if name.lower() == "cbookmdslid" and values:
+                book_id = values[0].strip()
+                break
+        if not book_id or not GUID_RE.fullmatch(book_id):
+            continue
+        book_id = book_id.lower()
+        if book_id in seen:
+            continue
+        seen.add(book_id)
+        label = "".join(html.unescape(TAG_RE.sub("", match.group(3))).split())
+        term = session = None
+        term_match = TERM_SESSION_RE.search(label)
+        if term_match:
+            term, session = int(term_match.group(1)), int(term_match.group(2))
+        results.append(
+            {
+                "book_id": book_id,
+                "label": label,
+                "term": term,
+                "session": session,
+                "annex_url": NTPBOOK_BASE
+                + "/Home/BookAnnex?cBookMdslID="
+                + book_id,
+            }
+        )
+    return results
+
+
+def annex_year(url, month_day):
+    """Derive the question year from a PDF's /Mam/BookAnnex/YYYYMM/ upload folder."""
+    if not isinstance(url, str):
+        raise ValueError("url must be a str")
+    if month_day is not None and not isinstance(month_day, str):
+        raise ValueError("month_day must be a str or None")
+    folder = ANNEX_FOLDER_RE.match(unquote(urlsplit(url).path))
+    if not folder:
+        return None
+    folder_year, folder_month = int(folder.group(1)), int(folder.group(2))
+    if not 1 <= folder_month <= 12:
+        return None
+    if month_day is None or not MONTH_DAY_FMT_RE.fullmatch(month_day):
+        return folder_year
+    month = int(month_day[:2])
+    if not 1 <= month <= 12:
+        return folder_year
+    if month > folder_month:
+        return folder_year - 1
+    return folder_year
