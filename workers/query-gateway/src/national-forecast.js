@@ -16,6 +16,9 @@ export const CROSS_CITY_NOTE = "只比對本頁紀錄標題（質詢問答取提
 export const UNCLEAR_REPLY_PREFIX = "答復只表示研議或評估、未提數字或時程";
 export const UNCLEAR_REPLY_NOTE = "只比對答復摘錄中的研議、評估等用語且摘錄內沒有數字或時程；不代表警察局後續沒有具體答復，市府書面答復與管考列管情形不在本站公開資料內；請以各紀錄官方連結查證原文。";
 export const UNCLEAR_REPLY_PHRASES = Object.freeze(["研議", "評估", "研究", "檢討", "審慎", "考量"]);
+export const IMPROVEMENT_PLEDGE_PREFIX = "答復中含改善或加強承諾";
+export const IMPROVEMENT_PLEDGE_NOTE = "只比對答復摘錄中的「會加強」「將改善」等用語；是否已辦理完成，市府後續書面答復與管考列管情形不在本站公開資料內，查不到；請以各紀錄官方連結查證原文。";
+export const IMPROVEMENT_PLEDGE_PHRASES = Object.freeze(["會加強", "將加強", "持續加強", "會改善", "將改善", "儘速改善", "會改進", "將改進", "會強化", "將強化", "持續強化", "會增設", "將增設"]);
 
 const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 
@@ -371,6 +374,39 @@ export function councilQaUnclearReplySentence(records) {
   return { text, record_ids: shown.map(entry => entry.record.id) };
 }
 
+export function councilQaImprovementPledgeSentence(records) {
+  if (!Array.isArray(records)) return null;
+  const kept = [];
+  for (const record of records) {
+    if (record === null || typeof record !== "object"
+      || !Number.isSafeInteger(record.id) || record.kind !== "council_qa"
+      || typeof record.outcome !== "string" || record.outcome.trim() === "") continue;
+    const compact = record.outcome.replace(/\s+/g, "");
+    const phrases = IMPROVEMENT_PLEDGE_PHRASES.filter(phrase => compact.includes(phrase));
+    if (phrases.length === 0) continue;
+    const day = typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date)
+      ? record.event_date.slice(0, 10) : null;
+    kept.push({ record, phrases, day });
+  }
+  if (kept.length === 0) return null;
+  const ranked = [...kept].sort((a, b) => {
+    if (a.day === null && b.day === null) return 0;
+    if (a.day === null) return 1;
+    if (b.day === null) return -1;
+    return a.day < b.day ? 1 : a.day > b.day ? -1 : 0;
+  });
+  const shown = ranked.slice(0, 3);
+  const items = shown.map(({ record, phrases, day }) => {
+    const asker = typeof record.proposer === "string" && record.proposer.trim() !== ""
+      ? `${record.proposer.trim()}議員問，` : "";
+    const who = typeof record.authority === "string" && record.authority.trim() !== ""
+      ? record.authority.trim() : "警察局";
+    return `${day ?? "日期未標示"} ${asker}${who}答「${clip40(record.outcome.trim())}」（承諾用語：${phrases.join("、")}）`;
+  });
+  const text = `${IMPROVEMENT_PLEDGE_PREFIX}的質詢問答 ${kept.length} 筆（依日期由新到舊列前 ${shown.length} 筆，未標示日期者排在後面）：${items.join("；")}。${IMPROVEMENT_PLEDGE_NOTE}`;
+  return { text, record_ids: shown.map(entry => entry.record.id) };
+}
+
 export const TERM_GROWTH_PREFIX = "警政詞筆數前後比較：";
 export const TERM_GROWTH_NOTE = "只比對本頁紀錄標題（質詢問答取提問摘錄）中的警政詞，本頁筆數有限，不代表議會全部質詢的趨勢；請以各紀錄官方連結查證原文。";
 
@@ -537,6 +573,7 @@ export function councilQaIntentPrefix(question) {
   if (/重複|連續|每次|多次|一再|屢次|反覆/.test(text)) return REPEAT_PREFIX;
   if (/議案/.test(text) && /研究辦理|送市府/.test(text)) return BILL_REFERRAL_PREFIX;
   if (/明確|具體|含糊|模糊|籠統/.test(text) && /答|回應|說明/.test(text)) return UNCLEAR_REPLY_PREFIX;
+  if (/改善|加強|改進/.test(text)) return IMPROVEMENT_PLEDGE_PREFIX;
   if (/追蹤|承諾|會後|列管|結案|辦結|研究辦理/.test(text)) return "答復中含會後追蹤承諾";
   if (/六都|各市|跨市|同時都/.test(text)) return CROSS_CITY_PREFIX;
   if (/可能被問|會被問|可能會問|預測|下次/.test(text)) return "依本頁質詢問答排序，議員較常問警察局的警政詞：";

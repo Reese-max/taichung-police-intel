@@ -49,7 +49,7 @@ test("councilQaIntentPrefix maps bill referral questions to the referral sentenc
     councilQaIntentPrefix("臺中市議會決議「送市府研究辦理」的警政議案，最近一個會期有哪些？"),
     BILL_REFERRAL_PREFIX);
   assert.equal(
-    councilQaIntentPrefix("桃園市警察局長在工作報告中承諾要改善的事項有哪些？"),
+    councilQaIntentPrefix("桃園市警察局長在工作報告中承諾會後提供資料的事項有哪些？"),
     "答復中含會後追蹤承諾");
   assert.equal(councilQaIntentPrefix("臺中市議案統計"), null);
 });
