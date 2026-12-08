@@ -49,8 +49,12 @@ def page_url(page):
 class TpeDqCatalogAdapter(HttpAdapter):
     """The gaz.tcc.gov.tw 書面質詢 警政衛生 list page.
 
-    Fetches the first three list pages (newest 30 by date) plus each police
-    row's doc_viewer page (at most 30); never fetches PDFs.
+    Daily runs fetch the first three list pages (newest 30 by date) plus each
+    police row's doc_viewer page (at most 30); never fetches PDFs. With
+    backfill=True — or when resuming a stopped backfill through an int page
+    cursor — each fetch walks one older list page and that page's viewers,
+    returning the next page number until BACKFILL_PAGES pages have been
+    walked.
     """
 
     REQUEST_PATHS = {
@@ -60,44 +64,65 @@ class TpeDqCatalogAdapter(HttpAdapter):
     MAX_BYTES = 4 * 1024 * 1024
     MAX_PAGES = 3
     MAX_VIEWERS = 30
+    BACKFILL_PAGES = 30
+
+    def __init__(self, source, *, session=None, backfill=False):
+        super().__init__(source, session=session)
+        if type(backfill) is not bool:
+            raise ValueError("backfill must be a bool")
+        self.backfill = backfill
+
+    def _fetch_page(self, page, viewers):
+        response = self.response(page_url(page), max_bytes=self.MAX_BYTES)
+        try:
+            html = response.content.decode("utf-8-sig")
+        finally:
+            response.close()
+        page_rows = list_dq_rows(html)
+        for row in page_rows:
+            if (not row["is_police_dept"] or row["viewer_path"] is None
+                    or viewers >= self.MAX_VIEWERS):
+                continue
+            viewers += 1
+            try:
+                viewer = self.response(
+                    GAZ_BASE + row["viewer_path"], max_bytes=self.MAX_BYTES)
+                try:
+                    parsed = parse_dq_viewer(viewer.content.decode("utf-8-sig"))
+                finally:
+                    viewer.close()
+            except http_fetch.RobotsDisallowed:
+                raise
+            except Exception:
+                self.warnings.append(
+                    "TPE DQ doc_viewer fetch failed: " + row["viewer_path"])
+                continue
+            row["reply_url"] = parsed["reply_url"]
+            row["question_pdf_url"] = parsed["question_pdf_url"]
+        return page_rows, viewers
 
     def fetch(self, source, cursor):
-        if cursor is not None:
-            raise ValueError("TPE DQ catalog has no resume cursor")
+        if (cursor is not None
+                and (isinstance(cursor, bool) or not isinstance(cursor, int)
+                     or not 2 <= cursor <= self.BACKFILL_PAGES)):
+            raise ValueError("invalid TPE DQ resume cursor")
         self.warnings = []
-        rows = []
-        viewers = 0
-        for page in range(1, self.MAX_PAGES + 1):
-            response = self.response(page_url(page), max_bytes=self.MAX_BYTES)
-            try:
-                html = response.content.decode("utf-8-sig")
-            finally:
-                response.close()
-            page_rows = list_dq_rows(html)
-            if not page_rows:
-                break
-            for row in page_rows:
-                if (not row["is_police_dept"] or row["viewer_path"] is None
-                        or viewers >= self.MAX_VIEWERS):
-                    continue
-                viewers += 1
-                try:
-                    viewer = self.response(
-                        GAZ_BASE + row["viewer_path"], max_bytes=self.MAX_BYTES)
-                    try:
-                        parsed = parse_dq_viewer(viewer.content.decode("utf-8-sig"))
-                    finally:
-                        viewer.close()
-                except http_fetch.RobotsDisallowed:
-                    raise
-                except Exception:
-                    self.warnings.append(
-                        "TPE DQ doc_viewer fetch failed: " + row["viewer_path"])
-                    continue
-                row["reply_url"] = parsed["reply_url"]
-                row["question_pdf_url"] = parsed["question_pdf_url"]
-            rows.extend(page_rows)
-        records = dq_catalog_records(rows)
-        if not records:
-            self.warnings.append("TPE DQ catalog listed no police written interpellations")
-        return records, None
+        if cursor is None and not self.backfill:
+            rows = []
+            viewers = 0
+            for page in range(1, self.MAX_PAGES + 1):
+                page_rows, viewers = self._fetch_page(page, viewers)
+                if not page_rows:
+                    break
+                rows.extend(page_rows)
+            records = dq_catalog_records(rows)
+            if not records:
+                self.warnings.append(
+                    "TPE DQ catalog listed no police written interpellations")
+            return records, None
+        page = 1 if cursor is None else cursor
+        rows, _ = self._fetch_page(page, 0)
+        if not rows:
+            return [], None
+        next_cursor = page + 1 if page < self.BACKFILL_PAGES else None
+        return dq_catalog_records(rows), next_cursor
