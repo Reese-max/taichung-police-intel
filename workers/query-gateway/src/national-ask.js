@@ -1,6 +1,6 @@
 import { handleNational } from "./national.js";
 import { buildAskAnswer } from "./national-answer.js";
-import { councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence } from "./national-forecast.js";
+import { councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence } from "./national-forecast.js";
 import { parseResearchInput, readBoundedJson } from "./research.js";
 
 export const MODEL = "MiniMax-M2.7";
@@ -451,6 +451,16 @@ export async function handleNationalAsk(request, env, responseJson) {
       answer.sentences.splice(answer.sentences.length - 1, 0, figures);
     } else {
       answer.sentences.push(figures);
+    }
+  }
+  if (councilQaIntentPrefix(question) === CROSS_CITY_PREFIX) {
+    const crossCity = councilCrossCityTermSentence(result.records);
+    if (crossCity !== null) {
+      if (answer.sentences[answer.sentences.length - 1].text.startsWith("這些紀錄最近一次同步於")) {
+        answer.sentences.splice(answer.sentences.length - 1, 0, crossCity);
+      } else {
+        answer.sentences.push(crossCity);
+      }
     }
   }
   const catalogCouncilors = councilCatalogSpeakerSentence(result.records);
