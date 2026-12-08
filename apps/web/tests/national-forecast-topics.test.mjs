@@ -11,7 +11,7 @@ test("council_qa topic sentence ranks terms by count with latest dates", () => {
     { id: 4, kind: "bill", title: "詐騙防制自治條例", event_date: "2026-07-01" },
   ];
   assert.deepEqual(councilQaTopicSentence(records), {
-    text: "依本頁質詢問答排序，議員較常問警察局的警政詞：詐騙 2 筆（最近 2026-06-01）、毒品 1 筆（最近 2026-06-01）、監視器 1 筆。" + FORECAST_NOTE,
+    text: "依本頁質詢問答排序，議員較常問警察局的警政詞：詐騙 2 筆（最近 2026-06-01）、毒品 1 筆（最近 2026-06-01）、監視器 1 筆。最常見的「詐騙」最近一筆依據：2026-06-01「李大華議員問警察局：詐騙車手與毒品」。" + FORECAST_NOTE,
     record_ids: [1, 2, 3],
   });
 });
