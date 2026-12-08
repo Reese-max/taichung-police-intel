@@ -73,9 +73,9 @@ class TpeDqCatalogAdapterTests(unittest.TestCase):
         self.assertEqual(first["official_url"], POLICE_LIST_URL)
         for record in records:
             self.assertEqual(normalize(source, record)["source_id"], CATALOG_SOURCE_ID)
-        self.assertEqual(mock_response.call_count, 3)
+        self.assertEqual(mock_response.call_count, 9)
         self.assertEqual(mock_response.call_args_list[0].args[0], POLICE_LIST_URL)
-        self.assertEqual(response.close.call_count, 3)
+        self.assertEqual(response.close.call_count, 9)
 
     def test_request_paths_cover_list_url(self):
         self.assertIn(urlsplit(POLICE_LIST_URL).path, TpeDqCatalogAdapter.REQUEST_PATHS)

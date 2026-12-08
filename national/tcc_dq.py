@@ -154,6 +154,22 @@ def list_dq_rows(page_html):
     return result
 
 
+def _official_url(item, list_url):
+    reply_url = item.get("reply_url")
+    reply_prefix = GAZ_BASE + "/pdf/docReply.html?rid="
+    if isinstance(reply_url, str) and reply_url.startswith(reply_prefix):
+        rest = reply_url[len(reply_prefix):]
+        if rest.isascii() and rest.isdigit():
+            return reply_url
+    pdf_url = item.get("question_pdf_url")
+    pdf_prefix = GAZ_BASE + "/pdf/viewer.html?id="
+    if isinstance(pdf_url, str) and pdf_url.startswith(pdf_prefix):
+        rest = pdf_url[len(pdf_prefix):]
+        if rest.isascii() and rest.isalnum():
+            return pdf_url
+    return list_url
+
+
 def dq_catalog_records(rows, list_url=POLICE_LIST_URL):
     """Catalog records for Taipei written interpellations."""
     if isinstance(rows, (str, bytes)):
@@ -189,7 +205,7 @@ def dq_catalog_records(rows, list_url=POLICE_LIST_URL):
             "title": title[:120],
             "case_number": "書面質詢 " + session if session else "書面質詢",
             "event_date": item.get("date"),
-            "official_url": list_url,
+            "official_url": _official_url(item, list_url),
         }
         councilor = item.get("councilor")
         if councilor:
