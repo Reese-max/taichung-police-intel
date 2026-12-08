@@ -38,6 +38,8 @@ class TxgQaAdapter(HttpAdapter):
             payload = self.request(self.origin + "/api/ProceedingsBackWeb/FrontList?" + urlencode(
                 {"pageNumber": page, "pageSize": self.PAGE_SIZE,
                  "dateStart": since, "dateEnd": until}), max_bytes=self.LIST_MAX_BYTES)
+            if not isinstance(payload, dict):
+                raise ValueError("invalid transcript list payload")
             data = payload.get("data")
             total_pages = data.get("totalPages") if isinstance(data, dict) else None
             if (payload.get("success") is not True or not isinstance(data, dict)
@@ -89,6 +91,8 @@ class TxgQaAdapter(HttpAdapter):
         for pid, day in meetings:
             payload = self.request(self.origin + "/api/ProceedingsBackWeb/FrontDetail?" + urlencode(
                 {"id": pid}), max_bytes=self.DETAIL_MAX_BYTES)
+            if not isinstance(payload, dict):
+                raise ValueError("invalid transcript detail payload")
             detail = payload.get("data")
             if (payload.get("success") is not True or not isinstance(detail, dict)
                     or detail.get("proceedingsId") != pid
