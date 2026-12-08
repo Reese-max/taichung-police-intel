@@ -15,6 +15,47 @@ export const CROSS_CITY_NOTE = "只比對本頁紀錄標題（質詢問答取提
 
 const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 
+export const BILL_REVIEW_DATES_PREFIX = "臺中市議案官方資料未附日期，";
+export const BILL_REVIEW_DATES_NOTE = "日期取自本站收錄、含警察局問答的同會期審查議案議事錄，不是逐案審查日；請以各紀錄官方連結確認。";
+
+export function txgBillReviewSession(records) {
+  if (!Array.isArray(records)) return null;
+  const groups = new Map();
+  for (const record of records) {
+    if (record === null || typeof record !== "object" || !Number.isSafeInteger(record.id)
+      || record.source_id !== "N-COUNCIL-TXG" || record.kind !== "bill"
+      || (typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date))
+      || typeof record.case_number !== "string") continue;
+    const match = record.case_number.match(/^第\s*(\d+)\s*屆\s*第\s*(\d+)\s*次\s*(定期會|臨時會)/);
+    if (!match) continue;
+    const session = `第${match[1]}屆第${match[2]}次${match[3]}`;
+    if (!groups.has(session)) groups.set(session, []);
+    groups.get(session).push(record.id);
+  }
+  let target = null;
+  for (const [session, record_ids] of groups) {
+    if (target === null || record_ids.length > target.record_ids.length) target = { session, record_ids };
+  }
+  return target;
+}
+
+export function councilBillReviewDatesSentence(target, rows) {
+  if (target === null || typeof target !== "object" || typeof target.session !== "string"
+    || !Array.isArray(target.record_ids) || !Array.isArray(rows)) return null;
+  const idsByDay = new Map();
+  for (const row of rows) {
+    if (row === null || typeof row !== "object" || !Number.isSafeInteger(row.id)
+      || typeof row.day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(row.day)) continue;
+    if (!idsByDay.has(row.day) || row.id < idsByDay.get(row.day)) idsByDay.set(row.day, row.id);
+  }
+  const dates = [...idsByDay.keys()].sort();
+  if (!dates.length) return null;
+  const first = dates[0], last = dates[dates.length - 1], days = dates.length;
+  const range = days >= 2 ? `${first} 至 ${last}（共 ${days} 個會議日）` : first;
+  const text = `${BILL_REVIEW_DATES_PREFIX}本頁 ${target.record_ids.length} 筆${target.session}議案可參考同會期審查場次：本站收錄的「各委員會審查議案」議事錄日期為 ${range}。${BILL_REVIEW_DATES_NOTE}`;
+  return { text, record_ids: [...new Set([...target.record_ids, idsByDay.get(first), idsByDay.get(last)])] };
+}
+
 // Council_qa titles look like "王明哲議員問警察局：…"; the question text is the part
 // after the first "：" so the generic word 警察 in the prefix is not counted.
 const questionOf = record => {
