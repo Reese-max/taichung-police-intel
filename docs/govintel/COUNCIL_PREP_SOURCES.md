@@ -123,6 +123,19 @@
 - 是否附答復：是，doc_viewer 頁列「市府答覆文」及文號並提供 doReply('rid')；/pdf/docReply.html?rid=N 無 cookie 即回覆函全文 HTML，附件在 /doc-reply/file.html?id=<num>&name=<uuid>.pdf。
 - 建議下一步：adapter 以同一 session 依序取 result.html?…&currentPage=N 各列的 doc_viewer?dataIndex=N，抽出書面質詢稿編號（AQ…）、rid 與 viewer id，改存 /pdf/docReply.html?rid= 與 /pdf/viewer.html?id= 作為穩定連結。
 
+### 臺北書面質詢答復頁探測結果
+
+- 探測日期：2026-12-09
+- 請求次數：3（清單頁×1、doc_viewer 頁×1、docReply 頁×1）
+- 答復頁網址：https://gaz.tcc.gov.tw/pdf/docReply.html?rid=26058（無 cookie 可直開，UTF-8）
+- 書面質詢稿編號：AQ14102367
+- 答復正文位置：section.cp 內 div#htitle 函首與 div.cptable 表格內文
+- 是否含答復正文：是，主旨與說明一至六點全文在 HTML，本頁無附件連結
+- 答復機關標示：函首「臺北市政府」＋府授衛健字號
+- 答復日期標示：函首起首「民國115年06月02日…號函答覆」
+- 正文字數：1106（主旨＋說明一至六點，不含函首）
+- 建議下一步：解析器取 section.cp 內文、去「主旨：」「說明：」標頭截取前 120 字作答復摘錄，由 div#htitle 函首解析答復日期與發文字號；本例為府授衛健，警察局函格式待驗
+
 ## 四、臺南市議會
 
 - 議事錄（每會期一份 PDF＋zip）　已確認：`https://www.tncc.gov.tw/download.asp?orcaid=391D237B-D89E-47F6-8063-23B7B7AE57C3`。例「臺南市議會第4屆第6次定期會議事錄.pdf」（刊登 2026/6/30），**單檔 295,942,383 bytes（約 296 MB）**，本次未下載完，內容是否含質詢問答、是否有文字層**未確認**（檔案極大，推測為掃描檔）。
