@@ -13,6 +13,9 @@ export const FIGURES_NOTE = "只摘出答復引文中的數字與時程用語，
 export const CROSS_CITY_JURISDICTIONS = Object.freeze(["臺北市", "新北市", "桃園市", "臺中市", "臺南市", "高雄市"]);
 export const CROSS_CITY_PREFIX = "依本頁六都紀錄，各市標題較常出現的警政詞：";
 export const CROSS_CITY_NOTE = "只比對本頁紀錄標題（質詢問答取提問摘錄）中的警政詞，一筆可能涉及多個詞，不代表各市全部質詢；請以各紀錄官方連結查證原文。";
+export const UNCLEAR_REPLY_PREFIX = "答復只表示研議或評估、未提數字或時程";
+export const UNCLEAR_REPLY_NOTE = "只比對答復摘錄中的研議、評估等用語且摘錄內沒有數字或時程；不代表警察局後續沒有具體答復，市府書面答復與管考列管情形不在本站公開資料內；請以各紀錄官方連結查證原文。";
+export const UNCLEAR_REPLY_PHRASES = Object.freeze(["研議", "評估", "研究", "檢討", "審慎", "考量"]);
 
 const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 
@@ -330,6 +333,44 @@ export function councilQaAnswerFiguresSentence(records) {
   return { text, record_ids: shown.map(entry => entry.record.id) };
 }
 
+const UNCLEAR_COMMIT_PHRASES = ["會後提供", "會後補充", "書面資料", "書面答復", "書面回復", "專案報告"];
+const ANSWER_FIGURE_RE = /[0-9０-９]+(?:[.,，][0-9０-９]+)*(?:年底|年度|個月|年|月底|月|日|名|人|件|處|支|座|輛|部|萬|億|元|%|％)/;
+
+export function councilQaUnclearReplySentence(records) {
+  if (!Array.isArray(records)) return null;
+  const eligible = [];
+  for (const record of records) {
+    if (record === null || typeof record !== "object"
+      || !Number.isSafeInteger(record.id) || record.kind !== "council_qa"
+      || typeof record.outcome !== "string" || record.outcome.trim() === "") continue;
+    const compact = record.outcome.replace(/\s+/g, "");
+    const phrases = UNCLEAR_REPLY_PHRASES.filter(phrase => compact.includes(phrase));
+    if (phrases.length === 0 || ANSWER_FIGURE_RE.test(compact)
+      || UNCLEAR_COMMIT_PHRASES.some(phrase => compact.includes(phrase))) continue;
+    const day = typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date)
+      ? record.event_date.slice(0, 10) : null;
+    eligible.push({ record, phrases, day });
+  }
+  if (eligible.length === 0) return null;
+  const ranked = [...eligible].sort((a, b) => {
+    if (a.day === null && b.day === null) return 0;
+    if (a.day === null) return 1;
+    if (b.day === null) return -1;
+    return a.day < b.day ? 1 : a.day > b.day ? -1 : 0;
+  });
+  const shown = ranked.slice(0, 3);
+  const items = shown.map(({ record, phrases, day }) => {
+    const asker = typeof record.proposer === "string" && record.proposer.trim() !== ""
+      ? `${record.proposer.trim()}議員` : "議員";
+    const question = clip40(questionOf(record)) || "（無標題）";
+    const who = typeof record.authority === "string" && record.authority.trim() !== ""
+      ? record.authority.trim() : "警察局";
+    return `${day ?? "日期未標示"} ${asker}問「${question}」，${who}答「${clip40(record.outcome.trim())}」（用語：${phrases.join("、")}）`;
+  });
+  const text = `${UNCLEAR_REPLY_PREFIX}的質詢問答 ${eligible.length} 筆（依日期由新到舊列前 ${shown.length} 筆，未標示日期者排在後面）：${items.join("；")}。${UNCLEAR_REPLY_NOTE}`;
+  return { text, record_ids: shown.map(entry => entry.record.id) };
+}
+
 export function councilCrossCityTermSentence(records) {
   if (!Array.isArray(records)) return null;
   const eligible = [];
@@ -433,6 +474,7 @@ export function councilQaIntentPrefix(question) {
   if (/再追問|再問|又問/.test(text)) return REASK_PREFIX;
   if (/重複|連續|每次|多次|一再|屢次|反覆/.test(text)) return REPEAT_PREFIX;
   if (/議案/.test(text) && /研究辦理|送市府/.test(text)) return BILL_REFERRAL_PREFIX;
+  if (/明確|具體|含糊|模糊|籠統/.test(text) && /答|回應|說明/.test(text)) return UNCLEAR_REPLY_PREFIX;
   if (/追蹤|承諾|會後|列管|結案|辦結|研究辦理/.test(text)) return "答復中含會後追蹤承諾";
   if (/六都|各市|跨市|同時都/.test(text)) return CROSS_CITY_PREFIX;
   if (/可能被問|會被問|可能會問|預測|下次/.test(text)) return "依本頁質詢問答排序，議員較常問警察局的警政詞：";
