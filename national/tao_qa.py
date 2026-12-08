@@ -10,6 +10,7 @@ from national.followup import followup_terms
 EXCERPT_LIMIT = 120
 TYCC_BASE = "https://www.tycc.gov.tw"
 TAO_QA_CASE_NUMBER = "警察局工作報告及說明"
+TAO_GI_QA_CASE_NUMBER = "市政總質詢"
 
 DATE_RE = re.compile(r"[（(]\s*(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*[）)]")
 MARKER_RE = re.compile(
@@ -92,8 +93,7 @@ def followup_exchanges(text):
     ]
 
 
-def report_qa_records(text, url):
-    """Loader-ready council_qa records for one Taoyuan police work-report PDF."""
+def _check_tycc_pdf_url(url):
     valid = False
     if isinstance(url, str):
         try:
@@ -111,6 +111,11 @@ def report_qa_records(text, url):
         )
     if not valid:
         raise ValueError("url must be a tycc.gov.tw /upload/41/ PDF link")
+
+
+def report_qa_records(text, url):
+    """Loader-ready council_qa records for one Taoyuan police work-report PDF."""
+    _check_tycc_pdf_url(url)
     if not isinstance(text, str):
         raise ValueError("text must be a str")
     event_date = report_date(text)
@@ -132,6 +137,41 @@ def report_qa_records(text, url):
                 "event_date": event_date,
                 "proposer": councilor,
                 "authority": answerer or "警察局",
+                "outcome": answer,
+                "official_url": url,
+            }
+        )
+    return records
+
+
+def interpellation_qa_records(text, url):
+    """Loader-ready council_qa records holding only police answers from one
+    Taoyuan 市政總質詢 PDF; excerpts are already capped at 120 chars by
+    `excerpt`."""
+    _check_tycc_pdf_url(url)
+    if not isinstance(text, str):
+        raise ValueError("text must be a str")
+    event_date = report_date(text)
+    url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()
+    records = []
+    for index, exchange in enumerate(parse_exchanges(text)):
+        councilor = exchange["councilor"].strip()
+        question = exchange["question_excerpt"].strip()
+        answer = exchange["answer_excerpt"].strip()
+        answerer = exchange["answerer"].strip()
+        if "警察" not in answerer:
+            continue
+        if not councilor or not question or not answer:
+            continue
+        records.append(
+            {
+                "kind": "council_qa",
+                "external_id": "tao-gi-qa:" + url_hash + ":" + str(index),
+                "title": councilor + "議員問警察局：" + question,
+                "case_number": TAO_GI_QA_CASE_NUMBER,
+                "event_date": event_date,
+                "proposer": councilor,
+                "authority": answerer,
                 "outcome": answer,
                 "official_url": url,
             }
