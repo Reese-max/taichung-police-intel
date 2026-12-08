@@ -1,0 +1,110 @@
+"""Taichung council transcripts: fetch recent proceedings and emit council_qa records."""
+from datetime import date, datetime, timedelta, timezone
+from urllib.parse import urlencode, urlsplit
+from uuid import UUID
+
+from national.txg_qa import exchange_records, pair_police_exchanges
+from .http import HttpAdapter, text
+
+
+class TxgQaAdapter(HttpAdapter):
+    """Single-page adapter over the ProceedingsBackWeb transcript API."""
+
+    MEETING_TYPES = ("市政總質詢", "業務質詢", "各委員會審查議案")
+    PAGE_SIZE = 1000
+    MAX_PAGES = 50
+    MAX_MEETINGS = 60
+    LIST_MAX_BYTES = 8 * 1024 * 1024
+    DETAIL_MAX_BYTES = 4 * 1024 * 1024
+
+    def __init__(self, source, *, session=None, today=None, lookback_days=30):
+        super().__init__(source, session=session)
+        if isinstance(lookback_days, bool) or not isinstance(lookback_days, int) \
+                or not 1 <= lookback_days <= 366:
+            raise ValueError("lookback_days must be an int between 1 and 366")
+        if today is None:
+            today = datetime.now(timezone.utc).date()
+        elif not isinstance(today, date) or isinstance(today, datetime):
+            raise ValueError("today must be a datetime.date")
+        self.today = today
+        self.lookback_days = lookback_days
+        origin = urlsplit(source["endpoints"][0])
+        self.origin = origin.scheme + "://" + origin.netloc
+
+    def _meetings(self, since, until):
+        meetings = {}
+        page = 1
+        while True:
+            payload = self.request(self.origin + "/api/ProceedingsBackWeb/FrontList?" + urlencode(
+                {"pageNumber": page, "pageSize": self.PAGE_SIZE,
+                 "dateStart": since, "dateEnd": until}), max_bytes=self.LIST_MAX_BYTES)
+            if not isinstance(payload, dict):
+                raise ValueError("invalid transcript list payload")
+            data = payload.get("data")
+            total_pages = data.get("totalPages") if isinstance(data, dict) else None
+            if (payload.get("success") is not True or not isinstance(data, dict)
+                    or not isinstance(data.get("data"), list)
+                    or isinstance(total_pages, bool) or not isinstance(total_pages, int)
+                    or not 0 <= total_pages <= self.MAX_PAGES):
+                raise ValueError("invalid transcript list payload")
+            for row in data["data"]:
+                if not isinstance(row, dict):
+                    raise ValueError("invalid transcript list payload")
+                pid = text(row, "proceedingsId")
+                UUID(pid)  # reject missing/unsafe identifiers before composing a URL
+                day = datetime.fromisoformat(text(row, "date")).date().isoformat()
+                if pid in meetings and meetings[pid] != day:
+                    raise ValueError("conflicting dates for the same meeting")
+                meetings[pid] = day
+            if page >= total_pages:
+                return meetings
+            page += 1
+
+    def _paragraphs(self, contents):
+        paragraphs = []
+        for ordinal, row in enumerate(contents):
+            if not isinstance(row, dict):
+                raise ValueError("invalid transcript detail payload")
+            if row.get("isDeleted") is True:
+                continue
+            if not isinstance(row.get("speaker"), dict) or not isinstance(row.get("content"), str):
+                raise ValueError("invalid transcript detail payload")
+            paragraphs.append({"ordinal": ordinal,
+                               "speaker": text(row["speaker"], "name"),
+                               "content": row["content"]})
+        return paragraphs
+
+    def fetch(self, source, cursor):
+        if cursor is not None:
+            raise ValueError("TXG QA adapter has no resume cursor")
+        self.warnings = []
+        since = (self.today - timedelta(days=self.lookback_days)).isoformat()
+        until = self.today.isoformat()
+
+        meetings = sorted(self._meetings(since, until).items(), key=lambda item: (item[1], item[0]))
+        if len(meetings) > self.MAX_MEETINGS:
+            total = len(meetings)
+            meetings = meetings[-self.MAX_MEETINGS:]
+            self.warnings.append(f"TXG QA meeting cap reached: kept {len(meetings)} of {total}")
+
+        records = []
+        for pid, day in meetings:
+            payload = self.request(self.origin + "/api/ProceedingsBackWeb/FrontDetail?" + urlencode(
+                {"id": pid}), max_bytes=self.DETAIL_MAX_BYTES)
+            if not isinstance(payload, dict):
+                raise ValueError("invalid transcript detail payload")
+            detail = payload.get("data")
+            if (payload.get("success") is not True or not isinstance(detail, dict)
+                    or detail.get("proceedingsId") != pid
+                    or not isinstance(detail.get("proceedingContents"), list)):
+                raise ValueError("invalid transcript detail payload")
+            meeting_type = text(detail, "meetingTypeName").strip()
+            if meeting_type not in self.MEETING_TYPES:
+                continue
+            # Only <=120-char excerpts survive in records; full paragraphs stay in memory only.
+            records.extend(exchange_records(
+                {"proceedings_id": pid, "date": day,
+                 "session_display": text(detail, "sessionDisplay") or None,
+                 "meeting_type": meeting_type},
+                pair_police_exchanges(self._paragraphs(detail["proceedingContents"]))))
+        return records, None
