@@ -29,19 +29,25 @@ def qa_source(txg_source):
 class TxgQaAdapter(HttpAdapter):
     """Single-page adapter over the ProceedingsBackWeb transcript API.
 
-    Daily runs fetch the last lookback_days window and return no cursor.
-    With backfill=True, or when resuming from a string date cursor, each
-    fetch covers one window ending at the cursor and returns the previous
-    window's end date until BACKFILL_DAYS of history have been walked.
+    Daily runs fetch the last DAILY_LOOKBACK_DAYS window — transcripts go
+    public months after the meeting date — and return no cursor. With
+    backfill=True, or when resuming from a string date cursor, each fetch
+    covers one lookback_days window ending at the cursor and returns the
+    previous window's end date until BACKFILL_DAYS of history have been
+    walked.
     """
 
     MEETING_TYPES = ("市政總質詢", "業務質詢", "各委員會審查議案")
     PAGE_SIZE = 1000
+    # Measured 2026-12-08: the 2026-08-01..2026-12-08 window returns
+    # totalPages 23 at PAGE_SIZE 1000, so the 150-day daily window stays
+    # well under this hard cap.
     MAX_PAGES = 50
     MAX_MEETINGS = 60
     LIST_MAX_BYTES = 8 * 1024 * 1024
     DETAIL_MAX_BYTES = 4 * 1024 * 1024
     BACKFILL_DAYS = 366
+    DAILY_LOOKBACK_DAYS = 150
 
     def __init__(self, source, *, session=None, today=None, lookback_days=30,
                  backfill=False):
@@ -114,7 +120,10 @@ class TxgQaAdapter(HttpAdapter):
         else:
             raise ValueError("invalid TXG QA resume cursor")
         self.warnings = []
-        since = end - timedelta(days=self.lookback_days)
+        window_days = (self.DAILY_LOOKBACK_DAYS
+                       if cursor is None and not self.backfill
+                       else self.lookback_days)
+        since = end - timedelta(days=window_days)
         until = end
 
         meetings = sorted(self._meetings(since.isoformat(), until.isoformat()).items(),
