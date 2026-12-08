@@ -27,7 +27,13 @@ def qa_source(txg_source):
 
 
 class TxgQaAdapter(HttpAdapter):
-    """Single-page adapter over the ProceedingsBackWeb transcript API."""
+    """Single-page adapter over the ProceedingsBackWeb transcript API.
+
+    Daily runs fetch the last lookback_days window and return no cursor.
+    With backfill=True, or when resuming from a string date cursor, each
+    fetch covers one window ending at the cursor and returns the previous
+    window's end date until BACKFILL_DAYS of history have been walked.
+    """
 
     MEETING_TYPES = ("市政總質詢", "業務質詢", "各委員會審查議案")
     PAGE_SIZE = 1000
@@ -35,8 +41,10 @@ class TxgQaAdapter(HttpAdapter):
     MAX_MEETINGS = 60
     LIST_MAX_BYTES = 8 * 1024 * 1024
     DETAIL_MAX_BYTES = 4 * 1024 * 1024
+    BACKFILL_DAYS = 366
 
-    def __init__(self, source, *, session=None, today=None, lookback_days=30):
+    def __init__(self, source, *, session=None, today=None, lookback_days=30,
+                 backfill=False):
         super().__init__(source, session=session)
         if isinstance(lookback_days, bool) or not isinstance(lookback_days, int) \
                 or not 1 <= lookback_days <= 366:
@@ -45,8 +53,11 @@ class TxgQaAdapter(HttpAdapter):
             today = datetime.now(timezone.utc).date()
         elif not isinstance(today, date) or isinstance(today, datetime):
             raise ValueError("today must be a datetime.date")
+        if type(backfill) is not bool:
+            raise ValueError("backfill must be a bool")
         self.today = today
         self.lookback_days = lookback_days
+        self.backfill = backfill
         origin = urlsplit(source["endpoints"][0])
         self.origin = origin.scheme + "://" + origin.netloc
 
@@ -94,13 +105,20 @@ class TxgQaAdapter(HttpAdapter):
         return paragraphs
 
     def fetch(self, source, cursor):
-        if cursor is not None:
-            raise ValueError("TXG QA adapter has no resume cursor")
+        if cursor is None:
+            end = self.today
+        elif isinstance(cursor, str):
+            end = date.fromisoformat(cursor)
+            if end.isoformat() != cursor or end > self.today:
+                raise ValueError("invalid TXG QA resume cursor")
+        else:
+            raise ValueError("invalid TXG QA resume cursor")
         self.warnings = []
-        since = (self.today - timedelta(days=self.lookback_days)).isoformat()
-        until = self.today.isoformat()
+        since = end - timedelta(days=self.lookback_days)
+        until = end
 
-        meetings = sorted(self._meetings(since, until).items(), key=lambda item: (item[1], item[0]))
+        meetings = sorted(self._meetings(since.isoformat(), until.isoformat()).items(),
+                          key=lambda item: (item[1], item[0]))
         if len(meetings) > self.MAX_MEETINGS:
             total = len(meetings)
             meetings = meetings[-self.MAX_MEETINGS:]
@@ -126,4 +144,11 @@ class TxgQaAdapter(HttpAdapter):
                  "session_display": text(detail, "sessionDisplay") or None,
                  "meeting_type": meeting_type},
                 pair_police_exchanges(self._paragraphs(detail["proceedingContents"]))))
-        return records, None
+        if cursor is None and not self.backfill:
+            next_cursor = None
+        else:
+            previous = since - timedelta(days=1)
+            next_cursor = (previous.isoformat()
+                           if previous >= self.today - timedelta(days=self.BACKFILL_DAYS)
+                           else None)
+        return records, next_cursor
