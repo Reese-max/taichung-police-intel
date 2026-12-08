@@ -16,6 +16,7 @@ from national.adapters.kee import KeeAdapter
 from national.adapters.ly import Ly20Adapter, Ly6Adapter
 from national.adapters.pcc import PccGpaAdapter, PccWebAdapter
 from national.adapters.txg import TxgAdapter
+from national.adapters.txg_qa import QA_SOURCE_ID, TxgQaAdapter, qa_source
 from national.adapters.tnn import TnnAdapter
 from national.adapters.khh import KhhAdapter
 from national.adapters.hua import HuaAdapter
@@ -29,11 +30,13 @@ from national.store import SCHEMA, SqliteStore, WranglerD1Store
 
 ADAPTERS = {"txg": TxgAdapter, "kee": KeeAdapter, "tnn": TnnAdapter, "khh": KhhAdapter, "hua": HuaAdapter,
             "hsz": HszAdapter, "ila": IlaAdapter, "tpe": TpeAdapter, "ly20": Ly20Adapter, "ly6": Ly6Adapter, "pcc_gpa": PccGpaAdapter,
-            "pcc_web": PccWebAdapter, "tdx": TdxAdapter, "odp": OdpCatalogAdapter}
+            "pcc_web": PccWebAdapter, "tdx": TdxAdapter, "odp": OdpCatalogAdapter,
+            "txg_qa": TxgQaAdapter}
 SOURCE_ADAPTERS = {**{"N-COUNCIL-" + code.upper(): code for code in ("txg", "kee", "tnn", "khh", "hua", "hsz", "ila", "tpe")},
                    "N-LY-ID20-BILLS": "ly20", "N-LY-ID6-INTERP": "ly6",
                    "N-PCC-GPA": "pcc_gpa", "N-PCC-WEB": "pcc_web",
-                   "N-TDX-EVENTS": "tdx", "N-ODP-CATALOG": "odp"}
+                   "N-TDX-EVENTS": "tdx", "N-ODP-CATALOG": "odp",
+                   QA_SOURCE_ID: "txg_qa"}
 # With less than one full batch (~100 records) of budget left, a source would fetch everything and then stop.
 MIN_SOURCE_BUDGET = 100 * RECORD_WRITE_ESTIMATE
 
@@ -71,6 +74,9 @@ def main():
         parser.error("--store must be sqlite:<path>, d1-local or d1-remote")
     registry = json.loads((ROOT / "docs/govintel/national-sources.v1.json").read_text(encoding="utf-8"))
     sources = registry["sources"]
+    txg = next((s for s in sources if s["national_source_id"] == "N-COUNCIL-TXG"), None)
+    if txg is not None:
+        sources = [*sources, qa_source(txg)]
     if args.source:
         sources = [source for source in sources if source["national_source_id"] == args.source]
         if not sources:
