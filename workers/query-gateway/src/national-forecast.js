@@ -7,6 +7,8 @@ export const REPEAT_NOTE = "只比對本頁質詢問答標題中的警政詞，�
 export const REPEAT_PREFIX = "依本頁質詢問答，同一議員在不同日期重複問的警政詞：";
 export const REASK_PREFIX = "承諾後同一議員再追問：";
 export const REASK_NOTE = "只比對本頁質詢問答標題中的警政詞與答復中的承諾用語；再追問不代表承諾未辦結，市府後續辦理情形不在本站公開資料內。";
+export const CATALOG_EVERY_MEETING_PREFIX = "依本頁議會會議目錄，每場都列名的議員：";
+export const CATALOG_EVERY_MEETING_NOTE = "只比對本頁列出的議會會議目錄紀錄（官方列名議員），不代表該部門全部會議或實際發言內容；請以各紀錄官方連結查證原文。";
 export const CATALOG_COUNCILOR_NOTE = "議員名單取自官方會議目錄或附錄標題，只統計本頁列出的紀錄，不代表全部發言或質詢紀錄；請以各紀錄官方連結查證原文。";
 export const COUNCIL_QA_FIGURES_PREFIX = "答復摘錄中提到的數字與時程";
 export const FIGURES_NOTE = "只摘出答復引文中的數字與時程用語，前後文與是否兌現請以各紀錄官方原文查證。";
@@ -472,6 +474,7 @@ export function councilQaIntentPrefix(question) {
   if (typeof question !== "string") return null;
   const text = question.replace(/\s+/g, "");
   if (/再追問|再問|又問/.test(text)) return REASK_PREFIX;
+  if (/每次|每場|每一場|都會/.test(text) && /發言|出席|列名/.test(text)) return CATALOG_EVERY_MEETING_PREFIX;
   if (/重複|連續|每次|多次|一再|屢次|反覆/.test(text)) return REPEAT_PREFIX;
   if (/議案/.test(text) && /研究辦理|送市府/.test(text)) return BILL_REFERRAL_PREFIX;
   if (/明確|具體|含糊|模糊|籠統/.test(text) && /答|回應|說明/.test(text)) return UNCLEAR_REPLY_PREFIX;
@@ -500,6 +503,46 @@ export function promoteCouncilQaIntentSentence(sentences, question) {
   }
   if (index <= 1) return sentences;
   return [sentences[0], sentences[index], ...sentences.slice(1, index), ...sentences.slice(index + 1)];
+}
+
+export function councilCatalogEveryMeetingSentence(records) {
+  if (!Array.isArray(records)) return null;
+  const groups = new Map();
+  records.forEach((record, index) => {
+    if (record === null || typeof record !== "object" || !Number.isSafeInteger(record.id)
+      || record.kind !== "council_transcript" || typeof record.proposer !== "string") return;
+    const names = [...new Set(record.proposer.trim().split(/[、，,]/).map(name => name.trim()).filter(Boolean))];
+    if (names.length === 0) return;
+    const city = typeof record.jurisdiction === "string" ? record.jurisdiction.trim() : "";
+    if (!groups.has(city)) groups.set(city, []);
+    groups.get(city).push({ record, names, index });
+  });
+  const cities = [...CROSS_CITY_JURISDICTIONS.filter(city => groups.has(city)),
+    ...[...groups.keys()].filter(city => !CROSS_CITY_JURISDICTIONS.includes(city))]
+    .filter(city => groups.get(city).length >= 2);
+  if (cities.length === 0) return null;
+  const kept = [];
+  const items = cities.map(city => {
+    const group = groups.get(city);
+    kept.push(...group);
+    const counts = new Map();
+    const dates = new Set();
+    for (const { record, names } of group) {
+      for (const name of names) counts.set(name, (counts.get(name) || 0) + 1);
+      if (typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date)) dates.add(record.event_date.slice(0, 10));
+    }
+    const days = [...dates].sort();
+    const range = days.length === 0 ? "（日期未標示）" : days.length === 1
+      ? `（${days[0]}）` : `（${days[0]} 至 ${days[days.length - 1]}）`;
+    const label = city ? `${city} ` : "";
+    const m = group.length;
+    const every = [...counts].filter(([, count]) => count === m).map(([name]) => name);
+    if (every.length) return `${label}${m} 場${range}每場都列名：${every.slice(0, 8).join("、")}${every.length > 8 ? `等 ${every.length} 位` : ""}`;
+    const [name, count] = [...counts].reduce((best, entry) => entry[1] > best[1] ? entry : best);
+    return `${label}${m} 場${range}沒有議員每場都列名，列名最多的是${name}（${count}/${m} 場）`;
+  });
+  const record_ids = [...new Set(kept.sort((a, b) => a.index - b.index).map(({ record }) => record.id))];
+  return { text: CATALOG_EVERY_MEETING_PREFIX + items.join("；") + "。" + CATALOG_EVERY_MEETING_NOTE, record_ids };
 }
 
 export function councilCatalogSpeakerSentence(records) {
