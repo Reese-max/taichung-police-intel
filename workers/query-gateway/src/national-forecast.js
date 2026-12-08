@@ -507,6 +507,51 @@ export function councilQaLatestDaySentence(records) {
   return { text, record_ids: shown.map(record => record.id) };
 }
 
+export const LATEST_FOLLOWUP_PREFIX = "最近一次質詢日的會後追蹤承諾：";
+export const LATEST_FOLLOWUP_NOTE = "只依本頁質詢問答的日期判斷最近一次，不代表議會全部會議；會後是否已提供資料不在本站公開資料內，查不到；請以各紀錄官方連結查證原文。";
+
+export function asksLatestFollowup(question) {
+  if (typeof question !== "string") return false;
+  const compact = question.replace(/\s+/g, "");
+  return councilQaIntentPrefix(question) === "答復中含會後追蹤承諾"
+    && /最近一次|最近一場|上一次|上次/.test(compact);
+}
+
+export function councilQaLatestDayFollowupSentence(records) {
+  if (!Array.isArray(records)) return null;
+  const eligible = records.filter(record =>
+    record !== null && typeof record === "object"
+    && Number.isSafeInteger(record.id) && record.kind === "council_qa"
+    && typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date));
+  if (eligible.length === 0) return null;
+  const latestDay = eligible.reduce((max, record) => {
+    const day = record.event_date.slice(0, 10);
+    return day > max ? day : max;
+  }, eligible[0].event_date.slice(0, 10));
+  const sameDay = eligible.filter(record => record.event_date.slice(0, 10) === latestDay);
+  const pledged = sameDay
+    .filter(record => typeof record.outcome === "string" && record.outcome.trim() !== "")
+    .map(record => ({
+      record,
+      phrases: FOLLOWUP_PHRASES.filter(phrase => record.outcome.replace(/\s+/g, "").includes(phrase)),
+    }))
+    .filter(entry => entry.phrases.length > 0);
+  if (pledged.length > 0) {
+    const shown = pledged.slice(0, 3);
+    const items = shown.map(({ record, phrases }) => {
+      const asker = typeof record.proposer === "string" && record.proposer.trim() !== ""
+        ? `${record.proposer.trim()}議員` : "議員";
+      const who = typeof record.authority === "string" && record.authority.trim() !== ""
+        ? record.authority.trim() : "警察局";
+      return `${asker}問「${clip40(questionOf(record)) || "（無標題）"}」，${who}答「${clip40(record.outcome.trim())}」（承諾用語：${phrases.join("、")}）`;
+    });
+    const text = `${LATEST_FOLLOWUP_PREFIX}${latestDay} 共 ${sameDay.length} 筆質詢問答，其中 ${pledged.length} 筆答復含承諾用語${pledged.length > 3 ? "（列前 3 筆）" : ""}：${items.join("；")}。${LATEST_FOLLOWUP_NOTE}`;
+    return { text, record_ids: shown.map(entry => entry.record.id) };
+  }
+  const text = `${LATEST_FOLLOWUP_PREFIX}${latestDay} 共 ${sameDay.length} 筆質詢問答，答復都沒有會後提供、書面資料等承諾用語。${LATEST_FOLLOWUP_NOTE}`;
+  return { text, record_ids: sameDay.slice(0, 3).map(record => record.id) };
+}
+
 export const TERM_GROWTH_PREFIX = "警政詞筆數前後比較：";
 export const TERM_GROWTH_NOTE = "只比對本頁紀錄標題（質詢問答取提問摘錄）中的警政詞，本頁筆數有限，不代表議會全部質詢的趨勢；請以各紀錄官方連結查證原文。";
 

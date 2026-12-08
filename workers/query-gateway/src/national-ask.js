@@ -1,6 +1,6 @@
 import { handleNational } from "./national.js";
 import { buildAskAnswer } from "./national-answer.js";
-import { councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilQaUnclearReplySentence, UNCLEAR_REPLY_PREFIX, councilQaImprovementPledgeSentence, IMPROVEMENT_PLEDGE_PREFIX, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence, txgBillReviewSession, councilBillReviewDatesSentence, asksTermGrowth, councilTermGrowthSentence, councilQaTermAnswerSentence, TERM_ANSWER_PREFIX, councilQaLatestDaySentence, LATEST_DAY_PREFIX, CROSS_CITY_JURISDICTIONS } from "./national-forecast.js";
+import { councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilQaUnclearReplySentence, UNCLEAR_REPLY_PREFIX, councilQaImprovementPledgeSentence, IMPROVEMENT_PLEDGE_PREFIX, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence, txgBillReviewSession, councilBillReviewDatesSentence, asksTermGrowth, councilTermGrowthSentence, councilQaTermAnswerSentence, TERM_ANSWER_PREFIX, councilQaLatestDaySentence, LATEST_DAY_PREFIX, asksLatestFollowup, councilQaLatestDayFollowupSentence, CROSS_CITY_JURISDICTIONS } from "./national-forecast.js";
 import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence } from "./national-reply-gap.js";
 
@@ -611,6 +611,10 @@ export async function handleNationalAsk(request, env, responseJson) {
   if (tpeReplyLinks !== null) answer.sentences.splice((catalogCouncilors !== null ? 2 : 1) + (replyGap !== null ? 1 : 0), 0, tpeReplyLinks);
   answer.sentences = prioritizeCouncilQaSentences(answer.sentences);
   answer.sentences = promoteCouncilQaIntentSentence(answer.sentences, question);
+  if (asksLatestFollowup(question)) {
+    const latestFollowup = councilQaLatestDayFollowupSentence(result.records);
+    if (latestFollowup !== null) answer.sentences.splice(1, 0, latestFollowup);
+  }
   if (asksTermGrowth(question)) {
     const growth = councilTermGrowthSentence(result.records);
     if (growth !== null) answer.sentences.splice(1, 0, growth);
