@@ -129,3 +129,27 @@ export function councilQaAnswerTimelineSentence(records) {
     + "。" + TIMELINE_NOTE;
   return { text, record_ids: shown.map(record => record.id) };
 }
+
+export const COUNCIL_QA_SENTENCE_PREFIXES = Object.freeze([
+  "質詢問答（依日期由新到舊）：",
+  "答復中含會後追蹤承諾",
+  "依本頁質詢問答，提問議員與質詢日期：",
+  "依本頁質詢問答排序，議員較常問警察局的警政詞：",
+  "警察局答復時間軸",
+]);
+
+export function prioritizeCouncilQaSentences(sentences) {
+  if (!Array.isArray(sentences) || sentences.length <= 1) return sentences;
+  const matched = [];
+  const rest = [];
+  for (let index = 1; index < sentences.length; index++) {
+    const sentence = sentences[index];
+    const rank = sentence !== null && typeof sentence === "object" && typeof sentence.text === "string"
+      ? COUNCIL_QA_SENTENCE_PREFIXES.findIndex(prefix => sentence.text.startsWith(prefix))
+      : -1;
+    if (rank === -1) rest.push(sentence);
+    else matched.push({ rank, sentence });
+  }
+  matched.sort((a, b) => a.rank - b.rank);
+  return [sentences[0], ...matched.map(entry => entry.sentence), ...rest];
+}
