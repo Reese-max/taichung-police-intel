@@ -2,7 +2,7 @@ import { handleNational } from "./national.js";
 import { buildAskAnswer } from "./national-answer.js";
 import { councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilQaUnclearReplySentence, UNCLEAR_REPLY_PREFIX, councilCatalogSpeakerSentence, councilCatalogEveryMeetingSentence, CATALOG_EVERY_MEETING_PREFIX, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence, txgBillReviewSession, councilBillReviewDatesSentence } from "./national-forecast.js";
 import { parseResearchInput, readBoundedJson } from "./research.js";
-import { councilCatalogReplyGapSentence } from "./national-reply-gap.js";
+import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence } from "./national-reply-gap.js";
 
 export const MODEL = "MiniMax-M2.7";
 export const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
@@ -505,6 +505,8 @@ export async function handleNationalAsk(request, env, responseJson) {
   }
   const replyGap = councilCatalogReplyGapSentence(result.records, question);
   if (replyGap !== null) answer.sentences.splice(catalogCouncilors !== null ? 2 : 1, 0, replyGap);
+  const tpeReplyLinks = tpeDqReplyLinkSentence(result.records, question);
+  if (tpeReplyLinks !== null) answer.sentences.splice((catalogCouncilors !== null ? 2 : 1) + (replyGap !== null ? 1 : 0), 0, tpeReplyLinks);
   answer.sentences = prioritizeCouncilQaSentences(answer.sentences);
   answer.sentences = promoteCouncilQaIntentSentence(answer.sentences, question);
   return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);

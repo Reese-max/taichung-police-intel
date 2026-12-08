@@ -1,6 +1,10 @@
 export const REPLY_GAP_PREFIX = "本頁議會目錄紀錄沒有答復內容：";
 export const REPLY_GAP_NOTE = "本站只收這些紀錄的日期、議員與標題，未收錄其答復內容，查不到是否已答復；請以各紀錄官方連結查證原文。";
 export const REPLY_GAP_KINDS = Object.freeze(["council_transcript", "council_written_interpellation"]);
+export const TPE_REPLY_LINK_PREFIX = "臺北市書面質詢的官方答復連結：";
+export const TPE_REPLY_LINK_NOTE = "未見答復連結不代表市府未答復，可能尚未刊登或本站未及同步；答復內容請以各紀錄官方連結查證原文。";
+const TPE_GAZETTE_URL = "https://gaz.tcc.gov.tw/";
+const TPE_REPLY_URL = TPE_GAZETTE_URL + "pdf/docReply.html?rid=";
 
 export function asksAboutReply(question) {
   if (typeof question !== "string") return false;
@@ -28,6 +32,45 @@ export function councilCatalogReplyGapSentence(records, question) {
   const ordered = [...groups.values()].sort((a, b) => b.count - a.count);
   return {
     text: REPLY_GAP_PREFIX + ordered.map(group => `${group.name} ${group.count} 筆`).join("、") + `，共 ${eligible.length} 筆。` + REPLY_GAP_NOTE,
+    record_ids: eligible.map(record => record.id),
+  };
+}
+
+export function tpeDqReplyLinkSentence(records, question) {
+  if (!asksAboutReply(question) || !Array.isArray(records)) return null;
+  const seen = new Set();
+  const eligible = [];
+  for (const record of records) {
+    if (record === null || typeof record !== "object") continue;
+    if (!Number.isSafeInteger(record.id) || record.kind !== "council_written_interpellation"
+      || record.jurisdiction !== "臺北市" || typeof record.official_url !== "string"
+      || !record.official_url.startsWith(TPE_GAZETTE_URL) || seen.has(record.id)) continue;
+    seen.add(record.id);
+    eligible.push(record);
+  }
+  if (eligible.length === 0) return null;
+  const dated = [], undated = [];
+  let withLink = 0;
+  for (const record of eligible) {
+    if (record.official_url.startsWith(TPE_REPLY_URL)) { withLink++; continue; }
+    (typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date) ? dated : undated).push(record);
+  }
+  const noLink = dated.length + undated.length;
+  dated.sort((a, b) => {
+    const da = a.event_date.slice(0, 10), db = b.event_date.slice(0, 10);
+    return da === db ? 0 : da < db ? 1 : -1;
+  });
+  const items = [...dated, ...undated].slice(0, 3).map(record => {
+    const date = typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date) ? record.event_date.slice(0, 10) : "日期未標示";
+    const proposer = typeof record.proposer === "string" && record.proposer.trim() ? ` ${record.proposer.trim()}議員` : "";
+    const title = typeof record.title === "string" ? record.title.trim() : "";
+    const chars = Array.from(title);
+    const label = title === "" ? "（無標題）" : chars.length > 40 ? chars.slice(0, 40).join("") + "…" : title;
+    return `${date}${proposer}「${label}」`;
+  });
+  return {
+    text: TPE_REPLY_LINK_PREFIX + `本頁 ${eligible.length} 筆中，${withLink} 筆官方頁面已附答復連結（本站未收錄答復內容）、${noLink} 筆同步時官方頁面未見答復連結`
+      + (noLink > 0 ? `，依日期由新到舊列前 ${items.length} 筆：` + items.join("；") : "") + "。" + TPE_REPLY_LINK_NOTE,
     record_ids: eligible.map(record => record.id),
   };
 }
