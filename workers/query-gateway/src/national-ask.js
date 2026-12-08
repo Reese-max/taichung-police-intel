@@ -585,7 +585,12 @@ export async function handleNationalAsk(request, env, responseJson) {
     try {
       const rows = await env.NATIONAL_DB.prepare("SELECT substr(event_date, 1, 10) AS day, MIN(id) AS id FROM records WHERE source_id = ? AND case_number = ? AND event_date IS NOT NULL GROUP BY day ORDER BY day LIMIT 100")
         .bind("N-COUNCIL-TXG-QA", reviewTarget.session + " 各委員會審查議案").all();
-      const reviewDates = councilBillReviewDatesSentence(reviewTarget, rows?.success !== false && Array.isArray(rows?.results) ? rows.results : []);
+      let reviewDates = councilBillReviewDatesSentence(reviewTarget, rows?.success !== false && Array.isArray(rows?.results) ? rows.results : []);
+      if (reviewDates === null) {
+        const sessionRows = await env.NATIONAL_DB.prepare("SELECT substr(event_date, 1, 10) AS day, MIN(id) AS id FROM records WHERE source_id = ? AND case_number LIKE ? AND event_date IS NOT NULL GROUP BY day ORDER BY day LIMIT 100")
+          .bind("N-COUNCIL-TXG-QA", reviewTarget.session + " %").all();
+        reviewDates = councilBillReviewDatesSentence(reviewTarget, sessionRows?.success !== false && Array.isArray(sessionRows?.results) ? sessionRows.results : [], { fallback: true });
+      }
       if (reviewDates !== null) {
         const pageIds = new Set([...result.records, ...crossCityExtras].map(record => record?.id));
         const kept = [];

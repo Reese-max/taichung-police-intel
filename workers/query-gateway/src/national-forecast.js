@@ -24,6 +24,7 @@ const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 
 export const BILL_REVIEW_DATES_PREFIX = "臺中市議案官方資料未附日期，";
 export const BILL_REVIEW_DATES_NOTE = "日期取自本站收錄、含警察局問答的同會期審查議案議事錄，不是逐案審查日；請以各紀錄官方連結確認。";
+export const BILL_SESSION_DATES_NOTE = "日期取自本站收錄、含警察局問答的同會期其他議事錄（市政總質詢、業務質詢等），只代表會期內的開會日，不是議案審查日；請以各紀錄官方連結確認。";
 
 export function txgBillReviewSession(records) {
   if (!Array.isArray(records)) return null;
@@ -46,7 +47,7 @@ export function txgBillReviewSession(records) {
   return target;
 }
 
-export function councilBillReviewDatesSentence(target, rows) {
+export function councilBillReviewDatesSentence(target, rows, options = {}) {
   if (target === null || typeof target !== "object" || typeof target.session !== "string"
     || !Array.isArray(target.record_ids) || !Array.isArray(rows)) return null;
   const idsByDay = new Map();
@@ -59,7 +60,9 @@ export function councilBillReviewDatesSentence(target, rows) {
   if (!dates.length) return null;
   const first = dates[0], last = dates[dates.length - 1], days = dates.length;
   const range = days >= 2 ? `${first} 至 ${last}（共 ${days} 個會議日）` : first;
-  const text = `${BILL_REVIEW_DATES_PREFIX}本頁 ${target.record_ids.length} 筆${target.session}議案可參考同會期審查場次：本站收錄的「各委員會審查議案」議事錄日期為 ${range}。${BILL_REVIEW_DATES_NOTE}`;
+  const text = options?.fallback === true
+    ? `${BILL_REVIEW_DATES_PREFIX}本頁 ${target.record_ids.length} 筆${target.session}議案所屬會期未見本站收錄的「各委員會審查議案」議事錄；同會期其他質詢議事錄日期為 ${range}。${BILL_SESSION_DATES_NOTE}`
+    : `${BILL_REVIEW_DATES_PREFIX}本頁 ${target.record_ids.length} 筆${target.session}議案可參考同會期審查場次：本站收錄的「各委員會審查議案」議事錄日期為 ${range}。${BILL_REVIEW_DATES_NOTE}`;
   return { text, record_ids: [...new Set([...target.record_ids, idsByDay.get(first), idsByDay.get(last)])] };
 }
 
