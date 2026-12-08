@@ -1,8 +1,12 @@
-"""Taoyuan council police work-report PDFs: download recent reports, emit council_qa records."""
+"""Taoyuan council police work-report and 市政總質詢 PDFs: emit council_qa records."""
 import copy
 import io
 
-from national.tao_qa import list_report_pdfs, report_qa_records
+from national.tao_qa import (
+    interpellation_qa_records,
+    list_report_pdfs,
+    report_qa_records,
+)
 from .http import HttpAdapter
 from .tao_catalog import MEETING_URL, ROBOTS_REDIRECT
 
@@ -25,10 +29,11 @@ def qa_source(tao_source):
     result["scope"] = {"jurisdiction": tao_source["scope"]["jurisdiction"], "refresh_days": 1}
     result["known_bill_count"] = None
     result["capacity_estimate_mb"] = None
-    result["notes"] = ["Derived in code from N-COUNCIL-TAO: police work-report PDFs on "
-                       "meeting.aspx?mid=41 become council_qa records holding only "
-                       "<=120-char excerpts and the official link; PDF text is parsed "
-                       "in memory and never stored."]
+    result["notes"] = ["Derived in code from N-COUNCIL-TAO: police work-report and "
+                       "市政總質詢 PDFs on meeting.aspx?mid=41 become council_qa "
+                       "records holding only <=120-char excerpts (市政總質詢 keeps "
+                       "police answers only) and the official link; PDF text is "
+                       "parsed in memory and never stored."]
     return result
 
 
@@ -46,16 +51,19 @@ def pdf_text(body):
 
 
 class TaoQaAdapter(HttpAdapter):
-    """Downloads the newest Taoyuan police work-report PDFs from the meeting page.
+    """Downloads the newest Taoyuan police work-report and 市政總質詢 PDFs.
 
-    Only police_report links are fetched; PDF text is parsed in memory and
-    never stored — records hold only <=120-char excerpts and the official link.
-    With backfill=True up to BACKFILL_MAX_REPORTS reports are fetched instead
-    of MAX_REPORTS.
+    police_report and general_interpellation links are fetched; PDF text is
+    parsed in memory and never stored — records hold only <=120-char excerpts
+    and the official link. 市政總質詢 PDFs contribute police answers only.
+    With backfill=True up to BACKFILL_MAX_REPORTS / BACKFILL_MAX_INTERPELLATIONS
+    PDFs of each kind are fetched instead of MAX_REPORTS / MAX_INTERPELLATIONS.
     """
 
     MAX_REPORTS = 4
     BACKFILL_MAX_REPORTS = 16
+    MAX_INTERPELLATIONS = 4
+    BACKFILL_MAX_INTERPELLATIONS = 16
     PAGE_MAX_BYTES = 4 * 1024 * 1024
     PDF_MAX_BYTES = 16 * 1024 * 1024
 
@@ -74,13 +82,17 @@ class TaoQaAdapter(HttpAdapter):
             page = response.content.decode("utf-8-sig")
         finally:
             response.close()
-        reports = [item for item in list_report_pdfs(page)
-                   if item["kind"] == "police_report"]
-        reports.sort(key=lambda item: (item["uploaded_on"] or "", item["url"]),
-                     reverse=True)
+        items = list_report_pdfs(page)
+        sort_key = lambda item: (item["uploaded_on"] or "", item["url"])
+        reports = [item for item in items if item["kind"] == "police_report"]
+        reports.sort(key=sort_key, reverse=True)
+        interpellations = [item for item in items
+                           if item["kind"] == "general_interpellation"]
+        interpellations.sort(key=sort_key, reverse=True)
         if not reports:
             self.warnings.append("TAO QA page listed no police work-report PDFs")
-            return [], None
+            if not interpellations:
+                return [], None
         max_reports = self.BACKFILL_MAX_REPORTS if self.backfill else self.MAX_REPORTS
         if len(reports) > max_reports:
             total = len(reports)
@@ -105,4 +117,25 @@ class TaoQaAdapter(HttpAdapter):
                 self.warnings.append(
                     "TAO QA report yielded no exchanges: " + item["title"])
             records.extend(found)
+        max_interpellations = (self.BACKFILL_MAX_INTERPELLATIONS if self.backfill
+                               else self.MAX_INTERPELLATIONS)
+        if len(interpellations) > max_interpellations:
+            total = len(interpellations)
+            interpellations = interpellations[: max_interpellations]
+            self.warnings.append(
+                f"TAO QA interpellation cap reached: kept "
+                f"{len(interpellations)} of {total}")
+        for item in interpellations:
+            response = self.response(item["url"], max_bytes=self.PDF_MAX_BYTES)
+            try:
+                body = response.content
+            finally:
+                response.close()
+            try:
+                text = pdf_text(body)
+            except ValueError:
+                self.warnings.append(
+                    "TAO QA could not read PDF text: " + item["title"])
+                continue
+            records.extend(interpellation_qa_records(text, item["url"]))
         return records, None
