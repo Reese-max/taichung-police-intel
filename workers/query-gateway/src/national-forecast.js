@@ -366,6 +366,7 @@ export const COUNCIL_QA_SENTENCE_PREFIXES = Object.freeze([
   "依本頁質詢問答排序，議員較常問警察局的警政詞：",
   "警察局答復時間軸",
   "依本頁質詢問答，同一議員在不同日期重複問的警政詞：",
+  "決議送市府研究辦理的議案",
 ]);
 
 export function prioritizeCouncilQaSentences(sentences) {
@@ -388,6 +389,7 @@ export function councilQaIntentPrefix(question) {
   if (typeof question !== "string") return null;
   const text = question.replace(/\s+/g, "");
   if (/再追問|再問|又問/.test(text)) return REASK_PREFIX;
+  if (/議案/.test(text) && /研究辦理|送市府/.test(text)) return BILL_REFERRAL_PREFIX;
   if (/追蹤|承諾|會後|列管|結案|辦結|研究辦理/.test(text)) return "答復中含會後追蹤承諾";
   if (/六都|各市|跨市|同時都/.test(text)) return CROSS_CITY_PREFIX;
   if (/可能被問|會被問|可能會問|預測|下次/.test(text)) return "依本頁質詢問答排序，議員較常問警察局的警政詞：";
@@ -488,4 +490,47 @@ export function councilCatalogSpeakerSentence(records) {
   }
   if (latestEntry !== null && !seen.has(latestEntry.record.id)) record_ids.push(latestEntry.record.id);
   return { text, record_ids };
+}
+
+export const BILL_REFERRAL_PREFIX = "決議送市府研究辦理的議案";
+export const BILL_REFERRAL_NOTE = "以上只比對議案審議結果中的「研究辦理」「送市府」用語；市府後續辦理情形與管考列管不在本站公開資料內，查不到是否已辦結；請以各紀錄官方連結查證原文。";
+export const BILL_REFERRAL_KINDS = Object.freeze(["bill", "bill_gov", "bill_other"]);
+
+export function councilBillReferralSentence(records) {
+  if (!Array.isArray(records)) return null;
+  const eligible = records.filter(record =>
+    record !== null && typeof record === "object"
+    && Number.isSafeInteger(record.id) && BILL_REFERRAL_KINDS.includes(record.kind)
+    && typeof record.outcome === "string"
+    && (record.outcome.replace(/\s+/g, "").includes("研究辦理")
+      || record.outcome.replace(/\s+/g, "").includes("送市府")));
+  if (eligible.length === 0) return null;
+  const isDated = record => typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date);
+  const ordered = [
+    ...eligible.filter(isDated).sort((a, b) => {
+      const aDay = a.event_date.slice(0, 10), bDay = b.event_date.slice(0, 10);
+      return aDay < bDay ? 1 : aDay > bDay ? -1 : 0;
+    }),
+    ...eligible.filter(record => !isDated(record)),
+  ];
+  const shown = ordered.slice(0, 3);
+  const items = shown.map(record => {
+    const jurisdiction = typeof record.jurisdiction === "string" ? record.jurisdiction.trim() : "";
+    const title = typeof record.title === "string" && record.title.trim() !== ""
+      ? clip40(record.title.trim()) : "（無標題）";
+    const parts = [];
+    if (isDated(record)) parts.push(record.event_date.slice(0, 10));
+    if (typeof record.case_number === "string" && record.case_number.trim() !== "") {
+      parts.push(`案號 ${record.case_number.trim()}`);
+    }
+    if (typeof record.proposer === "string" && record.proposer.trim() !== "") {
+      const proposer = record.proposer.trim();
+      const chars = Array.from(proposer);
+      parts.push(`提案人 ${chars.length > 20 ? chars.slice(0, 20).join("") + "…" : proposer}`);
+    }
+    parts.push(`結果 ${clip40(record.outcome.trim())}`);
+    return `${jurisdiction}「${title}」（${parts.join("，")}）`;
+  });
+  const text = `${BILL_REFERRAL_PREFIX} ${eligible.length} 筆（依日期由新到舊列前 ${shown.length} 筆，未標示日期者排在後面）：${items.join("；")}。${BILL_REFERRAL_NOTE}`;
+  return { text, record_ids: shown.map(record => record.id) };
 }
