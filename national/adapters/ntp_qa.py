@@ -1,0 +1,124 @@
+"""New Taipei ntpbook written-reply PDFs: download 個人書面質詢及答復 PDFs and emit council_qa records."""
+import copy
+import tempfile
+from datetime import date
+
+from national.ntp_annex import annex_year, list_annex_books, list_written_interpellation_pdfs
+from national.ntp_dq import written_reply_qa_records
+from .ntp_catalog import INDEX_URL, catalog_source
+from .tnn_qa import pdf_pages
+from .http import HttpAdapter
+
+QA_SOURCE_ID = "N-COUNCIL-NWT-QA"
+
+
+def qa_source(nwt_source):
+    if not isinstance(nwt_source, dict) or nwt_source.get("national_source_id") != "N-COUNCIL-NWT":
+        raise ValueError("qa_source expects the N-COUNCIL-NWT registry row")
+    result = catalog_source(nwt_source)
+    result["national_source_id"] = QA_SOURCE_ID
+    result["endpoints"] = [INDEX_URL]
+    fields = list(result["public_fields"])
+    for field in ("proposer", "outcome"):
+        if field not in fields:
+            fields.append(field)
+    result["public_fields"] = fields
+    result["scope"] = {"jurisdiction": nwt_source["scope"]["jurisdiction"], "refresh_days": 7}
+    result["notes"] = ["Derived in code from N-COUNCIL-NWT: ntpbook BookAnnex 個人書面質詢及答復 "
+                       "PDFs become council_qa records holding only <=120-char excerpts and the "
+                       "official PDF link; PDF text is parsed in a temp file and never stored."]
+    return result
+
+
+class NtpQaAdapter(HttpAdapter):
+    """Downloads New Taipei written-interpellation reply PDFs from ntpbook.
+
+    Only 書面質詢及答復 links with a named councilor are fetched; PDF text is
+    parsed in a temp file and never stored — records hold only <=120-char
+    excerpts and the official PDF link.
+    """
+
+    MAX_BOOKS = 80
+    MAX_PDFS = 20
+    PAGE_MAX_BYTES = 4 * 1024 * 1024
+    PDF_MAX_BYTES = 20 * 1024 * 1024
+
+    def _read(self, url):
+        response = self.response(url, max_bytes=self.PAGE_MAX_BYTES)
+        try:
+            return response.content.decode("utf-8-sig", errors="replace")
+        finally:
+            response.close()
+
+    def fetch(self, source, cursor):
+        if cursor is not None:
+            raise ValueError("NTP QA has no resume cursor")
+        self.warnings = []
+        books = list_annex_books(self._read(INDEX_URL))
+        if len(books) > self.MAX_BOOKS:
+            self.warnings.append(
+                f"NTP QA book cap reached: kept {self.MAX_BOOKS} of {len(books)}")
+            books = books[: self.MAX_BOOKS]
+        candidates = []
+        seen_urls = set()
+        for book in books:
+            if len(candidates) >= self.MAX_PDFS:
+                break
+            for item in list_written_interpellation_pdfs(self._read(book["annex_url"])):
+                if (not item["has_reply"]
+                        or not isinstance(item["councilor"], str)
+                        or not item["councilor"].strip()
+                        or item["url"] in seen_urls):
+                    continue
+                seen_urls.add(item["url"])
+                candidates.append(item)
+        if len(candidates) >= self.MAX_PDFS:
+            candidates = candidates[: self.MAX_PDFS]
+            self.warnings.append(f"NTP QA PDF cap reached: kept {self.MAX_PDFS}")
+        if not candidates:
+            self.warnings.append("NTP QA listed no written-reply PDFs")
+            return [], None
+        records = []
+        for item in candidates:
+            event_date = None
+            year = annex_year(item["url"], item["month_day"])
+            if year is not None and isinstance(item["month_day"], str):
+                value = f"{year:04d}-{item['month_day']}"
+                try:
+                    if date.fromisoformat(value).isoformat() == value:
+                        event_date = value
+                except ValueError:
+                    pass
+            with tempfile.TemporaryFile() as handle:
+                response = self.response(item["url"], max_bytes=self.PDF_MAX_BYTES,
+                                         output_file=handle)
+                try:
+                    handle.flush()
+                finally:
+                    response.close()
+                handle.seek(0)
+                try:
+                    pages = pdf_pages(handle)
+                except ValueError:
+                    self.warnings.append(
+                        "NTP QA could not read PDF text: " + item["title"])
+                    continue
+                text = "\n".join(pages)
+                try:
+                    found = written_reply_qa_records(
+                        text, item["url"], item["councilor"].strip(), event_date)
+                except ValueError:
+                    self.warnings.append("NTP QA skipped PDF: " + item["title"])
+                    continue
+                records.extend(found)
+        seen_ids = set()
+        unique = []
+        for record in records:
+            if record["external_id"] in seen_ids:
+                continue
+            seen_ids.add(record["external_id"])
+            unique.append(record)
+        if not unique:
+            self.warnings.append(
+                f"NTP QA found no police replies in {len(candidates)} PDFs")
+        return unique, None
