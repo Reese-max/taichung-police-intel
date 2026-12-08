@@ -1,10 +1,29 @@
 """Taichung council transcripts: fetch recent proceedings and emit council_qa records."""
+import copy
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlencode, urlsplit
 from uuid import UUID
 
 from national.txg_qa import exchange_records, pair_police_exchanges
 from .http import HttpAdapter, text
+
+QA_SOURCE_ID = "N-COUNCIL-TXG-QA"
+QA_ENDPOINT = "https://yishi.tccc.gov.tw/api/ProceedingsBackWeb/FrontList"
+
+
+def qa_source(txg_source):
+    if not isinstance(txg_source, dict) or txg_source.get("national_source_id") != "N-COUNCIL-TXG":
+        raise ValueError("qa_source expects the N-COUNCIL-TXG registry row")
+    result = copy.deepcopy(txg_source)
+    result["national_source_id"] = QA_SOURCE_ID
+    result["endpoints"] = [QA_ENDPOINT]
+    result["scope"] = {"jurisdiction": txg_source["scope"]["jurisdiction"], "refresh_days": 1}
+    result["known_bill_count"] = None
+    result["capacity_estimate_mb"] = None
+    result["notes"] = ["Derived in code from N-COUNCIL-TXG: ProceedingsBackWeb transcripts "
+                       "(市政總質詢、業務質詢、各委員會審查議案) become council_qa records holding only "
+                       "<=120-char excerpts and the official link (NATIONAL_DATA_LAYER.md, PR #472)."]
+    return result
 
 
 class TxgQaAdapter(HttpAdapter):
