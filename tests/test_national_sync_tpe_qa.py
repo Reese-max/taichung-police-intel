@@ -67,13 +67,13 @@ class NationalSyncTpeQaTests(unittest.TestCase):
         self.assertEqual(source["endpoints"], [POLICE_LIST_URL])
         load_call.assert_called_once()
 
-    def test_backfill_passes_no_options(self):
+    def test_backfill_flag_reaches_adapter(self):
         code, constructor, load_call = self.invoke(
             ["national-sync", "--store", "sqlite::memory:", "--source",
              "N-COUNCIL-TPE-QA", "--dry-run", "--backfill"])
         self.assertEqual(code, 0)
         constructor.assert_called_once()
-        self.assertEqual(constructor.call_args.kwargs, {})
+        self.assertEqual(constructor.call_args.kwargs, {"backfill": True})
         load_call.assert_called_once()
 
 
