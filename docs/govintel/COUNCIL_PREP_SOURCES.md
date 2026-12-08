@@ -112,6 +112,17 @@
 - 委員會：`https://www.tcc.gov.tw/Grouping2.aspx?n=13518`「委員會分屬表」（只取得連結，**未確認**）。
 - robots：`www.tcc.gov.tw`、`gaz.tcc.gov.tw`、`ifddoc2.tcc.gov.tw` 都是 404，沒有限制（已確認）。gaz 有「登入」入口，但查詢不需登入。
 
+### 臺北書面質詢探測結果
+
+- 探測日期：2026-12-08
+- 請求次數：7
+- 清單頁是否為伺服器端 HTML：是，10 筆結果列（含 doc_viewer 連結、日期、議員）直接寫在初始 HTML，未見 XHR 取數。
+- 每筆欄位：序號（.num 與 checkbox value）、質詢日期（民國年，.date）、部門與屆會次（.dept 兩段）、標題（a@title 與 .taghover）、內文摘要（.readset p）、議員（.starpage）；無穩定文件 id 屬性，僅位置序 dataIndex。
+- 分頁方式：query 參數 currentPage=N（前端 doPage() 跳轉 result.html），pageSize=10/20/30/40；「警政衛生」共 4,266 筆、427 頁。
+- 詳情穩定連結：doc_viewer.html?dataIndex=N&fromPage=1 依 session（JSESSIONID）解析結果、無 cookie 只回「請重新整理」殼頁，非穩定連結；session 內該頁提供穩定的 /pdf/viewer.html?id=<hex>（質詢 PDF，檔名 AQ######.pdf，經 PDF.js 讀 /s/file/…）與 /pdf/docReply.html?rid=N，兩者無 cookie 皆可直開。
+- 是否附答復：是，doc_viewer 頁列「市府答覆文」及文號並提供 doReply('rid')；/pdf/docReply.html?rid=N 無 cookie 即回覆函全文 HTML，附件在 /doc-reply/file.html?id=<num>&name=<uuid>.pdf。
+- 建議下一步：adapter 以同一 session 依序取 result.html?…&currentPage=N 各列的 doc_viewer?dataIndex=N，抽出書面質詢稿編號（AQ…）、rid 與 viewer id，改存 /pdf/docReply.html?rid= 與 /pdf/viewer.html?id= 作為穩定連結。
+
 ## 四、臺南市議會
 
 - 議事錄（每會期一份 PDF＋zip）　已確認：`https://www.tncc.gov.tw/download.asp?orcaid=391D237B-D89E-47F6-8063-23B7B7AE57C3`。例「臺南市議會第4屆第6次定期會議事錄.pdf」（刊登 2026/6/30），**單檔 295,942,383 bytes（約 296 MB）**，本次未下載完，內容是否含質詢問答、是否有文字層**未確認**（檔案極大，推測為掃描檔）。
