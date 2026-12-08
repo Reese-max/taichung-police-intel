@@ -89,6 +89,19 @@ class ListProceedingsPdfsTests(unittest.TestCase):
             ],
         )
 
+    def test_empty_query_and_fragment_rejected(self):
+        page = (
+            '<table class="table-colored"><tbody>'
+            "<tr><td>2026/6/30</td>"
+            "<td>臺南市議會第4屆第6次定期會議事錄</td>"
+            '<td><a href="warehouse/ORCA/d.pdf?">'
+            '<img src="images_icon/pdf.gif"></a>'
+            '<a href="warehouse/ORCA/d.pdf#">'
+            '<img src="images_icon/pdf.gif"></a></td></tr>'
+            "</tbody></table>"
+        )
+        self.assertEqual(list_proceedings_pdfs(page), [])
+
     def test_empty_page(self):
         self.assertEqual(list_proceedings_pdfs(""), [])
 

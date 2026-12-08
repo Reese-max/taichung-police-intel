@@ -48,7 +48,10 @@ def list_proceedings_pdfs(page_html):
         else:
             kind = "other"
         for href in _HREF_RE.findall(cells[2]):
-            url = urljoin(TNCC_BASE, html.unescape(href).strip())
+            value = html.unescape(href).strip()
+            if "?" in value or "#" in value:
+                continue
+            url = urljoin(TNCC_BASE, value)
             try:
                 parts = urlsplit(url)
             except ValueError:
@@ -57,8 +60,6 @@ def list_proceedings_pdfs(page_html):
             if (
                 parts.scheme != "https"
                 or parts.netloc != "www.tncc.gov.tw"
-                or parts.query
-                or parts.fragment
                 or not path.startswith("/warehouse/")
                 or not path.lower().endswith(".pdf")
             ):
