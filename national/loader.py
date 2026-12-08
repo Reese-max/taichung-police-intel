@@ -15,6 +15,7 @@ MAX_BATCH_BYTES = 99_000  # leave space for local accounting SQL; file stays <10
 # KHH 16,578/2,763); 32 reserves additional headroom for the separate people FTS triggers.
 RECORD_WRITE_ESTIMATE = 32
 SOURCE_WRITE_ESTIMATE = 2
+QA_EXCERPT_LIMIT = 120
 PUBLIC_FIELDS = set("title case_number event_date jurisdiction authority official_url provider_url license proposer cosigners committee outcome".split())
 SYSTEM_FIELDS = set("source_id kind external_id fetched_at rights_class".split())
 RECORD_FIELDS = tuple("source_id kind jurisdiction external_id title case_number event_date authority official_url provider_url fetched_at content_sha256 license rights_class proposer cosigners committee outcome".split())
@@ -37,6 +38,11 @@ def normalize(source, record):
     for key in ("external_id", "title", "kind"):
         if not result[key] or not result[key].strip():
             raise ValueError(key + " must not be blank")
+    if result["kind"] == "council_qa":
+        if len(result["title"].split("：", 1)[-1]) > QA_EXCERPT_LIMIT:
+            raise ValueError("council_qa title excerpt exceeds 120 characters")
+        if isinstance(result["outcome"], str) and len(result["outcome"]) > QA_EXCERPT_LIMIT:
+            raise ValueError("council_qa outcome exceeds 120 characters")
     if len(result["external_id"].encode("utf-8")) > 512:
         raise ValueError("external_id exceeds 512 bytes")
     if record.get("source_id", source["national_source_id"]) != source["national_source_id"]:
