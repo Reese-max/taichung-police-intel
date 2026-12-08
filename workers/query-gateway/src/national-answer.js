@@ -34,7 +34,8 @@ export function describeFilters(filters) {
 }
 
 export const COUNCIL_INTERPELLATION_NOTE = "本頁結果沒有縣市議會質詢紀錄；本站的縣市議會質詢資料只涵蓋部分議會，其餘只有議案。";
-export const COUNCIL_INTERPELLATION_KINDS = Object.freeze(["council_transcript", "council_written_interpellation"]);
+export const COUNCIL_INTERPELLATION_KINDS = Object.freeze(["council_transcript", "council_written_interpellation", "council_qa"]);
+export const COUNCIL_QA_NOTE = "各段引文摘自官方議事錄，全文請見各紀錄的官方連結。";
 export const DATED_ONLY_NOTE = "日期範圍只能比對有標示日期的紀錄，沒有標示日期的紀錄不計入這個筆數。";
 
 export function councilInterpellationFoundNote(count) {
@@ -103,6 +104,7 @@ export function buildAskAnswer(records, options = {}) {
   const outcomeGroups = new Map();
   let outcomeCount = 0;
   for (const record of list) {
+    if (record.kind === "council_qa") continue;
     const label = typeof record.outcome === "string" ? record.outcome.trim() : "";
     if (!label) continue;
     outcomeCount += 1;
@@ -255,6 +257,34 @@ export function buildAskAnswer(records, options = {}) {
     sentences.push(term_sorted === true
       ? { text: `本頁紀錄都沒有標示日期，已依屆次與會期由新到舊排列；最前面 ${first.length} 筆：${first.map(describeUndated).join("；")}。請以官方連結確認時間。`, record_ids: first.map(record => record.id) }
       : { text: `本頁紀錄都沒有標示日期；本頁前 ${first.length} 筆：${first.map(describeUndated).join("；")}。請以官方連結確認時間。`, record_ids: first.map(record => record.id) });
+  }
+
+  const clip60 = value => {
+    const chars = Array.from(value);
+    return chars.length > 60 ? `${chars.slice(0, 60).join("")}…` : value;
+  };
+  const councilQa = list
+    .filter(record => record.kind === "council_qa" && typeof record.outcome === "string" && record.outcome.trim())
+    .slice()
+    .sort((a, b) => {
+      const aDated = isDated(a), bDated = isDated(b);
+      if (aDated !== bDated) return aDated ? -1 : 1;
+      if (!aDated) return 0;
+      return b.event_date.slice(0, 10).localeCompare(a.event_date.slice(0, 10));
+    })
+    .slice(0, 3);
+  if (councilQa.length > 0) {
+    const items = councilQa.map(record => {
+      const date = isDated(record) ? record.event_date.slice(0, 10) : "日期未標示";
+      const trimmedTitle = typeof record.title === "string" ? record.title.trim() : "";
+      const title = trimmedTitle || "（無標題）";
+      const who = typeof record.authority === "string" && record.authority.trim() ? record.authority.trim() : "警察局";
+      return `${date}「${clip60(title)}」，${who}答「${clip60(record.outcome.trim())}」`;
+    });
+    sentences.push({
+      text: "質詢問答（依日期由新到舊）：" + items.join("；") + "。" + COUNCIL_QA_NOTE,
+      record_ids: councilQa.map(record => record.id),
+    });
   }
 
   const synced = source_synced !== null && typeof source_synced === "object" && !Array.isArray(source_synced) ? source_synced : {};
