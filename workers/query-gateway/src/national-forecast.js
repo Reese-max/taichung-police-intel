@@ -4,6 +4,7 @@ export const FORECAST_NOTE = "排序只依本頁質詢問答的出現次數，�
 export const COUNCILOR_NOTE = "只統計本頁列出的質詢問答，不代表該議員全部質詢紀錄；請以各紀錄官方連結查證原文。";
 export const TIMELINE_NOTE = "時間軸只依本頁質詢問答排列，說法是否前後一致請比對各紀錄官方原文；本站不判斷說法是否改變。";
 export const REPEAT_NOTE = "只比對本頁質詢問答標題中的警政詞，重複提問不代表前次答復未辦結；請以各紀錄官方連結查證原文。";
+export const REPEAT_PREFIX = "依本頁質詢問答，同一議員在不同日期重複問的警政詞：";
 export const REASK_PREFIX = "承諾後同一議員再追問：";
 export const REASK_NOTE = "只比對本頁質詢問答標題中的警政詞與答復中的承諾用語；再追問不代表承諾未辦結，市府後續辦理情形不在本站公開資料內。";
 export const CATALOG_COUNCILOR_NOTE = "議員名單取自官方會議目錄或附錄標題，只統計本頁列出的紀錄，不代表全部發言或質詢紀錄；請以各紀錄官方連結查證原文。";
@@ -173,7 +174,7 @@ export function councilQaRepeatSentence(records) {
   const shown = ranked.slice(0, 3);
   const items = shown.map(group =>
     `${group.name}問「${group.term}」${group.dates.length} 次（${group.dates.slice(0, 3).join("、")}${group.dates.length > 3 ? `等 ${group.dates.length} 個日期` : ""}）`);
-  const text = "依本頁質詢問答，同一議員在不同日期重複問的警政詞：" + items.join("、")
+  const text = REPEAT_PREFIX + items.join("、")
     + (ranked.length > 3 ? `等 ${ranked.length} 組` : "") + "。" + REPEAT_NOTE;
   const seen = new Set();
   const record_ids = [];
@@ -365,7 +366,7 @@ export const COUNCIL_QA_SENTENCE_PREFIXES = Object.freeze([
   "依本頁質詢問答，提問議員與質詢日期：",
   "依本頁質詢問答排序，議員較常問警察局的警政詞：",
   "警察局答復時間軸",
-  "依本頁質詢問答，同一議員在不同日期重複問的警政詞：",
+  REPEAT_PREFIX,
   "決議送市府研究辦理的議案",
 ]);
 
@@ -389,6 +390,7 @@ export function councilQaIntentPrefix(question) {
   if (typeof question !== "string") return null;
   const text = question.replace(/\s+/g, "");
   if (/再追問|再問|又問/.test(text)) return REASK_PREFIX;
+  if (/重複|連續|每次|多次|一再|屢次|反覆/.test(text)) return REPEAT_PREFIX;
   if (/議案/.test(text) && /研究辦理|送市府/.test(text)) return BILL_REFERRAL_PREFIX;
   if (/追蹤|承諾|會後|列管|結案|辦結|研究辦理/.test(text)) return "答復中含會後追蹤承諾";
   if (/六都|各市|跨市|同時都/.test(text)) return CROSS_CITY_PREFIX;
