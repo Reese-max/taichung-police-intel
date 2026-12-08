@@ -17,6 +17,25 @@ MARKER_RE = re.compile(
     re.MULTILINE,
 )
 
+MEETING_DATE_RE = re.compile(r"時[ 　\t]*間[ 　\t]*[:：][ 　\t]*中華民國[ 　\t]*(\d{2,3})[ 　\t]*年[ 　\t]*(\d{1,2})[ 　\t]*月[ 　\t]*(\d{1,2})[ 　\t]*日")
+
+
+def meeting_date(text):
+    """ISO date of the last valid 時間：中華民國… line in text, else None."""
+    if not isinstance(text, str):
+        raise ValueError("text must be a str")
+    found = None
+    for match in MEETING_DATE_RE.finditer(text):
+        try:
+            found = date(
+                int(match.group(1)) + 1911,
+                int(match.group(2)),
+                int(match.group(3)),
+            ).isoformat()
+        except ValueError:
+            continue
+    return found
+
 
 def parse_exchanges(text):
     if not isinstance(text, str):
@@ -87,7 +106,13 @@ def proceedings_qa_records(pages, url, event_date=None):
 
     url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()
     records = []
+    current = None
     for n, page_text in enumerate(pages, start=1):
+        if event_date is None:
+            found = meeting_date(page_text)
+            if found is not None:
+                current = found
+        page_date = current if event_date is None else event_date
         for i, exchange in enumerate(parse_exchanges(page_text)):
             councilor = exchange["councilor"].strip()
             question = exchange["question_excerpt"].strip()
@@ -106,7 +131,7 @@ def proceedings_qa_records(pages, url, event_date=None):
                     + str(i),
                     "title": councilor + "議員問警察局：" + question,
                     "case_number": TNN_QA_CASE_NUMBER,
-                    "event_date": event_date,
+                    "event_date": page_date,
                     "proposer": councilor,
                     "authority": answerer or "警察局",
                     "outcome": answer,
