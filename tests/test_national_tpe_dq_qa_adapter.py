@@ -109,8 +109,9 @@ class TpeDqQaAdapterTests(unittest.TestCase):
 
     def test_cursor_rejected(self):
         source, adapter = self.adapter(dispatcher())
-        with self.assertRaises(ValueError):
-            adapter.fetch(source, 2)
+        for cursor in (1, 31, True, "2"):
+            with self.subTest(cursor=cursor), self.assertRaises(ValueError):
+                adapter.fetch(source, cursor)
 
     def test_qa_source_fields(self):
         source = qa_source(copy.deepcopy(SOURCES["N-COUNCIL-TPE"]))
