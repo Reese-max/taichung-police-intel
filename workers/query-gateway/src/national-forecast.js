@@ -1,9 +1,11 @@
-import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
+import { POLICE_SUBTOPIC_TERMS, FOLLOWUP_PHRASES } from "./national-answer.js";
 
 export const FORECAST_NOTE = "排序只依本頁質詢問答的出現次數，不代表一定會被問；請以各紀錄官方連結查證原文。";
 export const COUNCILOR_NOTE = "只統計本頁列出的質詢問答，不代表該議員全部質詢紀錄；請以各紀錄官方連結查證原文。";
 export const TIMELINE_NOTE = "時間軸只依本頁質詢問答排列，說法是否前後一致請比對各紀錄官方原文；本站不判斷說法是否改變。";
 export const REPEAT_NOTE = "只比對本頁質詢問答標題中的警政詞，重複提問不代表前次答復未辦結；請以各紀錄官方連結查證原文。";
+export const REASK_PREFIX = "承諾後同一議員再追問：";
+export const REASK_NOTE = "只比對本頁質詢問答標題中的警政詞與答復中的承諾用語；再追問不代表承諾未辦結，市府後續辦理情形不在本站公開資料內。";
 
 const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 
@@ -181,6 +183,64 @@ export function councilQaRepeatSentence(records) {
   return { text, record_ids };
 }
 
+export function councilQaFollowupReaskSentence(records) {
+  if (!Array.isArray(records)) return null;
+  const qa = records.filter(record =>
+    record !== null && typeof record === "object"
+    && Number.isSafeInteger(record.id) && record.kind === "council_qa"
+    && typeof record.proposer === "string" && record.proposer.trim() !== ""
+    && typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date));
+  const commitments = qa
+    .map(record => {
+      const compact = typeof record.outcome === "string" ? record.outcome.replace(/\s+/g, "") : "";
+      const phrases = FOLLOWUP_PHRASES.filter(phrase => compact.includes(phrase));
+      if (phrases.length === 0) return null;
+      const question = questionOf(record);
+      return {
+        record,
+        name: record.proposer.trim(),
+        day: record.event_date.slice(0, 10),
+        phrases,
+        terms: POLICE_SUBTOPIC_TERMS.filter(term => question.includes(term)),
+      };
+    })
+    .filter(entry => entry !== null)
+    .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+  if (commitments.length === 0) return null;
+  const pairs = commitments.map(commitment => {
+    const later = qa.filter(candidate =>
+      candidate.proposer.trim() === commitment.name
+      && candidate.event_date.slice(0, 10) > commitment.day
+      && commitment.terms.some(term => questionOf(candidate).includes(term)));
+    return {
+      commitment,
+      later,
+      laterDates: [...new Set(later.map(record => record.event_date.slice(0, 10)))].sort(),
+      shared: commitment.terms.filter(term => later.some(record => questionOf(record).includes(term))),
+    };
+  }).filter(pair => pair.later.length > 0);
+  if (pairs.length === 0) {
+    return {
+      text: REASK_PREFIX + `本頁 ${commitments.length} 筆含承諾用語的答復，查不到同一議員之後再問同一警政詞的紀錄。` + REASK_NOTE,
+      record_ids: commitments.slice(0, 3).map(commitment => commitment.record.id),
+    };
+  }
+  const shown = pairs.slice(0, 3);
+  const items = shown.map(({ commitment, laterDates, shared }) =>
+    `${commitment.name}議員 ${commitment.day} 獲答「${clip40(commitment.record.outcome.trim())}」（承諾用語：${commitment.phrases.join("、")}），之後 ${laterDates.slice(0, 3).join("、")}${laterDates.length > 3 ? `等 ${laterDates.length} 個日期` : ""} 再問「${shared.join("、")}」`);
+  const text = REASK_PREFIX + items.join("；") + (pairs.length > 3 ? `等 ${pairs.length} 筆承諾` : "") + "。" + REASK_NOTE;
+  const seen = new Set();
+  const record_ids = [];
+  for (const { commitment, later } of shown) {
+    for (const record of [commitment.record, ...later]) {
+      if (seen.has(record.id)) continue;
+      seen.add(record.id);
+      record_ids.push(record.id);
+    }
+  }
+  return { text, record_ids };
+}
+
 export const COUNCIL_QA_SENTENCE_PREFIXES = Object.freeze([
   "質詢問答（依日期由新到舊）：",
   "答復中含會後追蹤承諾",
@@ -209,6 +269,7 @@ export function prioritizeCouncilQaSentences(sentences) {
 export function councilQaIntentPrefix(question) {
   if (typeof question !== "string") return null;
   const text = question.replace(/\s+/g, "");
+  if (/再追問|再問|又問/.test(text)) return REASK_PREFIX;
   if (/追蹤|承諾|會後|列管|結案|辦結|研究辦理/.test(text)) return "答復中含會後追蹤承諾";
   if (/可能被問|會被問|可能會問|預測|下次/.test(text)) return "依本頁質詢問答排序，議員較常問警察局的警政詞：";
   if (/一致|前後|改口/.test(text)) return "警察局答復時間軸";
