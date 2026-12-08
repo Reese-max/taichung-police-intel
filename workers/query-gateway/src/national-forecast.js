@@ -187,6 +187,53 @@ export function councilQaAnswerTimelineSentence(records) {
   return { text, record_ids: shown.map(record => record.id) };
 }
 
+export const TERM_ANSWER_PREFIX = "各屆警察局答復比較（依屆別由舊到新）：";
+export const TERM_ANSWER_NOTE = "只依本頁質詢問答的會期屆別分組、列出各屆最新一筆答復摘錄，本站不判斷說法是否改變；請以各紀錄官方連結查證原文。";
+
+export function councilQaTermAnswerSentence(records) {
+  if (!Array.isArray(records)) return null;
+  const groups = new Map();
+  for (const record of records) {
+    if (record === null || typeof record !== "object"
+      || !Number.isSafeInteger(record.id) || record.kind !== "council_qa"
+      || typeof record.outcome !== "string" || record.outcome.trim() === ""
+      || typeof record.case_number !== "string") continue;
+    const match = record.case_number.trim().match(/^第\s*(\d+)\s*屆/);
+    if (!match) continue;
+    const term = Number.parseInt(match[1]);
+    if (!groups.has(term)) groups.set(term, []);
+    groups.get(term).push(record);
+  }
+  if (groups.size === 0) return null;
+  const terms = [...groups.keys()].sort((a, b) => a - b);
+  const dayOf = record => typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date)
+    ? record.event_date.slice(0, 10) : null;
+  const items = [];
+  const record_ids = [];
+  for (const term of terms) {
+    const group = groups.get(term);
+    let latest = null, latestDay = null;
+    for (const record of group) {
+      const day = dayOf(record);
+      if (day !== null && (latestDay === null || day > latestDay)) {
+        latest = record;
+        latestDay = day;
+      }
+    }
+    if (latest === null) latest = group[0];
+    const asker = typeof latest.proposer === "string" && latest.proposer.trim() !== ""
+      ? `${latest.proposer.trim()}議員問，` : "";
+    const who = typeof latest.authority === "string" && latest.authority.trim() !== ""
+      ? latest.authority.trim() : "警察局";
+    items.push(`第${term}屆 ${group.length} 筆，最新一筆 ${latestDay ?? "日期未標示"} ${asker}${who}答「${clip40(latest.outcome.trim())}」`);
+    record_ids.push(latest.id);
+  }
+  const text = TERM_ANSWER_PREFIX + items.join("；") + "。"
+    + (terms.length === 1 ? `本頁質詢問答只涵蓋第${terms[0]}屆，查不到其他屆的答復可比較。` : "")
+    + TERM_ANSWER_NOTE;
+  return { text, record_ids };
+}
+
 export function councilQaRepeatSentence(records) {
   if (!Array.isArray(records)) return null;
   const qa = records.filter(record =>
@@ -577,6 +624,7 @@ export function councilQaIntentPrefix(question) {
   if (/追蹤|承諾|會後|列管|結案|辦結|研究辦理/.test(text)) return "答復中含會後追蹤承諾";
   if (/六都|各市|跨市|同時都/.test(text)) return CROSS_CITY_PREFIX;
   if (/可能被問|會被問|可能會問|預測|下次/.test(text)) return "依本頁質詢問答排序，議員較常問警察局的警政詞：";
+  if (/(?:兩|各|歷|跨)屆|屆別/.test(text) || (/變化|改變/.test(text) && /答/.test(text))) return TERM_ANSWER_PREFIX;
   if (/一致|前後|改口/.test(text)) return "警察局答復時間軸";
   if (/數字|時程|進度/.test(text)) return COUNCIL_QA_FIGURES_PREFIX;
   if (/哪些議員|哪位議員|誰問|問過|質詢過/.test(text)) return "依本頁質詢問答，提問議員與質詢日期：";
