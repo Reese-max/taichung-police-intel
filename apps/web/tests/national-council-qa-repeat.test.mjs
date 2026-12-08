@@ -62,7 +62,8 @@ test("repeat sentence ignores the police term in the title prefix", () => {
   ]), null);
 });
 
-test("repeat prefix is the last council qa sentence prefix", () => {
-  assert.equal(COUNCIL_QA_SENTENCE_PREFIXES.length, 6);
+test("repeat prefix precedes the bill referral prefix at the end of the list", () => {
+  assert.equal(COUNCIL_QA_SENTENCE_PREFIXES.length, 7);
   assert.equal(COUNCIL_QA_SENTENCE_PREFIXES[5], "依本頁質詢問答，同一議員在不同日期重複問的警政詞：");
+  assert.equal(COUNCIL_QA_SENTENCE_PREFIXES[6], "決議送市府研究辦理的議案");
 });
