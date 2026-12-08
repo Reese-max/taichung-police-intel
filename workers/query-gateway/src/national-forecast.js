@@ -144,7 +144,7 @@ export function councilQaRepeatSentence(records) {
     const question = questionOf(record);
     POLICE_SUBTOPIC_TERMS.forEach((term, termIndex) => {
       if (!question.includes(term)) return;
-      const key = `${name} ${term}`;
+      const key = JSON.stringify([name, term]);
       let group = groups.get(key);
       if (!group) {
         group = { name, term, termIndex, dates: new Set(), firstIndex: index };
