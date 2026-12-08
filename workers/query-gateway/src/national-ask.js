@@ -1,6 +1,6 @@
 import { handleNational } from "./national.js";
 import { buildAskAnswer } from "./national-answer.js";
-import { councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence } from "./national-forecast.js";
+import { councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence } from "./national-forecast.js";
 import { parseResearchInput, readBoundedJson } from "./research.js";
 
 export const MODEL = "MiniMax-M2.7";
@@ -411,6 +411,8 @@ export async function handleNationalAsk(request, env, responseJson) {
       answer.sentences.push(reask);
     }
   }
+  const catalogCouncilors = councilCatalogSpeakerSentence(result.records);
+  if (catalogCouncilors !== null) answer.sentences.splice(1, 0, catalogCouncilors);
   answer.sentences = prioritizeCouncilQaSentences(answer.sentences);
   answer.sentences = promoteCouncilQaIntentSentence(answer.sentences, question);
   return reply({ parser, filters, records: result.records, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
