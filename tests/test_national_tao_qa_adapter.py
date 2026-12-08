@@ -27,6 +27,8 @@ PDF_NEW = ("https://www.tycc.gov.tw/upload/41/"
            "2026092314112461917第20次會議：警察局工作報告及說明.pdf")
 PDF_OLD = ("https://www.tycc.gov.tw/upload/41/"
            "20260601093000000第10次會議：警察局工作報告及說明.pdf")
+PDF_GI = ("https://www.tycc.gov.tw/upload/41/"
+          "20260601093000000市政總質詢第3次.pdf")
 
 
 def derived_source():
@@ -61,7 +63,8 @@ class TaoQaAdapterTests(unittest.TestCase):
         source = derived_source()
         adapter = TaoQaAdapter(source, session=Mock(headers={}))
         responses = [Mock(content=page.encode("utf-8")),
-                     Mock(content=b"%PDF-1"), Mock(content=b"%PDF-2")]
+                     Mock(content=b"%PDF-1"), Mock(content=b"%PDF-2"),
+                     Mock(content=b"%PDF-3")]
         patcher = patch.object(adapter, "response", side_effect=responses)
         mock_response = patcher.start()
         self.addCleanup(patcher.stop)
@@ -72,17 +75,20 @@ class TaoQaAdapterTests(unittest.TestCase):
         with patch("national.adapters.tao_qa.pdf_text", return_value=TEXT):
             records, cursor = adapter.fetch(source, None)
         self.assertIsNone(cursor)
-        self.assertEqual(len(records), 2)
+        self.assertEqual(len(records), 3)
         for record in records:
             self.assertEqual(record["kind"], "council_qa")
             self.assertEqual(record["event_date"], "2026-09-03")
             self.assertEqual(record["proposer"], "陳雅倫")
-            self.assertTrue(record["external_id"].startswith("tao-qa:"))
             self.assertEqual(normalize(source, record)["source_id"],
                              "N-COUNCIL-TAO-QA")
-        self.assertEqual(mock_response.call_count, 3)
+        for record in records[:2]:
+            self.assertTrue(record["external_id"].startswith("tao-qa:"))
+        self.assertTrue(records[2]["external_id"].startswith("tao-gi-qa:"))
+        self.assertEqual(records[2]["case_number"], "市政總質詢")
+        self.assertEqual(mock_response.call_count, 4)
         urls = [call.args[0] for call in mock_response.call_args_list]
-        self.assertEqual(urls, [MEETING_URL, PDF_NEW, PDF_OLD])
+        self.assertEqual(urls, [MEETING_URL, PDF_NEW, PDF_OLD, PDF_GI])
         for response in responses:
             response.close.assert_called_once_with()
 
@@ -92,9 +98,9 @@ class TaoQaAdapterTests(unittest.TestCase):
                 patch("national.adapters.tao_qa.pdf_text", return_value=TEXT):
             records, cursor = adapter.fetch(source, None)
         self.assertIsNone(cursor)
-        self.assertEqual(len(records), 1)
+        self.assertEqual(len(records), 2)
         urls = [call.args[0] for call in mock_response.call_args_list]
-        self.assertEqual(urls, [MEETING_URL, PDF_NEW])
+        self.assertEqual(urls, [MEETING_URL, PDF_NEW, PDF_GI])
         self.assertTrue(any(warning.startswith("TAO QA report cap reached")
                             for warning in adapter.warnings))
 
