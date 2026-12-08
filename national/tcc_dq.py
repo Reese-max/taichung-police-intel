@@ -24,6 +24,11 @@ DQ_PDF_RE = re.compile(r"/pdf/viewer\.html\?id=([0-9A-Za-z]+)")
 DQ_REPLY_CALL_RE = re.compile(r"doReply\(\s*['\"]?(\d+)['\"]?\s*\)")
 DQ_REPLY_URL_RE = re.compile(r"/pdf/docReply\.html\?rid=(\d+)")
 DQ_AQ_RE = re.compile(r"AQ\d{4,}")
+DQ_REPLY_DATE_RE = re.compile(
+    r"民國\s*(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日"
+)
+DQ_DOC_NUMBER_RE = re.compile(r"([一-鿿]+字第)\s*(\d+)\s*號")
+DQ_EXCERPT_LABELS = ("主旨：", "說明：")
 
 
 def _has_class(node, token):
@@ -236,4 +241,54 @@ def parse_dq_viewer(page_html):
             else None
         ),
         "aq_number": aq_match.group(0) if aq_match else None,
+    }
+
+
+def parse_dq_reply(page_html):
+    """Parse a docReply page into reply date, doc number and an excerpt."""
+    if not isinstance(page_html, str):
+        raise ValueError("page_html must be a str")
+    head_node = None
+    body_node = None
+    for node, ancestors in _walk(Document(page_html).root):
+        if head_node is None and node.attrs.get("id") == "htitle":
+            head_node = node
+        if body_node is None and _has_class(node, "cptable") and any(
+            a.tag == "section" and _has_class(a, "cp") for a in ancestors
+        ):
+            body_node = node
+        if head_node is not None and body_node is not None:
+            break
+    head_text = _collapse(head_node.text()) if head_node is not None else ""
+    reply_date = None
+    date_match = DQ_REPLY_DATE_RE.search(head_text)
+    if date_match is not None:
+        try:
+            reply_date = _date(
+                int(date_match.group(1)) + 1911,
+                int(date_match.group(2)),
+                int(date_match.group(3)),
+            ).isoformat()
+        except ValueError:
+            reply_date = None
+    tail = head_text[date_match.end():] if date_match is not None else head_text
+    number_match = DQ_DOC_NUMBER_RE.search(tail)
+    doc_number = (
+        number_match.group(1) + number_match.group(2) + "號"
+        if number_match is not None
+        else None
+    )
+    excerpt = None
+    if body_node is not None:
+        text = body_node.text()
+        for label in DQ_EXCERPT_LABELS:
+            text = text.replace(label, "")
+        text = _collapse(text)
+        if text:
+            excerpt = text[:120]
+    return {
+        "reply_date": reply_date,
+        "doc_number": doc_number,
+        "is_police": doc_number is not None and "警" in doc_number,
+        "excerpt": excerpt,
     }
