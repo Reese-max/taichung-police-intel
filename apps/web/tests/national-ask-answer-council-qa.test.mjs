@@ -13,7 +13,7 @@ test("buildAskAnswer lists council_qa question/answer excerpts with dates", () =
   const answer = buildAskAnswer(RECORDS, { total: 3, asks_interpellation: true, filters: {} });
   assert.ok(answer.sentences[0].text.includes("本頁有標示審議結果的 1 筆：通過 1 筆。"));
   assert.ok(answer.sentences[0].text.includes("本頁含 2 筆縣市議會質詢紀錄"));
-  assert.deepEqual(answer.sentences.at(-1), {
+  assert.deepEqual(answer.sentences.find(sentence => sentence.text.startsWith("質詢問答")), {
     text: "質詢問答（依日期由新到舊）："
       + "2026-06-01「李大華議員問警察局：詐騙案件增加」，警察局答「已成立專案小組」；"
       + "2026-05-20「王明哲議員問警察局：監視器何時補齊」，警察局吳局長敬田答「本局將於年底前完成，會後提供書面資料」。"

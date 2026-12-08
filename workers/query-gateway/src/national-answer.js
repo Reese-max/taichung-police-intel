@@ -38,6 +38,10 @@ export const COUNCIL_INTERPELLATION_KINDS = Object.freeze(["council_transcript",
 export const COUNCIL_QA_NOTE = "各段引文摘自官方議事錄，全文請見各紀錄的官方連結。";
 export const DATED_ONLY_NOTE = "日期範圍只能比對有標示日期的紀錄，沒有標示日期的紀錄不計入這個筆數。";
 
+// Mirrors FOLLOWUP_PHRASES in national/followup.py, in the same order.
+export const FOLLOWUP_PHRASES = Object.freeze(["會後提供", "會後補充", "書面資料", "書面答復", "書面回復", "專案報告", "送市府研究", "研究辦理", "再向議員報告", "儘速改善"]);
+export const FOLLOWUP_NOTE = "以上只比對答復摘錄中的承諾用語；市府後續書面答復與管考列管情形不在本站公開資料內，查不到是否已辦結。";
+
 export function councilInterpellationFoundNote(count) {
   return `本頁含 ${count} 筆縣市議會質詢紀錄，內容請以官方原文為準。`;
 }
@@ -284,6 +288,34 @@ export function buildAskAnswer(records, options = {}) {
     sentences.push({
       text: "質詢問答（依日期由新到舊）：" + items.join("；") + "。" + COUNCIL_QA_NOTE,
       record_ids: councilQa.map(record => record.id),
+    });
+  }
+
+  const matched = [];
+  for (const record of list) {
+    if (record.kind !== "council_qa") continue;
+    if (typeof record.outcome !== "string" || !record.outcome.trim()) continue;
+    const compact = record.outcome.replace(/\s+/g, "");
+    const terms = FOLLOWUP_PHRASES.filter(phrase => compact.includes(phrase));
+    if (terms.length > 0) matched.push({ record, terms });
+  }
+  matched.sort((a, b) => {
+    const aDated = isDated(a.record), bDated = isDated(b.record);
+    if (aDated !== bDated) return aDated ? -1 : 1;
+    if (!aDated) return 0;
+    return b.record.event_date.slice(0, 10).localeCompare(a.record.event_date.slice(0, 10));
+  });
+  if (matched.length > 0) {
+    const shown = matched.slice(0, 3);
+    const items = shown.map(({ record, terms }) => {
+      const date = isDated(record) ? record.event_date.slice(0, 10) : "日期未標示";
+      const asker = typeof record.proposer === "string" && record.proposer.trim() ? `${record.proposer.trim()}議員問，` : "";
+      const who = typeof record.authority === "string" && record.authority.trim() ? record.authority.trim() : "警察局";
+      return `${date} ${asker}${who}答「${clip60(record.outcome.trim())}」（承諾用語：${terms.join("、")}）`;
+    });
+    sentences.push({
+      text: `答復中含會後追蹤承諾的 ${matched.length} 筆（依日期由新到舊列前 ${shown.length} 筆）：${items.join("；")}。${FOLLOWUP_NOTE}`,
+      record_ids: shown.map(({ record }) => record.id),
     });
   }
 
