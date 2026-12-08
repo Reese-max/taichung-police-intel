@@ -1,7 +1,12 @@
 """Parse Tainan council proceedings page text into councilor Q / police A exchanges."""
+import hashlib
 import re
+from datetime import date
+from urllib.parse import urlsplit
 
 from national.tao_qa import excerpt
+
+TNN_QA_CASE_NUMBER = "臺南市議會議事錄"
 
 _POLICE = r"(?P<police>警察局[一-鿿]{0,8}?(?:副局長|局長|分局長|大隊長|隊長|科長|主任)[一-鿿]{1,3})"
 _COUNCILOR = r"(?P<sur>[一-鿿])議員(?P<given>[一-鿿]{1,3})"
@@ -39,3 +44,73 @@ def parse_exchanges(text):
             pending = (match.group("sur") + match.group("given"), body)
         # other speaker: do nothing, leave pending unchanged
     return exchanges
+
+
+def proceedings_qa_records(pages, url, event_date=None):
+    """Loader-ready council_qa records for one Tainan proceedings download."""
+    valid = False
+    if isinstance(url, str):
+        try:
+            parts = urlsplit(url)
+        except ValueError:
+            parts = None
+        valid = (
+            parts is not None
+            and parts.scheme == "https"
+            and parts.netloc == "www.tncc.gov.tw"
+            and not parts.fragment
+        )
+    if not valid:
+        raise ValueError(
+            "url must be an https www.tncc.gov.tw link without a fragment"
+        )
+    if isinstance(pages, (str, bytes)):
+        raise ValueError("pages must be an iterable of page text strings")
+    try:
+        pages = list(pages)
+    except TypeError:
+        raise ValueError("pages must be an iterable of page text strings") from None
+    for page in pages:
+        if not isinstance(page, str):
+            raise ValueError("each page must be a str")
+    if event_date is not None:
+        valid_date = isinstance(event_date, str)
+        if valid_date:
+            try:
+                valid_date = (
+                    date.fromisoformat(event_date).isoformat() == event_date
+                )
+            except ValueError:
+                valid_date = False
+        if not valid_date:
+            raise ValueError("event_date must be an ISO date str or None")
+
+    url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()
+    records = []
+    for n, page_text in enumerate(pages, start=1):
+        for i, exchange in enumerate(parse_exchanges(page_text)):
+            councilor = exchange["councilor"].strip()
+            question = exchange["question_excerpt"].strip()
+            answer = exchange["answer_excerpt"].strip()
+            answerer = exchange["answerer"].strip()
+            if not councilor or not question or not answer:
+                continue
+            records.append(
+                {
+                    "kind": "council_qa",
+                    "external_id": "tnn-qa:"
+                    + url_hash
+                    + ":"
+                    + str(n)
+                    + ":"
+                    + str(i),
+                    "title": councilor + "議員問警察局：" + question,
+                    "case_number": TNN_QA_CASE_NUMBER,
+                    "event_date": event_date,
+                    "proposer": councilor,
+                    "authority": answerer or "警察局",
+                    "outcome": answer,
+                    "official_url": url + "#page=" + str(n),
+                }
+            )
+    return records
