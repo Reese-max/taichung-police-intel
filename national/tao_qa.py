@@ -1,4 +1,5 @@
 """Parse Taoyuan council police work-report text into councilor Q / police A exchanges."""
+import hashlib
 import html
 import re
 from datetime import date
@@ -130,3 +131,61 @@ def list_report_pdfs(page_html, base=TYCC_BASE):
             {"title": title, "kind": kind, "uploaded_on": uploaded_on, "url": url}
         )
     return results
+
+
+def report_pdf_records(items):
+    """Catalog-only metadata records for source N-COUNCIL-TAO."""
+    if isinstance(items, (str, bytes)):
+        raise ValueError("items must be an iterable of dicts")
+    try:
+        items = list(items)
+    except TypeError:
+        raise ValueError("items must be an iterable of dicts") from None
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("each item must be a dict")
+        if not isinstance(item.get("url"), str):
+            raise ValueError("item url must be a str")
+        if not isinstance(item.get("title"), str):
+            raise ValueError("item title must be a str")
+        if item.get("kind") not in ("police_report", "general_interpellation"):
+            raise ValueError(
+                "item kind must be police_report or general_interpellation"
+            )
+        if item.get("uploaded_on") is not None and not isinstance(
+            item.get("uploaded_on"), str
+        ):
+            raise ValueError("item uploaded_on must be a str or None")
+    records = []
+    seen = set()
+    for item in items:
+        url = item["url"]
+        if not url.startswith(TYCC_BASE + "/"):
+            continue
+        if not item["title"].strip():
+            continue
+        if url in seen:
+            continue
+        seen.add(url)
+        event_date = None
+        uploaded_on = item.get("uploaded_on")
+        if isinstance(uploaded_on, str):
+            try:
+                if date.fromisoformat(uploaded_on).isoformat() == uploaded_on:
+                    event_date = uploaded_on
+            except ValueError:
+                event_date = None
+        records.append(
+            {
+                "kind": "council_transcript",
+                "external_id": "tao-report:"
+                + hashlib.sha256(url.encode("utf-8")).hexdigest(),
+                "title": item["title"],
+                "case_number": "警察局工作報告及說明"
+                if item["kind"] == "police_report"
+                else "市政總質詢",
+                "event_date": event_date,
+                "official_url": url,
+            }
+        )
+    return records
