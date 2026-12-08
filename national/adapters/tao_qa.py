@@ -50,11 +50,20 @@ class TaoQaAdapter(HttpAdapter):
 
     Only police_report links are fetched; PDF text is parsed in memory and
     never stored — records hold only <=120-char excerpts and the official link.
+    With backfill=True up to BACKFILL_MAX_REPORTS reports are fetched instead
+    of MAX_REPORTS.
     """
 
     MAX_REPORTS = 4
+    BACKFILL_MAX_REPORTS = 16
     PAGE_MAX_BYTES = 4 * 1024 * 1024
     PDF_MAX_BYTES = 16 * 1024 * 1024
+
+    def __init__(self, source, *, session=None, backfill=False):
+        super().__init__(source, session=session)
+        if type(backfill) is not bool:
+            raise ValueError("backfill must be a bool")
+        self.backfill = backfill
 
     def fetch(self, source, cursor):
         if cursor is not None:
@@ -72,9 +81,10 @@ class TaoQaAdapter(HttpAdapter):
         if not reports:
             self.warnings.append("TAO QA page listed no police work-report PDFs")
             return [], None
-        if len(reports) > self.MAX_REPORTS:
+        max_reports = self.BACKFILL_MAX_REPORTS if self.backfill else self.MAX_REPORTS
+        if len(reports) > max_reports:
             total = len(reports)
-            reports = reports[: self.MAX_REPORTS]
+            reports = reports[: max_reports]
             self.warnings.append(
                 f"TAO QA report cap reached: kept {len(reports)} of {total}")
         records = []
