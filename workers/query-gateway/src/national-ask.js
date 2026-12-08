@@ -1,6 +1,6 @@
 import { handleNational } from "./national.js";
 import { buildAskAnswer } from "./national-answer.js";
-import { councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilQaUnclearReplySentence, UNCLEAR_REPLY_PREFIX, councilQaImprovementPledgeSentence, IMPROVEMENT_PLEDGE_PREFIX, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence, txgBillReviewSession, councilBillReviewDatesSentence, asksTermGrowth, councilTermGrowthSentence, councilQaTermAnswerSentence, TERM_ANSWER_PREFIX, councilQaLatestDaySentence, LATEST_DAY_PREFIX } from "./national-forecast.js";
+import { councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilQaUnclearReplySentence, UNCLEAR_REPLY_PREFIX, councilQaImprovementPledgeSentence, IMPROVEMENT_PLEDGE_PREFIX, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence, txgBillReviewSession, councilBillReviewDatesSentence, asksTermGrowth, councilTermGrowthSentence, councilQaTermAnswerSentence, TERM_ANSWER_PREFIX, councilQaLatestDaySentence, LATEST_DAY_PREFIX, CROSS_CITY_JURISDICTIONS } from "./national-forecast.js";
 import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence } from "./national-reply-gap.js";
 
@@ -499,9 +499,37 @@ export async function handleNationalAsk(request, env, responseJson) {
       answer.sentences.push(referral);
     }
   }
+  const crossCityExtras = [];
   if (councilQaIntentPrefix(question) === CROSS_CITY_PREFIX) {
-    const crossCity = councilCrossCityTermSentence(result.records);
+    let pool = result.records;
+    if (!filters.jurisdiction
+      && ((typeof filters.q === "string" && filters.q.trim()) || filters.topic === "police")) {
+      const seen = new Set(result.records.map(record => record?.id));
+      pool = [...result.records];
+      for (const city of CROSS_CITY_JURISDICTIONS) {
+        try {
+          const cityFilters = { ...filters };
+          delete cityFilters.region;
+          cityFilters.jurisdiction = city;
+          const citySearch = await searchWith(cityFilters, undefined, { skipTotals: true });
+          if (!citySearch.ok) continue;
+          const cityResult = await citySearch.json();
+          for (const record of Array.isArray(cityResult.records) ? cityResult.records : []) {
+            if (!Number.isSafeInteger(record?.id) || seen.has(record.id)) continue;
+            seen.add(record.id);
+            pool.push(record);
+          }
+        } catch { /* a failed city search is skipped, the ask still answers from the first page */ }
+      }
+    }
+    const crossCity = councilCrossCityTermSentence(pool);
     if (crossCity !== null) {
+      const firstPage = new Set(result.records.map(record => record?.id));
+      const cited = new Set(Array.isArray(crossCity.record_ids) ? crossCity.record_ids : []);
+      for (const record of pool) {
+        if (firstPage.has(record?.id) || !cited.has(record?.id)) continue;
+        crossCityExtras.push(record);
+      }
       if (answer.sentences[answer.sentences.length - 1].text.startsWith("這些紀錄最近一次同步於")) {
         answer.sentences.splice(answer.sentences.length - 1, 0, crossCity);
       } else {
@@ -559,7 +587,7 @@ export async function handleNationalAsk(request, env, responseJson) {
         .bind("N-COUNCIL-TXG-QA", reviewTarget.session + " 各委員會審查議案").all();
       const reviewDates = councilBillReviewDatesSentence(reviewTarget, rows?.success !== false && Array.isArray(rows?.results) ? rows.results : []);
       if (reviewDates !== null) {
-        const pageIds = new Set(result.records.map(record => record?.id));
+        const pageIds = new Set([...result.records, ...crossCityExtras].map(record => record?.id));
         const kept = [];
         for (const id of reviewDates.record_ids) {
           if (kept.includes(id)) continue;
@@ -582,5 +610,5 @@ export async function handleNationalAsk(request, env, responseJson) {
     const growth = councilTermGrowthSentence(result.records);
     if (growth !== null) answer.sentences.splice(1, 0, growth);
   }
-  return reply({ parser, filters, records: [...result.records, ...citedExtras], next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
+  return reply({ parser, filters, records: [...result.records, ...crossCityExtras, ...citedExtras], next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
 }
