@@ -205,3 +205,31 @@ export function prioritizeCouncilQaSentences(sentences) {
   matched.sort((a, b) => a.rank - b.rank);
   return [sentences[0], ...matched.map(entry => entry.sentence), ...rest];
 }
+
+export function councilQaIntentPrefix(question) {
+  if (typeof question !== "string") return null;
+  const text = question.replace(/\s+/g, "");
+  if (/追蹤|承諾|會後|列管|結案|辦結|研究辦理/.test(text)) return "答復中含會後追蹤承諾";
+  if (/可能被問|會被問|可能會問|預測|下次/.test(text)) return "依本頁質詢問答排序，議員較常問警察局的警政詞：";
+  if (/一致|前後|改口/.test(text)) return "警察局答復時間軸";
+  if (/哪些議員|哪位議員|誰問|問過|質詢過/.test(text)) return "依本頁質詢問答，提問議員與質詢日期：";
+  if (/怎麼答|如何答|怎麼說明|答復|回答|回應/.test(text)) return "質詢問答（依日期由新到舊）：";
+  return null;
+}
+
+export function promoteCouncilQaIntentSentence(sentences, question) {
+  if (!Array.isArray(sentences) || sentences.length <= 1) return sentences;
+  const prefix = councilQaIntentPrefix(question);
+  if (prefix === null) return sentences;
+  let index = -1;
+  for (let i = 1; i < sentences.length; i++) {
+    const sentence = sentences[i];
+    if (sentence !== null && typeof sentence === "object" && typeof sentence.text === "string"
+      && sentence.text.startsWith(prefix)) {
+      index = i;
+      break;
+    }
+  }
+  if (index <= 1) return sentences;
+  return [sentences[0], sentences[index], ...sentences.slice(1, index), ...sentences.slice(index + 1)];
+}
