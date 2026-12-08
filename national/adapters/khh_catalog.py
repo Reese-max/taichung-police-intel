@@ -1,0 +1,76 @@
+"""Kaohsiung cissearch BulletinDraft pages: emit catalog-only transcript records."""
+import copy
+from urllib.parse import urlsplit
+
+from national.kcc_bulletin import (bulletin_draft_records, list_bulletin_drafts,
+                                  list_councilor_pages, list_draft_pages)
+from .http import HttpAdapter
+
+CATALOG_SOURCE_ID = "N-COUNCIL-KHH-CAT"
+MUNICIPAL_URL = "https://cissearch.kcc.gov.tw/system/municipalquestion/default.aspx"
+ALLOWED_PATHS = {
+    "/system/municipalquestion/default.aspx",
+    "/system/municipalquestion/dealdata.aspx",
+    "/system/bulletindraft/default.aspx",
+}
+
+
+def catalog_source(khh_source):
+    if not isinstance(khh_source, dict) or khh_source.get("national_source_id") != "N-COUNCIL-KHH":
+        raise ValueError("catalog_source expects the N-COUNCIL-KHH registry row")
+    result = copy.deepcopy(khh_source)
+    result["national_source_id"] = CATALOG_SOURCE_ID
+    result["endpoints"] = [MUNICIPAL_URL]
+    result["scope"] = {"jurisdiction": khh_source["scope"]["jurisdiction"], "refresh_days": 1}
+    result["known_bill_count"] = None
+    result["capacity_estimate_mb"] = None
+    result["notes"] = ["Derived in code from N-COUNCIL-KHH: municipal-question DealData pages lead "
+                       "to BulletinDraft listing pages whose 警消衛環/市政總質詢 transcript PDF "
+                       "links become catalog-only council_transcript records (date, category, "
+                       "official link; no PDF text)."]
+    return result
+
+
+class KhhCatalogAdapter(HttpAdapter):
+    """Municipal-question entry -> per-councilor DealData -> BulletinDraft listings.
+
+    Fetches only the listing HTML pages; PDF files themselves are never
+    downloaded. The site mixes path case, so the allowlist check lives in
+    _read instead of REQUEST_PATHS.
+    """
+
+    MAX_BYTES = 4 * 1024 * 1024
+    MAX_COUNCILOR_PAGES = 80
+    MAX_DRAFT_PAGES = 60
+
+    def _read(self, url):
+        if urlsplit(url).path.lower() not in ALLOWED_PATHS:
+            raise ValueError("KHH catalog path not allowed: " + url)
+        response = self.response(url, max_bytes=self.MAX_BYTES)
+        try:
+            return response.content.decode("utf-8-sig")
+        finally:
+            response.close()
+
+    def fetch(self, source, cursor):
+        if cursor is not None:
+            raise ValueError("KHH catalog has no resume cursor")
+        self.warnings = []
+        councilors = list_councilor_pages(self._read(MUNICIPAL_URL))[:self.MAX_COUNCILOR_PAGES]
+        pages = []
+        seen = set()
+        for councilor in councilors:
+            for page in list_draft_pages(self._read(councilor["url"])):
+                if page["url"] in seen:
+                    continue
+                seen.add(page["url"])
+                pages.append(page)
+        pages = sorted(pages, key=lambda p: p["meetcode"], reverse=True)[:self.MAX_DRAFT_PAGES]
+        drafts = []
+        for page in pages:
+            drafts.extend(list_bulletin_drafts(self._read(page["url"])))
+        records = bulletin_draft_records(drafts)
+        if not records:
+            self.warnings.append(
+                "KHH catalog found no 警消衛環 or 市政總質詢 BulletinDraft PDF links")
+        return records, None
