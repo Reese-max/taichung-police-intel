@@ -106,13 +106,15 @@ class ExchangeRecordsTests(unittest.TestCase):
 
     def test_end_to_end_from_pair_police_exchanges(self):
         paragraphs = [
-            {"ordinal": 1, "speaker": "王議員明哲", "content": "監視器何時補齊？"},
-            {"ordinal": 2, "speaker": "警察局吳局長敬田", "content": "年底前完成。"},
+            {"ordinal": 1, "speaker": "王議員明哲",
+             "content": "請問警察局，監視器到底何時才能補齊？"},
+            {"ordinal": 2, "speaker": "警察局吳局長敬田",
+             "content": "本局將於今年年底前全數完成並提供書面資料。"},
         ]
         records = exchange_records(MEETING, pair_police_exchanges(paragraphs))
         self.assertEqual(len(records), 1)
         self.assertTrue(records[0]["external_id"].endswith(":1"))
-        self.assertEqual(records[0]["outcome"], "年底前完成。")
+        self.assertEqual(records[0]["outcome"], "本局將於今年年底前全數完成並提供書面資料。")
 
 
 if __name__ == "__main__":
