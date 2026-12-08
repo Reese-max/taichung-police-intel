@@ -623,7 +623,7 @@ export function councilQaIntentPrefix(question) {
   if (/改善|加強|改進/.test(text)) return IMPROVEMENT_PLEDGE_PREFIX;
   if (/追蹤|承諾|會後|列管|結案|辦結|研究辦理/.test(text)) return "答復中含會後追蹤承諾";
   if (/六都|各市|跨市|同時都/.test(text)) return CROSS_CITY_PREFIX;
-  if (/可能被問|會被問|可能會問|預測|下次/.test(text)) return "依本頁質詢問答排序，議員較常問警察局的警政詞：";
+  if (/可能被問|會被問|可能會問|預測|下次|下一?個?會期|可能會?被/.test(text)) return "依本頁質詢問答排序，議員較常問警察局的警政詞：";
   if (/(?:兩|各|歷|跨)屆|屆別/.test(text) || (/變化|改變/.test(text) && /答/.test(text))) return TERM_ANSWER_PREFIX;
   if (/一致|前後|改口/.test(text)) return "警察局答復時間軸";
   if (/數字|時程|進度/.test(text)) return COUNCIL_QA_FIGURES_PREFIX;
