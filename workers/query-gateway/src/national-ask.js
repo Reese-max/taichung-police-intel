@@ -11,6 +11,7 @@ const POLICE_TOPIC = /(?:警政|警察|治安)(?:相關|有關|議題|方面)(?:
 const JURISDICTIONS = new Set(["臺北市", "新北市", "桃園市", "臺中市", "臺南市", "高雄市", "基隆市", "新竹市", "嘉義市", "新竹縣", "苗栗縣", "彰化縣", "南投縣", "雲林縣", "嘉義縣", "屏東縣", "宜蘭縣", "花蓮縣", "臺東縣", "澎湖縣", "金門縣", "連江縣", "立法院", "全國"]);
 const CROSS_COUNCIL = /全國各?縣?市?議會|全國各縣市|各縣市|各議會|哪些縣市|六都/;
 const CROSS_COUNCIL_ALL = /全國各?縣?市?議會|全國各縣市|各縣市|各議會|哪些縣市|六都/g;
+const TERM_BASE = { 臺北市: { term: 11, year: 2010 }, 新北市: { term: 1, year: 2010 }, 臺中市: { term: 1, year: 2010 }, 臺南市: { term: 1, year: 2010 }, 高雄市: { term: 1, year: 2010 }, 桃園市: { term: 1, year: 2014 } };
 const validDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 
@@ -20,10 +21,20 @@ function taipeiDay() {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
-export function impliedDateRange(question, day) {
+export function impliedDateRange(question, day, jurisdiction) {
   if (typeof question !== "string") return {};
   const back = n => new Date(Date.parse(day + "T00:00:00Z") - n * 86400000).toISOString().slice(0, 10);
   const westernYear = value => { const n = Number(value); return n < 200 ? n + 1911 : n; };
+  const termNumber = value => {
+    if (/^[0-9]+$/.test(value)) return Number(value);
+    const digit = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+    const chars = [...value];
+    if (chars.length === 1) return chars[0] === "十" ? 10 : digit[chars[0]];
+    if (chars.length === 2 && chars[0] === "十") return digit[chars[1]] === undefined ? NaN : 10 + digit[chars[1]];
+    if (chars.length === 2 && chars[1] === "十") return digit[chars[0]] === undefined ? NaN : digit[chars[0]] * 10;
+    if (chars.length === 3 && chars[1] === "十" && digit[chars[0]] !== undefined && digit[chars[2]] !== undefined) return digit[chars[0]] * 10 + digit[chars[2]];
+    return NaN;
+  };
   const yearMonth = question.match(/(?<![0-9])(20\d{2}|1[01]\d)\s*年\s*(1[0-2]|0?[1-9])\s*月/);
   if (yearMonth) {
     const year = westernYear(yearMonth[1]), month = Number(yearMonth[2]);
@@ -34,6 +45,20 @@ export function impliedDateRange(question, day) {
     const year = westernYear(wholeYear[1]);
     const since = /^\s*(?:以來|起|迄今|至今)/.test(question.slice(wholeYear.index + wholeYear[0].length));
     return { from: `${year}-01-01`, to: since ? day : `${year}-12-31` };
+  }
+  const term = question.match(/第\s*([0-9]{1,2}|[一二三四五六七八九十]{1,3})\s*屆/);
+  if (term && Object.prototype.hasOwnProperty.call(TERM_BASE, jurisdiction)) {
+    const n = termNumber(term[1]);
+    if (Number.isFinite(n) && n >= 1) {
+      const base = TERM_BASE[jurisdiction];
+      const startYear = base.year + 4 * (n - base.term);
+      const from = `${startYear}-12-25`;
+      if (startYear >= 2010 && from <= day) {
+        const end = `${startYear + 4}-12-24`;
+        const since = /^\s*(?:以來|起|迄今|至今)/.test(question.slice(term.index + term[0].length));
+        return { from, to: since ? day : (end < day ? end : day) };
+      }
+    }
   }
   if (/今年度|本年度|今年/.test(question)) return { from: day.slice(0, 4) + "-01-01", to: day };
   if (/去年度|去年/.test(question)) return { from: (Number(day.slice(0, 4)) - 1) + "-01-01", to: (Number(day.slice(0, 4)) - 1) + "-12-31" };
@@ -247,7 +272,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     else if (reserved) {
       try { filters = await parseWithModel(question, day, env);
         if (filters.jurisdiction === undefined && ruleJurisdiction !== undefined) filters.jurisdiction = ruleJurisdiction;
-        if (filters.from === undefined && filters.to === undefined) Object.assign(filters, impliedDateRange(question, day));
+        if (filters.from === undefined && filters.to === undefined) Object.assign(filters, impliedDateRange(question, day, filters.jurisdiction));
         if (CROSS_COUNCIL.test(question)) delete filters.jurisdiction;
         if (/六都/.test(question)) filters.region = "six";
         if (ruleTopic) filters.topic = ruleTopic;
