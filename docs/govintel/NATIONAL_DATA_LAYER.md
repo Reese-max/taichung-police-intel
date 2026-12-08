@@ -551,6 +551,22 @@ API 陷阱與處理：
 不冒充第二場完整逐字稿收據。測試僅用 fixture、假 session、記憶體 SQLite，攔截意外真實請求。
 實際連網 `--since 2026-08-01 --max-meetings 3` 與搜尋由主對話另行驗收，本 worker 未連網。
 
+## 六都備詢衍生來源
+
+下列來源不是 `national-sources.v1.json` 的登記列；`scripts/national-sync.py` 在程式內由各城市議會登記列衍生，並隨每日同步更新。每筆 `council_qa` 紀錄只存一則問／答各至多 120 字的摘錄與官方連結；全文僅在記憶體或暫存檔中解析，永不落盤存放。`--backfill` 的上限列於 `scripts/national-sync.py` 的 `--backfill` 說明。
+
+| 來源 ID | 城市 | 衍生自 | kind | 存放內容 |
+|---|---|---|---|---|
+| `N-COUNCIL-TXG-QA` | 臺中 | `N-COUNCIL-TXG` | `council_qa` | 議事錄 API 中議員提問與警察局答復配成一問一答，問答各 ≤120 字摘錄與官方連結 |
+| `N-COUNCIL-TAO-CAT` | 桃園 | `N-COUNCIL-TAO` | `council_transcript` | 警察局工作報告 PDF 的目錄資料（標題、日期、官方連結） |
+| `N-COUNCIL-TAO-QA` | 桃園 | `N-COUNCIL-TAO` | `council_qa` | 警察局工作報告與市政總質詢 PDF 中的警察局問答，≤120 字摘錄 |
+| `N-COUNCIL-KHH-CAT` | 高雄 | `N-COUNCIL-KHH` | `council_transcript` | 質詢答復譯文稿只存目錄資料（標題、日期、類別、官方連結），不存全文、不摘錄引文 |
+| `N-COUNCIL-NWT-CAT` | 新北 | `N-COUNCIL-NWT` | `council_written_interpellation` | ntpbook 附錄書面質詢目錄資料 |
+| `N-COUNCIL-NWT-QA` | 新北 | `N-COUNCIL-NWT` | `council_qa` | 議員個人書面質詢及答復 PDF 中的警察局答復，≤120 字摘錄 |
+| `N-COUNCIL-TPE-DQ` | 臺北 | `N-COUNCIL-TPE` | `council_written_interpellation` | 書面質詢「警政衛生」目錄資料（標題、日期、會期、議員、官方連結） |
+| `N-COUNCIL-TPE-QA` | 臺北 | `N-COUNCIL-TPE` | `council_qa` | docReply 答復頁的警察局答復日期、發文字號與 ≤120 字摘錄 |
+| `N-COUNCIL-TNN-QA` | 臺南 | `N-COUNCIL-TNN` | `council_qa` | 定期會議事錄 PDF 中的警察局問答，≤120 字摘錄 |
+
 ## 評估過但不採用（使用者決定只直連官方）
 
 以下保留第一輪提供的 **2026-11-17 實測紀錄**作規模參考，本輪沒有重新連網驗證；不是本輪官方來源的筆數或驗收收據，也不作後續擷取入口。
