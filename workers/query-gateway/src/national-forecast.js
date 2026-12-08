@@ -475,6 +475,19 @@ export function councilQaImprovementPledgeSentence(records) {
 export const LATEST_DAY_PREFIX = "最近一次質詢日的質詢問答";
 export const LATEST_DAY_NOTE = "只依本頁質詢問答的日期判斷最近一次，不代表議會全部會議；請以各紀錄官方連結查證原文。";
 
+const latestDayMeetingLabel = sameDay => {
+  const labels = [];
+  for (const record of sameDay) {
+    if (typeof record.case_number !== "string") continue;
+    const label = record.case_number.trim();
+    if (label === "" || labels.includes(label)) continue;
+    labels.push(label);
+  }
+  if (labels.length === 0) return "";
+  if (labels.length <= 2) return `（${labels.map(clip40).join("、")}）`;
+  return `（${labels.slice(0, 2).map(clip40).join("、")}等 ${labels.length} 種場次）`;
+};
+
 export function councilQaLatestDaySentence(records) {
   if (!Array.isArray(records)) return null;
   const eligible = records.filter(record =>
@@ -503,7 +516,7 @@ export function councilQaLatestDaySentence(records) {
     if (phrases.length > 0) item += `（承諾用語：${phrases.join("、")}）`;
     return item;
   });
-  const text = `${LATEST_DAY_PREFIX}：${latestDay} 共 ${sameDay.length} 筆${sameDay.length > 3 ? "（列前 3 筆）" : ""}：${items.join("；")}。${LATEST_DAY_NOTE}`;
+  const text = `${LATEST_DAY_PREFIX}：${latestDay}${latestDayMeetingLabel(sameDay) || " "}共 ${sameDay.length} 筆${sameDay.length > 3 ? "（列前 3 筆）" : ""}：${items.join("；")}。${LATEST_DAY_NOTE}`;
   return { text, record_ids: shown.map(record => record.id) };
 }
 
@@ -545,10 +558,10 @@ export function councilQaLatestDayFollowupSentence(records) {
         ? record.authority.trim() : "警察局";
       return `${asker}問「${clip40(questionOf(record)) || "（無標題）"}」，${who}答「${clip40(record.outcome.trim())}」（承諾用語：${phrases.join("、")}）`;
     });
-    const text = `${LATEST_FOLLOWUP_PREFIX}${latestDay} 共 ${sameDay.length} 筆質詢問答，其中 ${pledged.length} 筆答復含承諾用語${pledged.length > 3 ? "（列前 3 筆）" : ""}：${items.join("；")}。${LATEST_FOLLOWUP_NOTE}`;
+    const text = `${LATEST_FOLLOWUP_PREFIX}${latestDay}${latestDayMeetingLabel(sameDay) || " "}共 ${sameDay.length} 筆質詢問答，其中 ${pledged.length} 筆答復含承諾用語${pledged.length > 3 ? "（列前 3 筆）" : ""}：${items.join("；")}。${LATEST_FOLLOWUP_NOTE}`;
     return { text, record_ids: shown.map(entry => entry.record.id) };
   }
-  const text = `${LATEST_FOLLOWUP_PREFIX}${latestDay} 共 ${sameDay.length} 筆質詢問答，答復都沒有會後提供、書面資料等承諾用語。${LATEST_FOLLOWUP_NOTE}`;
+  const text = `${LATEST_FOLLOWUP_PREFIX}${latestDay}${latestDayMeetingLabel(sameDay) || " "}共 ${sameDay.length} 筆質詢問答，答復都沒有會後提供、書面資料等承諾用語。${LATEST_FOLLOWUP_NOTE}`;
   return { text, record_ids: sameDay.slice(0, 3).map(record => record.id) };
 }
 
