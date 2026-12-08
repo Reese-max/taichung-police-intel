@@ -140,3 +140,35 @@ def list_draft_pages(page_html, base=KCC_BASE):
             {"councilor": councilor, "meetcode": meetcode, "url": url}
         )
     return results
+
+
+def list_councilor_pages(page_html, base=KCC_BASE):
+    """List per-councilor municipal-question DealData.aspx page links.
+
+    Enumerates the councilor pages a daily catalog adapter can then
+    fetch to reach BulletinDraft listing pages; never fetches anything
+    itself.
+    """
+    if not isinstance(page_html, str):
+        raise ValueError("page_html must be a str")
+    results = []
+    seen = set()
+    for match in LINK_RE.finditer(page_html):
+        href = html.unescape(match.group(2)).strip()
+        url = urljoin(base + "/", href)
+        parts = urlsplit(url)
+        if parts.scheme + "://" + parts.netloc.lower() != base:
+            continue
+        if not parts.path.lower().endswith(
+            "/system/municipalquestion/dealdata.aspx"
+        ):
+            continue
+        query = parse_qs(parts.query, keep_blank_values=True)
+        councilor = query.get("councilorfullname", [""])[0].strip()
+        if not councilor or len(councilor) > 20:
+            continue
+        if url in seen:
+            continue
+        seen.add(url)
+        results.append({"councilor": councilor, "url": url})
+    return results
