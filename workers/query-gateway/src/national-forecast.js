@@ -2,6 +2,7 @@ import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 
 export const FORECAST_NOTE = "排序只依本頁質詢問答的出現次數，不代表一定會被問；請以各紀錄官方連結查證原文。";
 export const COUNCILOR_NOTE = "只統計本頁列出的質詢問答，不代表該議員全部質詢紀錄；請以各紀錄官方連結查證原文。";
+export const TIMELINE_NOTE = "時間軸只依本頁質詢問答排列，說法是否前後一致請比對各紀錄官方原文；本站不判斷說法是否改變。";
 
 const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 
@@ -94,4 +95,37 @@ export function councilQaCouncilorSentence(records) {
     record_ids.push(record.id);
   }
   return { text, record_ids };
+}
+
+const clip40 = value => {
+  const chars = Array.from(value);
+  return chars.length > 40 ? chars.slice(0, 40).join("") + "…" : value;
+};
+
+export function councilQaAnswerTimelineSentence(records) {
+  if (!Array.isArray(records)) return null;
+  const qa = records.filter(record =>
+    record !== null && typeof record === "object"
+    && Number.isSafeInteger(record.id) && record.kind === "council_qa"
+    && typeof record.outcome === "string" && record.outcome.trim() !== ""
+    && typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date));
+  if (new Set(qa.map(record => record.event_date.slice(0, 10))).size < 2) return null;
+  const sorted = [...qa].sort((a, b) => {
+    const aDay = a.event_date.slice(0, 10), bDay = b.event_date.slice(0, 10);
+    return aDay < bDay ? -1 : aDay > bDay ? 1 : 0;
+  });
+  const n = sorted.length;
+  const item = record => {
+    const asker = typeof record.proposer === "string" && record.proposer.trim() !== ""
+      ? `${record.proposer.trim()}議員問，` : "";
+    const who = typeof record.authority === "string" && record.authority.trim() !== ""
+      ? record.authority.trim() : "警察局";
+    return `${record.event_date.slice(0, 10)} ${asker}${who}答「${clip40(record.outcome.trim())}」`;
+  };
+  const shown = n <= 4 ? sorted : [...sorted.slice(0, 2), ...sorted.slice(-2)];
+  const text = `警察局答復時間軸（依日期由舊到新，共 ${n} 筆）：`
+    + (n <= 4 ? shown.map(item).join("；")
+      : sorted.slice(0, 2).map(item).join("；") + `；…中間另有 ${n - 4} 筆…；` + sorted.slice(-2).map(item).join("；"))
+    + "。" + TIMELINE_NOTE;
+  return { text, record_ids: shown.map(record => record.id) };
 }
