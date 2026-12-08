@@ -47,7 +47,7 @@ const TOTAL_CAP = 1000;
 // Taipei open cases (未結案) belong to the current term, so they sort above every numbered term.
 const TERM_SQL = "(CASE WHEN substr(r.case_number,1,3) = '未結案' THEN 999 WHEN substr(r.case_number,1,1) = '第' AND instr(r.case_number,'屆') > 2 THEN CAST(substr(r.case_number,2,instr(r.case_number,'屆') - 2) AS INTEGER) ELSE 0 END)";
 const SESSION_SQL = "(CASE WHEN instr(r.case_number,'屆') > 0 AND instr(r.case_number,'次') > instr(r.case_number,'屆') THEN CAST(replace(substr(r.case_number,instr(r.case_number,'屆') + 1,instr(r.case_number,'次') - instr(r.case_number,'屆') - 1),'第','') AS INTEGER) WHEN instr(r.case_number,'屆') > 0 AND instr(r.case_number,'會期') > instr(r.case_number,'屆') THEN CAST(replace(substr(r.case_number,instr(r.case_number,'屆') + 1,instr(r.case_number,'會期') - instr(r.case_number,'屆') - 1),'第','') AS INTEGER) ELSE 0 END)";
-const COUNCIL_KINDS = ["bill", "bill_gov", "bill_other", "ly_bill", "ly_interp"];
+const COUNCIL_KINDS = ["bill", "bill_gov", "bill_other", "ly_bill", "ly_interp", "council_transcript"];
 const SIX_MUNICIPALITIES = ["臺北市", "新北市", "桃園市", "臺中市", "臺南市", "高雄市"];
 
 function searchQuery(params, feed = false) {
