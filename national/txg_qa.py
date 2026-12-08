@@ -1,12 +1,14 @@
-"""Pair Taichung council transcript paragraphs into councilor question / police answer exchanges."""
+"""Merge Taichung council transcript turns into councilor question / police answer exchanges."""
 from datetime import date
 import re
 import uuid
 
 EXCERPT_LIMIT = 120
+SUBSTANTIVE_MIN_CHARS = 15
 TXG_MEETING_RECORD_BASE = "https://yishi.tccc.gov.tw/meeting-records/"
 
 _COUNCILOR_RE = re.compile(r"^([一-鿿])議員([一-鿿]{1,3})$")
+_NON_WORD_RE = re.compile(r"\W")
 
 
 def excerpt(text, limit=EXCERPT_LIMIT):
@@ -36,6 +38,11 @@ def _role(speaker):
     return ("other",)
 
 
+def _substantive(text):
+    """A turn counts only if >=15 chars survive once whitespace and punctuation go."""
+    return len(_NON_WORD_RE.sub("", text)) >= SUBSTANTIVE_MIN_CHARS
+
+
 def pair_police_exchanges(paragraphs):
     items = list(paragraphs)
     for item in items:
@@ -58,20 +65,45 @@ def pair_police_exchanges(paragraphs):
         else:
             blocks.append((role, [item]))
 
+    def joined(members):
+        return "".join(member["content"] for member in members)
+
+    # A run: consecutive blocks belonging to one councilor or the police. A
+    # different councilor or a non-questioning speaker (chair, other agencies)
+    # ends the run, so one run covers one councilor's whole questioning.
     exchanges = []
-    for index, (role, members) in enumerate(blocks):
-        if role[0] != "councilor" or index + 1 >= len(blocks):
+    index = 0
+    while index < len(blocks):
+        role, members = blocks[index]
+        index += 1
+        if role[0] != "councilor":
             continue
-        answer_role, answers = blocks[index + 1]
-        if answer_role[0] != "police":
+        question_turns = [members]
+        answer_turns = []
+        while index < len(blocks):
+            next_role, next_members = blocks[index]
+            if next_role == role:
+                question_turns.append(next_members)
+            elif next_role[0] == "police":
+                answer_turns.append(next_members)
+            else:
+                break
+            index += 1
+        answers = [turn for turn in answer_turns if _substantive(joined(turn))]
+        if not answers:
             continue
+        answer_turn = max(
+            answers, key=lambda turn: len(" ".join(joined(turn).split())))
+        question_turn = next(
+            (turn for turn in question_turns if _substantive(joined(turn))),
+            question_turns[0])
         exchanges.append({
             "councilor": role[1],
-            "question_ordinal": members[0]["ordinal"],
-            "question_excerpt": excerpt("".join(member["content"] for member in members)),
-            "answerer": answers[0]["speaker"].strip(),
-            "answer_ordinal": answers[0]["ordinal"],
-            "answer_excerpt": excerpt("".join(member["content"] for member in answers)),
+            "question_ordinal": question_turns[0][0]["ordinal"],
+            "question_excerpt": excerpt(joined(question_turn)),
+            "answerer": answer_turn[0]["speaker"].strip(),
+            "answer_ordinal": answer_turn[0]["ordinal"],
+            "answer_excerpt": excerpt(joined(answer_turn)),
         })
     return exchanges
 
