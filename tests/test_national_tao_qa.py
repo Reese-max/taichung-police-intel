@@ -1,20 +1,23 @@
 """Tests for the Taoyuan police work-report Q&A text parser."""
 import unittest
 
-from national.tao_qa import EXCERPT_LIMIT, excerpt, parse_exchanges, report_date
+from national.qa_shared import excerpt_clean
+from national.tao_qa import EXCERPT_LIMIT, parse_exchanges, report_date
 
 
 TEXT = (
     "(二十)警察局（115 年 9 月 3 日）\n"
     "陳議員雅倫問：請說明詐騙案件統計。\n"
-    "廖警察局長答：今年詐騙案件較去年下降。\n"
+    "廖警察局長答：今年詐騙案件較去年同期下降約兩成。\n"
     "再問：請提供各分局數據。\n"
-    "廖警察局長答：會後提供書面資料。\n"
+    "廖警察局長答：會後提供各分局完整書面資料與統計數據供參考。\n"
     "李議員家豪問：路口監視器何時修復？\n"
     "請局長回答：這句不是標記\n"
     "黃議員婉如問：酒駕取締？\n"
     "交通警察大隊長答：持續加強。"
 )
+
+LONG_ANSWER = "今年小檜溪與藝文一街、藝文二街共新增監視器128支，覆蓋率提升至92%。"
 
 
 class ReportDateTests(unittest.TestCase):
@@ -32,7 +35,7 @@ class ReportDateTests(unittest.TestCase):
 
 
 class ParseExchangesTests(unittest.TestCase):
-    def test_three_exchanges(self):
+    def test_same_councilor_turns_merge_into_one_exchange(self):
         self.assertEqual(
             parse_exchanges(TEXT),
             [
@@ -40,22 +43,42 @@ class ParseExchangesTests(unittest.TestCase):
                     "councilor": "陳雅倫",
                     "question_excerpt": "請說明詐騙案件統計。",
                     "answerer": "廖警察局長",
-                    "answer_excerpt": "今年詐騙案件較去年下降。",
-                },
-                {
-                    "councilor": "陳雅倫",
-                    "question_excerpt": "請提供各分局數據。",
-                    "answerer": "廖警察局長",
-                    "answer_excerpt": "會後提供書面資料。",
-                },
-                {
-                    "councilor": "黃婉如",
-                    "question_excerpt": "酒駕取締？",
-                    "answerer": "交通警察大隊長",
-                    "answer_excerpt": "持續加強。",
+                    "answer_excerpt": "會後提供各分局完整書面資料與統計數據供參考。",
+                    "turn_index": 0,
                 },
             ],
         )
+
+    def test_thin_answers_drop_whole_run(self):
+        # 陳雅倫's three turns answered 是。/60-char/對。 merge into one record
+        # with the substantive answer; 李家豪's run answered 好。 yields nothing.
+        text = (
+            "陳議員雅倫問：請問警察局小檜 溪周邊監視器設置進度？\n"
+            "廖警察局長答：是。\n"
+            "再問：請提供具體數據。\n"
+            "廖警察局長答：" + LONG_ANSWER + "\n"
+            "再問：還有補充嗎？\n"
+            "廖警察局長答：對。\n"
+            "李議員家豪問：路口監視器何時修復？\n"
+            "交通警察大隊長答：好。"
+        )
+        self.assertEqual(
+            parse_exchanges(text),
+            [
+                {
+                    "councilor": "陳雅倫",
+                    "question_excerpt": "請問警察局小檜溪周邊監視器設置進度？",
+                    "answerer": "廖警察局長",
+                    "answer_excerpt": LONG_ANSWER,
+                    "turn_index": 0,
+                },
+            ],
+        )
+
+    def test_cjk_layout_spaces_removed_but_latin_spaces_kept(self):
+        self.assertEqual(excerpt_clean("小檜 溪"), "小檜溪")
+        self.assertEqual(excerpt_clean("數 據哪裡來 ？"), "數據哪裡來？")
+        self.assertEqual(excerpt_clean("A 1 段"), "A 1 段")
 
     def test_followup_without_question(self):
         self.assertEqual(parse_exchanges("再問：x\n廖警察局長答：y"), [])
