@@ -56,5 +56,5 @@ test("councilQaIntentPrefix maps bill referral questions to the referral sentenc
 
 test("national-ask appends the bill referral sentence", () => {
   const source = fs.readFileSync(new URL("../../../workers/query-gateway/src/national-ask.js", import.meta.url), "utf8");
-  assert.ok(source.includes("councilBillReferralSentence(result.records)"));
+  assert.ok(source.includes("councilBillReferralSentence(result.records, { latestSession: asksLatestSession(question) })"));
 });

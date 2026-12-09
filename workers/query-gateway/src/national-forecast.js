@@ -896,7 +896,7 @@ export const BILL_REFERRAL_KINDS = Object.freeze(["bill", "bill_gov", "bill_othe
 
 export function asksLatestSession(question) {
   if (typeof question !== "string") return false;
-  return /最近一個?會期|最近一次會期|這一?個?會期|本次?會期/.test(question.replace(/\s+/g, ""));
+  return /最近(一個?|一次)?會期|這一?個?會期|本次?會期/.test(question.replace(/\s+/g, ""));
 }
 
 export function councilBillReferralSentence(records, options = {}) {
