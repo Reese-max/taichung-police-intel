@@ -1,5 +1,4 @@
-"""Tests for multi-page list fetching in --backfill mode of the Tainan QA adapter."""
-import copy
+"""Tests for the Tainan proceedings list pagination in --backfill mode."""
 import json
 import unittest
 from unittest.mock import Mock, patch
@@ -20,11 +19,11 @@ PAGE1 = """<html><body><table><tbody>
 PAGE2 = """<html><body><table><tbody>
 <tr><td>2024/7/1</td><td>臺南市議會第4屆第2次定期會議事錄</td>
 <td><a href="warehouse/ORCA/r2.pdf"><img src="images_icon/pdf.gif"></a></td></tr>
-<tr><td>2026/1/15</td><td>臺南市議會第4屆第5次定期會議事錄</td>
+<tr><td>2026/2/1</td><td>臺南市議會第4屆第5次定期會議事錄</td>
 <td><a href="warehouse/ORCA/r5.pdf"><img src="images_icon/pdf.gif"></a></td></tr>
 </tbody></table></body></html>"""
 
-EMPTY_PAGE = "<html><body><table><tbody></tbody></table></body></html>"
+EMPTY = "<html><body><table><tbody></tbody></table></body></html>"
 
 TEXT = ("時　間：中華民國115年5月12日(二)\n"
         "李議員小明：請說明詐騙案件統計。\n"
@@ -35,7 +34,21 @@ R5_URL = "https://www.tncc.gov.tw/warehouse/ORCA/r5.pdf"
 R2_URL = "https://www.tncc.gov.tw/warehouse/ORCA/r2.pdf"
 
 
-def list_urls(mock_response):
+def topage(n):
+    return LIST_URL + "&topage=" + str(n)
+
+
+def row(date, title, href):
+    return (f'<tr><td>{date}</td><td>{title}</td>'
+            f'<td><a href="{href}"><img src="images_icon/pdf.gif"></a></td></tr>')
+
+
+def table(*rows):
+    return ("<html><body><table><tbody>" + "".join(rows)
+            + "</tbody></table></body></html>")
+
+
+def requested_page_urls(mock_response):
     return [call.args[0] for call in mock_response.call_args_list
             if call.kwargs.get("output_file") is None]
 
@@ -46,8 +59,8 @@ def downloaded_urls(mock_response):
 
 
 class TnnQaListPagesTests(unittest.TestCase):
-    def adapter(self, pages, backfill=False):
-        source = qa_source(copy.deepcopy(SOURCES["N-COUNCIL-TNN"]))
+    def adapter(self, pages, backfill):
+        source = qa_source(SOURCES["N-COUNCIL-TNN"])
         adapter = TnnQaAdapter(
             source, session=Mock(headers={}), backfill=backfill)
 
@@ -55,52 +68,52 @@ class TnnQaListPagesTests(unittest.TestCase):
             if output_file is not None:
                 output_file.write(b"%PDF-1")
                 return Mock()
-            return Mock(content=pages.get(url, EMPTY_PAGE).encode("utf-8"))
+            return Mock(content=pages.get(url, EMPTY).encode("utf-8"))
 
         patcher = patch.object(adapter, "response", side_effect=respond)
         mock_response = patcher.start()
         self.addCleanup(patcher.stop)
         return source, adapter, mock_response
 
-    def test_backfill_reads_list_pages_until_empty(self):
-        source, adapter, mock_response = self.adapter(
-            {LIST_URL: PAGE1, LIST_URL + "&topage=2": PAGE2},
-            backfill=True)
+    def fetch(self, source, adapter):
         with patch("national.adapters.tnn_qa.pdf_pages", return_value=[TEXT]):
-            adapter.fetch(source, None)
-        self.assertEqual(list_urls(mock_response),
-                         [LIST_URL,
-                          LIST_URL + "&topage=2",
-                          LIST_URL + "&topage=3"])
-        self.assertEqual(downloaded_urls(mock_response),
-                         [R6_URL, R5_URL, R2_URL])
-        self.assertEqual(downloaded_urls(mock_response).count(R5_URL), 1)
+            return adapter.fetch(source, None)
 
-    def test_daily_reads_page_one_only(self):
+    def test_backfill_reads_later_pages_until_empty(self):
         source, adapter, mock_response = self.adapter(
-            {LIST_URL: PAGE1, LIST_URL + "&topage=2": PAGE2},
-            backfill=False)
-        with patch("national.adapters.tnn_qa.pdf_pages", return_value=[TEXT]):
-            adapter.fetch(source, None)
-        self.assertEqual(list_urls(mock_response), [LIST_URL])
+            {LIST_URL: PAGE1, topage(2): PAGE2}, backfill=True)
+        self.fetch(source, adapter)
+        self.assertEqual(
+            requested_page_urls(mock_response),
+            [LIST_URL, topage(2), topage(3)])
+        self.assertEqual(
+            downloaded_urls(mock_response), [R6_URL, R5_URL, R2_URL])
+
+    def test_daily_mode_never_requests_topage(self):
+        source, adapter, mock_response = self.adapter(
+            {LIST_URL: PAGE1, topage(2): PAGE2}, backfill=False)
+        self.fetch(source, adapter)
+        self.assertEqual(requested_page_urls(mock_response), [LIST_URL])
         self.assertEqual(downloaded_urls(mock_response), [R6_URL])
 
-    def test_backfill_stops_at_backfill_list_pages(self):
-        pages = {LIST_URL: PAGE1}
-        for n in range(2, 7):
-            pages[LIST_URL + "&topage=" + str(n)] = (
-                "<html><body><table><tbody>"
-                "<tr><td>2024/7/1</td>"
-                "<td>臺南市議會第4屆第" + str(n) + "次定期會議事錄</td>"
-                "<td><a href=\"warehouse/ORCA/rn" + str(n) + ".pdf\">"
-                "<img src=\"images_icon/pdf.gif\"></a></td></tr>"
-                "</tbody></table></body></html>")
+    def test_backfill_stops_after_last_configured_page(self):
+        pages = {
+            LIST_URL: PAGE1,
+            topage(2): table(row(
+                "2024/7/1", "臺南市議會第4屆第2次定期會議事錄",
+                "warehouse/ORCA/r2.pdf")),
+            topage(3): table(row(
+                "2024/2/5", "臺南市議會第4屆第1次定期會議事錄",
+                "warehouse/ORCA/r1.pdf")),
+            topage(4): table(row(
+                "2023/5/4", "臺南市議會第3屆第8次定期會議事錄",
+                "warehouse/ORCA/r38.pdf")),
+        }
         source, adapter, mock_response = self.adapter(pages, backfill=True)
-        with patch("national.adapters.tnn_qa.pdf_pages", return_value=[TEXT]):
-            adapter.fetch(source, None)
+        self.fetch(source, adapter)
         self.assertEqual(
-            list_urls(mock_response),
-            [LIST_URL] + [LIST_URL + "&topage=" + str(n) for n in (2, 3, 4)])
+            requested_page_urls(mock_response),
+            [LIST_URL, topage(2), topage(3), topage(4)])
 
     def test_backfill_list_pages_constant(self):
         self.assertEqual(TnnQaAdapter.BACKFILL_LIST_PAGES, 4)

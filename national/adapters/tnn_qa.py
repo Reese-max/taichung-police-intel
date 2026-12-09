@@ -84,13 +84,15 @@ class TnnQaAdapter(HttpAdapter):
                 finally:
                     response.close()
                 page_entries = list_proceedings_pdfs(page)
-                fresh = [item for item in page_entries
-                         if item["url"] not in seen]
-                if not page_entries or not fresh:
-                    break
-                for item in fresh:
+                fresh = 0
+                for item in page_entries:
+                    if item["url"] in seen:
+                        continue
                     seen.add(item["url"])
                     entries.append(item)
+                    fresh += 1
+                if not page_entries or not fresh:
+                    break
         entries = [item for item in entries if item["kind"] == "regular"]
         entries.sort(key=lambda item: (item["published_on"] or "", item["url"]),
                      reverse=True)
