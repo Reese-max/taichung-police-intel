@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { readGptCache, writeGptCache, getGptAnswer, runCodex } from "./gpt-baseline.mjs";
+import { readGptCache, writeGptCache, getGptAnswer, runCodex, isModelRefused, FALLBACK_MODEL } from "./gpt-baseline.mjs";
 import { scoreQuestion } from "./score.mjs";
 import { judgeQuestion } from "./judge-runner.mjs";
 
@@ -143,7 +143,14 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
       gpt = { ok: true, ...await getGptAnswer(question, gptOptions) };
     } catch (error) {
       const message = String(error?.message ?? error);
-      if (message.startsWith("CODEX_EXIT_") || message === "GPT_EMPTY_ANSWER") {
+      if (isModelRefused(message)) {
+        gptRetried++;
+        try {
+          gpt = { ok: true, ...await getGptAnswer(question, { ...gptOptions, run: (q) => runGpt(q, { model: FALLBACK_MODEL }) }), fallback_model: FALLBACK_MODEL };
+        } catch (retryError) {
+          gpt = { ok: false, error: String(retryError?.message ?? retryError).slice(0, 200) };
+        }
+      } else if (message.startsWith("CODEX_EXIT_") || message === "GPT_EMPTY_ANSWER") {
         gptRetried++;
         await sleep(gptRetryDelayMs);
         try {
