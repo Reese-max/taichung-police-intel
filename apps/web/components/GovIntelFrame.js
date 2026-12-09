@@ -18,6 +18,13 @@ const destinations = [
 ];
 
 const NEWS_DASHBOARD_URL = "https://taiwan-intel-dashboard.pages.dev/";
+const sharedNav = [
+  { href: "/national/", label: "查詢" },
+  { href: "/national/#national-question", label: "問一句" },
+  { href: "/national/?kind=council_qa", label: "議會備詢" },
+  { href: NEWS_DASHBOARD_URL, label: "新聞", external: true },
+  { href: NEWS_DASHBOARD_URL, label: "地圖", external: true },
+];
 
 export default function GovIntelFrame({ children }) {
   const pathname = usePathname();
@@ -40,12 +47,18 @@ export default function GovIntelFrame({ children }) {
           <span>給警察同仁的官方公開資料查詢</span>
         </Link>
         <nav aria-label="主要導覽">
-          {destinations.map(([href, label]) => (
+          {sharedNav.map((item) => (
+            item.external ? (
+              <a key={item.label} href={item.href}>{item.label}</a>
+            ) : (
+              <Link key={item.label} href={item.href} aria-current={item.label === "查詢" && normalized === "/national" ? "page" : undefined}>{item.label}</Link>
+            )
+          ))}
+          {destinations.filter(([href]) => href !== "/national/").map(([href, label]) => (
             <Link key={href} href={href} aria-current={normalized === (href.replace(/\/$/, "") || "/") ? "page" : undefined}>
               {label}
             </Link>
           ))}
-          <a href={NEWS_DASHBOARD_URL} target="_blank" rel="noreferrer">警政新聞儀表板</a>
         </nav>
       </header>
       <div id="govintel-content" tabIndex={-1}>
