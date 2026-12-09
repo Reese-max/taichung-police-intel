@@ -46,7 +46,9 @@ class KhhCatalogAdapter(HttpAdapter):
     _read instead of REQUEST_PATHS. Daily runs with `today` always fetch
     the newest MAX_DRAFT_PAGES draft pages plus one rotating window of
     ROTATION_DRAFT_PAGES older pages chosen by today.toordinal(), so
-    successive daily runs walk through the older sessions.
+    successive daily runs walk through the older sessions. Pages sharing
+    a meetcode with any selected page are always fetched together, so a
+    meeting's proposer list is never split across windows.
     """
 
     MAX_BYTES = 4 * 1024 * 1024
@@ -99,10 +101,14 @@ class KhhCatalogAdapter(HttpAdapter):
             index = self.today.toordinal() % windows
             pages = newest + older[index * self.ROTATION_DRAFT_PAGES:
                                     (index + 1) * self.ROTATION_DRAFT_PAGES]
-            if len(pages) < len(ordered):
-                self.warnings.append(
-                    f"KHH catalog draft page cap reached: kept {len(pages)} of "
-                    f"{len(ordered)} (rotation window {index + 1} of {windows})")
+        selected_codes = {p["meetcode"] for p in pages}
+        chosen = {p["url"] for p in pages}
+        pages += [p for p in ordered
+                  if p["meetcode"] in selected_codes and p["url"] not in chosen]
+        if self.today is not None and older and len(pages) < len(ordered):
+            self.warnings.append(
+                f"KHH catalog draft page cap reached: kept {len(pages)} of "
+                f"{len(ordered)} (rotation window {index + 1} of {windows})")
         drafts = []
         councilors_by_url = {}
         for page in pages:
