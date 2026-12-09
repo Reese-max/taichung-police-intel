@@ -113,6 +113,18 @@
 - 斷點：總質詢一覽頁——DealData 為相對 href，urljoin 對到站根得 `/DealData.aspx`，過不了 `/system/municipalquestion/dealdata.aspx` 結尾檢查；次斷點在 DealData 頁，meetcode 為 32 碼超過 MEETCODE_RE 的 {1,20}
 - 建議下一步：list_councilor_pages 改用頁面網址（/system/municipalquestion/）解析相對 href，或放寬為比對檔名 dealdata.aspx＋必要 query 鍵；list_draft_pages 把 MEETCODE_RE 放寬至接受 32 碼十六進位 meetcode
 
+### 高雄目錄修正後複測結果
+
+- 探測日期：2026-12-09
+- 請求次數：3（總質詢一覽頁×1、DealData 頁×1、BulletinDraft 頁×1；未下載任何 PDF）
+- 總質詢一覽頁 DealData 連結數：60（list_councilor_pages；NIN-397 修正相對 href 後可解析）
+- 不重複議員數：60（每位議員恰一筆 DealData 連結）
+- 前 80 筆涵蓋議員數：60（連結總數未達 MAX_COUNCILOR_PAGES=80 上限）
+- 同一議員 DealData 頁比對：不適用（每位議員僅一筆連結；取樣李順進 DealData 頁，list_draft_pages 得 32 筆、draft_page_dates 全數有日期）
+- BulletinDraft 頁取樣網址：https://cissearch.kcc.gov.tw/System/BulletinDraft/Default.aspx?councilorfullname=%e6%9d%8e%e9%a0%86%e9%80%b2&meetcode=4E9B0C480332068E9B0F0EE99E540AAE（列日期 2026-09-30，為該頁最新）
+- 現有解析器結果：2（bulletin_draft_records；類別：警消衛環、市政總質詢）
+- 建議下一步：暫維持現狀，目前 60 筆連結對應 60 位議員、未達 80 上限；若日後同一議員出現多組 periodcode/sessioncode/meetingcode 連結，再改 list_councilor_pages 先按議員去重才截 80 筆。
+
 ## 三、臺北市議會
 
 - 書面質詢　已確認：`https://gaz.tcc.gov.tw/search/dq/deptID/警政衛生/result.html?sort=desc&sortField=date`
