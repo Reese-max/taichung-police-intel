@@ -1,4 +1,6 @@
 """Taipei gaz.tcc.gov.tw 書面質詢 警政衛生 docReply pages become council_qa records."""
+from datetime import date
+
 from intel_v2 import http_fetch
 from national.tcc_dq import dq_qa_record, parse_dq_reply
 from .tpe_dq_catalog import TpeDqCatalogAdapter, catalog_source
@@ -30,15 +32,24 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
     Daily runs walk the same first three 警政衛生 list pages and doc_viewer
     pages as the catalog adapter, then fetch each police row's docReply page
     (at most MAX_REPLIES) and emit one council_qa record per police-answered
-    reply. With backfill=True — or when resuming through an int page cursor —
-    each fetch walks one older list page, that page's viewers and its police
-    docReply pages, returning the next page number until BACKFILL_PAGES pages
-    have been walked. Never fetches PDFs; reply text is parsed in memory and
-    never stored.
+    reply. Daily runs with `today` additionally walk one older list page
+    chosen by today.toordinal() — rotating through pages MAX_PAGES+1 ..
+    BACKFILL_PAGES, so consecutive daily syncs step through every older
+    page's replies. With backfill=True — or when resuming through an int
+    page cursor — each fetch walks one older list page, that page's viewers
+    and its police docReply pages, returning the next page number until
+    BACKFILL_PAGES pages have been walked. Never fetches PDFs; reply text
+    is parsed in memory and never stored.
     """
 
     REQUEST_PATHS = TpeDqCatalogAdapter.REQUEST_PATHS | {"/pdf/docReply.html"}
     MAX_REPLIES = 30
+
+    def __init__(self, source, *, session=None, backfill=False, today=None):
+        super().__init__(source, session=session, backfill=backfill)
+        if today is not None and type(today) is not date:
+            raise ValueError("today must be a date")
+        self.today = today
 
     def _reply_records(self, rows):
         records = []
@@ -90,6 +101,21 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
                     break
                 rows.extend(page_rows)
             records = self._reply_records(rows)
+            if self.today is not None and self.BACKFILL_PAGES > self.MAX_PAGES:
+                rotation_page = (self.MAX_PAGES + 1
+                                 + self.today.toordinal()
+                                 % (self.BACKFILL_PAGES - self.MAX_PAGES))
+                extra_rows, _ = self._fetch_page(rotation_page, 0)
+                self.warnings.append(
+                    f"TPE QA rotation page {rotation_page} of "
+                    f"{self.BACKFILL_PAGES}")
+                if extra_rows:
+                    seen_ids = {record["external_id"] for record in records}
+                    for record in self._reply_records(extra_rows):
+                        if record["external_id"] in seen_ids:
+                            continue
+                        seen_ids.add(record["external_id"])
+                        records.append(record)
             if not records:
                 self.warnings.append("TPE QA found no police replies")
             return records, None
