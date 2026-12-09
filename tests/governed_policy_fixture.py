@@ -44,6 +44,7 @@ RUNTIME_PATHS = (
     "workers/query-gateway/src/national-bills.js", "workers/query-gateway/src/national-ask.js",
     "workers/query-gateway/src/national-answer.js", "workers/query-gateway/src/national-brief.js",
     "workers/query-gateway/src/national-forecast.js", "workers/query-gateway/src/national-reply-gap.js",
+    "workers/query-gateway/src/national-empty-hint.js",
     "apps/web/public/data/retention-policy-binding.json",
     "apps/web/lib/council-prep.js", "docs/govintel/source-catalog.v2.json",
     "docs/govintel/retention-rights-policy.v1.json", "docs/govintel/source-policy.approved.json",
