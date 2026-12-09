@@ -46,6 +46,8 @@ class NtpQaAdapter(HttpAdapter):
     A failed annex page or PDF download is skipped with a warning,
     so the other PDFs' records are still returned. Each run logs a
     "NTP QA PDFs by book" warning with the PDF count per book.
+    Each run that read at least one PDF logs a "NTP QA police
+    replies" warning with how many PDFs held police replies.
     """
 
     MAX_BOOKS = 80
@@ -140,6 +142,8 @@ class NtpQaAdapter(HttpAdapter):
         records = []
         block_total = 0
         labels_seen = []
+        pdfs_read = 0
+        pdfs_with_police = 0
         for item in candidates:
             event_date = None
             year = annex_year(item["url"], item["month_day"])
@@ -182,6 +186,9 @@ class NtpQaAdapter(HttpAdapter):
                 except ValueError:
                     self.warnings.append("NTP QA skipped PDF: " + item["title"])
                     continue
+                pdfs_read += 1
+                if found:
+                    pdfs_with_police += 1
                 records.extend(found)
         seen_ids = set()
         unique = []
@@ -190,6 +197,10 @@ class NtpQaAdapter(HttpAdapter):
                 continue
             seen_ids.add(record["external_id"])
             unique.append(record)
+        if pdfs_read >= 1:
+            self.warnings.append(
+                f"NTP QA police replies in {pdfs_with_police} of "
+                f"{pdfs_read} PDFs read; records: {len(unique)}")
         if not unique:
             if labels_seen:
                 shown = "、".join(labels_seen[:12])
