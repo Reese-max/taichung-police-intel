@@ -14,17 +14,27 @@ function isFiniteDate(value) {
   return value instanceof Date && Number.isFinite(value.getTime());
 }
 
+function isPlainObject(value) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
 function parseTaipeiDate(value) {
   if (typeof value !== "string") return null;
   const ms = Date.parse(value);
   if (!Number.isFinite(ms)) return null;
-  return new Date(ms + TAIPEI_OFFSET_MS).toISOString().slice(0, 10);
+  try {
+    return new Date(ms + TAIPEI_OFFSET_MS).toISOString().slice(0, 10);
+  } catch {
+    return null;
+  }
 }
 
 export function isPoliceNewsFeedUsable(feed, now = new Date()) {
   if (!isFiniteDate(now)) return false;
 
-  if (feed === null || typeof feed !== "object" || Array.isArray(feed)) return false;
+  if (!isPlainObject(feed)) return false;
   if (feed.schema_version !== 1) return false;
   if (feed.operating_state !== "ACTIVE") return false;
   if (feed.stale !== false) return false;
@@ -64,13 +74,13 @@ export function selectPoliceNews(feed, keyword, now = new Date()) {
     if (title.length === 0) continue;
     if (typeof item.source_url !== "string") continue;
 
-    let url;
+    let parsedUrl;
     try {
-      url = new URL(item.source_url);
+      parsedUrl = new URL(item.source_url);
     } catch {
       continue;
     }
-    if (url.protocol !== "https:") continue;
+    if (parsedUrl.protocol !== "https:") continue;
 
     if (kwLower !== "" && !title.toLowerCase().includes(kwLower)) continue;
     if (seen.has(item.source_url)) continue;

@@ -51,18 +51,23 @@ test("keyword 酒駕 returns only matching titles in input order without summary
     mediaItem({ discovery_id: "D-3", title: "夜間酒駕取締", source_url: "https://news.example/c" }),
   ];
   const result = selectPoliceNews(feed(items), "酒駕", now);
-  assert.equal(result.length, 2);
-  assert.equal(result[0].title, "男酒駕查獲");
-  assert.equal(result[1].title, "夜間酒駕取締");
+  assert.deepEqual(result, [
+    {
+      title: "男酒駕查獲",
+      publisher: "某媒體",
+      date: "2026-12-10",
+      url: "https://news.example/a",
+    },
+    {
+      title: "夜間酒駕取締",
+      publisher: "某媒體",
+      date: "2026-12-10",
+      url: "https://news.example/c",
+    },
+  ]);
   for (const item of result) {
     assert.deepEqual(Object.keys(item).sort(), ["date", "publisher", "title", "url"]);
     assert.equal(item.summary, undefined);
-    assert.deepEqual(item, {
-      title: item.title,
-      publisher: item.publisher,
-      date: item.date,
-      url: item.url,
-    });
   }
 });
 
@@ -211,4 +216,31 @@ test("items containing null and a number are skipped without throwing", () => {
   const result = selectPoliceNews(feed(items), "", now);
   assert.equal(result.length, 1);
   assert.equal(result[0].title, "存活");
+});
+
+// ── Non-plain feed objects are rejected ────────────────────────────────────
+
+test("Date and class instance feeds are not treated as plain objects", () => {
+  const base = feed([mediaItem()]);
+  const dateFeed = new Date("2026-12-10T03:00:00Z");
+  Object.assign(dateFeed, {
+    schema_version: 1,
+    operating_state: "ACTIVE",
+    stale: false,
+    generated_at: "2026-12-10T03:00:00Z",
+    items: [],
+  });
+  class FeedLike {
+    constructor() {
+      this.schema_version = 1;
+      this.operating_state = "ACTIVE";
+      this.stale = false;
+      this.generated_at = "2026-12-10T03:00:00Z";
+      this.items = [];
+    }
+  }
+  assert.equal(isPoliceNewsFeedUsable(dateFeed, now), false);
+  assert.equal(isPoliceNewsFeedUsable(new FeedLike(), now), false);
+  assert.deepEqual(selectPoliceNews(dateFeed, "", now), []);
+  assert.deepEqual(selectPoliceNews(new FeedLike(), "", now), []);
 });
