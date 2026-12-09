@@ -3,6 +3,8 @@ import copy
 import io
 from datetime import date
 
+import requests
+
 from national.tao_qa import (
     interpellation_qa_records,
     list_report_pdfs,
@@ -73,6 +75,8 @@ class TaoQaAdapter(HttpAdapter):
     With older_pages=True a daily run also fetches one older meeting-list page
     chosen from OLDER_LIST_PAGES by today.toordinal() and downloads a rotating
     window of OLDER_PAGE_PDFS PDFs not already listed on the first page.
+    A failed PDF or older-list-page download is skipped with a warning,
+    so the other PDFs' records are still returned.
     """
 
     MAX_REPORTS = 4
@@ -98,6 +102,19 @@ class TaoQaAdapter(HttpAdapter):
         if type(older_pages) is not bool:
             raise ValueError("older_pages must be a bool")
         self.older_pages = older_pages
+
+    def _download_pdf(self, item):
+        try:
+            response = self.response(item["url"], max_bytes=self.PDF_MAX_BYTES)
+            try:
+                return response.content
+            finally:
+                response.close()
+        except (requests.RequestException, ValueError) as error:
+            self.warnings.append(
+                "TAO QA PDF download failed: " + item["title"]
+                + " (" + type(error).__name__ + ")")
+            return None
 
     def fetch(self, source, cursor):
         if cursor is not None:
@@ -143,11 +160,9 @@ class TaoQaAdapter(HttpAdapter):
                         f"(rotation window {index + 1} of {windows})")
         records = []
         for item in reports:
-            response = self.response(item["url"], max_bytes=self.PDF_MAX_BYTES)
-            try:
-                body = response.content
-            finally:
-                response.close()
+            body = self._download_pdf(item)
+            if body is None:
+                continue
             try:
                 text = pdf_text(body)
             except ValueError:
@@ -183,11 +198,9 @@ class TaoQaAdapter(HttpAdapter):
                         f"{len(newest) + len(extra)} of {total} "
                         f"(rotation window {index + 1} of {windows})")
         for item in interpellations:
-            response = self.response(item["url"], max_bytes=self.PDF_MAX_BYTES)
-            try:
-                body = response.content
-            finally:
-                response.close()
+            body = self._download_pdf(item)
+            if body is None:
+                continue
             try:
                 text = pdf_text(body)
             except ValueError:
@@ -198,12 +211,18 @@ class TaoQaAdapter(HttpAdapter):
         if self.older_pages and not self.backfill:
             pn = self.OLDER_LIST_PAGES[
                 self.today.toordinal() % len(self.OLDER_LIST_PAGES)]
-            response = self.response(older_list_url(pn),
-                                     max_bytes=self.PAGE_MAX_BYTES)
             try:
-                page = response.content.decode("utf-8-sig")
-            finally:
-                response.close()
+                response = self.response(older_list_url(pn),
+                                         max_bytes=self.PAGE_MAX_BYTES)
+                try:
+                    page = response.content.decode("utf-8-sig")
+                finally:
+                    response.close()
+            except (requests.RequestException, ValueError) as error:
+                self.warnings.append(
+                    f"TAO QA older list page fetch failed: pn={pn} "
+                    f"({type(error).__name__})")
+                return records, None
             first_urls = {item["url"] for item in items}
             older = [item for item in list_report_pdfs(page)
                      if item["url"] not in first_urls]
@@ -222,12 +241,9 @@ class TaoQaAdapter(HttpAdapter):
                     f"TAO QA older list page pn={pn}: kept {len(chosen)} of "
                     f"{len(older)} (rotation window {index + 1} of {windows})")
                 for item in chosen:
-                    response = self.response(item["url"],
-                                             max_bytes=self.PDF_MAX_BYTES)
-                    try:
-                        body = response.content
-                    finally:
-                        response.close()
+                    body = self._download_pdf(item)
+                    if body is None:
+                        continue
                     try:
                         text = pdf_text(body)
                     except ValueError:
