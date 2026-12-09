@@ -56,5 +56,5 @@ test("councilQaIntentPrefix maps unclear-reply questions to the unclear reply se
 
 test("national-ask appends the unclear reply sentence", () => {
   const source = fs.readFileSync(new URL("../../../workers/query-gateway/src/national-ask.js", import.meta.url), "utf8");
-  assert.ok(source.includes("councilQaUnclearReplySentence(result.records)"));
+  assert.ok(source.includes("councilQaUnclearReplySentence(result.records, { meetingType: meetingTypeFromQuestion(question) })"));
 });
