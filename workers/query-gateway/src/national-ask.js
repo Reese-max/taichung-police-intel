@@ -26,6 +26,13 @@ export function impliedDateRange(question, day, jurisdiction) {
   if (typeof question !== "string") return {};
   const back = n => new Date(Date.parse(day + "T00:00:00Z") - n * 86400000).toISOString().slice(0, 10);
   const westernYear = value => { const n = Number(value); return n < 200 ? n + 1911 : n; };
+  const Y = Number(day.slice(0, 4));
+  const half = (year, which) => {
+    const range = which === "上" ? { from: `${year}-01-01`, to: `${year}-06-30` } : { from: `${year}-07-01`, to: `${year}-12-31` };
+    if (range.from > day) return {};
+    if (range.to > day) range.to = day;
+    return range;
+  };
   const termNumber = value => {
     if (/^[0-9]+$/.test(value)) return Number(value);
     const digit = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
@@ -44,7 +51,10 @@ export function impliedDateRange(question, day, jurisdiction) {
   const wholeYear = question.match(/(?<![0-9])(20\d{2}|1[01]\d)\s*年(?:度)?(?!\s*[0-9])/);
   if (wholeYear) {
     const year = westernYear(wholeYear[1]);
-    const since = /^\s*(?:以來|起|迄今|至今)/.test(question.slice(wholeYear.index + wholeYear[0].length));
+    const rest = question.slice(wholeYear.index + wholeYear[0].length);
+    const halfMatch = rest.match(/^\s*(上|下)半年/);
+    if (halfMatch) return half(year, halfMatch[1]);
+    const since = /^\s*(?:以來|起|迄今|至今)/.test(rest);
     return { from: `${year}-01-01`, to: since ? day : `${year}-12-31` };
   }
   const term = question.match(/第\s*([0-9]{1,2}|[一二三四五六七八九十]{1,3})\s*屆/);
@@ -61,8 +71,11 @@ export function impliedDateRange(question, day, jurisdiction) {
       }
     }
   }
+  const relHalf = question.match(/(今年|本年|去年|前年)(?:度)?\s*(上|下)半年/);
+  if (relHalf) return half(({ 今年: Y, 本年: Y, 去年: Y - 1, 前年: Y - 2 })[relHalf[1]], relHalf[2]);
   if (/今年度|本年度|今年/.test(question)) return { from: day.slice(0, 4) + "-01-01", to: day };
   if (/去年度|去年/.test(question)) return { from: (Number(day.slice(0, 4)) - 1) + "-01-01", to: (Number(day.slice(0, 4)) - 1) + "-12-31" };
+  if (/前年度|前年/.test(question)) return { from: `${Y - 2}-01-01`, to: `${Y - 2}-12-31` };
   if (/上個月|上月/.test(question)) {
     const year = Number(day.slice(0, 4)), month = Number(day.slice(5, 7));
     return { from: new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 10),
@@ -113,7 +126,7 @@ function rulesFilters(question) {
   }
   const text = (cross ? question.replace(CROSS_COUNCIL_ALL, "") : jurisdiction ? question.replace(match[0], "") : question)
     .replace(POLICE_TOPIC, "")
-    .replace(/(?:最近|近期|過去|近|前)[0-9０-９一二兩三四五六七八九十半]+個?(?:月|週|周|星期|年|天|日)(?:內|以來|來)?|我想找|有沒有人|有什麼|總共|一共|有幾件|有多少件|幾件|多少件|幾筆|多少筆|提到|提及|有沒有|市議會|議會|[市縣]?議員|關於|有關|相關|(?:最近|近期|近|過去)?(?:一個月|這個月|本月|上個月|一週|一周|這週|這周|本週|本周|上週|上周)|最近|近期|今年度|去年度|本年度|今年|去年|請問|查詢|的/g, "");
+    .replace(/(?:最近|近期|過去|近|前)[0-9０-９一二兩三四五六七八九十半]+個?(?:月|週|周|星期|年|天|日)(?:內|以來|來)?|我想找|有沒有人|有什麼|總共|一共|有幾件|有多少件|幾件|多少件|幾筆|多少筆|提到|提及|有沒有|市議會|議會|[市縣]?議員|關於|有關|相關|(?:最近|近期|近|過去)?(?:一個月|這個月|本月|上個月|一週|一周|這週|這周|本週|本周|上週|上周)|最近|近期|前年度|前年|上半年|下半年|今年度|去年度|本年度|今年|去年|請問|查詢|的/g, "");
   const words = Array.from(new Intl.Segmenter("zh-Hant", { granularity: "word" }).segment(text), item => item.segment);
   let q = words.filter((word, i) => !/^(?:跟|對|和|與|及|或|有沒有|有哪些|哪些|是否|什麼|嗎)$/.test(word)
       && !(word === "有" && words[i + 1] === "哪些")
