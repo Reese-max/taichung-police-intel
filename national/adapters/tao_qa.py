@@ -1,6 +1,7 @@
 """Taoyuan council police work-report and 市政總質詢 PDFs: emit council_qa records."""
 import copy
 import io
+from datetime import date
 
 from national.tao_qa import (
     interpellation_qa_records,
@@ -56,6 +57,9 @@ class TaoQaAdapter(HttpAdapter):
     police_report and general_interpellation links are fetched; PDF text is
     parsed in memory and never stored — records hold only <=120-char excerpts
     and the official link. 市政總質詢 PDFs contribute police answers only.
+    Daily runs fetch the newest MAX_INTERPELLATIONS 市政總質詢 PDFs plus one
+    rotating window of ROTATION_INTERPELLATIONS older ones chosen by
+    today.toordinal(), so every listed PDF is loaded within a few days.
     With backfill=True up to BACKFILL_MAX_REPORTS / BACKFILL_MAX_INTERPELLATIONS
     PDFs of each kind are fetched instead of MAX_REPORTS / MAX_INTERPELLATIONS.
     """
@@ -64,14 +68,18 @@ class TaoQaAdapter(HttpAdapter):
     BACKFILL_MAX_REPORTS = 16
     MAX_INTERPELLATIONS = 4
     BACKFILL_MAX_INTERPELLATIONS = 16
+    ROTATION_INTERPELLATIONS = 4
     PAGE_MAX_BYTES = 4 * 1024 * 1024
     PDF_MAX_BYTES = 16 * 1024 * 1024
 
-    def __init__(self, source, *, session=None, backfill=False):
+    def __init__(self, source, *, session=None, backfill=False, today=None):
         super().__init__(source, session=session)
         if type(backfill) is not bool:
             raise ValueError("backfill must be a bool")
         self.backfill = backfill
+        if today is not None and type(today) is not date:
+            raise ValueError("today must be a date")
+        self.today = today if today is not None else date.today()
 
     def fetch(self, source, cursor):
         if cursor is not None:
@@ -117,14 +125,29 @@ class TaoQaAdapter(HttpAdapter):
                 self.warnings.append(
                     "TAO QA report yielded no exchanges: " + item["title"])
             records.extend(found)
-        max_interpellations = (self.BACKFILL_MAX_INTERPELLATIONS if self.backfill
-                               else self.MAX_INTERPELLATIONS)
-        if len(interpellations) > max_interpellations:
+        if self.backfill:
+            if len(interpellations) > self.BACKFILL_MAX_INTERPELLATIONS:
+                total = len(interpellations)
+                interpellations = interpellations[: self.BACKFILL_MAX_INTERPELLATIONS]
+                self.warnings.append(
+                    f"TAO QA interpellation cap reached: kept "
+                    f"{len(interpellations)} of {total}")
+        else:
+            newest = interpellations[: self.MAX_INTERPELLATIONS]
+            older = interpellations[self.MAX_INTERPELLATIONS:]
             total = len(interpellations)
-            interpellations = interpellations[: max_interpellations]
-            self.warnings.append(
-                f"TAO QA interpellation cap reached: kept "
-                f"{len(interpellations)} of {total}")
+            interpellations = newest
+            if older:
+                windows = -(-len(older) // self.ROTATION_INTERPELLATIONS)
+                index = self.today.toordinal() % windows
+                extra = older[index * self.ROTATION_INTERPELLATIONS:
+                              (index + 1) * self.ROTATION_INTERPELLATIONS]
+                interpellations = newest + extra
+                if len(interpellations) < total:
+                    self.warnings.append(
+                        f"TAO QA interpellation cap reached: kept "
+                        f"{len(newest) + len(extra)} of {total} "
+                        f"(rotation window {index + 1} of {windows})")
         for item in interpellations:
             response = self.response(item["url"], max_bytes=self.PDF_MAX_BYTES)
             try:

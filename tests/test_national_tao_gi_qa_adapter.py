@@ -92,9 +92,9 @@ class TaoGiQaAdapterTests(unittest.TestCase):
         source, adapter, mock_response = self.adapter(page=PAGE_GI_FIVE)
         with patch("national.adapters.tao_qa.pdf_text", return_value=TEXT):
             records, _ = adapter.fetch(source, None)
-        self.assertEqual(mock_response.call_count, 5)
-        self.assertEqual(len(records), 4)
-        self.assertTrue(any(
+        self.assertEqual(mock_response.call_count, 6)
+        self.assertEqual(len(records), 5)
+        self.assertFalse(any(
             warning.startswith("TAO QA interpellation cap reached")
             for warning in adapter.warnings))
 
