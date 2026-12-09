@@ -170,7 +170,7 @@ export default function NationalPage() {
   return <main className="national-page" aria-labelledby="national-title">
     <header className="national-header">
       <h1 id="national-title">警察工作知識查詢</h1>
-      <p>用一句話查議會質詢與答復、立法院議案、政府採購等官方公開資料；每筆結果都附日期與官方原文連結。</p>
+      <p>用一句話查議會質詢與答復、立法院議案、政府採購等官方公開資料；每筆結果都附官方原文連結，官方未提供日期者會註明。</p>
     </header>
 
     <form className="national-form" onSubmit={event => { event.preventDefault(); ask(); }}>
