@@ -241,19 +241,35 @@ export function councilQaAnswerTimelineSentence(records, options = {}) {
 export const TERM_ANSWER_PREFIX = "各屆警察局答復比較（依屆別由舊到新）：";
 export const TERM_ANSWER_NOTE = "只依本頁質詢問答的會期屆別分組、列出各屆最新一筆答復摘錄，本站不判斷說法是否改變；請以各紀錄官方連結查證原文。";
 
-export function councilQaTermAnswerSentence(records) {
+export function councilQaTermAnswerSentence(records, options = {}) {
   if (!Array.isArray(records)) return null;
-  const groups = new Map();
-  for (const record of records) {
-    if (record === null || typeof record !== "object"
-      || !Number.isSafeInteger(record.id) || record.kind !== "council_qa"
-      || typeof record.outcome !== "string" || record.outcome.trim() === ""
-      || typeof record.case_number !== "string") continue;
-    const match = record.case_number.trim().match(/^第\s*(\d+)\s*屆/);
-    if (!match) continue;
-    const term = Number.parseInt(match[1]);
-    if (!groups.has(term)) groups.set(term, []);
-    groups.get(term).push(record);
+  const eligible = records.filter(record =>
+    record !== null && typeof record === "object"
+    && Number.isSafeInteger(record.id) && record.kind === "council_qa"
+    && typeof record.outcome === "string" && record.outcome.trim() !== ""
+    && typeof record.case_number === "string");
+  const meetingType = typeof options?.meetingType === "string" ? options.meetingType.trim() : "";
+  const groupByTerm = list => {
+    const map = new Map();
+    for (const record of list) {
+      const match = record.case_number.trim().match(/^第\s*(\d+)\s*屆/);
+      if (!match) continue;
+      const term = Number.parseInt(match[1]);
+      if (!map.has(term)) map.set(term, []);
+      map.get(term).push(record);
+    }
+    return map;
+  };
+  let groups = groupByTerm(eligible);
+  let scopeNote = "";
+  if (meetingType !== "") {
+    const typedGroups = groupByTerm(eligible.filter(record => record.case_number.includes(meetingType)));
+    if (typedGroups.size >= 2) {
+      let n = 0;
+      for (const list of typedGroups.values()) n += list.length;
+      groups = typedGroups;
+      scopeNote = `（只計案號含「${meetingType}」的 ${n} 筆）`;
+    }
   }
   if (groups.size === 0) return null;
   const terms = [...groups.keys()].sort((a, b) => a - b);
@@ -279,7 +295,7 @@ export function councilQaTermAnswerSentence(records) {
     items.push(`第${term}屆 ${group.length} 筆，最新一筆 ${latestDay ?? "日期未標示"} ${asker}${who}答「${clip40(latest.outcome.trim())}」`);
     record_ids.push(latest.id);
   }
-  const text = TERM_ANSWER_PREFIX + items.join("；") + "。"
+  const text = TERM_ANSWER_PREFIX + scopeNote + items.join("；") + "。"
     + (terms.length === 1 ? `本頁質詢問答只涵蓋第${terms[0]}屆，查不到其他屆的答復可比較。` : "")
     + TERM_ANSWER_NOTE;
   return { text, record_ids };
