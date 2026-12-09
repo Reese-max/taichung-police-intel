@@ -18,7 +18,7 @@ LINK_RE = re.compile(
 ROW_RE = re.compile(r"<tr\b.*?</tr\s*>", re.IGNORECASE | re.DOTALL)
 TAG_RE = re.compile(r"<[^>]+>")
 DATE_RE = re.compile(r"(\d{2,3})/(\d{1,2})/(\d{1,2})")
-MEETCODE_RE = re.compile(r"[0-9A-Za-z]{1,20}")
+MEETCODE_RE = re.compile(r"[0-9A-Za-z]{1,40}")
 
 
 def list_bulletin_drafts(page_html, base=KCC_BASE):
@@ -162,7 +162,16 @@ def list_councilor_pages(page_html, base=KCC_BASE):
         if not parts.path.lower().endswith(
             "/system/municipalquestion/dealdata.aspx"
         ):
-            continue
+            if urlsplit(href).scheme != "" or href.startswith("/"):
+                continue
+            url = urljoin(base + "/system/municipalquestion/", href)
+            parts = urlsplit(url)
+            if parts.scheme + "://" + parts.netloc.lower() != base:
+                continue
+            if not parts.path.lower().endswith(
+                "/system/municipalquestion/dealdata.aspx"
+            ):
+                continue
         query = parse_qs(parts.query, keep_blank_values=True)
         councilor = query.get("councilorfullname", [""])[0].strip()
         if not councilor or len(councilor) > 20:
