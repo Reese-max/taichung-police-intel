@@ -11,6 +11,8 @@
 .national-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 18px; }
 .national-header > p, .national-page small, .national-result-meta dt, .national-kind { color: var(--text-muted); }
 .national-header > p { margin: 0; }
+.national-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; }
+.national-examples button { min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); background: transparent; }
 .national-form { display: grid; gap: 12px; }
 .national-form + .national-form { margin-top: 16px; }
 .national-primary-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }

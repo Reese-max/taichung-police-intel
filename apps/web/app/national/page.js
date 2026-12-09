@@ -8,6 +8,14 @@ import "./national.css";
 const GATEWAY = (process.env.NEXT_PUBLIC_QUERY_GATEWAY_URL || "").trim();
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const EMPTY = { q: "", jurisdiction: "", kind: "", from: "", to: "", topic: "", sort: "" };
+const EXAMPLE_QUESTIONS = [
+  { label: "議員問過什麼", question: "臺中市議會議員最近質詢警察局哪些議題？" },
+  { label: "本局怎麼答", question: "桃園市政府警察局在市政總質詢怎麼答復詐騙問題？" },
+  { label: "待追蹤事項", question: "臺北市議會書面質詢中，警察局答應研議或會後提供的事項有哪些？" },
+  { label: "可能被問什麼", question: "新北市議會議員最常問警察局哪些主題？" },
+  { label: "立法院議案", question: "立法院最近有哪些和警察職權相關的議案？" },
+  { label: "政府採購", question: "警察局最近有哪些監視器採購案？" },
+];
 
 export default function NationalPage() {
   const [draft, setDraft] = useState(EMPTY);
@@ -76,14 +84,14 @@ export default function NationalPage() {
     }
   }
 
-  async function ask() {
-    if (!GATEWAY || !question.trim()) return;
+  async function ask(text = question) {
+    if (!GATEWAY || !text.trim()) return;
     const request = ++sequence.current;
     setState("loading"); setError(""); setResults(null);
     try {
       const response = await fetch(buildAskUrl(GATEWAY), {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question }), cache: "no-store", signal: AbortSignal.timeout(12000),
+        body: JSON.stringify({ question: text }), cache: "no-store", signal: AbortSignal.timeout(12000),
       });
       let json;
       try { json = await response.json(); }
@@ -100,6 +108,11 @@ export default function NationalPage() {
       setError(errorMessage(reason.status, reason.name === "TimeoutError" ? "TIMEOUT" : reason.code || reason.name));
       setState("error");
     }
+  }
+
+  function askExample(text) {
+    setQuestion(text);
+    ask(text);
   }
 
   function clear() {
@@ -155,17 +168,22 @@ export default function NationalPage() {
 
   return <main className="national-page" aria-labelledby="national-title">
     <header className="national-header">
-      <h1 id="national-title">全國資料</h1>
-      <p>查找議案、質詢、採購與開放資料，回到官方原頁核對。</p>
+      <h1 id="national-title">警察工作知識查詢</h1>
+      <p>用一句話查議會質詢與答復、立法院議案、政府採購等官方公開資料；每筆結果都附日期與官方原文連結。</p>
     </header>
 
     <form className="national-form" onSubmit={event => { event.preventDefault(); ask(); }}>
       <div className="pq-field">
         <label htmlFor="national-question">用一句話問</label>
-        <input id="national-question" value={question} onChange={event => setQuestion(event.target.value)} placeholder="例如：高雄市議會最近關於監視器的議案" maxLength={200} required />
+        <input id="national-question" value={question} onChange={event => setQuestion(event.target.value)} placeholder="例如：臺中市議會議員最近質詢警察局哪些議題？" maxLength={200} required />
       </div>
       <button className="pq-btn-primary" type="submit" disabled={!GATEWAY || state === "loading" || !question.trim()}>提問</button>
     </form>
+
+    <div className="national-examples" role="group" aria-label="常用問法">
+      <span>常用問法</span>
+      {EXAMPLE_QUESTIONS.map(item => <button key={item.label} type="button" title={item.question} disabled={!GATEWAY || state === "loading"} onClick={() => askExample(item.question)}>{item.label}</button>)}
+    </div>
 
     <form className="national-form" onSubmit={event => { event.preventDefault(); search(); }}>
       <div className="national-primary-fields">
