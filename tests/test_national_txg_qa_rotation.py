@@ -115,17 +115,17 @@ class TxgQaRotationTests(unittest.TestCase):
         adapter.fetch(source, "2026-07-10")
         self.assertEqual(len(self.list_urls(urls)), 1)
 
-    def test_rotation_cap_keeps_newest_meeting_and_warns(self):
+    def test_rotation_cap_picks_sub_window(self):
         source, adapter, urls = self.adapter(with_old2=True)
         with patch.object(TxgQaAdapter, "MAX_ROTATION_MEETINGS", 1):
             adapter.fetch(source, None)
         detail_ids = self.detail_ids(urls)
-        self.assertIn(MEETING_OLD2, detail_ids)
-        self.assertNotIn(MEETING_OLD, detail_ids)
+        self.assertIn(MEETING_OLD, detail_ids)
+        self.assertNotIn(MEETING_OLD2, detail_ids)
         self.assertEqual(
             [w for w in adapter.warnings
              if w.startswith("TXG QA rotation meeting cap reached")],
-            ["TXG QA rotation meeting cap reached: kept 1 of 2"])
+            ["TXG QA rotation meeting cap reached: kept 1 of 2 (sub-window 2 of 2)"])
 
 
 if __name__ == "__main__":
