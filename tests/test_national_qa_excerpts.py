@@ -1,4 +1,5 @@
 import unittest
+import hashlib
 
 from national.tao_qa import interpellation_qa_records, parse_exchanges
 
@@ -8,6 +9,20 @@ ANSWER = "今年 1 月到 8 月，我們總共取締了 1,940 人，目前我們
 
 
 class ExcerptTests(unittest.TestCase):
+    def test_original_taoyuan_opening_and_record_id(self):
+        text = (
+            "張議員碩芳問：謝謝主席，市長、副市長、我們各局處的局長還有現場在座的媒體記者們大家午安、大家好。"
+            "本席這一次做市長施政總質詢，請問警察局如何處理交通問題？\n"
+            "廖警察局長答：" + ANSWER + "張市長答：跟大家報告。"
+        )
+        exchange, = parse_exchanges(text)
+        self.assertEqual(exchange["question_excerpt"],
+                         "本席這一次做市長施政總質詢，請問警察局如何處理交通問題？")
+        self.assertEqual(exchange["answer_excerpt"], ANSWER)
+        record, = interpellation_qa_records(text, URL)
+        self.assertEqual(record["external_id"],
+                         "tao-gi-qa:" + hashlib.sha256(URL.encode("utf-8")).hexdigest() + ":0")
+
     def test_question_before_selected_answer_and_speaker_boundary(self):
         text = (
             "張議員碩芳問：謝謝主席，市長好，大家午安、大家好。"

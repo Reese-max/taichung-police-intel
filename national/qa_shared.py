@@ -53,16 +53,17 @@ _NEXT_SPEAKER_RE = re.compile(
 _QUESTION_RE = re.compile(r"警察局|局長|分局|[？?]|[嗎呢](?:[。！!？?]|$)")
 _COURTESY_RE = re.compile(
     r"^(?:謝謝主席|市長(?:先)?請坐|市長好|副市長好|局長好|辛苦了|"
+    r"(?:市長|副市長)(?=[、，,。！!；;\s]|$)|"
     r"[^。！？]*?(?:大家午安|大家好)|(?:大家|各位).*?(?:午安|好)|午安|大家好|請坐|一整個早上的)"
 )
 
 
 def _skip_courtesy(text):
     # Only discard complete leading courtesy clauses; preserve the question.
-    clauses = re.split(r"(?<=[，,。！!；;])", text.strip())
+    clauses = re.split(r"(?<=[、，,。！!；;])", text.strip())
     while len(clauses) > 1 and _COURTESY_RE.match(clauses[0].strip()):
         clauses.pop(0)
-    return "".join(clauses).lstrip(" ，,。！!；;\n\t")
+    return "".join(clauses).lstrip(" 、，,。！!；;\n\t")
 
 
 def _answer_body(turn):
