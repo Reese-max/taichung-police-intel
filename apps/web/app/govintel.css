@@ -38,6 +38,9 @@
 .govintel-home-search input { flex: 1 1 220px; min-height: 44px; padding: 8px 12px; border: 1px solid #76818a; border-radius: var(--radius-sm); font: inherit; }
 .govintel-home-search button { min-height: 44px; padding: 10px 18px; color: #fff; background: #23578b; border: 1px solid #23578b; border-radius: var(--radius-sm); font: inherit; font-weight: 700; cursor: pointer; }
 .govintel-home-search input:focus-visible, .govintel-home-search button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+.govintel-home-questions { align-items: center; }
+.govintel-home-questions span { font-weight: 700; color: #17232d; }
+.govintel-home-questions a { min-height: 44px; font-size: .95rem; }
 .govintel-sources { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 32px 0 48px; color: var(--text); }
 .govintel-sources h1 { margin: 0 0 16px; }
 .govintel-sources > p, .govintel-source-card p { color: var(--text-muted); line-height: 1.7; }

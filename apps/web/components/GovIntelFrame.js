@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import V2DailyDashboard from "./V2DailyDashboard.js";
 import PoliceNewsSection from "./PoliceNewsSection.js";
+import { buildAskPath } from "../lib/national-search.js";
 
 const destinations = [
   ["/", "概覽"],
@@ -25,6 +26,15 @@ const sharedNav = [
   { href: "/national/?kind=council_qa", label: "議會備詢" },
   { href: NEWS_DASHBOARD_URL, label: "新聞", external: true },
   { href: NEWS_DASHBOARD_URL, label: "地圖", external: true },
+];
+
+const HOME_COMMON_QUESTIONS = [
+  { label: "議員問過什麼", question: "臺中市議會議員最近質詢警察局哪些議題？" },
+  { label: "本局怎麼答", question: "桃園市政府警察局在市政總質詢怎麼答復詐騙問題？" },
+  { label: "待追蹤事項", question: "臺北市議會書面質詢中，警察局答應研議或會後提供的事項有哪些？" },
+  { label: "可能被問什麼", question: "新北市議會議員最常問警察局哪些主題？" },
+  { label: "立法院議案", question: "立法院最近有哪些和警察職權相關的議案？" },
+  { label: "政府採購", question: "警察局最近有哪些監視器採購案？" },
 ];
 
 export default function GovIntelFrame({ children }) {
@@ -73,6 +83,10 @@ export default function GovIntelFrame({ children }) {
                 <input id="govintel-home-q" name="q" type="search" required maxLength={1000} placeholder="例如：酒駕、詐騙、監視器" />
                 <button type="submit">查詢</button>
               </form>
+              <div className="govintel-home-questions" role="group" aria-label="常用問法">
+                <span>常用問法</span>
+                {HOME_COMMON_QUESTIONS.map((item) => <Link key={item.label} href={buildAskPath(item.question)} title={item.question}>{item.label}</Link>)}
+              </div>
               <div><Link href="/national/">開始查詢</Link><Link href="/national/?topic=police">只看警政相關資料</Link><Link href="/tracking/">管理我的追蹤</Link><Link href="/about/">第一次使用？看三分鐘導覽</Link></div>
             </section>
             <PoliceNewsSection />
