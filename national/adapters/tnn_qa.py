@@ -47,12 +47,14 @@ class TnnQaAdapter(HttpAdapter):
 
     Only 定期會 links are fetched; PDF text is parsed in a temp file and
     never stored — records hold only <=120-char excerpts and the official
-    PDF page link. With backfill=True up to BACKFILL_MAX_PDFS PDFs are
-    fetched instead of MAX_PDFS.
+    PDF page link. With backfill=True the download list pages
+    2..BACKFILL_LIST_PAGES are also read and up to BACKFILL_MAX_PDFS
+    PDFs are fetched instead of MAX_PDFS.
     """
 
     MAX_PDFS = 1
     BACKFILL_MAX_PDFS = 8
+    BACKFILL_LIST_PAGES = 4
     PAGE_MAX_BYTES = 4 * 1024 * 1024
     PDF_MAX_BYTES = 400 * 1024 * 1024
 
@@ -71,8 +73,25 @@ class TnnQaAdapter(HttpAdapter):
             page = response.content.decode("utf-8-sig", errors="replace")
         finally:
             response.close()
-        entries = [item for item in list_proceedings_pdfs(page)
-                   if item["kind"] == "regular"]
+        entries = list_proceedings_pdfs(page)
+        seen = {item["url"] for item in entries}
+        if self.backfill:
+            for n in range(2, self.BACKFILL_LIST_PAGES + 1):
+                response = self.response(LIST_URL + "&topage=" + str(n),
+                                         max_bytes=self.PAGE_MAX_BYTES)
+                try:
+                    page = response.content.decode("utf-8-sig", errors="replace")
+                finally:
+                    response.close()
+                page_entries = list_proceedings_pdfs(page)
+                fresh = [item for item in page_entries
+                         if item["url"] not in seen]
+                if not page_entries or not fresh:
+                    break
+                for item in fresh:
+                    seen.add(item["url"])
+                    entries.append(item)
+        entries = [item for item in entries if item["kind"] == "regular"]
         entries.sort(key=lambda item: (item["published_on"] or "", item["url"]),
                      reverse=True)
         if not entries:
