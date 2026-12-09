@@ -701,7 +701,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     if (growth !== null) answer.sentences.splice(1, 0, growth);
   }
   if (result.records.length === 0) {
-    const hint = emptyResultHintSentence({ ...filters, ...(councilScope ? { scope: "council" } : {}) });
+    const hint = emptyResultHintSentence({ ...filters, ...(councilScope ? { scope: "council" } : {}) }, question);
     if (hint !== null) answer.sentences.push(hint);
   }
   return reply({ parser, filters, records: [...result.records, ...crossCityExtras, ...citedExtras], next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
