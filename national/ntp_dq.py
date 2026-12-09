@@ -49,6 +49,22 @@ def police_replies(text):
     return results
 
 
+def reply_agency_labels(text):
+    """Count 質詢事項 blocks and list distinct 承辦局 labels in PDF text."""
+    if not isinstance(text, str):
+        raise ValueError("text must be a str")
+    blocks = len(list(QUESTION_RE.finditer(text)))
+    labels = []
+    seen = set()
+    for match in AGENCY_RE.finditer(text):
+        label = match.group(1).strip()[:20]
+        if not label or label in seen:
+            continue
+        seen.add(label)
+        labels.append(label)
+    return {"blocks": blocks, "labels": labels}
+
+
 def written_reply_qa_records(text, url, councilor, event_date=None):
     """Loader-ready council_qa records for one New Taipei written-reply PDF."""
     valid = False

@@ -4,7 +4,7 @@ import tempfile
 from datetime import date
 
 from national.ntp_annex import annex_year, list_annex_books, list_written_interpellation_pdfs
-from national.ntp_dq import written_reply_qa_records
+from national.ntp_dq import reply_agency_labels, written_reply_qa_records
 from .ntp_catalog import INDEX_URL, catalog_source
 from .tnn_qa import pdf_pages
 from .http import HttpAdapter
@@ -88,6 +88,8 @@ class NtpQaAdapter(HttpAdapter):
             self.warnings.append("NTP QA listed no written-reply PDFs")
             return [], None
         records = []
+        block_total = 0
+        labels_seen = []
         for item in candidates:
             event_date = None
             year = annex_year(item["url"], item["month_day"])
@@ -113,6 +115,11 @@ class NtpQaAdapter(HttpAdapter):
                         "NTP QA could not read PDF text: " + item["title"])
                     continue
                 text = "\n".join(pages)
+                stats = reply_agency_labels(text)
+                block_total += stats["blocks"]
+                for label in stats["labels"]:
+                    if label not in labels_seen:
+                        labels_seen.append(label)
                 try:
                     found = written_reply_qa_records(
                         text, item["url"], item["councilor"].strip(), event_date)
@@ -128,6 +135,13 @@ class NtpQaAdapter(HttpAdapter):
             seen_ids.add(record["external_id"])
             unique.append(record)
         if not unique:
+            if labels_seen:
+                shown = "、".join(labels_seen[:12])
+                if len(labels_seen) > 12:
+                    shown += f" (+{len(labels_seen) - 12} more)"
+            else:
+                shown = "none"
             self.warnings.append(
-                f"NTP QA found no police replies in {len(candidates)} PDFs")
+                f"NTP QA found no police replies in {len(candidates)} PDFs; "
+                f"質詢事項 blocks: {block_total}; 承辦局 labels seen: {shown}")
         return unique, None
