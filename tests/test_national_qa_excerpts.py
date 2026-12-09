@@ -84,5 +84,11 @@ class ExcerptTests(unittest.TestCase):
         self.assertEqual(exchange["answer_excerpt"], answer)
 
 
+    def test_police_qualified_title_marker_is_cut_whole(self):
+        from national.qa_shared import _answer_body
+        self.assertEqual(_answer_body("所以足夠的。廖警察局長答：好"), "所以足夠的。")
+        self.assertEqual(_answer_body("所以足夠的。警察局長答：好"), "所以足夠的。")
+        self.assertEqual(_answer_body("警方表示：會加強"), "警方表示：會加強")
+
 if __name__ == "__main__":
     unittest.main()

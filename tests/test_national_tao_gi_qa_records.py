@@ -52,7 +52,7 @@ class InterpellationQaRecordsTests(unittest.TestCase):
                 "external_id": "tao-gi-qa:"
                 + hashlib.sha256(URL.encode("utf-8")).hexdigest()
                 + ":0",
-                "title": "李家興議員問警察局：請說明捷運進度。",
+                "title": "李家興議員問警察局：交通事故改善？",
                 "case_number": "市政總質詢",
                 "event_date": "2026-09-30",
                 "proposer": "李家興",

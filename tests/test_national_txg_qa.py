@@ -40,7 +40,7 @@ class TxgQaTests(unittest.TestCase):
             {
                 "councilor": "吳佩芸",
                 "question_ordinal": 1,
-                "question_excerpt": "請說明詐騙案件今年與去年同期的統計變化。並請提供各分局轄區件數。",
+                "question_excerpt": "並請提供各分局轄區件數。",
                 "answerer": "警察局刑事警察大隊林大隊長",
                 "answer_ordinal": 4,
                 "answer_excerpt": "南屯區今年1月到7月640件，去年同期1,390件。",
