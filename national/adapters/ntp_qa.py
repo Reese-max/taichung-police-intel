@@ -35,21 +35,27 @@ class NtpQaAdapter(HttpAdapter):
 
     Only 書面質詢及答復 links with a named councilor are fetched; PDF text is
     parsed in a temp file and never stored — records hold only <=120-char
-    excerpts and the official PDF link. With backfill=True up to
+    excerpts and the official PDF link. Daily runs with `today` fetch the
+    newest MAX_PDFS plus one rotating window of ROTATION_PDFS older PDFs
+    chosen by today.toordinal(). With backfill=True up to
     BACKFILL_MAX_PDFS reply PDFs are fetched instead of MAX_PDFS.
     """
 
     MAX_BOOKS = 80
     MAX_PDFS = 20
     BACKFILL_MAX_PDFS = 200
+    ROTATION_PDFS = 20
     PAGE_MAX_BYTES = 4 * 1024 * 1024
     PDF_MAX_BYTES = 20 * 1024 * 1024
 
-    def __init__(self, source, *, session=None, backfill=False):
+    def __init__(self, source, *, session=None, backfill=False, today=None):
         super().__init__(source, session=session)
         if type(backfill) is not bool:
             raise ValueError("backfill must be a bool")
         self.backfill = backfill
+        if today is not None and type(today) is not date:
+            raise ValueError("today must be a date")
+        self.today = today
 
     def _read(self, url):
         response = self.response(url, max_bytes=self.PAGE_MAX_BYTES)
@@ -68,10 +74,11 @@ class NtpQaAdapter(HttpAdapter):
                 f"NTP QA book cap reached: kept {self.MAX_BOOKS} of {len(books)}")
             books = books[: self.MAX_BOOKS]
         max_pdfs = self.BACKFILL_MAX_PDFS if self.backfill else self.MAX_PDFS
+        rotate = (not self.backfill) and self.today is not None
         candidates = []
         seen_urls = set()
         for book in books:
-            if len(candidates) >= max_pdfs:
+            if not rotate and len(candidates) >= max_pdfs:
                 break
             for item in list_written_interpellation_pdfs(self._read(book["annex_url"])):
                 if (not item["has_reply"]
@@ -81,7 +88,22 @@ class NtpQaAdapter(HttpAdapter):
                     continue
                 seen_urls.add(item["url"])
                 candidates.append(item)
-        if len(candidates) >= max_pdfs:
+        if rotate:
+            total = len(candidates)
+            newest = candidates[: self.MAX_PDFS]
+            older = candidates[self.MAX_PDFS:]
+            candidates = newest
+            if older:
+                windows = -(-len(older) // self.ROTATION_PDFS)
+                index = self.today.toordinal() % windows
+                extra = older[index * self.ROTATION_PDFS:
+                              (index + 1) * self.ROTATION_PDFS]
+                candidates = newest + extra
+                if len(candidates) < total:
+                    self.warnings.append(
+                        f"NTP QA PDF cap reached: kept {len(candidates)} of "
+                        f"{total} (rotation window {index + 1} of {windows})")
+        elif len(candidates) >= max_pdfs:
             candidates = candidates[: max_pdfs]
             self.warnings.append(f"NTP QA PDF cap reached: kept {max_pdfs}")
         if not candidates:
