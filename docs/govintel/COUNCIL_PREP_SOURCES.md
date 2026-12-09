@@ -100,6 +100,19 @@
 - 議員質詢書面答覆　部分確認：`https://cissearch.kcc.gov.tw/System/InterpellationReply/Default.aspx`。表單欄位已確認：質詢別（含「市政總質詢」）、類別（含 `07`＝「警消衛環」）、質詢日期、議員、關鍵字；結果欄為「序號／質詢別／類別／質詢日期／議員姓名／質詢事項／辦理機關／附件」。兩次唯讀查詢（第4屆＋警消衛環；第4屆第7次定期大會＋警消衛環）都回「尚無任何資料!」。可能是 ASP.NET UpdatePanel 需要額外欄位，也可能真的沒有資料，**未確認**。
 - robots.txt：404，沒有限制（已確認）。版權：頁尾「高雄市議會©版權所有」（已確認）；舊文件記載「僅供個人、非商業用途，不可重製、改作、散布」（本次沒抓到聲明全文，**未確認**）。**授權是六都中最嚴格的。**
 
+### 高雄質詢答復譯文稿目錄探測結果
+
+- 探測日期：2026-12-09
+- 請求次數：5（總質詢一覽頁×1、DealData 頁×2、BulletinDraft 頁×2；未下載任何 PDF）
+- 總質詢一覽頁 DealData 連結數：0（list_councilor_pages；頁面原始 HTML 實有數十個 DealData 連結）
+- DealData 頁 BulletinDraft 連結數：0（list_draft_pages；取樣議員頁為李順進 DealData，原始 HTML 實有 32 列含 meetcode 的連結）
+- BulletinDraft 頁取樣網址：https://cissearch.kcc.gov.tw/System/BulletinDraft/Default.aspx?councilorfullname=%e6%9d%8e%e9%a0%86%e9%80%b2&meetcode=4E9B0C480332068E9B0F0EE99E540AAE
+- 譯文稿列數：4（含側欄與搜尋表單 2 列誤中；實際資料列 2）
+- 現有解析器結果：2（list_bulletin_drafts；兩列資料列都取到 FileDownload PDF 連結）
+- 實際連結格式：①總質詢一覽頁寫同目錄相對 href `DealData.aspx?councilorfullname=…&periodcode=…&sessioncode=…&meetingcode=…`；②DealData 列寫絕對路徑 `/System/BulletinDraft/Default.aspx?councilorfullname=…&meetcode=<32碼十六進位>`；③BulletinDraft 資料列 PDF 為同 `<tr>` 內相對 href `/Common/FileDownload.ashx?path=/Upload/Attachment/BulletinDraft/<id>/&filename=<uuid>.pdf&filerename=…`
+- 斷點：總質詢一覽頁——DealData 為相對 href，urljoin 對到站根得 `/DealData.aspx`，過不了 `/system/municipalquestion/dealdata.aspx` 結尾檢查；次斷點在 DealData 頁，meetcode 為 32 碼超過 MEETCODE_RE 的 {1,20}
+- 建議下一步：list_councilor_pages 改用頁面網址（/system/municipalquestion/）解析相對 href，或放寬為比對檔名 dealdata.aspx＋必要 query 鍵；list_draft_pages 把 MEETCODE_RE 放寬至接受 32 碼十六進位 meetcode
+
 ## 三、臺北市議會
 
 - 書面質詢　已確認：`https://gaz.tcc.gov.tw/search/dq/deptID/警政衛生/result.html?sort=desc&sortField=date`
