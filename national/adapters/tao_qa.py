@@ -38,6 +38,12 @@ def qa_source(tao_source):
     return result
 
 
+def older_list_url(pn):
+    if type(pn) is not int or pn < 2:
+        raise ValueError("pn must be an int >= 2")
+    return f"https://www.tycc.gov.tw/TC/meeting.aspx?pn={pn}&mid=41&c=20&b=&s=&key="
+
+
 def pdf_text(body):
     if not isinstance(body, bytes):
         raise ValueError("body must be bytes")
@@ -64,6 +70,9 @@ class TaoQaAdapter(HttpAdapter):
     so every listed PDF is loaded within a few days.
     With backfill=True up to BACKFILL_MAX_REPORTS / BACKFILL_MAX_INTERPELLATIONS
     PDFs of each kind are fetched instead of MAX_REPORTS / MAX_INTERPELLATIONS.
+    With older_pages=True a daily run also fetches one older meeting-list page
+    chosen from OLDER_LIST_PAGES by today.toordinal() and downloads a rotating
+    window of OLDER_PAGE_PDFS PDFs not already listed on the first page.
     """
 
     MAX_REPORTS = 4
@@ -72,10 +81,13 @@ class TaoQaAdapter(HttpAdapter):
     BACKFILL_MAX_INTERPELLATIONS = 16
     ROTATION_REPORTS = 4
     ROTATION_INTERPELLATIONS = 4
+    OLDER_LIST_PAGES = (3, 4, 5, 6, 7, 8)
+    OLDER_PAGE_PDFS = 4
     PAGE_MAX_BYTES = 4 * 1024 * 1024
     PDF_MAX_BYTES = 16 * 1024 * 1024
 
-    def __init__(self, source, *, session=None, backfill=False, today=None):
+    def __init__(self, source, *, session=None, backfill=False, today=None,
+                 older_pages=False):
         super().__init__(source, session=session)
         if type(backfill) is not bool:
             raise ValueError("backfill must be a bool")
@@ -83,6 +95,9 @@ class TaoQaAdapter(HttpAdapter):
         if today is not None and type(today) is not date:
             raise ValueError("today must be a date")
         self.today = today if today is not None else date.today()
+        if type(older_pages) is not bool:
+            raise ValueError("older_pages must be a bool")
+        self.older_pages = older_pages
 
     def fetch(self, source, cursor):
         if cursor is not None:
@@ -180,4 +195,53 @@ class TaoQaAdapter(HttpAdapter):
                     "TAO QA could not read PDF text: " + item["title"])
                 continue
             records.extend(interpellation_qa_records(text, item["url"]))
+        if self.older_pages and not self.backfill:
+            pn = self.OLDER_LIST_PAGES[
+                self.today.toordinal() % len(self.OLDER_LIST_PAGES)]
+            response = self.response(older_list_url(pn),
+                                     max_bytes=self.PAGE_MAX_BYTES)
+            try:
+                page = response.content.decode("utf-8-sig")
+            finally:
+                response.close()
+            first_urls = {item["url"] for item in items}
+            older = [item for item in list_report_pdfs(page)
+                     if item["url"] not in first_urls]
+            older.sort(key=sort_key, reverse=True)
+            if not older:
+                self.warnings.append(
+                    f"TAO QA older list page pn={pn} "
+                    "listed no new police PDFs")
+            else:
+                windows = -(-len(older) // self.OLDER_PAGE_PDFS)
+                index = ((self.today.toordinal() // len(self.OLDER_LIST_PAGES))
+                         % windows)
+                chosen = older[index * self.OLDER_PAGE_PDFS:
+                               (index + 1) * self.OLDER_PAGE_PDFS]
+                self.warnings.append(
+                    f"TAO QA older list page pn={pn}: kept {len(chosen)} of "
+                    f"{len(older)} (rotation window {index + 1} of {windows})")
+                for item in chosen:
+                    response = self.response(item["url"],
+                                             max_bytes=self.PDF_MAX_BYTES)
+                    try:
+                        body = response.content
+                    finally:
+                        response.close()
+                    try:
+                        text = pdf_text(body)
+                    except ValueError:
+                        self.warnings.append(
+                            "TAO QA could not read PDF text: " + item["title"])
+                        continue
+                    if item["kind"] == "police_report":
+                        found = report_qa_records(text, item["url"])
+                        if not found:
+                            self.warnings.append(
+                                "TAO QA report yielded no exchanges: "
+                                + item["title"])
+                        records.extend(found)
+                    else:
+                        records.extend(
+                            interpellation_qa_records(text, item["url"]))
         return records, None
