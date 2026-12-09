@@ -46,6 +46,10 @@ export function councilInterpellationFoundNote(count) {
   return `本頁含 ${count} 筆縣市議會質詢紀錄，內容請以官方原文為準。`;
 }
 
+export function khhCatalogNote(count) {
+  return `本頁有 ${count} 筆高雄市議會質詢答復譯文稿只收目錄資料（日期、場次、議員與官方連結），本站不存譯文全文、也不摘錄答復內容；警察局如何答復請開各紀錄的官方連結查閱。`;
+}
+
 // Mirrors the `terms` array in national/police-terms.json, in the same order.
 export const POLICE_SUBTOPIC_TERMS = Object.freeze([
   "警察", "警政", "警局", "警員", "員警", "警力", "警用", "警車", "義警", "派出所", "分駐所",
@@ -304,6 +308,11 @@ export function buildAskAnswer(records, options = {}) {
       text: "質詢問答（依日期由新到舊）：" + councilQaScopeNote + items.join("；") + "。" + COUNCIL_QA_NOTE,
       record_ids: councilQa.map(record => record.id),
     });
+  }
+
+  const khhCatalog = list.filter(record => record.source_id === "N-COUNCIL-KHH-CAT");
+  if (khhCatalog.length > 0) {
+    sentences.push({ text: khhCatalogNote(khhCatalog.length), record_ids: khhCatalog.map(record => record.id) });
   }
 
   const matched = [];
