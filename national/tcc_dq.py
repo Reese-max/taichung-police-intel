@@ -277,9 +277,9 @@ def parse_dq_reply(page_html):
     number_match = DQ_DOC_NUMBER_RE.search(tail)
     prefix = number_match.group(1) if number_match else ""
     doc_prefix = prefix
-    for marker in ("府授", "北市"):
+    for marker in ("北市警", "府授", "北市"):
         if marker in doc_prefix:
-            doc_prefix = doc_prefix[doc_prefix.rfind(marker):]
+            doc_prefix = doc_prefix[doc_prefix.find(marker):]
             break
     doc_number = (
         doc_prefix + number_match.group(2) + "號"
