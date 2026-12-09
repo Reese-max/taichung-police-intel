@@ -22,6 +22,7 @@ export default function NationalPage() {
   const [draft, setDraft] = useState(EMPTY);
   const [question, setQuestion] = useState("");
   const [results, setResults] = useState(null);
+  const [resultTab, setResultTab] = useState("official");
   const [state, setState] = useState("idle");
   const [error, setError] = useState("");
   const [datesOpen, setDatesOpen] = useState(false);
@@ -65,7 +66,7 @@ export default function NationalPage() {
     const submitted = cursor ? results.filters : { ...(filters ?? draft) };
     setState("loading");
     setError("");
-    if (!cursor) setResults(null);
+    if (!cursor) { setResults(null); setResultTab("official"); }
     try {
       const url = buildSearchUrl(GATEWAY, cursor ? { ...submitted, ...(results.paging ?? {}) } : submitted, cursor);
       const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(12000) });
@@ -95,7 +96,7 @@ export default function NationalPage() {
   async function ask(text = question) {
     if (!GATEWAY || !text.trim()) return;
     const request = ++sequence.current;
-    setState("loading"); setError(""); setResults(null);
+    setState("loading"); setError(""); setResults(null); setResultTab("official");
     try {
       const response = await fetch(buildAskUrl(GATEWAY), {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -126,6 +127,7 @@ export default function NationalPage() {
   function clear() {
     sequence.current += 1;
     setDraft(EMPTY); setQuestion(""); setResults(null); setError(""); setState("idle");
+    setResultTab("official");
     keyword.current?.focus();
   }
 
@@ -279,6 +281,11 @@ export default function NationalPage() {
 
     <section aria-labelledby="national-results-title" aria-busy={state === "loading"}>
       <h2 id="national-results-title" className="national-visually-hidden">搜尋結果</h2>
+      {results && <div className="national-result-tabs" role="tablist" aria-label="結果分類">
+        <button type="button" role="tab" id="national-tab-official" aria-controls="national-panel-official" aria-selected={resultTab === "official"} onClick={() => setResultTab("official")}>官方資料</button>
+        <button type="button" role="tab" id="national-tab-news" aria-controls="national-panel-news" aria-selected={resultTab === "news"} onClick={() => setResultTab("news")}>新聞</button>
+      </div>}
+      <div id="national-panel-official" role="tabpanel" aria-labelledby="national-tab-official" hidden={resultTab !== "official"}>
       {results?.answer?.sentences?.length > 0 && <div className="national-answer" aria-label="一句話答案">
         <h3>一句話答案</h3>
         <ul>
@@ -316,6 +323,8 @@ export default function NationalPage() {
         })}
       </ul>
       {results?.next_cursor && <div className="national-load-more"><button className="pq-btn-secondary" type="button" disabled={state === "loading"} onClick={() => search(results.next_cursor)}>載入更多</button></div>}
+      </div>
+      <div id="national-panel-news" role="tabpanel" aria-labelledby="national-tab-news" hidden={resultTab !== "news"}>
       {newsUrl && <p className="national-related-news">相關新聞：<a href={newsUrl} target="_blank" rel="noreferrer">在新聞儀表板查看「{results.filters.q.trim()}」的報導（另開視窗）</a>（媒體報導，不是官方資料）</p>}
       {newsItems.length > 0 && <ul className="national-related-news-list" aria-label="相關新聞（媒體報導，不是官方資料）">
         {newsItems.map(item => <li key={item.url}>
@@ -323,6 +332,8 @@ export default function NationalPage() {
           {` · ${item.publisher} · ${item.date || "日期未提供"}`}
         </li>)}
       </ul>}
+      {results && state !== "loading" && newsItems.length === 0 && <p className="national-news-empty">{newsUrl ? "新聞來源目前沒有符合的報導，或新聞來源暫時無法使用。" : "請輸入關鍵字搜尋，才能列出相關新聞。"}</p>}
+      </div>
     </section>
   </main>;
 }
