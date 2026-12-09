@@ -17,6 +17,8 @@ const destinations = [
   ["/about/", "關於"],
 ];
 
+const NEWS_DASHBOARD_URL = "https://taiwan-intel-dashboard.pages.dev/";
+
 export default function GovIntelFrame({ children }) {
   const pathname = usePathname();
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
@@ -43,6 +45,7 @@ export default function GovIntelFrame({ children }) {
               {label}
             </Link>
           ))}
+          <a href={NEWS_DASHBOARD_URL} target="_blank" rel="noreferrer">警政新聞儀表板</a>
         </nav>
       </header>
       <div id="govintel-content" tabIndex={-1}>
