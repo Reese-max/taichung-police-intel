@@ -44,7 +44,8 @@ class NtpQaAdapter(HttpAdapter):
     rotation window. With backfill=True up to
     BACKFILL_MAX_PDFS reply PDFs are fetched instead of MAX_PDFS.
     A failed annex page or PDF download is skipped with a warning,
-    so the other PDFs' records are still returned.
+    so the other PDFs' records are still returned. Each run logs a
+    "NTP QA PDFs by book" warning with the PDF count per book.
     """
 
     MAX_BOOKS = 80
@@ -83,6 +84,7 @@ class NtpQaAdapter(HttpAdapter):
         rotate = (not self.backfill) and self.today is not None
         candidates = []
         seen_urls = set()
+        book_of = {}
         for book in books:
             if not rotate and len(candidates) >= max_pdfs:
                 break
@@ -101,6 +103,10 @@ class NtpQaAdapter(HttpAdapter):
                     continue
                 seen_urls.add(item["url"])
                 candidates.append(item)
+                book_of[item["url"]] = (
+                    book["label"]
+                    if isinstance(book["label"], str) and book["label"]
+                    else book["book_id"][:8])
         if rotate:
             total = len(candidates)
             newest = candidates[: self.MAX_PDFS]
@@ -122,6 +128,15 @@ class NtpQaAdapter(HttpAdapter):
         if not candidates:
             self.warnings.append("NTP QA listed no written-reply PDFs")
             return [], None
+        counts = {}
+        for item in candidates:
+            label = book_of[item["url"]]
+            counts[label] = counts.get(label, 0) + 1
+        pairs = list(counts.items())
+        summary = "、".join(f"{label}={count}" for label, count in pairs[:6])
+        if len(pairs) > 6:
+            summary += f" (+{len(pairs) - 6} more)"
+        self.warnings.append("NTP QA PDFs by book: " + summary)
         records = []
         block_total = 0
         labels_seen = []
