@@ -8,6 +8,7 @@ import requests
 from national.tao_qa import (
     interpellation_qa_records,
     list_report_pdfs,
+    parse_exchanges,
     report_qa_records,
 )
 from .http import HttpAdapter
@@ -78,7 +79,9 @@ class TaoQaAdapter(HttpAdapter):
     that page lists no new police PDFs the run falls back once to the next
     page in OLDER_LIST_PAGES.
     A failed PDF or older-list-page download is skipped with a warning,
-    so the other PDFs' records are still returned.
+    so the other PDFs' records are still returned. Each run that read at
+    least one 市政總質詢 PDF logs a "TAO QA interpellations" warning with
+    how many had police answers and the answerer labels seen.
     """
 
     MAX_REPORTS = 4
@@ -136,7 +139,37 @@ class TaoQaAdapter(HttpAdapter):
                 f"({type(error).__name__})")
             return None
 
+    def _interpellation_records(self, text, item):
+        found = interpellation_qa_records(text, item["url"])
+        self._gi_parsed += 1
+        if found:
+            self._gi_with_police += 1
+        for exchange in parse_exchanges(text):
+            label = exchange["answerer"].strip()
+            if label and label not in self._gi_labels:
+                self._gi_labels.append(label)
+        return found
+
     def fetch(self, source, cursor):
+        self._gi_parsed = 0
+        self._gi_with_police = 0
+        self._gi_labels = []
+        records, next_cursor = self._fetch(source, cursor)
+        if self._gi_parsed >= 1:
+            labels = self._gi_labels
+            if labels:
+                shown = "、".join(labels[:12])
+                if len(labels) > 12:
+                    shown += f" (+{len(labels) - 12} more)"
+            else:
+                shown = "none"
+            self.warnings.append(
+                f"TAO QA interpellations: police answers in "
+                f"{self._gi_with_police} of {self._gi_parsed} PDFs; "
+                f"answerer labels seen: {shown}")
+        return records, next_cursor
+
+    def _fetch(self, source, cursor):
         if cursor is not None:
             raise ValueError("TAO QA has no resume cursor")
         self.warnings = []
@@ -227,7 +260,7 @@ class TaoQaAdapter(HttpAdapter):
                 self.warnings.append(
                     "TAO QA could not read PDF text: " + item["title"])
                 continue
-            records.extend(interpellation_qa_records(text, item["url"]))
+            records.extend(self._interpellation_records(text, item))
         if self.older_pages and not self.backfill:
             pages = self.OLDER_LIST_PAGES
             start = self.today.toordinal() % len(pages)
@@ -279,5 +312,5 @@ class TaoQaAdapter(HttpAdapter):
                     records.extend(found)
                 else:
                     records.extend(
-                        interpellation_qa_records(text, item["url"]))
+                        self._interpellation_records(text, item))
         return records, None
