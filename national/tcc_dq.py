@@ -29,7 +29,7 @@ DQ_AQ_RE = re.compile(r"AQ\d{4,}")
 DQ_REPLY_DATE_RE = re.compile(
     r"民國\s*(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日"
 )
-DQ_DOC_NUMBER_RE = re.compile(r"([一-鿿]+字第)\s*(\d+)\s*號")
+DQ_DOC_NUMBER_RE = re.compile(r"([一-鿿]+)\s*(\d+)\s*號")
 DQ_EXCERPT_LABELS = ("主旨：", "說明：")
 
 
@@ -275,23 +275,45 @@ def parse_dq_reply(page_html):
             reply_date = None
     tail = head_text[date_match.end():] if date_match is not None else head_text
     number_match = DQ_DOC_NUMBER_RE.search(tail)
+    prefix = number_match.group(1) if number_match else ""
+    doc_prefix = prefix
+    for marker in ("北市警", "府授", "北市"):
+        if marker in doc_prefix:
+            doc_prefix = doc_prefix[doc_prefix.find(marker):]
+            break
     doc_number = (
-        number_match.group(1) + number_match.group(2) + "號"
+        doc_prefix + number_match.group(2) + "號"
         if number_match is not None
         else None
     )
+    reply_text = ""
     excerpt = None
     if body_node is not None:
-        text = body_node.text()
-        for label in DQ_EXCERPT_LABELS:
-            text = text.replace(label, "")
-        text = _collapse(text)
+        text = _collapse(body_node.text())
+        parts = re.split(r"說明\s*[:：]", text, maxsplit=1)
+        if len(parts) == 2:
+            reply_text = parts[1].strip()
+            text = reply_text
+            # Drop only a first point consisting entirely of the council letter citation.
+            text = re.sub(r"^一、\s*復貴會[^。]*號函[。．]\s*(?=二、)", "", text)
+            text = re.sub(r"^[一二三四五六七八九十]+、\s*", "", text)
+        else:
+            for label in DQ_EXCERPT_LABELS:
+                text = text.replace(label, "")
         if text:
-            excerpt = text[:120]
+            excerpt = _collapse(text)[:120]
     return {
         "reply_date": reply_date,
         "doc_number": doc_number,
-        "is_police": doc_number is not None and "警" in doc_number,
+        "is_police": bool(
+            ("警" in prefix)
+            or "議詢警字" in reply_text
+            or re.search(
+                r"(?<!移)(?:由|請)(?:本府)?警察局"
+                r"|(?<!移請)(?<!移請本府)(?:本府)?警察局(?:（下稱警察局）)?(?:[^，。；、]{0,12}分局|(?:已|將|依|辦理|表示|說明))",
+                reply_text,
+            )
+        ),
         "excerpt": excerpt,
     }
 
