@@ -150,11 +150,18 @@ class TaoQaOlderPagesTests(unittest.TestCase):
             older_page=NO_NEW_PAGE, older_pages=True, today=day)
         with patch("national.adapters.tao_qa.pdf_text", return_value=TEXT):
             adapter.fetch(source, None)
+        pages = TaoQaAdapter.OLDER_LIST_PAGES
         pn = expected_pn(day)
-        self.assertIn(
-            f"TAO QA older list page pn={pn} listed no new police PDFs",
-            adapter.warnings)
-        self.assertEqual(self.requested(mock_response)[-1], older_list_url(pn))
+        next_pn = pages[(day.toordinal() + 1) % len(pages)]
+        requested = self.requested(mock_response)
+        self.assertIn(older_list_url(pn), requested)
+        self.assertIn(older_list_url(next_pn), requested)
+        self.assertEqual(requested[-1], older_list_url(next_pn))
+        for wanted in (pn, next_pn):
+            self.assertIn(
+                f"TAO QA older list page pn={wanted} "
+                "listed no new police PDFs",
+                adapter.warnings)
 
 
 def load_cli():

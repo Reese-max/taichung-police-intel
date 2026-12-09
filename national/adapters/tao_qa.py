@@ -74,7 +74,9 @@ class TaoQaAdapter(HttpAdapter):
     PDFs of each kind are fetched instead of MAX_REPORTS / MAX_INTERPELLATIONS.
     With older_pages=True a daily run also fetches one older meeting-list page
     chosen from OLDER_LIST_PAGES by today.toordinal() and downloads a rotating
-    window of OLDER_PAGE_PDFS PDFs not already listed on the first page.
+    window of OLDER_PAGE_PDFS PDFs not already listed on the first page; when
+    that page lists no new police PDFs the run falls back once to the next
+    page in OLDER_LIST_PAGES.
     A failed PDF or older-list-page download is skipped with a warning,
     so the other PDFs' records are still returned.
     """
@@ -115,6 +117,24 @@ class TaoQaAdapter(HttpAdapter):
                 "TAO QA PDF download failed: " + item["title"]
                 + " (" + type(error).__name__ + ")")
             return None
+
+    def _older_page_items(self, pn, first_urls, sort_key):
+        try:
+            response = self.response(older_list_url(pn),
+                                     max_bytes=self.PAGE_MAX_BYTES)
+            try:
+                page = response.content.decode("utf-8-sig")
+            finally:
+                response.close()
+        except (requests.RequestException, ValueError) as error:
+            self.warnings.append(
+                f"TAO QA older list page fetch failed: pn={pn} "
+                f"({type(error).__name__})")
+            return None
+        older = [item for item in list_report_pdfs(page)
+                 if item["url"] not in first_urls]
+        older.sort(key=sort_key, reverse=True)
+        return older
 
     def fetch(self, source, cursor):
         if cursor is not None:
@@ -209,55 +229,55 @@ class TaoQaAdapter(HttpAdapter):
                 continue
             records.extend(interpellation_qa_records(text, item["url"]))
         if self.older_pages and not self.backfill:
-            pn = self.OLDER_LIST_PAGES[
-                self.today.toordinal() % len(self.OLDER_LIST_PAGES)]
-            try:
-                response = self.response(older_list_url(pn),
-                                         max_bytes=self.PAGE_MAX_BYTES)
-                try:
-                    page = response.content.decode("utf-8-sig")
-                finally:
-                    response.close()
-            except (requests.RequestException, ValueError) as error:
-                self.warnings.append(
-                    f"TAO QA older list page fetch failed: pn={pn} "
-                    f"({type(error).__name__})")
-                return records, None
+            pages = self.OLDER_LIST_PAGES
+            start = self.today.toordinal() % len(pages)
+            pn = pages[start]
             first_urls = {item["url"] for item in items}
-            older = [item for item in list_report_pdfs(page)
-                     if item["url"] not in first_urls]
-            older.sort(key=sort_key, reverse=True)
+            older = self._older_page_items(pn, first_urls, sort_key)
+            if older is None:
+                return records, None
             if not older:
                 self.warnings.append(
                     f"TAO QA older list page pn={pn} "
                     "listed no new police PDFs")
-            else:
-                windows = -(-len(older) // self.OLDER_PAGE_PDFS)
-                index = ((self.today.toordinal() // len(self.OLDER_LIST_PAGES))
-                         % windows)
-                chosen = older[index * self.OLDER_PAGE_PDFS:
-                               (index + 1) * self.OLDER_PAGE_PDFS]
+                next_pn = pages[(start + 1) % len(pages)]
                 self.warnings.append(
-                    f"TAO QA older list page pn={pn}: kept {len(chosen)} of "
-                    f"{len(older)} (rotation window {index + 1} of {windows})")
-                for item in chosen:
-                    body = self._download_pdf(item)
-                    if body is None:
-                        continue
-                    try:
-                        text = pdf_text(body)
-                    except ValueError:
+                    f"TAO QA older list page pn={pn} had no new police "
+                    f"PDFs; fell back to pn={next_pn}")
+                older = self._older_page_items(next_pn, first_urls, sort_key)
+                if older is None:
+                    return records, None
+                if not older:
+                    self.warnings.append(
+                        f"TAO QA older list page pn={next_pn} "
+                        "listed no new police PDFs")
+                    return records, None
+                pn = next_pn
+            windows = -(-len(older) // self.OLDER_PAGE_PDFS)
+            index = (self.today.toordinal() // len(pages)) % windows
+            chosen = older[index * self.OLDER_PAGE_PDFS:
+                           (index + 1) * self.OLDER_PAGE_PDFS]
+            self.warnings.append(
+                f"TAO QA older list page pn={pn}: kept {len(chosen)} of "
+                f"{len(older)} (rotation window {index + 1} of {windows})")
+            for item in chosen:
+                body = self._download_pdf(item)
+                if body is None:
+                    continue
+                try:
+                    text = pdf_text(body)
+                except ValueError:
+                    self.warnings.append(
+                        "TAO QA could not read PDF text: " + item["title"])
+                    continue
+                if item["kind"] == "police_report":
+                    found = report_qa_records(text, item["url"])
+                    if not found:
                         self.warnings.append(
-                            "TAO QA could not read PDF text: " + item["title"])
-                        continue
-                    if item["kind"] == "police_report":
-                        found = report_qa_records(text, item["url"])
-                        if not found:
-                            self.warnings.append(
-                                "TAO QA report yielded no exchanges: "
-                                + item["title"])
-                        records.extend(found)
-                    else:
-                        records.extend(
-                            interpellation_qa_records(text, item["url"]))
+                            "TAO QA report yielded no exchanges: "
+                            + item["title"])
+                    records.extend(found)
+                else:
+                    records.extend(
+                        interpellation_qa_records(text, item["url"]))
         return records, None
