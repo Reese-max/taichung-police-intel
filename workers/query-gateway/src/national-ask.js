@@ -495,7 +495,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     }
   } catch { source_synced = undefined; }
   const answer = buildAskAnswer(result.records, { ...total, has_more: typeof result.next_cursor === "string", dropped_range: droppedRange, term_sorted: termSorted, filters: { ...filters, ...(councilScope ? { scope: "council" } : {}) }, jurisdiction_counts: result.jurisdiction_counts, outside_range_counts: outsideRange, asks_interpellation: /質詢/.test(question), source_synced });
-  const forecast = councilQaTopicSentence(result.records);
+  const forecast = councilQaTopicSentence(result.records, { councilor: councilorName });
   if (forecast !== null) {
     if (answer.sentences[answer.sentences.length - 1].text.startsWith("這些紀錄最近一次同步於")) {
       answer.sentences.splice(answer.sentences.length - 1, 0, forecast);
