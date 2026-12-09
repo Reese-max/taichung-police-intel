@@ -59,5 +59,5 @@ test("councilQaIntentPrefix maps figures and timeline questions to the figures s
 
 test("national-ask appends the figures sentence", () => {
   const source = fs.readFileSync(new URL("../../../workers/query-gateway/src/national-ask.js", import.meta.url), "utf8");
-  assert.ok(source.includes("councilQaAnswerFiguresSentence(result.records)"));
+  assert.ok(source.includes("councilQaAnswerFiguresSentence(result.records, { meetingType: meetingTypeFromQuestion(question) })"));
 });
