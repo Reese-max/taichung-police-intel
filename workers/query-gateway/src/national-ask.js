@@ -96,6 +96,10 @@ export function impliedDateRange(question, day, jurisdiction) {
       to: new Date(Date.UTC(year, month - 1, 0)).toISOString().slice(0, 10) };
   }
   if (/本月|這個月|這個月份/.test(question)) return { from: day.slice(0, 7) + "-01", to: day };
+  const dow = new Date(day + "T00:00:00Z").getUTCDay();
+  const offset = (dow + 6) % 7;
+  if (/上一?個?(?:週|周|星期|禮拜)(?!末)/.test(question)) return { from: back(offset + 7), to: back(offset + 1) };
+  if (/(?:本|這一?|這個)(?:週|周|星期|禮拜)(?!末)/.test(question)) return { from: back(offset), to: day };
   if (/近半年|過去半年/.test(question)) return { from: back(183), to: day };
   const match = question.match(/(?:最近|近期|近|過去)([一二兩三六123６])個?月/);
   if (match) return { from: back(({ 一: 1, 二: 2, 兩: 2, 三: 3, 六: 6, "1": 1, "2": 2, "3": 3, "６": 6 })[match[1]] * 30), to: day };
