@@ -378,13 +378,29 @@ export async function handleNationalAsk(request, env, responseJson) {
   }
   if (councilorName !== null && !result.records.some(record => typeof record?.proposer === "string" && record.proposer.includes(councilorName))) {
     const byName = { ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.from !== undefined ? { from: filters.from } : {}), ...(filters.to !== undefined ? { to: filters.to } : {}), proposer: councilorName };
-    const retry = await searchWith(byName);
-    if (retry.ok) {
-      const retryResult = await retry.json();
-      if (Array.isArray(retryResult.records) && retryResult.records.length > 0) {
-        filters = byName;
-        result = retryResult;
-        notice += ` 原條件查不到列名「${councilorName}」議員的紀錄，已改依議員姓名查詢。`;
+    let retried = false;
+    if (typeof filters.q === "string" && filters.q.trim() !== "" && !filters.q.includes(councilorName)) {
+      const retry = await searchWith({ ...byName, q: filters.q });
+      if (retry.ok) {
+        const retryResult = await retry.json();
+        if (Array.isArray(retryResult.records) && retryResult.records.length > 0) {
+          const q = filters.q;
+          filters = { ...byName, q };
+          result = retryResult;
+          notice += ` 原條件查不到列名「${councilorName}」議員的紀錄，已改依議員姓名並保留關鍵字「${q}」查詢。`;
+          retried = true;
+        }
+      }
+    }
+    if (!retried) {
+      const retry = await searchWith(byName);
+      if (retry.ok) {
+        const retryResult = await retry.json();
+        if (Array.isArray(retryResult.records) && retryResult.records.length > 0) {
+          filters = byName;
+          result = retryResult;
+          notice += ` 原條件查不到列名「${councilorName}」議員的紀錄，已改依議員姓名查詢。`;
+        }
       }
     }
   }
