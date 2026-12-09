@@ -89,6 +89,13 @@ class KhhCatalogRecheckSectionTests(unittest.TestCase):
         self.assertTrue(
             value.startswith(("是", "否", "不適用")), value)
 
+    def test_same_council_two_counts(self):
+        sub = self._subsection_lines()
+        value = self._value(sub, "- 同一議員 DealData 頁比對：").strip()
+        rest = re.sub(r"^(是|否|不適用)", "", value, count=1)
+        tokens = re.findall(r"\d+\s*筆|不適用", rest)
+        self.assertGreaterEqual(len(tokens), 2, value)
+
     def test_sample_url(self):
         sub = self._subsection_lines()
         value = self._value(sub, "- BulletinDraft 頁取樣網址：").strip()
