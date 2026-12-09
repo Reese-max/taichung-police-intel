@@ -49,7 +49,11 @@ class KhhCatalogAdapter(HttpAdapter):
     ROTATION_DRAFT_PAGES older pages chosen by today.toordinal(), so
     successive daily runs walk through the older sessions. Pages sharing
     a meetcode with any selected page are always fetched together, so a
-    meeting's proposer list is never split across windows.
+    meeting's proposer list is never split across windows. When a run
+    finds no records, the empty-result warning reports how many
+    councilor pages and draft pages were fetched and how many draft
+    pages carried FileDownload links, so the runs table shows which
+    step of the chain broke.
     """
 
     MAX_BYTES = 4 * 1024 * 1024
@@ -80,6 +84,7 @@ class KhhCatalogAdapter(HttpAdapter):
         pages = []
         page_dates = {}
         seen = set()
+        councilor_ok = 0
         for councilor in councilors:
             try:
                 councilor_html = self._read(councilor["url"])
@@ -90,6 +95,7 @@ class KhhCatalogAdapter(HttpAdapter):
                     "KHH catalog councilor page fetch failed: "
                     + councilor["url"])
                 continue
+            councilor_ok += 1
             for url, date in draft_page_dates(councilor_html).items():
                 if url not in page_dates:
                     page_dates[url] = date
@@ -120,6 +126,8 @@ class KhhCatalogAdapter(HttpAdapter):
                 f"{len(ordered)} (rotation window {index + 1} of {windows})")
         drafts = []
         councilors_by_url = {}
+        draft_ok = 0
+        with_links = 0
         for page in pages:
             councilor = page["councilor"]
             try:
@@ -130,6 +138,9 @@ class KhhCatalogAdapter(HttpAdapter):
                 self.warnings.append(
                     "KHH catalog draft page fetch failed: " + page["url"])
                 continue
+            draft_ok += 1
+            if "filedownload.ashx" in page_html.lower():
+                with_links += 1
             for draft in list_bulletin_drafts(page_html):
                 drafts.append(draft)
                 if isinstance(councilor, str) and councilor.strip():
@@ -143,5 +154,8 @@ class KhhCatalogAdapter(HttpAdapter):
                 record["proposer"] = "、".join(names)
         if not records:
             self.warnings.append(
-                "KHH catalog found no 警消衛環 or 市政總質詢 BulletinDraft PDF links")
+                f"KHH catalog found no 警消衛環 or 市政總質詢 BulletinDraft PDF links; "
+                f"councilor pages fetched: {councilor_ok} of {len(councilors)}; "
+                f"draft pages fetched: {draft_ok} of {len(pages)}; "
+                f"draft pages with FileDownload links: {with_links}")
         return records, None
