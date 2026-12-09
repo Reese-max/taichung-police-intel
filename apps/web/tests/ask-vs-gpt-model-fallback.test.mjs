@@ -47,4 +47,7 @@ test("main retries a refused model once with the fallback model and marks the ro
   assert.equal(report.questions[0].gpt.fallback_model, FALLBACK_MODEL);
   assert.equal(report.questions[1].gpt.fallback_model, undefined);
   assert.equal(report.gpt_answered, 2);
+  const cached = JSON.parse(await readFile(cache, "utf8"));
+  assert.equal(Object.hasOwn(cached, "今年甲"), false);
+  assert.equal(Object.hasOwn(cached, "今年乙"), true);
 });

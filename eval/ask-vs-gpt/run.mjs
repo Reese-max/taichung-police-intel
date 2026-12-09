@@ -147,6 +147,7 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
         gptRetried++;
         try {
           gpt = { ok: true, ...await getGptAnswer(question, { ...gptOptions, run: (q) => runGpt(q, { model: FALLBACK_MODEL }) }), fallback_model: FALLBACK_MODEL };
+          delete cache[question]; // a fallback answer must not stand in for the configured model on later runs
         } catch (retryError) {
           gpt = { ok: false, error: String(retryError?.message ?? retryError).slice(0, 200) };
         }
