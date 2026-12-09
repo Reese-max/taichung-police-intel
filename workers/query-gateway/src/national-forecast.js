@@ -894,7 +894,12 @@ export const BILL_REFERRAL_PREFIX = "決議送市府研究辦理的議案";
 export const BILL_REFERRAL_NOTE = "以上只比對議案審議結果中的「研究辦理」「送市府」用語；市府後續辦理情形與管考列管不在本站公開資料內，查不到是否已辦結；請以各紀錄官方連結查證原文。";
 export const BILL_REFERRAL_KINDS = Object.freeze(["bill", "bill_gov", "bill_other"]);
 
-export function councilBillReferralSentence(records) {
+export function asksLatestSession(question) {
+  if (typeof question !== "string") return false;
+  return /最近一個?會期|最近一次會期|這一?個?會期|本次?會期/.test(question.replace(/\s+/g, ""));
+}
+
+export function councilBillReferralSentence(records, options = {}) {
   if (!Array.isArray(records)) return null;
   const eligible = records.filter(record =>
     record !== null && typeof record === "object"
@@ -911,8 +916,7 @@ export function councilBillReferralSentence(records) {
     }),
     ...eligible.filter(record => !isDated(record)),
   ];
-  const shown = ordered.slice(0, 3);
-  const items = shown.map(record => {
+  const itemOf = record => {
     const jurisdiction = typeof record.jurisdiction === "string" ? record.jurisdiction.trim() : "";
     const title = typeof record.title === "string" && record.title.trim() !== ""
       ? clip40(record.title.trim()) : "（無標題）";
@@ -928,7 +932,36 @@ export function councilBillReferralSentence(records) {
     }
     parts.push(`結果 ${clip40(record.outcome.trim())}`);
     return `${jurisdiction}「${title}」（${parts.join("，")}）`;
-  });
+  };
+  if (options?.latestSession === true) {
+    const jurisdictions = new Set(eligible.map(record =>
+      typeof record.jurisdiction === "string" ? record.jurisdiction.trim() : ""));
+    if (jurisdictions.size <= 1) {
+      const sessions = new Map();
+      let newest = null;
+      for (const record of eligible) {
+        if (typeof record.case_number !== "string") continue;
+        const match = record.case_number.match(/^第\s*(\d+)\s*屆\s*第\s*(\d+)\s*次\s*定期會/);
+        if (!match) continue;
+        const session = { term: Number.parseInt(match[1]), number: Number.parseInt(match[2]) };
+        sessions.set(record, session);
+        if (newest === null || session.term > newest.term
+          || (session.term === newest.term && session.number > newest.number)) newest = session;
+      }
+      if (newest !== null) {
+        const kept = ordered.filter(record => {
+          const session = sessions.get(record);
+          return session !== undefined && session.term === newest.term && session.number === newest.number;
+        });
+        const shown = kept.slice(0, 3);
+        const items = shown.map(itemOf);
+        const text = `${BILL_REFERRAL_PREFIX}（依本頁議案案號判斷最近一個會期：第${newest.term}屆第${newest.number}次定期會） ${kept.length} 筆（依日期由新到舊列前 ${shown.length} 筆，未標示日期者排在後面）：${items.join("；")}。${BILL_REFERRAL_NOTE}`;
+        return { text, record_ids: shown.map(record => record.id) };
+      }
+    }
+  }
+  const shown = ordered.slice(0, 3);
+  const items = shown.map(itemOf);
   const text = `${BILL_REFERRAL_PREFIX} ${eligible.length} 筆（依日期由新到舊列前 ${shown.length} 筆，未標示日期者排在後面）：${items.join("；")}。${BILL_REFERRAL_NOTE}`;
   return { text, record_ids: shown.map(record => record.id) };
 }
