@@ -301,6 +301,15 @@ export default function NationalPage() {
           </li>)}
         </ul>
         {results.answer.as_of && <p>資料截至 {results.answer.as_of}</p>}
+        {newsItems.length > 0 && <div className="national-answer-news">
+          <h4>相關新聞（媒體報導，不是官方資料）</h4>
+          <ul>
+            {newsItems.map(item => <li key={item.url}>
+              <a href={item.url} target="_blank" rel="noreferrer">{item.title}</a>
+              {` · ${item.publisher} · ${item.date || "日期未提供"}`}
+            </li>)}
+          </ul>
+        </div>}
       </div>}
       <div className="national-list-head" aria-hidden="true"><span>類型</span><span>標題／縣市・機關範圍・機關・案號・授權</span><span>日期</span></div>
       <ul className="national-results">

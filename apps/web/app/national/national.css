@@ -104,6 +104,10 @@
 .national-load-more button { padding: 0 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); background: var(--surface-solid); }
 .national-related-news-list { margin: 4px 0 0; padding-left: 20px; font-size: .9rem; color: var(--text-muted); }
 .national-related-news-list li { margin: 2px 0; }
+.national-answer-news { margin-top: 0.75rem; }
+.national-answer-news h4 { font-size: 0.95rem; margin: 0 0 0.25rem; }
+.national-answer-news ul { margin: 0; padding-left: 20px; font-size: .9rem; color: var(--text-muted); }
+.national-answer-news li { margin: 2px 0; }
 .national-header nav a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
 
 @media (min-width: 768px) {
