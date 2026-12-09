@@ -37,7 +37,11 @@ class TxgQaAdapter(HttpAdapter):
     ROTATION_WINDOW_DAYS-day window chosen by today.toordinal() modulo
     ROTATION_WINDOWS, walking back through pre-lookback history so the
     whole term is covered over ROTATION_WINDOWS daily runs, and return
-    no cursor. With backfill=True, or when resuming from a string date
+    no cursor. When a rotation window lists more than
+    MAX_ROTATION_MEETINGS meetings, successive visits to that window
+    step through newest-first sub-windows of that size, chosen by
+    today.toordinal() // ROTATION_WINDOWS. With backfill=True, or when
+    resuming from a string date
     cursor, each fetch covers one lookback_days window ending at the
     cursor and returns the previous window's end date until
     BACKFILL_DAYS of history have been walked; those runs do not rotate.
@@ -204,9 +208,14 @@ class TxgQaAdapter(HttpAdapter):
                 key=lambda item: (item[1], item[0]))
             if len(rot_meetings) > self.MAX_ROTATION_MEETINGS:
                 total = len(rot_meetings)
-                rot_meetings = rot_meetings[-self.MAX_ROTATION_MEETINGS:]
+                cap = self.MAX_ROTATION_MEETINGS
+                newest_first = list(reversed(rot_meetings))
+                windows = -(-total // cap)
+                sub = (self.today.toordinal() // self.ROTATION_WINDOWS) % windows
+                chosen = newest_first[sub * cap:(sub + 1) * cap]
+                rot_meetings = sorted(chosen, key=lambda item: (item[1], item[0]))
                 self.warnings.append(
-                    f"TXG QA rotation meeting cap reached: kept {len(rot_meetings)} of {total}")
+                    f"TXG QA rotation meeting cap reached: kept {len(rot_meetings)} of {total} (sub-window {sub + 1} of {windows})")
             for pid, day in rot_meetings:
                 records.extend(self._safe_meeting_records(pid, day))
             next_cursor = None
