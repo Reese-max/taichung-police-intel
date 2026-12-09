@@ -29,7 +29,8 @@ def clean_cjk_spaces(text):
 
 def excerpt_clean(text, limit=EXCERPT_LIMIT):
     """excerpt() with CJK space cleanup applied before the 120-char cut."""
-    return excerpt(clean_cjk_spaces(text), limit)
+    # collapse first: PDF line breaks (newline, double space) only become one space after the collapse
+    return excerpt(clean_cjk_spaces(" ".join(text.split())), limit)
 
 
 def is_substantive(text):
