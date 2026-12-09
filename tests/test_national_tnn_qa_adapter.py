@@ -3,6 +3,9 @@ import io
 import json
 import unittest
 from unittest.mock import Mock, patch
+from requests.exceptions import ConnectTimeout
+
+from intel_v2.http_fetch import RobotsDisallowed
 
 from national.adapters.tnn_qa import (
     LIST_URL,
@@ -34,6 +37,21 @@ TEXT = ("時　間：中華民國115年5月12日(二)\n"
 
 R6_URL = "https://www.tncc.gov.tw/warehouse/ORCA/r6.pdf"
 R5_URL = "https://www.tncc.gov.tw/warehouse/ORCA/r5.pdf"
+R4_URL = "https://www.tncc.gov.tw/warehouse/ORCA/r4.pdf"
+
+THREE_PAGE = """<html><body><table><tbody>
+<tr><td>2026/6/30</td><td>臺南市議會第4屆第6次定期會議事錄</td>
+<td><a href="warehouse/ORCA/r6.pdf"><img src="images_icon/pdf.gif"></a></td></tr>
+<tr><td>2026/1/15</td><td>臺南市議會第4屆第5次定期會議事錄</td>
+<td><a href="warehouse/ORCA/r5.pdf"><img src="images_icon/pdf.gif"></a></td></tr>
+<tr><td>2025/6/30</td><td>臺南市議會第4屆第4次定期會議事錄</td>
+<td><a href="warehouse/ORCA/r4.pdf"><img src="images_icon/pdf.gif"></a></td></tr>
+</tbody></table></body></html>"""
+
+NO_EXCHANGE_TEXT = ("時間：中華民國115年5月12日(二)\n"
+                    "李議員小明：請說明詐騙案件統計。\n")
+
+NO_SPEAKER_TEXT = "時間：中華民國115年5月12日(二)\n封面頁：沒有發言。\n"
 
 
 def derived_source():
@@ -119,6 +137,68 @@ class TnnQaAdapterTests(unittest.TestCase):
         self.assertEqual((records, cursor), ([], None))
         self.assertTrue(any("could not read PDF text" in warning
                             for warning in adapter.warnings))
+
+    def test_fetch_skips_timed_out_pdf_and_keeps_others(self):
+        source, adapter, mock_response, _ = self.adapter(page=THREE_PAGE)
+        with patch.object(TnnQaAdapter, "MAX_PDFS", 3), \
+                patch("national.adapters.tnn_qa.pdf_pages",
+                      side_effect=[[TEXT], ConnectTimeout("連線逾時"), [TEXT]]):
+            records, cursor = adapter.fetch(source, None)
+        self.assertIsNone(cursor)
+        self.assertEqual(len(records), 2)
+        self.assertTrue(any(
+            warning.startswith(
+                "TNN QA PDF fetch failed: 臺南市議會第4屆第5次定期會議事錄: "
+                "ConnectTimeout")
+            for warning in adapter.warnings))
+        self.assertEqual(
+            [call.args[0] for call in mock_response.call_args_list
+             if call.kwargs.get("output_file") is not None],
+            [R6_URL, R5_URL, R4_URL])
+
+    def test_fetch_all_pdfs_failing_raises(self):
+        source, adapter, _, _ = self.adapter(page=THREE_PAGE)
+        with patch.object(TnnQaAdapter, "MAX_PDFS", 3), \
+                patch("national.adapters.tnn_qa.pdf_pages",
+                      side_effect=ConnectTimeout("連線逾時")):
+            with self.assertRaises(ConnectTimeout):
+                adapter.fetch(source, None)
+        self.assertTrue(all(
+            warning.startswith("TNN QA PDF fetch failed:")
+            for warning in adapter.warnings
+            if "fetch failed" in warning))
+
+    def test_fetch_robots_disallowed_aborts(self):
+        source, adapter, _, _ = self.adapter(page=THREE_PAGE)
+        with patch.object(TnnQaAdapter, "MAX_PDFS", 3), \
+                patch("national.adapters.tnn_qa.pdf_pages",
+                      side_effect=[[TEXT], RobotsDisallowed("robots"), [TEXT]]):
+            with self.assertRaises(RobotsDisallowed):
+                adapter.fetch(source, None)
+
+    def test_no_exchanges_warning_includes_first_speaker_line(self):
+        source, adapter, _, _ = self.adapter()
+        with patch("national.adapters.tnn_qa.pdf_pages",
+                   return_value=[NO_EXCHANGE_TEXT]):
+            records, cursor = adapter.fetch(source, None)
+        self.assertEqual((records, cursor), ([], None))
+        self.assertTrue(any(
+            warning == ("TNN QA proceedings yielded no exchanges: "
+                        "臺南市議會第4屆第6次定期會議事錄: "
+                        "李議員小明：請說明詐騙案件統計。")
+            for warning in adapter.warnings))
+
+    def test_no_exchanges_warning_reports_no_speaker_lines(self):
+        source, adapter, _, _ = self.adapter()
+        with patch("national.adapters.tnn_qa.pdf_pages",
+                   return_value=[NO_SPEAKER_TEXT]):
+            records, cursor = adapter.fetch(source, None)
+        self.assertEqual((records, cursor), ([], None))
+        self.assertTrue(any(
+            warning == ("TNN QA proceedings yielded no exchanges: "
+                        "臺南市議會第4屆第6次定期會議事錄: "
+                        "no speaker lines")
+            for warning in adapter.warnings))
 
     def test_page_without_regular_pdfs_warns(self):
         source, adapter, mock_response, _ = self.adapter(page=EMPTY_PAGE)
