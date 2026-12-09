@@ -27,6 +27,6 @@
     "NATIONAL_ASK_IP_DAILY_CALLS": "200",
     "MINIMAX_BILLING_REVIEWED": "false",
     "PUBLIC_ORIGIN": "https://reese-max.github.io/taichung-police-intel",
-    "ALLOWED_ORIGINS": "https://reese-max.github.io,http://localhost:3000"
+    "ALLOWED_ORIGINS": "https://reese-max.github.io,https://police-knowledge.pages.dev,http://localhost:3000"
   }
 }
