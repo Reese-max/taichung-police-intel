@@ -137,11 +137,15 @@ export function splitKeyword(q) {
   return unique.length < 2 ? null : unique.join(" ");
 }
 
+export const COMPOUND_SURNAMES = Object.freeze(["張簡", "張廖", "簡廖", "范姜", "歐陽", "司馬", "諸葛", "上官", "司徒", "皇甫", "東方", "公孫"]);
+
 export function councilorNameFromQuestion(question) {
   if (typeof question !== "string") return null;
   const compact = question.replace(/\s+/g, "");
   for (const match of compact.matchAll(/([一-鿿]{3})議員/g)) {
-    if (![...match[1]].some(char => "議會市縣哪些幾位的各與和及跟或等問對答復覆名個多少有是被這那該此每".includes(char))) return match[1];
+    if ([...match[1]].some(char => "議會市縣哪些幾位的各與和及跟或等問對答復覆名個多少有是被這那該此每".includes(char))) continue;
+    const prev = match.index > 0 ? compact[match.index - 1] : "";
+    return COMPOUND_SURNAMES.includes(prev + match[1][0]) ? prev + match[1] : match[1];
   }
   return null;
 }
