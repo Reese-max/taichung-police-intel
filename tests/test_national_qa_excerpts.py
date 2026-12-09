@@ -2,6 +2,7 @@ import unittest
 import hashlib
 
 from national.tao_qa import interpellation_qa_records, parse_exchanges
+from national.txg_qa import pair_police_exchanges
 
 
 URL = "https://www.tycc.gov.tw/upload/41/example.pdf"
@@ -9,6 +10,24 @@ ANSWER = "今年 1 月到 8 月，我們總共取締了 1,940 人，目前我們
 
 
 class ExcerptTests(unittest.TestCase):
+    def test_quoted_question_does_not_displace_preceding_question(self):
+        paragraphs = [
+            {"ordinal": 0, "speaker": "張議員碩芳", "content": "請問警察局目前交通事故如何處理？"},
+            {"ordinal": 1, "speaker": "警察局局長", "content": "是，感謝議員。"},
+            {"ordinal": 2, "speaker": "張議員碩芳", "content": "民眾說「為什麼？」這是大家的疑慮。"},
+            {"ordinal": 3, "speaker": "警察局局長", "content": ANSWER},
+        ]
+        exchange, = pair_police_exchanges(paragraphs)
+        self.assertEqual(exchange["question_excerpt"], paragraphs[0]["content"])
+
+    def test_speaker_marker_after_comma_or_space(self):
+        for separator in ("，", " "):
+            with self.subTest(separator=separator):
+                text = ("張議員碩芳問：請問警察局目前存量還有多久？\n"
+                        "廖警察局長答：" + ANSWER.rstrip("。") + separator + "張市長答：跟大家報告。")
+                exchange, = parse_exchanges(text)
+                self.assertEqual(exchange["answer_excerpt"], (ANSWER.rstrip("。") + separator).strip())
+
     def test_original_taoyuan_opening_and_record_id(self):
         text = (
             "張議員碩芳問：謝謝主席，市長、副市長、我們各局處的局長還有現場在座的媒體記者們大家午安、大家好。"

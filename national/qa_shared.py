@@ -42,15 +42,15 @@ def is_substantive(text):
     return len(kept) >= SUBSTANTIVE_MIN_CHARS
 
 
-# Require a title or a plausible Chinese name at a sentence boundary. Ordinary
+# Require a title or a plausible Chinese name. Ordinary
 # prose such as「警方表示：」and「請回答：」is not a speaker marker.
+_SURNAME = "陳林黃張李王吳劉蔡楊許鄭謝洪郭邱曾廖賴徐周葉蘇莊呂江何蕭羅高潘簡朱鍾游詹胡施沈余盧梁趙顏柯翁魏孫戴范方宋鄧杜侯曹薛丁卓馬董溫藍蔣石古紀姚連馮歐湯"
 _NEXT_SPEAKER_RE = re.compile(
-    r"(?:^|(?<=[。！？!?；;\n]))[ \t]*"
-    r"(?:[\u4e00-\u9fff]{0,3}(?:副市長|市長|副局長|局長|議員|主席|處長|科長|所長|隊長)(?:答|問|表示)?"
-    r"|[陳林黃張李王吳劉蔡楊許鄭謝洪郭邱曾廖賴徐周葉蘇莊呂江何蕭羅高潘簡朱鍾游詹胡施沈余盧梁趙顏柯翁魏孫戴范方宋鄧杜侯曹薛丁卓馬董溫藍蔣石古紀姚連馮歐湯][\u4e00-\u9fff]{1,2}"
+    r"(?:[" + _SURNAME + r"]?(?:副市長|市長|副局長|局長|議員|主席|處長|科長|所長|隊長)(?:答|問|表示)?"
+    r"|[" + _SURNAME + r"][\u4e00-\u9fff]{1,2}"
     r"(?:答|問|表示))[:：]"
 )
-_QUESTION_RE = re.compile(r"警察局|局長|分局|[？?]|[嗎呢](?:[。！!？?]|$)")
+_QUESTION_RE = re.compile(r"警察局|局長|分局|[？?](?=\s*(?:[。！!；;]|$))|[嗎呢](?:[。！!？?]|$)")
 _COURTESY_RE = re.compile(
     r"^(?:謝謝主席|市長(?:先)?請坐|市長好|副市長好|局長好|辛苦了|"
     r"(?:市長|副市長)(?=[、，,。！!；;\s]|$)|"
