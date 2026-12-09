@@ -30,12 +30,16 @@ class TxgQaAdapter(HttpAdapter):
     """Single-page adapter over the ProceedingsBackWeb transcript API.
 
     Daily runs fetch the last DAILY_LOOKBACK_DAYS window — transcripts go
-    public months after the meeting date — and return no cursor. With
-    backfill=True, or when resuming from a string date cursor, each fetch
-    covers one lookback_days window ending at the cursor and returns the
-    previous window's end date until BACKFILL_DAYS of history have been
-    walked. The listing is filtered by keywordList=警察局 and by the list
-    row's meetingTypeName before the meeting cap.
+    public months after the meeting date — plus one rotating
+    ROTATION_WINDOW_DAYS-day window chosen by today.toordinal() modulo
+    ROTATION_WINDOWS, walking back through pre-lookback history so the
+    whole term is covered over ROTATION_WINDOWS daily runs, and return
+    no cursor. With backfill=True, or when resuming from a string date
+    cursor, each fetch covers one lookback_days window ending at the
+    cursor and returns the previous window's end date until
+    BACKFILL_DAYS of history have been walked; those runs do not rotate.
+    The listing is filtered by keywordList=警察局 and by the list row's
+    meetingTypeName before the meeting cap.
     """
 
     MEETING_TYPES = ("市政總質詢", "業務質詢", "各委員會審查議案")
@@ -49,6 +53,9 @@ class TxgQaAdapter(HttpAdapter):
     DETAIL_MAX_BYTES = 4 * 1024 * 1024
     BACKFILL_DAYS = 366
     DAILY_LOOKBACK_DAYS = 150
+    ROTATION_WINDOW_DAYS = 30
+    ROTATION_WINDOWS = 48
+    MAX_ROTATION_MEETINGS = 20
 
     def __init__(self, source, *, session=None, today=None, lookback_days=30,
                  backfill=False):
@@ -118,6 +125,26 @@ class TxgQaAdapter(HttpAdapter):
                                "content": row["content"]})
         return paragraphs
 
+    def _meeting_records(self, pid, day):
+        payload = self.request(self.origin + "/api/ProceedingsBackWeb/FrontDetail?" + urlencode(
+            {"id": pid}), max_bytes=self.DETAIL_MAX_BYTES)
+        if not isinstance(payload, dict):
+            raise ValueError("invalid transcript detail payload")
+        detail = payload.get("data")
+        if (payload.get("success") is not True or not isinstance(detail, dict)
+                or detail.get("proceedingsId") != pid
+                or not isinstance(detail.get("proceedingContents"), list)):
+            raise ValueError("invalid transcript detail payload")
+        meeting_type = text(detail, "meetingTypeName").strip()
+        if meeting_type not in self.MEETING_TYPES:
+            return []
+        # Only <=120-char excerpts survive in records; full paragraphs stay in memory only.
+        return exchange_records(
+            {"proceedings_id": pid, "date": day,
+             "session_display": text(detail, "sessionDisplay") or None,
+             "meeting_type": meeting_type},
+            pair_police_exchanges(self._paragraphs(detail["proceedingContents"])))
+
     def fetch(self, source, cursor):
         if cursor is None:
             end = self.today
@@ -134,8 +161,9 @@ class TxgQaAdapter(HttpAdapter):
         since = end - timedelta(days=window_days)
         until = end
 
-        meetings = sorted(self._meetings(since.isoformat(), until.isoformat()).items(),
-                          key=lambda item: (item[1], item[0]))
+        meetings_map = self._meetings(since.isoformat(), until.isoformat())
+        main_ids = set(meetings_map)
+        meetings = sorted(meetings_map.items(), key=lambda item: (item[1], item[0]))
         if len(meetings) > self.MAX_MEETINGS:
             total = len(meetings)
             meetings = meetings[-self.MAX_MEETINGS:]
@@ -143,25 +171,23 @@ class TxgQaAdapter(HttpAdapter):
 
         records = []
         for pid, day in meetings:
-            payload = self.request(self.origin + "/api/ProceedingsBackWeb/FrontDetail?" + urlencode(
-                {"id": pid}), max_bytes=self.DETAIL_MAX_BYTES)
-            if not isinstance(payload, dict):
-                raise ValueError("invalid transcript detail payload")
-            detail = payload.get("data")
-            if (payload.get("success") is not True or not isinstance(detail, dict)
-                    or detail.get("proceedingsId") != pid
-                    or not isinstance(detail.get("proceedingContents"), list)):
-                raise ValueError("invalid transcript detail payload")
-            meeting_type = text(detail, "meetingTypeName").strip()
-            if meeting_type not in self.MEETING_TYPES:
-                continue
-            # Only <=120-char excerpts survive in records; full paragraphs stay in memory only.
-            records.extend(exchange_records(
-                {"proceedings_id": pid, "date": day,
-                 "session_display": text(detail, "sessionDisplay") or None,
-                 "meeting_type": meeting_type},
-                pair_police_exchanges(self._paragraphs(detail["proceedingContents"]))))
+            records.extend(self._meeting_records(pid, day))
         if cursor is None and not self.backfill:
+            index = self.today.toordinal() % self.ROTATION_WINDOWS
+            rot_until = since - timedelta(days=1 + index * self.ROTATION_WINDOW_DAYS)
+            rot_since = rot_until - timedelta(days=self.ROTATION_WINDOW_DAYS - 1)
+            rot_meetings = sorted(
+                (item for item in self._meetings(rot_since.isoformat(),
+                                                 rot_until.isoformat()).items()
+                 if item[0] not in main_ids),
+                key=lambda item: (item[1], item[0]))
+            if len(rot_meetings) > self.MAX_ROTATION_MEETINGS:
+                total = len(rot_meetings)
+                rot_meetings = rot_meetings[-self.MAX_ROTATION_MEETINGS:]
+                self.warnings.append(
+                    f"TXG QA rotation meeting cap reached: kept {len(rot_meetings)} of {total}")
+            for pid, day in rot_meetings:
+                records.extend(self._meeting_records(pid, day))
             next_cursor = None
         else:
             previous = since - timedelta(days=1)
