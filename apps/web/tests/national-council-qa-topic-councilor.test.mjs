@@ -34,5 +34,5 @@ test("councilQaTopicSentence returns null when nothing is eligible", () => {
 
 test("national-ask passes the question's councilor name to the topic sentence", () => {
   const source = fs.readFileSync(new URL("../../../workers/query-gateway/src/national-ask.js", import.meta.url), "utf8");
-  assert.ok(source.includes("councilQaTopicSentence(result.records, { councilor: councilorName })"));
+  assert.ok(source.includes("councilQaTopicSentence(result.records, { councilor: councilorName, meetingType: meetingTypeFromQuestion(question) })"));
 });

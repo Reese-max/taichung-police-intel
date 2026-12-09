@@ -80,18 +80,32 @@ export function councilQaTopicSentence(records, options = {}) {
     record !== null && typeof record === "object"
     && Number.isSafeInteger(record.id) && record.kind === "council_qa");
   const councilor = typeof options?.councilor === "string" ? options.councilor.trim() : "";
-  let pool = qa, scopeNote = "";
+  const meetingType = typeof options?.meetingType === "string" ? options.meetingType.trim() : "";
+  const rank = pool => POLICE_SUBTOPIC_TERMS
+    .map((term, index) => ({ term, index, matches: pool.filter(record => questionOf(record).includes(term)) }))
+    .filter(entry => entry.matches.length > 0)
+    .sort((a, b) => b.matches.length - a.matches.length || a.index - b.index);
+  let pool = qa, scopeNote = "", scopedByCouncilor = false;
   if (councilor !== "") {
     const own = qa.filter(record => typeof record.proposer === "string" && record.proposer.includes(councilor));
     if (own.length > 0) {
       pool = own;
       scopeNote = `（只計${councilor}議員的 ${own.length} 筆）`;
+      scopedByCouncilor = true;
     }
   }
-  const ranked = POLICE_SUBTOPIC_TERMS
-    .map((term, index) => ({ term, index, matches: pool.filter(record => questionOf(record).includes(term)) }))
-    .filter(entry => entry.matches.length > 0)
-    .sort((a, b) => b.matches.length - a.matches.length || a.index - b.index);
+  let ranked = rank(pool);
+  if (meetingType !== "") {
+    const typed = pool.filter(record => typeof record.case_number === "string" && record.case_number.includes(meetingType));
+    const typedRanked = rank(typed);
+    if (typedRanked.length > 0) {
+      pool = typed;
+      ranked = typedRanked;
+      scopeNote = scopedByCouncilor
+        ? `（只計${councilor}議員、案號含「${meetingType}」的 ${typed.length} 筆）`
+        : `（只計案號含「${meetingType}」的 ${typed.length} 筆）`;
+    }
+  }
   if (ranked.length === 0) return null;
   const shown = ranked.slice(0, 3);
   const items = shown.map(({ term, matches }) => {
