@@ -6,8 +6,8 @@ import GovIntelFrame from "../components/GovIntelFrame.js";
 
 
 export const metadata = {
-  title: "議政雷達－議會、立法院與採購官方資訊查詢與追蹤",
-  description: "查詢官方公開資訊，保存自己選擇的追蹤條件，核對公告變動、原文與資料涵蓋限制。",
+  title: "警察工作知識查詢－議會質詢、立法院與政府採購官方資料",
+  description: "給警察同仁的官方公開資料查詢：議會質詢與答復、立法院議案、政府採購，每筆結果附日期與官方原文連結。",
 };
 
 export const viewport = {
