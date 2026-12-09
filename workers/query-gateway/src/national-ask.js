@@ -71,6 +71,20 @@ export function impliedDateRange(question, day, jurisdiction) {
       }
     }
   }
+  if (Object.prototype.hasOwnProperty.call(TERM_BASE, jurisdiction)) {
+    let start = Y - (((Y - 2010) % 4) + 4) % 4;
+    if (`${start}-12-25` > day) start -= 4;
+    const base = TERM_BASE[jurisdiction];
+    if (/(?:這|近|最近|過去)(?:兩|二|2)屆/.test(question)) {
+      return start - 4 < base.year ? {} : { from: `${start - 4}-12-25`, to: day };
+    }
+    if (/上一?屆|前一屆/.test(question)) {
+      return start - 4 < base.year ? {} : { from: `${start - 4}-12-25`, to: `${start}-12-24` };
+    }
+    if (/本屆|今屆|這一?屆/.test(question)) {
+      return start < base.year ? {} : { from: `${start}-12-25`, to: day };
+    }
+  }
   const relHalf = question.match(/(今年|本年|去年|前年)(?:度)?\s*(上|下)半年/);
   if (relHalf) return half(({ 今年: Y, 本年: Y, 去年: Y - 1, 前年: Y - 2 })[relHalf[1]], relHalf[2]);
   if (/今年度|本年度|今年/.test(question)) return { from: day.slice(0, 4) + "-01-01", to: day };
