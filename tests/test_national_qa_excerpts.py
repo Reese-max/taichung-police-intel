@@ -10,6 +10,15 @@ ANSWER = "今年 1 月到 8 月，我們總共取締了 1,940 人，目前我們
 
 
 class ExcerptTests(unittest.TestCase):
+    def test_courtesy_separated_by_ideographic_comma(self):
+        text = (
+            "林議員志強問：大家好、午安、局長好、辛苦了，請問警察局勤務如何調整？\n"
+            "廖警察局長答：" + ANSWER + "張市長答：跟大家報告。"
+        )
+        exchange, = parse_exchanges(text)
+        self.assertEqual(exchange["question_excerpt"], "請問警察局勤務如何調整？")
+        self.assertEqual(exchange["answer_excerpt"], ANSWER)
+
     def test_quoted_question_does_not_displace_preceding_question(self):
         paragraphs = [
             {"ordinal": 0, "speaker": "張議員碩芳", "content": "請問警察局目前交通事故如何處理？"},
