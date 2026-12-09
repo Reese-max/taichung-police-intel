@@ -79,6 +79,8 @@ class ParseExchangesTests(unittest.TestCase):
         self.assertEqual(excerpt_clean("小檜 溪"), "小檜溪")
         self.assertEqual(excerpt_clean("數 據哪裡來 ？"), "數據哪裡來？")
         self.assertEqual(excerpt_clean("A 1 段"), "A 1 段")
+        self.assertEqual(excerpt_clean("唾液\n快篩"), "唾液快篩")
+        self.assertEqual(excerpt_clean("唾液  快篩"), "唾液快篩")
 
     def test_followup_without_question(self):
         self.assertEqual(parse_exchanges("再問：x\n廖警察局長答：y"), [])
