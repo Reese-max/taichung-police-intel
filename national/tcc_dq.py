@@ -276,12 +276,13 @@ def parse_dq_reply(page_html):
     tail = head_text[date_match.end():] if date_match is not None else head_text
     number_match = DQ_DOC_NUMBER_RE.search(tail)
     prefix = number_match.group(1) if number_match else ""
+    doc_prefix = prefix
     for marker in ("府授", "北市"):
-        if marker in prefix:
-            prefix = prefix[prefix.rfind(marker):]
+        if marker in doc_prefix:
+            doc_prefix = doc_prefix[doc_prefix.rfind(marker):]
             break
     doc_number = (
-        prefix + number_match.group(2) + "號"
+        doc_prefix + number_match.group(2) + "號"
         if number_match is not None
         else None
     )
@@ -307,7 +308,7 @@ def parse_dq_reply(page_html):
         "is_police": bool(
             ("警" in prefix)
             or "議詢警字" in reply_text
-            or re.search(r"(?<!移請)(?<!函請)(?<!轉請)(?<!請)(?<!送)(?<!請本府)(?<!送本府)(?:本府)?警察局", reply_text)
+            or "警察局" in reply_text
         ),
         "excerpt": excerpt,
     }
