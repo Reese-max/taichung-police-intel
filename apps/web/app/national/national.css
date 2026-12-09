@@ -77,6 +77,10 @@
 .national-notice summary span:last-child { flex: none; color: #d2dce3; text-decoration: underline; text-underline-offset: 3px; }
 .national-notice p { margin: 8px 0 0; color: #b9c5ce; line-height: 1.55; }
 .national-list-head { display: none; }
+.national-result-tabs { display: flex; gap: 8px; margin-bottom: 12px; border-bottom: 1px solid var(--border); }
+.national-result-tabs button { min-height: 44px; padding: 8px 16px; background: none; border: none; border-bottom: 3px solid transparent; font: inherit; cursor: pointer; color: var(--text); }
+.national-result-tabs button[aria-selected="true"] { font-weight: 700; border-bottom-color: #23578b; }
+.national-news-empty { color: var(--text-muted); }
 .national-results { list-style: none; margin: 0; padding: 0; }
 .national-results li { padding: 12px 0 14px; border-top: 1px solid var(--border); }
 .national-result { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; }
