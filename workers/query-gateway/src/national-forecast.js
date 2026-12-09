@@ -527,7 +527,7 @@ export function meetingTypeFromQuestion(question) {
   if (compact.includes("業務質詢")) return "業務質詢";
   if (compact.includes("總質詢")) return "總質詢";
   if (compact.includes("工作報告")) return "工作報告";
-  if (compact.includes("審查") && compact.includes("議案")) return "審查議案";
+  if (compact.includes("審查") && ["議案", "審查會", "委員會"].some(keyword => compact.includes(keyword))) return "審查議案";
   if (compact.includes("書面質詢")) return "書面質詢";
   return null;
 }

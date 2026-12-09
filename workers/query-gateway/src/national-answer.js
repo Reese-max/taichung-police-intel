@@ -78,7 +78,7 @@ export function councilTermStart(jurisdiction, caseNumber) {
 }
 
 export function buildAskAnswer(records, options = {}) {
-  const { total, total_capped, has_more, dropped_range, filters, jurisdiction_counts, outside_range_counts, asks_interpellation, source_synced, term_sorted } = options ?? {};
+  const { total, total_capped, has_more, dropped_range, filters, jurisdiction_counts, outside_range_counts, asks_interpellation, source_synced, term_sorted, meeting_type } = options ?? {};
   const conditions = describeFilters(filters);
   const proto = typeof filters === "object" && filters !== null ? Object.getPrototypeOf(filters) : undefined;
   const lyOnly = (proto === Object.prototype || proto === null) && filters.jurisdiction === "立法院";
@@ -271,8 +271,19 @@ export function buildAskAnswer(records, options = {}) {
     const chars = Array.from(value);
     return chars.length > 60 ? `${chars.slice(0, 60).join("")}…` : value;
   };
-  const councilQa = list
-    .filter(record => record.kind === "council_qa" && typeof record.outcome === "string" && record.outcome.trim())
+  const councilQaPool = list
+    .filter(record => record.kind === "council_qa" && typeof record.outcome === "string" && record.outcome.trim());
+  let councilQaScope = councilQaPool;
+  let councilQaScopeNote = "";
+  if (typeof meeting_type === "string" && meeting_type.trim() !== "") {
+    const type = meeting_type.trim();
+    const typed = councilQaPool.filter(record => typeof record.case_number === "string" && record.case_number.includes(type));
+    if (typed.length > 0) {
+      councilQaScope = typed;
+      councilQaScopeNote = `只計案號含「${type}」的 ${typed.length} 筆；`;
+    }
+  }
+  const councilQa = councilQaScope
     .slice()
     .sort((a, b) => {
       const aDated = isDated(a), bDated = isDated(b);
@@ -290,7 +301,7 @@ export function buildAskAnswer(records, options = {}) {
       return `${date}「${clip60(title)}」，${who}答「${clip60(record.outcome.trim())}」`;
     });
     sentences.push({
-      text: "質詢問答（依日期由新到舊）：" + items.join("；") + "。" + COUNCIL_QA_NOTE,
+      text: "質詢問答（依日期由新到舊）：" + councilQaScopeNote + items.join("；") + "。" + COUNCIL_QA_NOTE,
       record_ids: councilQa.map(record => record.id),
     });
   }
@@ -309,16 +320,27 @@ export function buildAskAnswer(records, options = {}) {
     if (!aDated) return 0;
     return b.record.event_date.slice(0, 10).localeCompare(a.record.event_date.slice(0, 10));
   });
-  if (matched.length > 0) {
-    const shown = matched.slice(0, 3);
+  let followupScope = matched;
+  let followupType = "";
+  if (typeof meeting_type === "string" && meeting_type.trim() !== "") {
+    const type = meeting_type.trim();
+    const typed = matched.filter(({ record }) => typeof record.case_number === "string" && record.case_number.includes(type));
+    if (typed.length > 0) {
+      followupScope = typed;
+      followupType = type;
+    }
+  }
+  if (followupScope.length > 0) {
+    const shown = followupScope.slice(0, 3);
     const items = shown.map(({ record, terms }) => {
       const date = isDated(record) ? record.event_date.slice(0, 10) : "日期未標示";
       const asker = typeof record.proposer === "string" && record.proposer.trim() ? `${record.proposer.trim()}議員問，` : "";
       const who = typeof record.authority === "string" && record.authority.trim() ? record.authority.trim() : "警察局";
       return `${date} ${asker}${who}答「${clip60(record.outcome.trim())}」（承諾用語：${terms.join("、")}）`;
     });
+    const scopeText = followupType ? `只計案號含「${followupType}」的紀錄，` : "";
     sentences.push({
-      text: `答復中含會後追蹤承諾的 ${matched.length} 筆（依日期由新到舊列前 ${shown.length} 筆）：${items.join("；")}。${FOLLOWUP_NOTE}`,
+      text: `答復中含會後追蹤承諾的 ${followupScope.length} 筆（${scopeText}依日期由新到舊列前 ${shown.length} 筆）：${items.join("；")}。${FOLLOWUP_NOTE}`,
       record_ids: shown.map(({ record }) => record.id),
     });
   }
