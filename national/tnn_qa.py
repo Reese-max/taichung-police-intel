@@ -4,7 +4,7 @@ import re
 from datetime import date
 from urllib.parse import urlsplit
 
-from national.tao_qa import excerpt
+from national.qa_shared import excerpt_clean, merge_qa_turns
 
 TNN_QA_CASE_NUMBER = "臺南市議會議事錄"
 
@@ -41,28 +41,47 @@ def parse_exchanges(text):
     if not isinstance(text, str):
         raise ValueError("text must be a str")
     matches = list(MARKER_RE.finditer(text))
-    exchanges = []
-    pending = None
+    turns = []
     for index, match in enumerate(matches):
         end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
         body = text[match.end():end]
         if match.group("police") is not None:
-            if not body.strip():
-                continue
-            if pending is not None and pending[1].strip():
-                exchanges.append(
-                    {
-                        "councilor": pending[0],
-                        "question_excerpt": excerpt(pending[1]),
-                        "answerer": match.group("police"),
-                        "answer_excerpt": excerpt(body),
-                    }
-                )
-            pending = None
+            turns.append({
+                "key": ("police", match.group("police")),
+                "speaker": match.group("police"),
+                "text": body,
+                "index": index,
+            })
         elif match.group("sur") is not None:
-            pending = (match.group("sur") + match.group("given"), body)
-        # other speaker: do nothing, leave pending unchanged
-    return exchanges
+            name = match.group("sur") + match.group("given")
+            turns.append({
+                "key": ("councilor", name),
+                "speaker": name,
+                "text": body,
+                "index": index,
+            })
+        else:
+            turns.append({
+                "key": ("other",),
+                "speaker": match.group("other"),
+                "text": body,
+                "index": index,
+            })
+
+    # Consecutive turns of one councilor merge into a single exchange; chairs
+    # and other agencies do not end the run (they sit between question and
+    # answer in the proceedings), but a different councilor does. Runs whose
+    # police answers are all non-substantive (<15 real chars) yield nothing.
+    return [
+        {
+            "councilor": run["councilor"],
+            "question_excerpt": excerpt_clean(run["question_text"]),
+            "answerer": run["answerer"],
+            "answer_excerpt": excerpt_clean(run["answer_text"]),
+            "turn_index": run["first_index"],
+        }
+        for run in merge_qa_turns(turns, other_breaks=False)
+    ]
 
 
 def proceedings_qa_records(pages, url, event_date=None):
@@ -113,7 +132,7 @@ def proceedings_qa_records(pages, url, event_date=None):
             if found is not None:
                 current = found
         page_date = current if event_date is None else event_date
-        for i, exchange in enumerate(parse_exchanges(page_text)):
+        for exchange in parse_exchanges(page_text):
             councilor = exchange["councilor"].strip()
             question = exchange["question_excerpt"].strip()
             answer = exchange["answer_excerpt"].strip()
@@ -128,7 +147,7 @@ def proceedings_qa_records(pages, url, event_date=None):
                     + ":"
                     + str(n)
                     + ":"
-                    + str(i),
+                    + str(exchange["turn_index"]),
                     "title": councilor + "議員問警察局：" + question,
                     "case_number": TNN_QA_CASE_NUMBER,
                     "event_date": page_date,

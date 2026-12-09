@@ -9,9 +9,9 @@ URL_HASH = hashlib.sha256(URL.encode("utf-8")).hexdigest()
 
 PAGES = [
     "封面",
-    "李議員宗翰：\n詐騙案件增加多少？\n警察局方局長仰寧：\n今年受理 1,200 件。",
-    "王議員小明：派出所警力不足？\n警察局第一分局李分局長大明：會調整勤務。\n"
-    "陳議員美華：再問。\n警察局方局長仰寧：會後提供資料。",
+    "李議員宗翰：\n詐騙案件增加多少？\n警察局方局長仰寧：\n今年受理 1,200 件，較去年同期增加一成。",
+    "王議員小明：派出所警力不足？\n警察局第一分局李分局長大明：會調整勤務並增加巡邏班次與警力。\n"
+    "陳議員美華：再問。\n警察局方局長仰寧：會後提供完整書面資料與統計數據供參考。",
 ]
 
 
@@ -29,12 +29,12 @@ class ProceedingsQaRecordsTests(unittest.TestCase):
                 "event_date": "2026-05-20",
                 "proposer": "李宗翰",
                 "authority": "警察局方局長仰寧",
-                "outcome": "今年受理 1,200 件。",
+                "outcome": "今年受理 1,200 件，較去年同期增加一成。",
                 "official_url": URL + "#page=2",
             },
         )
         self.assertTrue(records[1]["external_id"].endswith(":3:0"))
-        self.assertTrue(records[2]["external_id"].endswith(":3:1"))
+        self.assertTrue(records[2]["external_id"].endswith(":3:2"))
         self.assertTrue(records[1]["official_url"].endswith("#page=3"))
         self.assertTrue(records[2]["official_url"].endswith("#page=3"))
         self.assertEqual(records[1]["proposer"], "王小明")
@@ -47,7 +47,11 @@ class ProceedingsQaRecordsTests(unittest.TestCase):
             self.assertIsNone(record["event_date"])
 
     def test_cross_page_exchange_is_not_joined(self):
-        pages = ["張議員三：問題", "警察局方局長仰寧：答復"]
+        pages = ["張議員三：問題", "警察局方局長仰寧：答復內容將提供完整資料供參考。"]
+        self.assertEqual(proceedings_qa_records(pages, URL), [])
+
+    def test_thin_answer_yields_no_record(self):
+        pages = ["張議員三：問題\n警察局方局長仰寧：是。"]
         self.assertEqual(proceedings_qa_records(pages, URL), [])
 
     def test_empty_pages_return_empty(self):

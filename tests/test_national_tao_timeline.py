@@ -18,13 +18,13 @@ U = ("https://www.tycc.gov.tw/upload/41/"
 TEXT = (
     "(二十)警察局（115 年 9 月 3 日）\n"
     "陳議員雅倫問：請說明詐騙案件統計。\n"
-    "廖警察局長答：今年詐騙案件較去年下降。\n"
+    "廖警察局長答：今年詐騙案件較去年同期下降約兩成。\n"
     "再問：請提供各分局數據。\n"
-    "廖警察局長答：會後提供書面資料。\n"
+    "廖警察局長答：會後提供各分局完整書面資料與統計數據供參考。\n"
     "李議員家豪問：路口監視器何時修復？\n"
     "請局長回答：這句不是標記\n"
     "黃議員婉如問：酒駕取締？\n"
-    "交通警察大隊長答：持續加強。"
+    "交通警察大隊長答：本大隊持續加強酒駕取締並調整勤務。"
 )
 
 
@@ -36,7 +36,7 @@ class TimelineBuildRecordsTests(unittest.TestCase):
                 "councilor": "陳雅倫",
                 "answerer": "廖警察局長",
                 "question_excerpt": "請說明詐騙案件統計。",
-                "answer_excerpt": "今年詐騙案件較去年下降。",
+                "answer_excerpt": "會後提供各分局完整書面資料與統計數據供參考。",
                 "official_url": U,
             },
         ])
@@ -45,7 +45,7 @@ class TimelineBuildRecordsTests(unittest.TestCase):
         result = cli.build_records(TEXT, U, timeline="提供")
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0]["councilor"], "陳雅倫")
-        self.assertEqual(result[0]["answer_excerpt"], "會後提供書面資料。")
+        self.assertEqual(result[0]["answer_excerpt"], "會後提供各分局完整書面資料與統計數據供參考。")
 
     def test_timeline_councilor_filter(self):
         self.assertEqual(
@@ -70,7 +70,7 @@ class TimelineBuildRecordsTests(unittest.TestCase):
             cli.build_records(TEXT, U, timeline="   ")
 
     def test_timeline_off_by_default(self):
-        self.assertEqual(len(cli.build_records(TEXT, U)), 3)
+        self.assertEqual(len(cli.build_records(TEXT, U)), 2)
 
 
 class TimelineMainTests(unittest.TestCase):

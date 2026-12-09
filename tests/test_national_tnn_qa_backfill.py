@@ -24,7 +24,7 @@ PAGE = """<html><body><table><tbody>
 
 TEXT = ("時　間：中華民國115年5月12日(二)\n"
         "李議員小明：請說明詐騙案件統計。\n"
-        "警察局林局長大華：今年詐騙案件較去年下降。\n")
+        "警察局林局長大華：今年詐騙案件較去年同期下降約兩成。\n")
 
 R6_URL = "https://www.tncc.gov.tw/warehouse/ORCA/r6.pdf"
 R5_URL = "https://www.tncc.gov.tw/warehouse/ORCA/r5.pdf"

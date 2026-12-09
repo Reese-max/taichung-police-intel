@@ -14,11 +14,11 @@ URL = "https://www.tycc.gov.tw/upload/41/20260923000000第20次會議：警察�
 TEXT = (
     "(二十)警察局（115 年 9 月 3 日）\n"
     "陳議員雅倫問：請說明詐騙案件統計。\n"
-    "廖警察局長答：今年詐騙案件較去年下降。\n"
+    "廖警察局長答：今年詐騙案件較去年同期下降約兩成。\n"
     "再問：請提供各分局數據。\n"
-    "廖警察局長答：會後提供書面資料。\n"
+    "廖警察局長答：會後提供各分局完整書面資料與統計數據供參考。\n"
     "黃議員婉如問：酒駕取締？\n"
-    "交通警察大隊長答：持續加強。"
+    "交通警察大隊長答：本大隊持續加強酒駕取締並調整勤務。"
 )
 
 
@@ -38,9 +38,9 @@ def tao_source_with_qa_fields():
 
 
 class ReportQaRecordsTests(unittest.TestCase):
-    def test_three_records_with_exact_fields(self):
+    def test_merged_records_with_exact_fields(self):
         records = report_qa_records(TEXT, URL)
-        self.assertEqual(len(records), 3)
+        self.assertEqual(len(records), 2)
         self.assertEqual(
             records[0],
             {
@@ -53,32 +53,31 @@ class ReportQaRecordsTests(unittest.TestCase):
                 "event_date": "2026-09-03",
                 "proposer": "陳雅倫",
                 "authority": "廖警察局長",
-                "outcome": "今年詐騙案件較去年下降。",
+                "outcome": "會後提供各分局完整書面資料與統計數據供參考。",
                 "official_url": URL,
             },
         )
-        self.assertTrue(records[1]["external_id"].endswith(":1"))
-        self.assertEqual(records[1]["outcome"], "會後提供書面資料。")
-        self.assertEqual(records[2]["proposer"], "黃婉如")
-        self.assertEqual(records[2]["authority"], "交通警察大隊長")
-        self.assertTrue(records[2]["external_id"].endswith(":2"))
+        self.assertEqual(records[1]["proposer"], "黃婉如")
+        self.assertEqual(records[1]["authority"], "交通警察大隊長")
+        self.assertEqual(records[1]["outcome"], "本大隊持續加強酒駕取締並調整勤務。")
+        self.assertTrue(records[1]["external_id"].endswith(":4"))
 
     def test_missing_date_gives_none(self):
         records = report_qa_records(
-            "陳議員雅倫問：問題內容。\n廖警察局長答：答復內容。", URL
+            "陳議員雅倫問：問題內容。\n廖警察局長答：答復內容，將提供完整統計資料供參考。", URL
         )
         self.assertEqual(len(records), 1)
         self.assertIsNone(records[0]["event_date"])
 
-    def test_blank_answer_or_question_skipped_but_index_kept(self):
+    def test_thin_answer_run_skipped_but_turn_index_kept(self):
         records = report_qa_records(
-            "陳議員雅倫問：問題一。\n廖警察局長答：\n"
-            "黃議員婉如問：問題二。\n廖警察局長答：答復二。",
+            "陳議員雅倫問：問題一。\n廖警察局長答：是。\n"
+            "黃議員婉如問：問題二。\n廖警察局長答：答復二，將提供完整統計資料供參考。",
             URL,
         )
         self.assertEqual(len(records), 1)
         self.assertEqual(records[0]["proposer"], "黃婉如")
-        self.assertTrue(records[0]["external_id"].endswith(":1"))
+        self.assertTrue(records[0]["external_id"].endswith(":2"))
 
     def test_excerpts_capped(self):
         records = report_qa_records(
