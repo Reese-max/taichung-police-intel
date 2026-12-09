@@ -6,8 +6,13 @@ from datetime import date
 from urllib.parse import urljoin, urlsplit, unquote
 
 from national.followup import followup_terms
+from national.qa_shared import (
+    EXCERPT_LIMIT,
+    excerpt,
+    excerpt_clean,
+    merge_qa_turns,
+)
 
-EXCERPT_LIMIT = 120
 TYCC_BASE = "https://www.tycc.gov.tw"
 TAO_QA_CASE_NUMBER = "警察局工作報告及說明"
 TAO_GI_QA_CASE_NUMBER = "市政總質詢"
@@ -20,13 +25,6 @@ MARKER_RE = re.compile(
     r"|(?P<label>[一-鿿]{0,8}(?:局長|隊長|科長|主任|所長))答[:：])",
     re.MULTILINE,
 )
-
-
-def excerpt(text, limit=EXCERPT_LIMIT):
-    collapsed = " ".join(text.split())
-    if len(collapsed) <= limit:
-        return collapsed
-    return collapsed[: limit - 1] + "…"
 
 
 def report_date(text):
@@ -44,41 +42,56 @@ def _pairs(text):
     if not isinstance(text, str):
         raise ValueError("text must be a str")
     matches = list(MARKER_RE.finditer(text))
-    segments = []
+    turns = []
+    councilor = None
     for index, match in enumerate(matches):
         end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        body = text[match.end() : end]
         if match.group("sur") is not None:
-            kind, name = "question", match.group("sur") + match.group("given")
+            councilor = match.group("sur") + match.group("given")
+            turns.append({
+                "key": ("councilor", councilor),
+                "speaker": councilor,
+                "text": body,
+                "index": index,
+            })
         elif match.group("label") is not None:
-            kind, name = "answer", match.group("label")
+            turns.append({
+                "key": ("police", match.group("label")),
+                "speaker": match.group("label"),
+                "text": body,
+                "index": index,
+            })
+        elif councilor is not None:
+            turns.append({
+                "key": ("councilor", councilor),
+                "speaker": councilor,
+                "text": body,
+                "index": index,
+            })
         else:
-            kind, name = "followup", None
-        segments.append((kind, name, text[match.end() : end]))
+            turns.append({
+                "key": ("other",),
+                "speaker": "",
+                "text": body,
+                "index": index,
+            })
 
-    pairs = []
-    councilor = None
-    pending = None
-    for kind, name, body in segments:
-        if kind == "question":
-            councilor = name
-            pending = (name, body)
-        elif kind == "followup":
-            pending = (councilor, body) if councilor is not None else None
-        else:
-            if pending is not None:
-                pairs.append(
-                    (
-                        {
-                            "councilor": pending[0],
-                            "question_excerpt": excerpt(pending[1]),
-                            "answerer": name,
-                            "answer_excerpt": excerpt(body),
-                        },
-                        body,
-                    )
-                )
-            pending = None
-    return pairs
+    # Consecutive turns of one councilor merge into a single exchange; runs
+    # whose police answers are all non-substantive (<15 real chars) yield none.
+    return [
+        (
+            {
+                "councilor": run["councilor"],
+                "question_excerpt": excerpt_clean(run["question_text"]),
+                "answerer": run["answerer"],
+                "answer_excerpt": excerpt_clean(run["answer_text"]),
+                "turn_index": run["first_index"],
+            },
+            run["answer_text"],
+        )
+        for run in merge_qa_turns(turns)
+    ]
 
 
 def parse_exchanges(text):
@@ -121,7 +134,7 @@ def report_qa_records(text, url):
     event_date = report_date(text)
     url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()
     records = []
-    for index, exchange in enumerate(parse_exchanges(text)):
+    for exchange in parse_exchanges(text):
         councilor = exchange["councilor"].strip()
         question = exchange["question_excerpt"].strip()
         answer = exchange["answer_excerpt"].strip()
@@ -131,7 +144,7 @@ def report_qa_records(text, url):
         records.append(
             {
                 "kind": "council_qa",
-                "external_id": "tao-qa:" + url_hash + ":" + str(index),
+                "external_id": "tao-qa:" + url_hash + ":" + str(exchange["turn_index"]),
                 "title": councilor + "議員問警察局：" + question,
                 "case_number": TAO_QA_CASE_NUMBER,
                 "event_date": event_date,
@@ -154,7 +167,7 @@ def interpellation_qa_records(text, url):
     event_date = report_date(text)
     url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()
     records = []
-    for index, exchange in enumerate(parse_exchanges(text)):
+    for exchange in parse_exchanges(text):
         councilor = exchange["councilor"].strip()
         question = exchange["question_excerpt"].strip()
         answer = exchange["answer_excerpt"].strip()
@@ -166,7 +179,7 @@ def interpellation_qa_records(text, url):
         records.append(
             {
                 "kind": "council_qa",
-                "external_id": "tao-gi-qa:" + url_hash + ":" + str(index),
+                "external_id": "tao-gi-qa:" + url_hash + ":" + str(exchange["turn_index"]),
                 "title": councilor + "議員問警察局：" + question,
                 "case_number": TAO_GI_QA_CASE_NUMBER,
                 "event_date": event_date,

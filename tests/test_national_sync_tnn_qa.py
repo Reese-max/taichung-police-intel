@@ -54,7 +54,7 @@ class NationalSyncTnnQaTests(unittest.TestCase):
         source = constructor.call_args.args[0]
         self.assertEqual(source["national_source_id"], "N-COUNCIL-TNN-QA")
         self.assertEqual(source["endpoints"], [LIST_URL])
-        self.assertEqual(constructor.call_args.kwargs, {})
+        self.assertEqual(constructor.call_args.kwargs, {"backfill": False})
         load_call.assert_called_once()
 
     def test_full_dry_run_includes_derived_source(self):

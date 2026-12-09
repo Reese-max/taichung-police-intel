@@ -18,20 +18,20 @@ U = ("https://www.tycc.gov.tw/upload/41/"
 TEXT = (
     "(二十)警察局（115 年 9 月 3 日）\n"
     "陳議員雅倫問：請說明詐騙案件統計。\n"
-    "廖警察局長答：今年詐騙案件較去年下降。\n"
+    "廖警察局長答：今年詐騙案件較去年同期下降約兩成。\n"
     "再問：請提供各分局數據。\n"
-    "廖警察局長答：會後提供書面資料。\n"
+    "廖警察局長答：會後提供各分局完整書面資料與統計數據供參考。\n"
     "李議員家豪問：路口監視器何時修復？\n"
     "請局長回答：這句不是標記\n"
     "黃議員婉如問：酒駕取締？\n"
-    "交通警察大隊長答：持續加強。"
+    "交通警察大隊長答：本大隊持續加強酒駕取締並調整勤務。"
 )
 
 
 class BuildRecordsTests(unittest.TestCase):
     def test_records_carry_date_and_url(self):
         result = cli.build_records(TEXT, U)
-        self.assertEqual(len(result), 3)
+        self.assertEqual(len(result), 2)
         for item in result:
             self.assertEqual(item["date"], "2026-09-03")
             self.assertEqual(item["official_url"], U)
@@ -42,7 +42,8 @@ class BuildRecordsTests(unittest.TestCase):
             "councilor": "陳雅倫",
             "question_excerpt": "請說明詐騙案件統計。",
             "answerer": "廖警察局長",
-            "answer_excerpt": "今年詐騙案件較去年下降。",
+            "answer_excerpt": "會後提供各分局完整書面資料與統計數據供參考。",
+            "turn_index": 0,
             "official_url": U,
         })
 
@@ -62,7 +63,8 @@ class BuildRecordsTests(unittest.TestCase):
             cli.build_records(TEXT, U, councilor="abc")
 
     def test_missing_date_is_none(self):
-        result = cli.build_records("陳議員雅倫問：q\n廖警察局長答：a", U)
+        result = cli.build_records(
+            "陳議員雅倫問：q\n廖警察局長答：答復內容將提供完整統計資料供參考。", U)
         self.assertEqual(len(result), 1)
         self.assertIsNone(result[0]["date"])
 

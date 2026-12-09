@@ -21,7 +21,7 @@ EMPTY_PAGE = "<html><body><a href=\"/TC/other.aspx\">無 PDF</a></body></html>"
 
 TEXT = ("(二十)警察局（115 年 9 月 3 日）\n"
         "陳議員雅倫問：請說明詐騙案件統計。\n"
-        "廖警察局長答：今年詐騙案件較去年下降。\n")
+        "廖警察局長答：今年詐騙案件較去年同期下降約兩成。\n")
 
 PDF_NEW = ("https://www.tycc.gov.tw/upload/41/"
            "2026092314112461917第20次會議：警察局工作報告及說明.pdf")

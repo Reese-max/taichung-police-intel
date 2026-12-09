@@ -1,21 +1,19 @@
 """Merge Taichung council transcript turns into councilor question / police answer exchanges."""
 from datetime import date
 import re
-import unicodedata
 import uuid
 
-EXCERPT_LIMIT = 120
-SUBSTANTIVE_MIN_CHARS = 15
+from national.qa_shared import (
+    EXCERPT_LIMIT,
+    SUBSTANTIVE_MIN_CHARS,
+    excerpt,
+    is_substantive,
+    merge_qa_turns,
+)
+
 TXG_MEETING_RECORD_BASE = "https://yishi.tccc.gov.tw/meeting-records/"
 
 _COUNCILOR_RE = re.compile(r"^([一-鿿])議員([一-鿿]{1,3})$")
-
-
-def excerpt(text, limit=EXCERPT_LIMIT):
-    collapsed = " ".join(text.split())
-    if len(collapsed) <= limit:
-        return collapsed
-    return collapsed[: limit - 1] + "…"
 
 
 def councilor_name(speaker):
@@ -39,12 +37,7 @@ def _role(speaker):
 
 
 def _substantive(text):
-    """A turn counts only if >=15 chars survive once whitespace and punctuation go."""
-    kept = [
-        ch for ch in text
-        if not ch.isspace() and not unicodedata.category(ch).startswith("P")
-    ]
-    return len(kept) >= SUBSTANTIVE_MIN_CHARS
+    return is_substantive(text)
 
 
 def pair_police_exchanges(paragraphs):
@@ -59,57 +52,33 @@ def pair_police_exchanges(paragraphs):
             raise ValueError("speaker and content must be str")
     items.sort(key=lambda item: item["ordinal"])
 
-    blocks = []
+    turns = []
     for item in items:
         if not item["content"].strip():
             continue
         role = _role(item["speaker"])
-        if blocks and blocks[-1][0] == role:
-            blocks[-1][1].append(item)
-        else:
-            blocks.append((role, [item]))
-
-    def joined(members):
-        return "".join(member["content"] for member in members)
+        speaker = role[1] if role[0] == "police" else item["speaker"]
+        turns.append({
+            "key": role,
+            "speaker": speaker.strip() if role[0] == "police" else item["speaker"],
+            "text": item["content"],
+            "index": item["ordinal"],
+        })
 
     # A run: consecutive blocks belonging to one councilor or the police. A
     # different councilor or a non-questioning speaker (chair, other agencies)
     # ends the run, so one run covers one councilor's whole questioning.
-    exchanges = []
-    index = 0
-    while index < len(blocks):
-        role, members = blocks[index]
-        index += 1
-        if role[0] != "councilor":
-            continue
-        question_turns = [members]
-        answer_turns = []
-        while index < len(blocks):
-            next_role, next_members = blocks[index]
-            if next_role == role:
-                question_turns.append(next_members)
-            elif next_role[0] == "police":
-                answer_turns.append(next_members)
-            else:
-                break
-            index += 1
-        answers = [turn for turn in answer_turns if _substantive(joined(turn))]
-        if not answers:
-            continue
-        answer_turn = max(
-            answers, key=lambda turn: len(" ".join(joined(turn).split())))
-        question_turn = next(
-            (turn for turn in question_turns if _substantive(joined(turn))),
-            question_turns[0])
-        exchanges.append({
-            "councilor": role[1],
-            "question_ordinal": question_turns[0][0]["ordinal"],
-            "question_excerpt": excerpt(joined(question_turn)),
-            "answerer": answer_turn[0]["speaker"].strip(),
-            "answer_ordinal": answer_turn[0]["ordinal"],
-            "answer_excerpt": excerpt(joined(answer_turn)),
-        })
-    return exchanges
+    return [
+        {
+            "councilor": run["councilor"],
+            "question_ordinal": run["first_index"],
+            "question_excerpt": excerpt(run["question_text"]),
+            "answerer": run["answerer"],
+            "answer_ordinal": run["answer_index"],
+            "answer_excerpt": excerpt(run["answer_text"]),
+        }
+        for run in merge_qa_turns(turns)
+    ]
 
 
 def exchange_records(meeting, exchanges):
