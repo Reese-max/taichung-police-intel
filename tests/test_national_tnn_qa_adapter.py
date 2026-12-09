@@ -129,14 +129,30 @@ class TnnQaAdapterTests(unittest.TestCase):
         urls = [call.args[0] for call in mock_response.call_args_list]
         self.assertEqual(urls, [LIST_URL, R6_URL, R5_URL])
 
-    def test_unreadable_pdf_warns_and_returns_no_records(self):
-        source, adapter, mock_response, _ = self.adapter()
-        with patch("national.adapters.tnn_qa.pdf_pages",
-                   side_effect=ValueError("unreadable PDF")):
+    def test_unreadable_pdf_warns_and_keeps_others(self):
+        source, adapter, _, _ = self.adapter(page=THREE_PAGE)
+        with patch.object(TnnQaAdapter, "MAX_PDFS", 3), \
+                patch("national.adapters.tnn_qa.pdf_pages",
+                      side_effect=[ValueError("unreadable PDF"), [TEXT], [TEXT]]):
             records, cursor = adapter.fetch(source, None)
-        self.assertEqual((records, cursor), ([], None))
-        self.assertTrue(any("could not read PDF text" in warning
-                            for warning in adapter.warnings))
+        self.assertIsNone(cursor)
+        self.assertEqual(len(records), 2)
+        self.assertTrue(any(
+            warning == ("TNN QA PDF fetch failed: "
+                        "臺南市議會第4屆第6次定期會議事錄: ValueError")
+            for warning in adapter.warnings))
+
+    def test_all_unreadable_pdfs_raise(self):
+        source, adapter, _, _ = self.adapter(page=THREE_PAGE)
+        with patch.object(TnnQaAdapter, "MAX_PDFS", 3), \
+                patch("national.adapters.tnn_qa.pdf_pages",
+                      side_effect=ValueError("unreadable PDF")):
+            with self.assertRaises(ValueError):
+                adapter.fetch(source, None)
+        self.assertTrue(all(
+            warning.startswith("TNN QA PDF fetch failed:")
+            for warning in adapter.warnings
+            if "fetch failed" in warning))
 
     def test_fetch_skips_timed_out_pdf_and_keeps_others(self):
         source, adapter, mock_response, _ = self.adapter(page=THREE_PAGE)

@@ -171,33 +171,34 @@ class TnnQaAdapter(HttpAdapter):
                     finally:
                         response.close()
                     handle.seek(0)
-                    try:
-                        pages = pdf_pages(handle)
-                    except ValueError as error:
-                        self.warnings.append(
-                            "TNN QA could not read PDF text: " + entry["title"])
-                        last_error = error
-                        fetch_failures += 1
-                        continue
-                found = proceedings_qa_records(pages, entry["url"])
+                    pages = pdf_pages(handle)
             except http_fetch.RobotsDisallowed:
                 raise
             except (requests.RequestException, ValueError) as error:
+                # A network or PDF-read failure on one proceedings PDF becomes
+                # a warning; the adapter continues and still returns the
+                # records parsed from the PDFs that succeeded. Only
+                # RobotsDisallowed aborts the run.
                 last_error = error
                 fetch_failures += 1
                 self.warnings.append(
                     "TNN QA PDF fetch failed: " + entry["title"] + ": "
                     + type(error).__name__)
                 continue
+            # Parse outside the fetch try/except: a ValueError from
+            # proceedings_qa_records is a record-parser failure, not a PDF
+            # fetch failure, so it must not be mislabeled and skipped here.
+            found = proceedings_qa_records(pages, entry["url"])
             if not found:
                 self.warnings.append(
                     "TNN QA proceedings yielded no exchanges: " + entry["title"]
                     + ": " + (first_speaker_line("\n".join(pages))
                               or "no speaker lines"))
             records.extend(found)
-        if entries and fetch_failures == len(entries) and len(entries) > 1:
-            # Every proceedings PDF failed: report an error like today's
-            # aborted run instead of silently writing zero records.
+        if entries and fetch_failures == len(entries):
+            # Every proceedings PDF failed (including a one-PDF run): report
+            # an error like today's aborted run instead of silently writing
+            # zero records.
             raise last_error or RuntimeError(
                 "TNN QA: every proceedings PDF failed")
         return records, None
