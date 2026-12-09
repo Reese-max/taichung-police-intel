@@ -38,6 +38,14 @@ export function councilCatalogReplyGapSentence(records, question) {
 
 export function tpeDqReplyLinkSentence(records, question) {
   if (!asksAboutReply(question) || !Array.isArray(records)) return null;
+  const qaByUrl = new Map();
+  for (const record of records) {
+    if (record === null || typeof record !== "object") continue;
+    if (!Number.isSafeInteger(record.id) || record.kind !== "council_qa"
+      || record.jurisdiction !== "臺北市" || typeof record.official_url !== "string"
+      || !record.official_url.startsWith(TPE_REPLY_URL) || qaByUrl.has(record.official_url)) continue;
+    qaByUrl.set(record.official_url, record.id);
+  }
   const seen = new Set();
   const eligible = [];
   for (const record of records) {
@@ -50,9 +58,19 @@ export function tpeDqReplyLinkSentence(records, question) {
   }
   if (eligible.length === 0) return null;
   const dated = [], undated = [];
-  let withLink = 0;
+  let withLink = 0, withExcerpt = 0;
+  const excerptIds = [];
   for (const record of eligible) {
-    if (record.official_url.startsWith(TPE_REPLY_URL)) { withLink++; continue; }
+    if (record.official_url.startsWith(TPE_REPLY_URL)) {
+      if (qaByUrl.has(record.official_url)) {
+        withExcerpt++;
+        const qaId = qaByUrl.get(record.official_url);
+        if (!excerptIds.includes(qaId)) excerptIds.push(qaId);
+      } else {
+        withLink++;
+      }
+      continue;
+    }
     (typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date) ? dated : undated).push(record);
   }
   const noLink = dated.length + undated.length;
@@ -68,9 +86,15 @@ export function tpeDqReplyLinkSentence(records, question) {
     const label = title === "" ? "（無標題）" : chars.length > 40 ? chars.slice(0, 40).join("") + "…" : title;
     return `${date}${proposer}「${label}」`;
   });
+  const recordIds = eligible.map(record => record.id);
+  for (const qaId of excerptIds) {
+    if (!recordIds.includes(qaId)) recordIds.push(qaId);
+  }
   return {
-    text: TPE_REPLY_LINK_PREFIX + `本頁 ${eligible.length} 筆中，${withLink} 筆官方頁面已附答復連結（本站未收錄答復內容）、${noLink} 筆同步時官方頁面未見答復連結`
+    text: TPE_REPLY_LINK_PREFIX + `本頁 ${eligible.length} 筆中，`
+      + (withExcerpt > 0 ? `${withExcerpt} 筆本站已收錄警察局答復摘錄（見對應的質詢問答紀錄）、` : "")
+      + `${withLink} 筆官方頁面已附答復連結（本站未收錄答復內容）、${noLink} 筆同步時官方頁面未見答復連結`
       + (noLink > 0 ? `，依日期由新到舊列前 ${items.length} 筆：` + items.join("；") : "") + "。" + TPE_REPLY_LINK_NOTE,
-    record_ids: eligible.map(record => record.id),
+    record_ids: recordIds,
   };
 }
