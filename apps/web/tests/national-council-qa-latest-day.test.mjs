@@ -50,5 +50,5 @@ test("councilQaIntentPrefix maps most-recent-session questions to the latest day
 
 test("national-ask appends the latest day sentence", () => {
   const source = fs.readFileSync(new URL("../../../workers/query-gateway/src/national-ask.js", import.meta.url), "utf8");
-  assert.ok(source.includes("councilQaLatestDaySentence(result.records)"));
+  assert.ok(source.includes("councilQaLatestDaySentence(result.records, { meetingType: meetingTypeFromQuestion(question) })"));
 });

@@ -53,6 +53,6 @@ test("asksLatestFollowup matches follow-up asks about the latest session", () =>
 
 test("national-ask appends the latest-day follow-up sentence", () => {
   const source = fs.readFileSync(new URL("../../../workers/query-gateway/src/national-ask.js", import.meta.url), "utf8");
-  assert.ok(source.includes("councilQaLatestDayFollowupSentence(result.records)"));
+  assert.ok(source.includes("councilQaLatestDayFollowupSentence(result.records, { meetingType: meetingTypeFromQuestion(question) })"));
   assert.ok(source.includes("asksLatestFollowup(question)"));
 });
