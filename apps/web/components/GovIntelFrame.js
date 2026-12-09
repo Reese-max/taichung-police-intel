@@ -49,9 +49,9 @@ export default function GovIntelFrame({ children }) {
         {home ? (
           <>
             <section className="govintel-intro" aria-labelledby="govintel-intro-title">
-              <h1 id="govintel-intro-title">全國資料，一次查找</h1>
-              <p>一次查找 8 個地方議會、立法院與政府採購資料，再回到官方來源核對原文與時間。追蹤條件保存在這台瀏覽器，重新開站後可看更新。</p>
-              <div><Link href="/national/">搜尋全國資料</Link><Link href="/tracking/">管理我的追蹤</Link><Link href="/about/">第一次使用？看三分鐘導覽</Link></div>
+              <h1 id="govintel-intro-title">警察工作知識，一次查到官方原文</h1>
+              <p>給警察同仁的公開資料查詢：議員問過警察局什麼、警察局怎麼答、立法院議案與政府採購，用一句話就能查；每筆結果都附日期與官方原文連結。追蹤條件只存在這台瀏覽器。</p>
+              <div><Link href="/national/">開始查詢</Link><Link href="/national/?topic=police">只看警政相關資料</Link><Link href="/tracking/">管理我的追蹤</Link><Link href="/about/">第一次使用？看三分鐘導覽</Link></div>
             </section>
             <V2DailyDashboard />
             <details className="legacy-system-details">
