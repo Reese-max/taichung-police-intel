@@ -407,7 +407,7 @@ export function councilQaFollowupReaskSentence(records) {
   return { text, record_ids };
 }
 
-export function councilQaAnswerFiguresSentence(records) {
+export function councilQaAnswerFiguresSentence(records, options = {}) {
   if (!Array.isArray(records)) return null;
   const entries = [];
   for (const record of records) {
@@ -428,8 +428,19 @@ export function councilQaAnswerFiguresSentence(records) {
       ? record.event_date.slice(0, 10) : null;
     entries.push({ record, figures, day });
   }
-  if (entries.length === 0) return null;
-  const ranked = [...entries].sort((a, b) => {
+  const meetingType = typeof options?.meetingType === "string" ? options.meetingType.trim() : "";
+  let pool = entries;
+  let scopeText = "";
+  if (meetingType !== "") {
+    const typed = entries.filter(entry =>
+      typeof entry.record.case_number === "string" && entry.record.case_number.includes(meetingType));
+    if (typed.length > 0) {
+      pool = typed;
+      scopeText = `只計案號含「${meetingType}」的紀錄，`;
+    }
+  }
+  if (pool.length === 0) return null;
+  const ranked = [...pool].sort((a, b) => {
     if (a.day === null && b.day === null) return 0;
     if (a.day === null) return 1;
     if (b.day === null) return -1;
@@ -443,7 +454,7 @@ export function councilQaAnswerFiguresSentence(records) {
       ? record.authority.trim() : "警察局";
     return `${day ?? "日期未標示"} ${asker}${who}答復提到「${figures.join("」「")}」`;
   });
-  const text = `${COUNCIL_QA_FIGURES_PREFIX}（共 ${entries.length} 筆答復，依日期由新到舊列前 ${shown.length} 筆）：`
+  const text = `${COUNCIL_QA_FIGURES_PREFIX}（${scopeText}共 ${pool.length} 筆答復，依日期由新到舊列前 ${shown.length} 筆）：`
     + items.join("；") + "。" + FIGURES_NOTE;
   return { text, record_ids: shown.map(entry => entry.record.id) };
 }
