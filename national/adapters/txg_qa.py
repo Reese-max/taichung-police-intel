@@ -4,6 +4,9 @@ from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlencode, urlsplit
 from uuid import UUID
 
+import requests
+
+from intel_v2 import http_fetch
 from national.txg_qa import exchange_records, pair_police_exchanges
 from .http import HttpAdapter, text
 
@@ -145,6 +148,16 @@ class TxgQaAdapter(HttpAdapter):
              "meeting_type": meeting_type},
             pair_police_exchanges(self._paragraphs(detail["proceedingContents"])))
 
+    def _safe_meeting_records(self, pid, day):
+        try:
+            return self._meeting_records(pid, day)
+        except http_fetch.RobotsDisallowed:
+            raise
+        except (requests.RequestException, ValueError) as error:
+            self.warnings.append(
+                f"TXG QA detail fetch failed: {pid} ({type(error).__name__})")
+            return []
+
     def fetch(self, source, cursor):
         if cursor is None:
             end = self.today
@@ -171,14 +184,22 @@ class TxgQaAdapter(HttpAdapter):
 
         records = []
         for pid, day in meetings:
-            records.extend(self._meeting_records(pid, day))
+            records.extend(self._safe_meeting_records(pid, day))
         if cursor is None and not self.backfill:
             index = self.today.toordinal() % self.ROTATION_WINDOWS
             rot_until = since - timedelta(days=1 + index * self.ROTATION_WINDOW_DAYS)
             rot_since = rot_until - timedelta(days=self.ROTATION_WINDOW_DAYS - 1)
+            try:
+                rot_listing = self._meetings(rot_since.isoformat(),
+                                             rot_until.isoformat())
+            except http_fetch.RobotsDisallowed:
+                raise
+            except (requests.RequestException, ValueError) as error:
+                self.warnings.append(
+                    f"TXG QA rotation list fetch failed ({type(error).__name__})")
+                rot_listing = {}
             rot_meetings = sorted(
-                (item for item in self._meetings(rot_since.isoformat(),
-                                                 rot_until.isoformat()).items()
+                (item for item in rot_listing.items()
                  if item[0] not in main_ids),
                 key=lambda item: (item[1], item[0]))
             if len(rot_meetings) > self.MAX_ROTATION_MEETINGS:
@@ -187,7 +208,7 @@ class TxgQaAdapter(HttpAdapter):
                 self.warnings.append(
                     f"TXG QA rotation meeting cap reached: kept {len(rot_meetings)} of {total}")
             for pid, day in rot_meetings:
-                records.extend(self._meeting_records(pid, day))
+                records.extend(self._safe_meeting_records(pid, day))
             next_cursor = None
         else:
             previous = since - timedelta(days=1)
