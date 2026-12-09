@@ -852,8 +852,26 @@ export function councilCatalogSpeakerSentence(records) {
       latestDay = day;
     }
   }
-  const latestPart = latestEntry === null ? ""
+  const sameDay = latestEntry === null ? [] : eligible.filter(entry => {
+    const date = entry.record.event_date;
+    return typeof date === "string" && DATE_PREFIX.test(date) && date.slice(0, 10) === latestDay;
+  });
+  let latestPart = latestEntry === null ? ""
     : `日期最新的一筆是 ${latestDay}「${clip40(typeof latestEntry.record.title === "string" && latestEntry.record.title.trim() !== "" ? latestEntry.record.title.trim() : "（無標題）")}」，列名議員：${latestEntry.names.join("、")}。`;
+  if (sameDay.length >= 2) {
+    const seenNames = new Set();
+    const dayNames = [];
+    for (const entry of sameDay) {
+      for (const name of entry.names) {
+        if (seenNames.has(name)) continue;
+        seenNames.add(name);
+        dayNames.push(name);
+      }
+    }
+    const first = sameDay[0].record;
+    const firstTitle = clip40(typeof first.title === "string" && first.title.trim() !== "" ? first.title.trim() : "（無標題）");
+    latestPart = `日期最新的是 ${latestDay} 共 ${sameDay.length} 筆紀錄（「${firstTitle}」等），當天列名議員：${dayNames.slice(0, 10).join("、")}${dayNames.length > 10 ? `等 ${dayNames.length} 位` : ""}。`;
+  }
   const text = `依本頁議會目錄紀錄（共 ${eligible.length} 筆），列名議員與日期：` + items.join("、")
     + (ranked.length > 5 ? `等 ${ranked.length} 位議員` : "") + "。" + latestPart + CATALOG_COUNCILOR_NOTE;
   const shownNames = new Set(shown.map(group => group.name));
@@ -864,7 +882,11 @@ export function councilCatalogSpeakerSentence(records) {
     seen.add(record.id);
     record_ids.push(record.id);
   }
-  if (latestEntry !== null && !seen.has(latestEntry.record.id)) record_ids.push(latestEntry.record.id);
+  for (const entry of sameDay) {
+    if (seen.has(entry.record.id)) continue;
+    seen.add(entry.record.id);
+    record_ids.push(entry.record.id);
+  }
   return { text, record_ids };
 }
 
