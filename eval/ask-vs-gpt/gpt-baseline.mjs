@@ -34,6 +34,13 @@ export function isCodexErrorText(text) {
   return /^ERROR\b/.test(t) || /model_not_found/i.test(t);
 }
 
+// The ChatGPT account intermittently refuses the configured model (2026-12-09: gpt-6.1-terra refused at 12:26, accepted at 15:17; gpt-6.1-luna always refused).
+export const FALLBACK_MODEL = "gpt-6.1-sol";
+
+export function isModelRefused(message) {
+  return /model_not_found|not supported when using Codex/i.test(String(message));
+}
+
 export async function getGptAnswer(question, { cache, now = Date.now(), run = runCodex }) {
   const entry = Object.hasOwn(cache, question) ? cache[question] : undefined;
   const askedAt = Date.parse(entry?.asked_at);
@@ -48,14 +55,14 @@ export async function getGptAnswer(question, { cache, now = Date.now(), run = ru
   return { answer: text, asked_at, cached: false };
 }
 
-export function runCodex(question, { spawnImpl = spawn, platform = process.platform, timeoutMs = CODEX_TIMEOUT_MS, command = "codex" } = {}) {
+export function runCodex(question, { spawnImpl = spawn, platform = process.platform, timeoutMs = CODEX_TIMEOUT_MS, command = "codex", model } = {}) {
   return new Promise((resolve, reject) => {
     const windows = platform === "win32";
     if (windows && /["&|<>^%!\r\n]/.test(question)) {
       reject(new Error("GPT_QUESTION_UNSAFE_FOR_SHELL"));
       return;
     }
-    const args = ["--search", "exec", "--skip-git-repo-check", "-s", "read-only", windows ? '"' + question + '"' : question];
+    const args = ["--search", "exec", ...(model ? ["-m", model] : []), "--skip-git-repo-check", "-s", "read-only", windows ? '"' + question + '"' : question];
     const options = { stdio: ["ignore", "pipe", "pipe"], windowsHide: true };
     if (windows) options.shell = true;
     const child = spawnImpl(command, args, options);
