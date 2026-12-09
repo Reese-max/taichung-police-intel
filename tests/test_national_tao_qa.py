@@ -41,7 +41,7 @@ class ParseExchangesTests(unittest.TestCase):
             [
                 {
                     "councilor": "陳雅倫",
-                    "question_excerpt": "請說明詐騙案件統計。",
+                    "question_excerpt": "請提供各分局數據。",
                     "answerer": "廖警察局長",
                     "answer_excerpt": "會後提供各分局完整書面資料與統計數據供參考。",
                     "turn_index": 0,
