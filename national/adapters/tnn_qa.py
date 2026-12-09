@@ -1,15 +1,42 @@
 """Tainan council proceedings PDFs: download the newest regular-session 議事錄 and emit council_qa records."""
 import copy
+import re
+import requests
 import tempfile
 from datetime import date
 from math import ceil
 
+from intel_v2 import http_fetch
 from national.tnn_list import list_proceedings_pdfs
 from national.tnn_qa import proceedings_qa_records
 from .http import HttpAdapter
 
 QA_SOURCE_ID = "N-COUNCIL-TNN-QA"
 LIST_URL = "https://www.tncc.gov.tw/download.asp?orcaid=391D237B-D89E-47F6-8063-23B7B7AE57C3"
+
+# A line that starts a speaker turn: a police (警察局…) or councilor
+# (…議員…) marker followed by a colon. Metadata labels such as
+# `時間：…` are not speaker-like, so a PDF that only carries them yields
+# no speaker line and the warning falls back to `no speaker lines`.
+_SPEAKER_LINE_RE = re.compile(
+    r"^[ 　\t]*(?:警察局[一-鿿]{0,20}|[一-鿿]{0,20}議員)[^:：]*[:：]")
+
+
+def first_speaker_line(text):
+    """First line that looks like a speaker turn, else None.
+
+    Only police and councilor markers count as speaker-like, so the older
+    第3屆 format can be diagnosed from the no-exchanges warning: a PDF
+    with no recognizable speaker turn reports `no speaker lines` instead
+    of a metadata label such as `時間：…`.
+    """
+    if not isinstance(text, str):
+        return None
+    for line in text.splitlines():
+        line = line.strip()
+        if line and _SPEAKER_LINE_RE.match(line):
+            return line
+    return None
 
 
 def qa_source(tnn_source):
@@ -132,24 +159,46 @@ class TnnQaAdapter(HttpAdapter):
                         f"TNN QA PDF cap reached: kept {len(entries)} of "
                         f"{total} (rotation window {index + 1} of {windows})")
         records = []
+        fetch_failures = 0
+        last_error = None
         for entry in entries:
-            with tempfile.TemporaryFile() as handle:
-                response = self.response(entry["url"], max_bytes=self.PDF_MAX_BYTES,
-                                         output_file=handle)
-                try:
-                    handle.flush()
-                finally:
-                    response.close()
-                handle.seek(0)
-                try:
+            try:
+                with tempfile.TemporaryFile() as handle:
+                    response = self.response(entry["url"], max_bytes=self.PDF_MAX_BYTES,
+                                             output_file=handle)
+                    try:
+                        handle.flush()
+                    finally:
+                        response.close()
+                    handle.seek(0)
                     pages = pdf_pages(handle)
-                except ValueError:
-                    self.warnings.append(
-                        "TNN QA could not read PDF text: " + entry["title"])
-                    continue
-                found = proceedings_qa_records(pages, entry["url"])
-                if not found:
-                    self.warnings.append(
-                        "TNN QA proceedings yielded no exchanges: " + entry["title"])
-                records.extend(found)
+            except http_fetch.RobotsDisallowed:
+                raise
+            except (requests.RequestException, ValueError) as error:
+                # A network or PDF-read failure on one proceedings PDF becomes
+                # a warning; the adapter continues and still returns the
+                # records parsed from the PDFs that succeeded. Only
+                # RobotsDisallowed aborts the run.
+                last_error = error
+                fetch_failures += 1
+                self.warnings.append(
+                    "TNN QA PDF fetch failed: " + entry["title"] + ": "
+                    + type(error).__name__)
+                continue
+            # Parse outside the fetch try/except: a ValueError from
+            # proceedings_qa_records is a record-parser failure, not a PDF
+            # fetch failure, so it must not be mislabeled and skipped here.
+            found = proceedings_qa_records(pages, entry["url"])
+            if not found:
+                self.warnings.append(
+                    "TNN QA proceedings yielded no exchanges: " + entry["title"]
+                    + ": " + (first_speaker_line("\n".join(pages))
+                              or "no speaker lines"))
+            records.extend(found)
+        if entries and fetch_failures == len(entries):
+            # Every proceedings PDF failed (including a one-PDF run): report
+            # an error like today's aborted run instead of silently writing
+            # zero records.
+            raise last_error or RuntimeError(
+                "TNN QA: every proceedings PDF failed")
         return records, None
