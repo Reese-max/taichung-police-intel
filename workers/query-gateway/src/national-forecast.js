@@ -285,45 +285,59 @@ export function councilQaTermAnswerSentence(records) {
   return { text, record_ids };
 }
 
-export function councilQaRepeatSentence(records) {
+export function councilQaRepeatSentence(records, options = {}) {
   if (!Array.isArray(records)) return null;
   const qa = records.filter(record =>
     record !== null && typeof record === "object"
     && Number.isSafeInteger(record.id) && record.kind === "council_qa"
     && typeof record.proposer === "string" && record.proposer.trim() !== ""
     && typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date));
-  const groups = new Map();
-  qa.forEach((record, index) => {
-    const name = record.proposer.trim();
-    const question = questionOf(record);
-    POLICE_SUBTOPIC_TERMS.forEach((term, termIndex) => {
-      if (!question.includes(term)) return;
-      const key = JSON.stringify([name, term]);
-      let group = groups.get(key);
-      if (!group) {
-        group = { name, term, termIndex, dates: new Set(), firstIndex: index };
-        groups.set(key, group);
-      }
-      group.dates.add(record.event_date.slice(0, 10));
+  const meetingType = typeof options?.meetingType === "string" ? options.meetingType.trim() : "";
+  const rankRepeats = pool => {
+    const groups = new Map();
+    pool.forEach((record, index) => {
+      const name = record.proposer.trim();
+      const question = questionOf(record);
+      POLICE_SUBTOPIC_TERMS.forEach((term, termIndex) => {
+        if (!question.includes(term)) return;
+        const key = JSON.stringify([name, term]);
+        let group = groups.get(key);
+        if (!group) {
+          group = { name, term, termIndex, dates: new Set(), firstIndex: index };
+          groups.set(key, group);
+        }
+        group.dates.add(record.event_date.slice(0, 10));
+      });
     });
-  });
-  const ranked = [...groups.values()]
-    .filter(group => group.dates.size >= 2)
-    .map(group => ({ ...group, dates: [...group.dates].sort().reverse() }))
-    .sort((a, b) =>
-      b.dates.length - a.dates.length
-      || (a.dates[0] < b.dates[0] ? 1 : a.dates[0] > b.dates[0] ? -1 : 0)
-      || a.termIndex - b.termIndex
-      || a.firstIndex - b.firstIndex);
+    return [...groups.values()]
+      .filter(group => group.dates.size >= 2)
+      .map(group => ({ ...group, dates: [...group.dates].sort().reverse() }))
+      .sort((a, b) =>
+        b.dates.length - a.dates.length
+        || (a.dates[0] < b.dates[0] ? 1 : a.dates[0] > b.dates[0] ? -1 : 0)
+        || a.termIndex - b.termIndex
+        || a.firstIndex - b.firstIndex);
+  };
+  let pool = qa, ranked = rankRepeats(qa), scopeNote = "";
+  if (meetingType !== "") {
+    const typed = qa.filter(record =>
+      typeof record.case_number === "string" && record.case_number.includes(meetingType));
+    const typedRanked = rankRepeats(typed);
+    if (typedRanked.length > 0) {
+      pool = typed;
+      ranked = typedRanked;
+      scopeNote = `（只計案號含「${meetingType}」的 ${typed.length} 筆）`;
+    }
+  }
   if (ranked.length === 0) return null;
   const shown = ranked.slice(0, 3);
   const items = shown.map(group =>
     `${group.name}問「${group.term}」${group.dates.length} 次（${group.dates.slice(0, 3).join("、")}${group.dates.length > 3 ? `等 ${group.dates.length} 個日期` : ""}）`);
-  const text = REPEAT_PREFIX + items.join("、")
+  const text = REPEAT_PREFIX + scopeNote + items.join("、")
     + (ranked.length > 3 ? `等 ${ranked.length} 組` : "") + "。" + REPEAT_NOTE;
   const seen = new Set();
   const record_ids = [];
-  for (const record of qa) {
+  for (const record of pool) {
     if (seen.has(record.id)) continue;
     const name = record.proposer.trim();
     const question = questionOf(record);
