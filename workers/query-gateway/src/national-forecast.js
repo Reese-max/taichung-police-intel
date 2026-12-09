@@ -188,15 +188,26 @@ const clip40 = value => {
   return chars.length > 40 ? chars.slice(0, 40).join("") + "…" : value;
 };
 
-export function councilQaAnswerTimelineSentence(records) {
+export function councilQaAnswerTimelineSentence(records, options = {}) {
   if (!Array.isArray(records)) return null;
   const qa = records.filter(record =>
     record !== null && typeof record === "object"
     && Number.isSafeInteger(record.id) && record.kind === "council_qa"
     && typeof record.outcome === "string" && record.outcome.trim() !== ""
     && typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date));
-  if (new Set(qa.map(record => record.event_date.slice(0, 10))).size < 2) return null;
-  const sorted = [...qa].sort((a, b) => {
+  const meetingType = typeof options?.meetingType === "string" ? options.meetingType.trim() : "";
+  let pool = qa;
+  let scoped = false;
+  if (meetingType !== "") {
+    const typed = qa.filter(record =>
+      typeof record.case_number === "string" && record.case_number.includes(meetingType));
+    if (new Set(typed.map(record => record.event_date.slice(0, 10))).size >= 2) {
+      pool = typed;
+      scoped = true;
+    }
+  }
+  if (new Set(pool.map(record => record.event_date.slice(0, 10))).size < 2) return null;
+  const sorted = [...pool].sort((a, b) => {
     const aDay = a.event_date.slice(0, 10), bDay = b.event_date.slice(0, 10);
     return aDay < bDay ? -1 : aDay > bDay ? 1 : 0;
   });
@@ -209,7 +220,9 @@ export function councilQaAnswerTimelineSentence(records) {
     return `${record.event_date.slice(0, 10)} ${asker}${who}答「${clip40(record.outcome.trim())}」`;
   };
   const shown = n <= 4 ? sorted : [...sorted.slice(0, 2), ...sorted.slice(-2)];
-  const text = `警察局答復時間軸（依日期由舊到新，共 ${n} 筆）：`
+  const text = (scoped
+    ? `警察局答復時間軸（依日期由舊到新，只計案號含「${meetingType}」的 ${n} 筆）：`
+    : `警察局答復時間軸（依日期由舊到新，共 ${n} 筆）：`)
     + (n <= 4 ? shown.map(item).join("；")
       : sorted.slice(0, 2).map(item).join("；") + `；…中間另有 ${n - 4} 筆…；` + sorted.slice(-2).map(item).join("；"))
     + "。" + TIMELINE_NOTE;
