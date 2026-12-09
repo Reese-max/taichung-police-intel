@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { buildSearchUrl, buildAskUrl, buildFeedUrl, buildNewsDashboardUrl, validateNationalResponse, validateAskResponse, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery } from "../../lib/national-search.js";
+import { buildSearchUrl, buildAskUrl, buildFeedUrl, buildNewsDashboardUrl, validateNationalResponse, validateAskResponse, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery } from "../../lib/national-search.js";
 import { addNationalWatch, loadNationalWatches, saveNationalWatches } from "../../lib/national-watches.js";
 import { fetchPoliceNewsFeed, selectPoliceNews } from "../../lib/police-news-feed.js";
 import "./national.css";
@@ -52,6 +52,8 @@ export default function NationalPage() {
   }, [results, watchable]);
 
   useEffect(() => {
+    const initialQuestion = questionFromQuery(window.location.search);
+    if (initialQuestion) { setQuestion(initialQuestion); ask(initialQuestion); return; }
     const initial = filtersFromQuery(window.location.search);
     if (Object.values(initial).some(value => value !== "")) {
       setDraft(initial);

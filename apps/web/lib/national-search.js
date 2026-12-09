@@ -181,6 +181,17 @@ export function filtersFromQuery(search) {
   return { q: qValid, jurisdiction: jurisdictionValid, kind: kindValid, from: fromFinal, to: toFinal, topic, sort };
 }
 
+export function questionFromQuery(search) {
+  if (typeof search !== "string") return "";
+  let params;
+  try { params = new URLSearchParams(search.replace(/^\?/, "")); } catch { return ""; }
+  const value = params.get("ask");
+  if (value === null) return "";
+  const question = value.trim();
+  if (!question || question.length > 200 || question.includes("\0")) return "";
+  return question;
+}
+
 export function errorMessage(status, code) {
   if (status === 503 || code === "NATIONAL_STORE_UNAVAILABLE") return "全國資料庫目前無法使用（可能尚未載入或今日額度已滿），請稍後再試";
   if (status === 429 || code === "RATE_LIMITED") return "查詢次數過多，請稍候再試。";
