@@ -56,7 +56,7 @@ class QaSourceTests(unittest.TestCase):
         self.assertEqual(source["endpoints"], [INDEX_URL])
         self.assertEqual(source["allowed_hosts"], ["https://ntpbook.ntp.gov.tw"])
         self.assertEqual(source["scope"],
-                         {"jurisdiction": "新北市", "refresh_days": 7})
+                         {"jurisdiction": "新北市", "refresh_days": 1})
         self.assertIn("proposer", source["public_fields"])
         self.assertIn("outcome", source["public_fields"])
         self.assertEqual(row, before)

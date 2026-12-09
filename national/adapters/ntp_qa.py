@@ -23,7 +23,7 @@ def qa_source(nwt_source):
         if field not in fields:
             fields.append(field)
     result["public_fields"] = fields
-    result["scope"] = {"jurisdiction": nwt_source["scope"]["jurisdiction"], "refresh_days": 7}
+    result["scope"] = {"jurisdiction": nwt_source["scope"]["jurisdiction"], "refresh_days": 1}
     result["notes"] = ["Derived in code from N-COUNCIL-NWT: ntpbook BookAnnex 個人書面質詢及答復 "
                        "PDFs become council_qa records holding only <=120-char excerpts and the "
                        "official PDF link; PDF text is parsed in a temp file and never stored."]
@@ -37,7 +37,9 @@ class NtpQaAdapter(HttpAdapter):
     parsed in a temp file and never stored — records hold only <=120-char
     excerpts and the official PDF link. Daily runs with `today` fetch the
     newest MAX_PDFS plus one rotating window of ROTATION_PDFS older PDFs
-    chosen by today.toordinal(). With backfill=True up to
+    chosen by today.toordinal(). The source refreshes daily
+    (refresh_days=1), so consecutive daily syncs step through every
+    rotation window. With backfill=True up to
     BACKFILL_MAX_PDFS reply PDFs are fetched instead of MAX_PDFS.
     """
 

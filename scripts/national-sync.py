@@ -195,7 +195,8 @@ def main():
                 skip = None
                 refresh_days = source.get("scope", {}).get("refresh_days", 1)
                 last_run = (store.latest_run(source["national_source_id"])
-                            if refresh_days > 1 and not args.ignore_fresh and not args.dry_run else None)
+                            if refresh_days >= 1 and not args.ignore_fresh and not args.dry_run
+                            and not args.backfill else None)
                 if (last_run and last_run["status"] == "OK" and last_run["cursor_after"] is None
                         and last_run["finished_at"]):
                     finished = datetime.fromisoformat(last_run["finished_at"].replace("Z", "+00:00"))
