@@ -74,13 +74,22 @@ const questionOf = record => {
   return colon === -1 ? title : title.slice(colon + 1);
 };
 
-export function councilQaTopicSentence(records) {
+export function councilQaTopicSentence(records, options = {}) {
   if (!Array.isArray(records)) return null;
   const qa = records.filter(record =>
     record !== null && typeof record === "object"
     && Number.isSafeInteger(record.id) && record.kind === "council_qa");
+  const councilor = typeof options?.councilor === "string" ? options.councilor.trim() : "";
+  let pool = qa, scopeNote = "";
+  if (councilor !== "") {
+    const own = qa.filter(record => typeof record.proposer === "string" && record.proposer.includes(councilor));
+    if (own.length > 0) {
+      pool = own;
+      scopeNote = `（只計${councilor}議員的 ${own.length} 筆）`;
+    }
+  }
   const ranked = POLICE_SUBTOPIC_TERMS
-    .map((term, index) => ({ term, index, matches: qa.filter(record => questionOf(record).includes(term)) }))
+    .map((term, index) => ({ term, index, matches: pool.filter(record => questionOf(record).includes(term)) }))
     .filter(entry => entry.matches.length > 0)
     .sort((a, b) => b.matches.length - a.matches.length || a.index - b.index);
   if (ranked.length === 0) return null;
@@ -108,12 +117,12 @@ export function councilQaTopicSentence(records) {
   const basisText = basisDay === null
     ? `最常見的「${top.term}」依據：「${basisTitle}」（日期未標示）。`
     : `最常見的「${top.term}」最近一筆依據：${basisDay}「${basisTitle}」。`;
-  const text = "依本頁質詢問答排序，議員較常問警察局的警政詞：" + items.join("、")
+  const text = "依本頁質詢問答排序，議員較常問警察局的警政詞：" + scopeNote + items.join("、")
     + (ranked.length > 3 ? `等 ${ranked.length} 個詞` : "") + "。" + basisText + FORECAST_NOTE;
   const shownTerms = shown.map(entry => entry.term);
   const seen = new Set();
   const record_ids = [];
-  for (const record of qa) {
+  for (const record of pool) {
     if (seen.has(record.id)) continue;
     const question = questionOf(record);
     if (shownTerms.some(term => question.includes(term))) {
