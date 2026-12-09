@@ -519,7 +519,7 @@ export async function handleNationalAsk(request, env, responseJson) {
       answer.sentences.push(councilors);
     }
   }
-  const timeline = councilQaAnswerTimelineSentence(result.records);
+  const timeline = councilQaAnswerTimelineSentence(result.records, { meetingType: meetingTypeFromQuestion(question) });
   if (timeline !== null) {
     if (answer.sentences[answer.sentences.length - 1].text.startsWith("這些紀錄最近一次同步於")) {
       answer.sentences.splice(answer.sentences.length - 1, 0, timeline);

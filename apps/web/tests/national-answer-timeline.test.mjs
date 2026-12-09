@@ -52,5 +52,5 @@ test("timeline sentence is null without two distinct dates", () => {
 
 test("ask handler inserts the answer timeline sentence", () => {
   const source = readFileSync(new URL("../../../workers/query-gateway/src/national-ask.js", import.meta.url), "utf8");
-  assert.ok(source.includes("councilQaAnswerTimelineSentence(result.records)"));
+  assert.ok(source.includes("councilQaAnswerTimelineSentence(result.records, { meetingType: meetingTypeFromQuestion(question) })"));
 });
