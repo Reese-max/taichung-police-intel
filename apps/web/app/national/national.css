@@ -98,6 +98,8 @@
 .national-unverified { margin: 4px 0; color: var(--text-muted); font-size: .82rem; }
 .national-load-more { display: flex; justify-content: center; margin-top: 12px; }
 .national-load-more button { padding: 0 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); background: var(--surface-solid); }
+.national-related-news-list { margin: 4px 0 0; padding-left: 20px; font-size: .9rem; color: var(--text-muted); }
+.national-related-news-list li { margin: 2px 0; }
 .national-header nav a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
 
 @media (min-width: 768px) {

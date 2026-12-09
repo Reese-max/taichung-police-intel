@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { buildSearchUrl, buildAskUrl, buildFeedUrl, buildNewsDashboardUrl, validateNationalResponse, validateAskResponse, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery } from "../../lib/national-search.js";
 import { addNationalWatch, loadNationalWatches, saveNationalWatches } from "../../lib/national-watches.js";
+import { fetchPoliceNewsFeed, selectPoliceNews } from "../../lib/police-news-feed.js";
 import "./national.css";
 
 const GATEWAY = (process.env.NEXT_PUBLIC_QUERY_GATEWAY_URL || "").trim();
@@ -26,9 +27,16 @@ export default function NationalPage() {
   const [datesOpen, setDatesOpen] = useState(false);
   const [watchNotice, setWatchNotice] = useState(null);
   const [alreadyTracked, setAlreadyTracked] = useState(false);
+  const [newsFeed, setNewsFeed] = useState(null);
   const sequence = useRef(0);
   const keyword = useRef(null);
   useEffect(() => () => { sequence.current += 1; }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetchPoliceNewsFeed().then(feed => { if (active) setNewsFeed(feed); });
+    return () => { active = false; };
+  }, []);
 
   const watchable = Boolean(results && ["q", "jurisdiction", "kind", "topic"].some(key => results.filters[key]?.trim()));
   useEffect(() => {
@@ -166,6 +174,7 @@ export default function NationalPage() {
     MODEL_OUTPUT_INVALID: "AI 解析結果格式不正確", BUDGET_STORE_ERROR: "AI 額度紀錄暫時無法使用",
   };
   const newsUrl = results && state !== "loading" ? buildNewsDashboardUrl(results.filters.q) : "";
+  const newsItems = newsUrl && newsFeed ? selectPoliceNews(newsFeed, results.filters.q) : [];
 
   return <main className="national-page" aria-labelledby="national-title">
     <header className="national-header">
@@ -308,6 +317,12 @@ export default function NationalPage() {
       </ul>
       {results?.next_cursor && <div className="national-load-more"><button className="pq-btn-secondary" type="button" disabled={state === "loading"} onClick={() => search(results.next_cursor)}>載入更多</button></div>}
       {newsUrl && <p className="national-related-news">相關新聞：<a href={newsUrl} target="_blank" rel="noreferrer">在新聞儀表板查看「{results.filters.q.trim()}」的報導（另開視窗）</a>（媒體報導，不是官方資料）</p>}
+      {newsItems.length > 0 && <ul className="national-related-news-list" aria-label="相關新聞（媒體報導，不是官方資料）">
+        {newsItems.map(item => <li key={item.url}>
+          <a href={item.url} target="_blank" rel="noreferrer">{item.title}</a>
+          {` · ${item.publisher} · ${item.date || "日期未提供"}`}
+        </li>)}
+      </ul>}
     </section>
   </main>;
 }
