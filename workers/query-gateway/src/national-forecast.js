@@ -124,15 +124,26 @@ export function councilQaTopicSentence(records) {
   return { text, record_ids };
 }
 
-export function councilQaCouncilorSentence(records) {
+export function councilQaCouncilorSentence(records, options = {}) {
   if (!Array.isArray(records)) return null;
   const qa = records.filter(record =>
     record !== null && typeof record === "object"
     && Number.isSafeInteger(record.id) && record.kind === "council_qa"
     && typeof record.proposer === "string" && record.proposer.trim() !== "");
   if (qa.length === 0) return null;
+  const meetingType = typeof options?.meetingType === "string" ? options.meetingType.trim() : "";
+  let pool = qa;
+  let scopeNote = "";
+  if (meetingType !== "") {
+    const typed = qa.filter(record =>
+      typeof record.case_number === "string" && record.case_number.includes(meetingType));
+    if (typed.length > 0) {
+      pool = typed;
+      scopeNote = `（只計案號含「${meetingType}」的 ${typed.length} 筆）`;
+    }
+  }
   const groups = new Map();
-  qa.forEach((record, index) => {
+  pool.forEach((record, index) => {
     const name = record.proposer.trim();
     let group = groups.get(name);
     if (!group) {
@@ -159,12 +170,12 @@ export function councilQaCouncilorSentence(records) {
   const items = shown.map(group => group.dates.length === 0
     ? `${group.name} ${group.count} 筆（日期未標示）`
     : `${group.name} ${group.count} 筆（${group.dates.slice(0, 3).join("、")}${group.dates.length > 3 ? `等 ${group.dates.length} 個日期` : ""}）`);
-  const text = "依本頁質詢問答，提問議員與質詢日期：" + items.join("、")
+  const text = "依本頁質詢問答，提問議員與質詢日期：" + scopeNote + items.join("、")
     + (ranked.length > 5 ? `等 ${ranked.length} 位議員` : "") + "。" + COUNCILOR_NOTE;
   const shownNames = new Set(shown.map(group => group.name));
   const seen = new Set();
   const record_ids = [];
-  for (const record of qa) {
+  for (const record of pool) {
     if (seen.has(record.id) || !shownNames.has(record.proposer.trim())) continue;
     seen.add(record.id);
     record_ids.push(record.id);
