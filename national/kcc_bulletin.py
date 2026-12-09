@@ -3,6 +3,7 @@
 Catalog-only: returns dates, categories, short labels and official PDF links.
 Never fetches, downloads or stores PDF text.
 """
+import datetime
 import hashlib
 import html
 import re
@@ -19,6 +20,7 @@ ROW_RE = re.compile(r"<tr\b.*?</tr\s*>", re.IGNORECASE | re.DOTALL)
 TAG_RE = re.compile(r"<[^>]+>")
 DATE_RE = re.compile(r"(\d{2,3})/(\d{1,2})/(\d{1,2})")
 MEETCODE_RE = re.compile(r"[0-9A-Za-z]{1,40}")
+ROW_DATE_RE = re.compile(r"(\d{2,4})\s*[/.\-年]\s*(\d{1,2})\s*[/.\-月]\s*(\d{1,2})")
 
 
 def list_bulletin_drafts(page_html, base=KCC_BASE):
@@ -140,6 +142,37 @@ def list_draft_pages(page_html, base=KCC_BASE):
             {"councilor": councilor, "meetcode": meetcode, "url": url}
         )
     return results
+
+
+def draft_page_dates(page_html, base=KCC_BASE):
+    """Map BulletinDraft listing-page links to the date on their table row.
+
+    DealData rows print the meeting date next to each BulletinDraft link;
+    hex meetcodes are not chronological, so sorting needs these dates.
+    Rows without a parseable date and links outside any <tr> contribute
+    nothing. Never fetches anything.
+    """
+    if not isinstance(page_html, str):
+        raise ValueError("page_html must be a str")
+    dates = {}
+    for row in ROW_RE.finditer(page_html):
+        row_html = row.group(0)
+        text = " ".join(html.unescape(TAG_RE.sub("", row_html)).split())
+        match = ROW_DATE_RE.search(text)
+        if not match:
+            continue
+        y, m, d = (int(g) for g in match.groups())
+        if y < 1911:
+            y += 1911
+        date = f"{y:04d}-{m:02d}-{d:02d}"
+        try:
+            datetime.date.fromisoformat(date)
+        except ValueError:
+            continue
+        for page in list_draft_pages(row_html, base):
+            if page["url"] not in dates:
+                dates[page["url"]] = date
+    return dates
 
 
 def list_councilor_pages(page_html, base=KCC_BASE):
