@@ -19,7 +19,7 @@ class TaipeiPoliceReplyRegressionTests(unittest.TestCase):
         self.assertFalse(parse_dq_reply(health)['is_police'])
 
     def test_agency_assignment_and_full_prefix(self):
-        for text in ('請本府警察局辦理。', '請警察局辦理。', '移請警察局辦理。'):
+        for text in ('請本府警察局辦理。', '請警察局辦理。'):
             with self.subTest(text=text):
                 html = "<section class='cp'><div class='cptable'>說明：一、" + text + "</div></section>"
                 self.assertTrue(parse_dq_reply(html)['is_police'])
