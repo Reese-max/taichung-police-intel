@@ -11,6 +11,7 @@ const POLICE_TOPIC = /(?:警政|警察|治安)(?:相關|有關|議題|方面)(?:
 const JURISDICTIONS = new Set(["臺北市", "新北市", "桃園市", "臺中市", "臺南市", "高雄市", "基隆市", "新竹市", "嘉義市", "新竹縣", "苗栗縣", "彰化縣", "南投縣", "雲林縣", "嘉義縣", "屏東縣", "宜蘭縣", "花蓮縣", "臺東縣", "澎湖縣", "金門縣", "連江縣", "立法院", "全國"]);
 const CROSS_COUNCIL = /全國各?縣?市?議會|全國各縣市|各縣市|各議會|哪些縣市|六都/;
 const CROSS_COUNCIL_ALL = /全國各?縣?市?議會|全國各縣市|各縣市|各議會|哪些縣市|六都/g;
+const MAX_CROSS_CITY_RECORDS = 48;
 const TERM_BASE = { 臺北市: { term: 11, year: 2010 }, 新北市: { term: 1, year: 2010 }, 臺中市: { term: 1, year: 2010 }, 臺南市: { term: 1, year: 2010 }, 高雄市: { term: 1, year: 2010 }, 桃園市: { term: 1, year: 2014 } };
 const validDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
@@ -542,10 +543,30 @@ export async function handleNationalAsk(request, env, responseJson) {
     if (crossCity !== null) {
       const firstPage = new Set(result.records.map(record => record?.id));
       const cited = new Set(Array.isArray(crossCity.record_ids) ? crossCity.record_ids : []);
-      for (const record of pool) {
-        if (firstPage.has(record?.id) || !cited.has(record?.id)) continue;
-        crossCityExtras.push(record);
+      const candidates = pool.filter(record => cited.has(record?.id) && !firstPage.has(record?.id));
+      const budget = Math.max(0, MAX_CROSS_CITY_RECORDS - result.records.length);
+      const byCity = new Map();
+      for (const record of candidates) {
+        const city = String(record?.jurisdiction).trim();
+        const queue = byCity.get(city);
+        if (queue) queue.push(record); else byCity.set(city, [record]);
       }
+      const pickedIds = new Set();
+      while (pickedIds.size < budget) {
+        let progress = false;
+        for (const city of CROSS_CITY_JURISDICTIONS) {
+          const queue = byCity.get(city);
+          if (!queue || queue.length === 0) continue;
+          pickedIds.add(queue.shift().id);
+          progress = true;
+          if (pickedIds.size >= budget) break;
+        }
+        if (!progress) break;
+      }
+      for (const record of candidates) {
+        if (pickedIds.has(record.id)) crossCityExtras.push(record);
+      }
+      crossCity.record_ids = crossCity.record_ids.filter(id => firstPage.has(id) || pickedIds.has(id));
       if (answer.sentences[answer.sentences.length - 1].text.startsWith("這些紀錄最近一次同步於")) {
         answer.sentences.splice(answer.sentences.length - 1, 0, crossCity);
       } else {
