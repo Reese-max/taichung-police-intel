@@ -1,5 +1,7 @@
 """Kaohsiung cissearch BulletinDraft pages: emit catalog-only transcript records."""
 import copy
+from datetime import date
+from math import ceil
 from urllib.parse import urlsplit
 
 from national.kcc_bulletin import (bulletin_draft_records, draft_page_dates,
@@ -41,12 +43,22 @@ class KhhCatalogAdapter(HttpAdapter):
 
     Fetches only the listing HTML pages; PDF files themselves are never
     downloaded. The site mixes path case, so the allowlist check lives in
-    _read instead of REQUEST_PATHS.
+    _read instead of REQUEST_PATHS. Daily runs with `today` always fetch
+    the newest MAX_DRAFT_PAGES draft pages plus one rotating window of
+    ROTATION_DRAFT_PAGES older pages chosen by today.toordinal(), so
+    successive daily runs walk through the older sessions.
     """
 
     MAX_BYTES = 4 * 1024 * 1024
     MAX_COUNCILOR_PAGES = 80
     MAX_DRAFT_PAGES = 60
+    ROTATION_DRAFT_PAGES = 60
+
+    def __init__(self, source, *, session=None, today=None):
+        super().__init__(source, session=session)
+        if today is not None and type(today) is not date:
+            raise ValueError("today must be a date")
+        self.today = today
 
     def _read(self, url):
         if urlsplit(url).path.lower() not in ALLOWED_PATHS:
@@ -75,9 +87,22 @@ class KhhCatalogAdapter(HttpAdapter):
                     continue
                 seen.add(page["url"])
                 pages.append(page)
-        pages = sorted(pages,
-                       key=lambda p: (page_dates.get(p["url"]) or "", p["meetcode"]),
-                       reverse=True)[:self.MAX_DRAFT_PAGES]
+        ordered = sorted(pages,
+                         key=lambda p: (page_dates.get(p["url"]) or "", p["meetcode"]),
+                         reverse=True)
+        newest = ordered[:self.MAX_DRAFT_PAGES]
+        older = ordered[self.MAX_DRAFT_PAGES:]
+        if self.today is None or not older:
+            pages = newest
+        else:
+            windows = ceil(len(older) / self.ROTATION_DRAFT_PAGES)
+            index = self.today.toordinal() % windows
+            pages = newest + older[index * self.ROTATION_DRAFT_PAGES:
+                                    (index + 1) * self.ROTATION_DRAFT_PAGES]
+            if len(pages) < len(ordered):
+                self.warnings.append(
+                    f"KHH catalog draft page cap reached: kept {len(pages)} of "
+                    f"{len(ordered)} (rotation window {index + 1} of {windows})")
         drafts = []
         councilors_by_url = {}
         for page in pages:
