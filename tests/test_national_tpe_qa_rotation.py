@@ -20,8 +20,8 @@ TPE = next(s for s in REGISTRY["sources"]
            if s["national_source_id"] == "N-COUNCIL-TPE")
 
 EMPTY_PAGE = "<html></html>"
-ROTATION_DAY_0 = date.fromordinal(27 * 27000)  # ordinal % 27 == 0 -> page 4
-ROTATION_DAY_1 = date.fromordinal(27 * 27000 + 1)  # ordinal % 27 == 1 -> page 5
+ROTATION_DAY_0 = date.fromordinal(117 * 6000)  # ordinal % 117 == 0 -> page 4
+ROTATION_DAY_1 = date.fromordinal(117 * 6000 + 1)  # ordinal % 117 == 1 -> page 5
 
 VIEWER_URL_1 = (
     "https://gaz.tcc.gov.tw/pdf/index/doc_viewer.html?dataIndex=1&fromPage=1")

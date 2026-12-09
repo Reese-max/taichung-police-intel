@@ -34,8 +34,9 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
     (at most MAX_REPLIES) and emit one council_qa record per police-answered
     reply. Daily runs with `today` additionally walk one older list page
     chosen by today.toordinal() — rotating through pages MAX_PAGES+1 ..
-    BACKFILL_PAGES, so consecutive daily syncs step through every older
-    page's replies. With backfill=True — or when resuming through an int
+    ROTATION_LAST_PAGE, independent of BACKFILL_PAGES, so consecutive
+    daily syncs step through every older page's replies. With
+    backfill=True — or when resuming through an int
     page cursor — each fetch walks one older list page, that page's viewers
     and its police docReply pages, returning the next page number until
     BACKFILL_PAGES pages have been walked. Never fetches PDFs; reply text
@@ -44,6 +45,8 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
 
     REQUEST_PATHS = TpeDqCatalogAdapter.REQUEST_PATHS | {"/pdf/docReply.html"}
     MAX_REPLIES = 30
+    # The 警政衛生 list has about 427 pages (measured 2026-12-08).
+    ROTATION_LAST_PAGE = 120
 
     def __init__(self, source, *, session=None, backfill=False, today=None):
         super().__init__(source, session=session, backfill=backfill)
@@ -101,14 +104,15 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
                     break
                 rows.extend(page_rows)
             records = self._reply_records(rows)
-            if self.today is not None and self.BACKFILL_PAGES > self.MAX_PAGES:
+            if (self.today is not None
+                    and self.ROTATION_LAST_PAGE > self.MAX_PAGES):
                 rotation_page = (self.MAX_PAGES + 1
                                  + self.today.toordinal()
-                                 % (self.BACKFILL_PAGES - self.MAX_PAGES))
+                                 % (self.ROTATION_LAST_PAGE - self.MAX_PAGES))
                 extra_rows, _ = self._fetch_page(rotation_page, 0)
                 self.warnings.append(
                     f"TPE QA rotation page {rotation_page} of "
-                    f"{self.BACKFILL_PAGES}")
+                    f"{self.ROTATION_LAST_PAGE}")
                 if extra_rows:
                     seen_ids = {record["external_id"] for record in records}
                     for record in self._reply_records(extra_rows):
