@@ -13,7 +13,7 @@ test("summary says what officers can look up", () => {
 });
 
 test("paragraph explains coverage and what is not collected", () => {
-  assert.ok(page.includes('<p>每筆結果都附日期與官方原文連結，請以官方原文為準；本站只顯示摘要與每段不超過 120 字的引文。高雄市議會只列目錄與官方連結。法規、警政署函釋與警政統計尚未收錄。資料每日更新。</p>'));
+  assert.ok(page.includes('<p>每筆結果都附官方原文連結，官方未提供日期者會註明，請以官方原文為準；本站只顯示摘要與每段不超過 120 字的引文。高雄市議會只列目錄與官方連結。法規、警政署函釋與警政統計尚未收錄。資料每日更新。</p>'));
 });
 
 test("developer-facing wording is gone", () => {
