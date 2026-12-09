@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import V2DailyDashboard from "./V2DailyDashboard.js";
+import PoliceNewsSection from "./PoliceNewsSection.js";
 
 const destinations = [
   ["/", "概覽"],
@@ -74,6 +75,7 @@ export default function GovIntelFrame({ children }) {
               </form>
               <div><Link href="/national/">開始查詢</Link><Link href="/national/?topic=police">只看警政相關資料</Link><Link href="/tracking/">管理我的追蹤</Link><Link href="/about/">第一次使用？看三分鐘導覽</Link></div>
             </section>
+            <PoliceNewsSection />
             <V2DailyDashboard />
             <details className="legacy-system-details">
               <summary>歷史議會原型、資料來源與影音證據</summary>
