@@ -308,7 +308,11 @@ def parse_dq_reply(page_html):
         "is_police": bool(
             ("警" in prefix)
             or "議詢警字" in reply_text
-            or "警察局" in reply_text
+            or re.search(
+                r"(?<!移)(?:由|請)(?:本府)?警察局"
+                r"|(?<!移請)(?<!移請本府)(?:本府)?警察局(?:（下稱警察局）)?(?:[^，。；、]{0,12}分局|(?:已|將|依|辦理|表示|說明))",
+                reply_text,
+            )
         ),
         "excerpt": excerpt,
     }
