@@ -4,6 +4,9 @@
 
 export const POLICE_NEWS_MAX_ITEMS = 5;
 export const POLICE_NEWS_MAX_AGE_HOURS = 48;
+export const POLICE_NEWS_FEED_URL =
+  "https://taiwan-intel-dashboard.pages.dev/data/govintel-discovery.json";
+export const POLICE_NEWS_FEED_MAX_CHARS = 262144;
 
 const MAX_AGE_MS = POLICE_NEWS_MAX_AGE_HOURS * 60 * 60 * 1000;
 const MAX_FUTURE_MS = 5 * 60 * 1000;
@@ -137,5 +140,69 @@ export function selectPoliceNews(feed, keyword, now = new Date()) {
     return result;
   } catch {
     return [];
+  }
+}
+
+export async function fetchPoliceNewsFeed(options = {}) {
+  try {
+    const opts =
+      options !== null && typeof options === "object" ? options : {};
+
+    const fetchImpl =
+      opts.fetchImpl === undefined ? globalThis.fetch : opts.fetchImpl;
+    if (typeof fetchImpl !== "function") return null;
+
+    const url = opts.url === undefined ? POLICE_NEWS_FEED_URL : opts.url;
+    if (typeof url !== "string") return null;
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(url);
+    } catch {
+      return null;
+    }
+    if (parsedUrl.protocol !== "https:") return null;
+
+    const timeoutMs =
+      typeof opts.timeoutMs === "number" &&
+      Number.isFinite(opts.timeoutMs) &&
+      opts.timeoutMs >= 1 &&
+      opts.timeoutMs <= 30000
+        ? opts.timeoutMs
+        : 8000;
+
+    const now = isFiniteDate(opts.now) ? opts.now : new Date();
+
+    let response;
+    try {
+      response = await fetchImpl(url, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch {
+      return null;
+    }
+
+    if (response === null || typeof response !== "object") return null;
+    if (response.ok !== true) return null;
+
+    let text;
+    try {
+      text = await response.text();
+    } catch {
+      return null;
+    }
+    if (typeof text !== "string") return null;
+    if (text.length > POLICE_NEWS_FEED_MAX_CHARS) return null;
+
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      return null;
+    }
+
+    return isPoliceNewsFeedUsable(parsed, now) ? parsed : null;
+  } catch {
+    return null;
   }
 }
