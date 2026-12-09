@@ -170,7 +170,7 @@ export async function fetchPoliceNewsFeed(options = {}) {
         ? opts.timeoutMs
         : 8000;
 
-    const now = isFiniteDate(opts.now) ? opts.now : new Date();
+    const now = opts.now === undefined ? new Date() : opts.now;
 
     let response;
     try {
