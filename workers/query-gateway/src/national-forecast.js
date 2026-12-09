@@ -488,13 +488,33 @@ const latestDayMeetingLabel = sameDay => {
   return `（${labels.slice(0, 2).map(clip40).join("、")}等 ${labels.length} 種場次）`;
 };
 
-export function councilQaLatestDaySentence(records) {
+export function meetingTypeFromQuestion(question) {
+  if (typeof question !== "string") return null;
+  const compact = question.replace(/\s+/g, "");
+  if (compact.includes("業務質詢")) return "業務質詢";
+  if (compact.includes("總質詢")) return "總質詢";
+  if (compact.includes("工作報告")) return "工作報告";
+  if (compact.includes("審查") && compact.includes("議案")) return "審查議案";
+  return null;
+}
+
+const latestDayPool = (eligible, meetingType) => {
+  if (typeof meetingType === "string" && meetingType.trim() !== "") {
+    const typed = eligible.filter(record =>
+      typeof record.case_number === "string" && record.case_number.includes(meetingType.trim()));
+    if (typed.length > 0) return typed;
+  }
+  return eligible;
+};
+
+export function councilQaLatestDaySentence(records, options = {}) {
   if (!Array.isArray(records)) return null;
-  const eligible = records.filter(record =>
+  let eligible = records.filter(record =>
     record !== null && typeof record === "object"
     && Number.isSafeInteger(record.id) && record.kind === "council_qa"
     && typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date));
   if (eligible.length === 0) return null;
+  eligible = latestDayPool(eligible, options?.meetingType);
   const latestDay = eligible.reduce((max, record) => {
     const day = record.event_date.slice(0, 10);
     return day > max ? day : max;
@@ -530,13 +550,14 @@ export function asksLatestFollowup(question) {
     && /最近一次|最近一場|上一次|上次/.test(compact);
 }
 
-export function councilQaLatestDayFollowupSentence(records) {
+export function councilQaLatestDayFollowupSentence(records, options = {}) {
   if (!Array.isArray(records)) return null;
-  const eligible = records.filter(record =>
+  let eligible = records.filter(record =>
     record !== null && typeof record === "object"
     && Number.isSafeInteger(record.id) && record.kind === "council_qa"
     && typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date));
   if (eligible.length === 0) return null;
+  eligible = latestDayPool(eligible, options?.meetingType);
   const latestDay = eligible.reduce((max, record) => {
     const day = record.event_date.slice(0, 10);
     return day > max ? day : max;
