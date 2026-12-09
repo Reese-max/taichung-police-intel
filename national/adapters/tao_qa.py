@@ -57,9 +57,11 @@ class TaoQaAdapter(HttpAdapter):
     police_report and general_interpellation links are fetched; PDF text is
     parsed in memory and never stored — records hold only <=120-char excerpts
     and the official link. 市政總質詢 PDFs contribute police answers only.
-    Daily runs fetch the newest MAX_INTERPELLATIONS 市政總質詢 PDFs plus one
-    rotating window of ROTATION_INTERPELLATIONS older ones chosen by
-    today.toordinal(), so every listed PDF is loaded within a few days.
+    Daily runs fetch the newest MAX_REPORTS police work-report PDFs plus one
+    rotating window of ROTATION_REPORTS older ones, and the newest
+    MAX_INTERPELLATIONS 市政總質詢 PDFs plus one rotating window of
+    ROTATION_INTERPELLATIONS older ones, both chosen by today.toordinal(),
+    so every listed PDF is loaded within a few days.
     With backfill=True up to BACKFILL_MAX_REPORTS / BACKFILL_MAX_INTERPELLATIONS
     PDFs of each kind are fetched instead of MAX_REPORTS / MAX_INTERPELLATIONS.
     """
@@ -68,6 +70,7 @@ class TaoQaAdapter(HttpAdapter):
     BACKFILL_MAX_REPORTS = 16
     MAX_INTERPELLATIONS = 4
     BACKFILL_MAX_INTERPELLATIONS = 16
+    ROTATION_REPORTS = 4
     ROTATION_INTERPELLATIONS = 4
     PAGE_MAX_BYTES = 4 * 1024 * 1024
     PDF_MAX_BYTES = 16 * 1024 * 1024
@@ -101,12 +104,28 @@ class TaoQaAdapter(HttpAdapter):
             self.warnings.append("TAO QA page listed no police work-report PDFs")
             if not interpellations:
                 return [], None
-        max_reports = self.BACKFILL_MAX_REPORTS if self.backfill else self.MAX_REPORTS
-        if len(reports) > max_reports:
+        if self.backfill:
+            if len(reports) > self.BACKFILL_MAX_REPORTS:
+                total = len(reports)
+                reports = reports[: self.BACKFILL_MAX_REPORTS]
+                self.warnings.append(
+                    f"TAO QA report cap reached: kept {len(reports)} of {total}")
+        else:
+            newest = reports[: self.MAX_REPORTS]
+            older = reports[self.MAX_REPORTS:]
             total = len(reports)
-            reports = reports[: max_reports]
-            self.warnings.append(
-                f"TAO QA report cap reached: kept {len(reports)} of {total}")
+            reports = newest
+            if older:
+                windows = -(-len(older) // self.ROTATION_REPORTS)
+                index = self.today.toordinal() % windows
+                extra = older[index * self.ROTATION_REPORTS:
+                              (index + 1) * self.ROTATION_REPORTS]
+                reports = newest + extra
+                if len(reports) < total:
+                    self.warnings.append(
+                        f"TAO QA report cap reached: kept "
+                        f"{len(reports)} of {total} "
+                        f"(rotation window {index + 1} of {windows})")
         records = []
         for item in reports:
             response = self.response(item["url"], max_bytes=self.PDF_MAX_BYTES)

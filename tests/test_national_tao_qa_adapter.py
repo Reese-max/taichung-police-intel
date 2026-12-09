@@ -92,17 +92,17 @@ class TaoQaAdapterTests(unittest.TestCase):
         for response in responses:
             response.close.assert_called_once_with()
 
-    def test_report_cap_keeps_newest_and_warns(self):
+    def test_report_cap_rotates_older_report(self):
         source, adapter, mock_response, responses = self.adapter()
         with patch.object(TaoQaAdapter, "MAX_REPORTS", 1), \
                 patch("national.adapters.tao_qa.pdf_text", return_value=TEXT):
             records, cursor = adapter.fetch(source, None)
         self.assertIsNone(cursor)
-        self.assertEqual(len(records), 2)
+        self.assertEqual(len(records), 3)
         urls = [call.args[0] for call in mock_response.call_args_list]
-        self.assertEqual(urls, [MEETING_URL, PDF_NEW, PDF_GI])
-        self.assertTrue(any(warning.startswith("TAO QA report cap reached")
-                            for warning in adapter.warnings))
+        self.assertEqual(urls, [MEETING_URL, PDF_NEW, PDF_OLD, PDF_GI])
+        self.assertFalse(any(warning.startswith("TAO QA report cap reached")
+                             for warning in adapter.warnings))
 
     def test_unreadable_pdf_warns_and_returns_no_records(self):
         source, adapter, mock_response, responses = self.adapter()
