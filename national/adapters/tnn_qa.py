@@ -52,9 +52,10 @@ class TnnQaAdapter(HttpAdapter):
     PDF page link. Weekly runs with `today` fetch the newest MAX_PDFS
     PDFs plus one rotating window of ROTATION_PDFS older PDFs chosen by
     today.toordinal() // 7, so successive weekly runs walk through the
-    older sessions. With backfill=True the download list pages
-    2..BACKFILL_LIST_PAGES are also read and up to BACKFILL_MAX_PDFS
-    PDFs are fetched instead of MAX_PDFS.
+    older sessions. Weekly runs with `today`, like backfill runs, also
+    read download list pages 2..BACKFILL_LIST_PAGES so the rotation
+    covers sessions older than page 1. With backfill=True up to
+    BACKFILL_MAX_PDFS PDFs are fetched instead of MAX_PDFS.
     """
 
     MAX_PDFS = 1
@@ -84,7 +85,7 @@ class TnnQaAdapter(HttpAdapter):
             response.close()
         entries = list_proceedings_pdfs(page)
         seen = {item["url"] for item in entries}
-        if self.backfill:
+        if self.backfill or self.today is not None:
             for n in range(2, self.BACKFILL_LIST_PAGES + 1):
                 response = self.response(LIST_URL + "&topage=" + str(n),
                                          max_bytes=self.PAGE_MAX_BYTES)
