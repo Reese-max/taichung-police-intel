@@ -126,15 +126,15 @@ class TaoQaAdapter(HttpAdapter):
                 page = response.content.decode("utf-8-sig")
             finally:
                 response.close()
+            older = [item for item in list_report_pdfs(page)
+                     if item["url"] not in first_urls]
+            older.sort(key=sort_key, reverse=True)
+            return older
         except (requests.RequestException, ValueError) as error:
             self.warnings.append(
                 f"TAO QA older list page fetch failed: pn={pn} "
                 f"({type(error).__name__})")
             return None
-        older = [item for item in list_report_pdfs(page)
-                 if item["url"] not in first_urls]
-        older.sort(key=sort_key, reverse=True)
-        return older
 
     def fetch(self, source, cursor):
         if cursor is not None:
