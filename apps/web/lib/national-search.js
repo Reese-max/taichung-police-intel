@@ -83,6 +83,14 @@ export function buildFeedUrl(base, filters = {}) {
   return url.href;
 }
 
+export const NEWS_DASHBOARD_URL = "https://taiwan-intel-dashboard.pages.dev/";
+export function buildNewsDashboardUrl(keyword) {
+  if (typeof keyword !== "string") return "";
+  const value = keyword.trim();
+  if (!value || value.length > 1000 || value.includes("\0")) return "";
+  return `${NEWS_DASHBOARD_URL}#scope=domestic&q=${encodeURIComponent(value)}`;
+}
+
 export function validateAskAnswer(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const prototype = Object.getPrototypeOf(value);

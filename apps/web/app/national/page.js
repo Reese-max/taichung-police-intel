@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { buildSearchUrl, buildAskUrl, buildFeedUrl, validateNationalResponse, validateAskResponse, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery } from "../../lib/national-search.js";
+import { buildSearchUrl, buildAskUrl, buildFeedUrl, buildNewsDashboardUrl, validateNationalResponse, validateAskResponse, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery } from "../../lib/national-search.js";
 import { addNationalWatch, loadNationalWatches, saveNationalWatches } from "../../lib/national-watches.js";
 import "./national.css";
 
@@ -165,6 +165,7 @@ export default function NationalPage() {
     MODEL_NO_RESULTS: "AI 解析的條件查無結果", MODEL_TIMEOUT: "AI 解析逾時",
     MODEL_OUTPUT_INVALID: "AI 解析結果格式不正確", BUDGET_STORE_ERROR: "AI 額度紀錄暫時無法使用",
   };
+  const newsUrl = results && state !== "loading" ? buildNewsDashboardUrl(results.filters.q) : "";
 
   return <main className="national-page" aria-labelledby="national-title">
     <header className="national-header">
@@ -306,6 +307,7 @@ export default function NationalPage() {
         })}
       </ul>
       {results?.next_cursor && <div className="national-load-more"><button className="pq-btn-secondary" type="button" disabled={state === "loading"} onClick={() => search(results.next_cursor)}>載入更多</button></div>}
+      {newsUrl && <p className="national-related-news">相關新聞：<a href={newsUrl} target="_blank" rel="noreferrer">在新聞儀表板查看「{results.filters.q.trim()}」的報導（另開視窗）</a>（媒體報導，不是官方資料）</p>}
     </section>
   </main>;
 }
