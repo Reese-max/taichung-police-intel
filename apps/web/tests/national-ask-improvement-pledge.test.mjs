@@ -61,5 +61,5 @@ test("promoteCouncilQaIntentSentence promotes the pledge sentence for improvemen
 
 test("national-ask appends the improvement pledge sentence", () => {
   const source = fs.readFileSync(new URL("../../../workers/query-gateway/src/national-ask.js", import.meta.url), "utf8");
-  assert.ok(source.includes("councilQaImprovementPledgeSentence(result.records)"));
+  assert.ok(source.includes("councilQaImprovementPledgeSentence(result.records, { meetingType: meetingTypeFromQuestion(question) })"));
 });

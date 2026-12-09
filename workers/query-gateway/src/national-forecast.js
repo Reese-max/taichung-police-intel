@@ -497,7 +497,7 @@ export function councilQaUnclearReplySentence(records) {
   return { text, record_ids: shown.map(entry => entry.record.id) };
 }
 
-export function councilQaImprovementPledgeSentence(records) {
+export function councilQaImprovementPledgeSentence(records, options = {}) {
   if (!Array.isArray(records)) return null;
   const kept = [];
   for (const record of records) {
@@ -511,8 +511,18 @@ export function councilQaImprovementPledgeSentence(records) {
       ? record.event_date.slice(0, 10) : null;
     kept.push({ record, phrases, day });
   }
-  if (kept.length === 0) return null;
-  const ranked = [...kept].sort((a, b) => {
+  const meetingType = typeof options?.meetingType === "string" ? options.meetingType.trim() : "";
+  let scoped = kept;
+  let scopeText = "";
+  if (meetingType !== "") {
+    const typed = kept.filter(entry => typeof entry.record.case_number === "string" && entry.record.case_number.includes(meetingType));
+    if (typed.length > 0) {
+      scoped = typed;
+      scopeText = `只計案號含「${meetingType}」的紀錄，`;
+    }
+  }
+  if (scoped.length === 0) return null;
+  const ranked = [...scoped].sort((a, b) => {
     if (a.day === null && b.day === null) return 0;
     if (a.day === null) return 1;
     if (b.day === null) return -1;
@@ -526,7 +536,7 @@ export function councilQaImprovementPledgeSentence(records) {
       ? record.authority.trim() : "警察局";
     return `${day ?? "日期未標示"} ${asker}${who}答「${clip40(record.outcome.trim())}」（承諾用語：${phrases.join("、")}）`;
   });
-  const text = `${IMPROVEMENT_PLEDGE_PREFIX}的質詢問答 ${kept.length} 筆（依日期由新到舊列前 ${shown.length} 筆，未標示日期者排在後面）：${items.join("；")}。${IMPROVEMENT_PLEDGE_NOTE}`;
+  const text = `${IMPROVEMENT_PLEDGE_PREFIX}的質詢問答 ${scoped.length} 筆（${scopeText}依日期由新到舊列前 ${shown.length} 筆，未標示日期者排在後面）：${items.join("；")}。${IMPROVEMENT_PLEDGE_NOTE}`;
   return { text, record_ids: shown.map(entry => entry.record.id) };
 }
 
