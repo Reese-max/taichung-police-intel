@@ -181,6 +181,13 @@ export function filtersFromQuery(search) {
   return { q: qValid, jurisdiction: jurisdictionValid, kind: kindValid, from: fromFinal, to: toFinal, topic, sort };
 }
 
+export function buildAskPath(question) {
+  if (typeof question !== "string") return "";
+  const value = question.trim();
+  if (!value || value.length > 200 || value.includes("\0")) return "";
+  return `/national/?ask=${encodeURIComponent(value)}`;
+}
+
 export function questionFromQuery(search) {
   if (typeof search !== "string") return "";
   let params;
