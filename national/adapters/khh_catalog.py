@@ -4,6 +4,7 @@ from datetime import date
 from math import ceil
 from urllib.parse import urlsplit
 
+from intel_v2 import http_fetch
 from national.kcc_bulletin import (bulletin_draft_records, draft_page_dates,
                                   list_bulletin_drafts, list_councilor_pages,
                                   list_draft_pages)
@@ -80,7 +81,15 @@ class KhhCatalogAdapter(HttpAdapter):
         page_dates = {}
         seen = set()
         for councilor in councilors:
-            councilor_html = self._read(councilor["url"])
+            try:
+                councilor_html = self._read(councilor["url"])
+            except http_fetch.RobotsDisallowed:
+                raise
+            except Exception:
+                self.warnings.append(
+                    "KHH catalog councilor page fetch failed: "
+                    + councilor["url"])
+                continue
             for url, date in draft_page_dates(councilor_html).items():
                 if url not in page_dates:
                     page_dates[url] = date
@@ -113,7 +122,15 @@ class KhhCatalogAdapter(HttpAdapter):
         councilors_by_url = {}
         for page in pages:
             councilor = page["councilor"]
-            for draft in list_bulletin_drafts(self._read(page["url"])):
+            try:
+                page_html = self._read(page["url"])
+            except http_fetch.RobotsDisallowed:
+                raise
+            except Exception:
+                self.warnings.append(
+                    "KHH catalog draft page fetch failed: " + page["url"])
+                continue
+            for draft in list_bulletin_drafts(page_html):
                 drafts.append(draft)
                 if isinstance(councilor, str) and councilor.strip():
                     names = councilors_by_url.setdefault(draft["url"], [])
