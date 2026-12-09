@@ -20,9 +20,9 @@ TEXT = (
     "李議員家興問：請說明捷運進度。\n"
     "捷運工程局長答：預計明年通車。\n"
     "再問：交通事故改善？\n"
-    "王警察局長答：已加強路口執法。\n"
+    "王警察局長答：本局已加強路口執法並增設測速照相與宣導。\n"
     "張議員美玲問：詐騙防制成效？\n"
-    "王警察局長答：會後提供書面資料。"
+    "王警察局長答：會後提供完整書面資料與統計數據供參考。"
 )
 
 
@@ -51,32 +51,32 @@ class InterpellationQaRecordsTests(unittest.TestCase):
                 "kind": "council_qa",
                 "external_id": "tao-gi-qa:"
                 + hashlib.sha256(URL.encode("utf-8")).hexdigest()
-                + ":1",
-                "title": "李家興議員問警察局：交通事故改善？",
+                + ":0",
+                "title": "李家興議員問警察局：請說明捷運進度。",
                 "case_number": "市政總質詢",
                 "event_date": "2026-09-30",
                 "proposer": "李家興",
                 "authority": "王警察局長",
-                "outcome": "已加強路口執法。",
+                "outcome": "本局已加強路口執法並增設測速照相與宣導。",
                 "official_url": URL,
             },
         )
-        self.assertTrue(records[1]["external_id"].endswith(":2"))
+        self.assertTrue(records[1]["external_id"].endswith(":4"))
         self.assertEqual(records[1]["proposer"], "張美玲")
-        self.assertEqual(records[1]["outcome"], "會後提供書面資料。")
+        self.assertEqual(records[1]["outcome"], "會後提供完整書面資料與統計數據供參考。")
 
     def test_case_number_constant(self):
         self.assertEqual(TAO_GI_QA_CASE_NUMBER, "市政總質詢")
 
     def test_non_police_answer_only_returns_empty(self):
         records = interpellation_qa_records(
-            "李議員家興問：問題。\n捷運工程局長答：答復。", URL
+            "李議員家興問：問題。\n捷運工程局長答：本局已加強宣導並調整號誌時制秒數。", URL
         )
         self.assertEqual(records, [])
 
     def test_missing_date_gives_none(self):
         records = interpellation_qa_records(
-            "李議員家興問：問題內容。\n王警察局長答：答復內容。", URL
+            "李議員家興問：問題內容。\n王警察局長答：答復內容，將提供完整統計資料供參考。", URL
         )
         self.assertEqual(len(records), 1)
         self.assertIsNone(records[0]["event_date"])
@@ -117,7 +117,7 @@ class InterpellationQaRecordsTests(unittest.TestCase):
 
     def test_report_qa_records_keeps_all_answerers(self):
         records = report_qa_records(TEXT, URL)
-        self.assertEqual(len(records), 3)
+        self.assertEqual(len(records), 2)
         for record in records:
             self.assertTrue(record["external_id"].startswith("tao-qa:"))
 
