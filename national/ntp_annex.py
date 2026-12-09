@@ -13,7 +13,9 @@ LINK_RE = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 TAG_RE = re.compile(r"<[^>]+>")
-COUNCILOR_RE = re.compile(r"([一-鿿])議員([一-鿿]{1,3}?)(?=個人|書面)")
+COUNCILOR_RE = re.compile(
+    r"([一-鿿])議員([一-鿿]{1,3}?(?:[．·‧・.]?[A-Za-z][A-Za-z．·‧・.]{0,30})?)(?=個人|書面)"
+)
 MONTH_DAY_RE = re.compile(r"(\d{1,2})月(\d{1,2})日")
 GUID_RE = re.compile(
     r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
