@@ -3,6 +3,8 @@ import copy
 import tempfile
 from datetime import date
 
+import requests
+
 from national.ntp_annex import annex_year, list_annex_books, list_written_interpellation_pdfs
 from national.ntp_dq import reply_agency_labels, written_reply_qa_records
 from .ntp_catalog import INDEX_URL, catalog_source
@@ -41,6 +43,8 @@ class NtpQaAdapter(HttpAdapter):
     (refresh_days=1), so consecutive daily syncs step through every
     rotation window. With backfill=True up to
     BACKFILL_MAX_PDFS reply PDFs are fetched instead of MAX_PDFS.
+    A failed annex page or PDF download is skipped with a warning,
+    so the other PDFs' records are still returned.
     """
 
     MAX_BOOKS = 80
@@ -82,7 +86,14 @@ class NtpQaAdapter(HttpAdapter):
         for book in books:
             if not rotate and len(candidates) >= max_pdfs:
                 break
-            for item in list_written_interpellation_pdfs(self._read(book["annex_url"])):
+            try:
+                annex_page = self._read(book["annex_url"])
+            except (requests.RequestException, ValueError) as error:
+                self.warnings.append(
+                    "NTP QA annex page fetch failed: " + book["annex_url"]
+                    + " (" + type(error).__name__ + ")")
+                continue
+            for item in list_written_interpellation_pdfs(annex_page):
                 if (not item["has_reply"]
                         or not isinstance(item["councilor"], str)
                         or not item["councilor"].strip()
@@ -125,8 +136,14 @@ class NtpQaAdapter(HttpAdapter):
                 except ValueError:
                     pass
             with tempfile.TemporaryFile() as handle:
-                response = self.response(item["url"], max_bytes=self.PDF_MAX_BYTES,
-                                         output_file=handle)
+                try:
+                    response = self.response(item["url"], max_bytes=self.PDF_MAX_BYTES,
+                                             output_file=handle)
+                except (requests.RequestException, ValueError) as error:
+                    self.warnings.append(
+                        "NTP QA PDF download failed: " + item["title"]
+                        + " (" + type(error).__name__ + ")")
+                    continue
                 try:
                     handle.flush()
                 finally:
