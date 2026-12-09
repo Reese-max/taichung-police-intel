@@ -90,6 +90,14 @@ export function impliedDateRange(question, day, jurisdiction) {
   if (/今年度|本年度|今年/.test(question)) return { from: day.slice(0, 4) + "-01-01", to: day };
   if (/去年度|去年/.test(question)) return { from: (Number(day.slice(0, 4)) - 1) + "-01-01", to: (Number(day.slice(0, 4)) - 1) + "-12-31" };
   if (/前年度|前年/.test(question)) return { from: `${Y - 2}-01-01`, to: `${Y - 2}-12-31` };
+  if (/昨天|昨日/.test(question)) return { from: back(1), to: back(1) };
+  if (/前天/.test(question)) return { from: back(2), to: back(2) };
+  if (/今天|今日/.test(question)) return { from: day, to: day };
+  const days = question.match(/(?:最近|近期|近|過去)([0-9]{1,3}|[一二兩三四五六七八九十]{1,3})天/);
+  if (days) {
+    const n = /^[0-9]+$/.test(days[1]) ? Number(days[1]) : termNumber(days[1].replace(/兩/g, "二"));
+    if (Number.isInteger(n) && n >= 1 && n <= 366) return { from: back(n), to: day };
+  }
   if (/上個月|上月/.test(question)) {
     const year = Number(day.slice(0, 4)), month = Number(day.slice(5, 7));
     return { from: new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 10),
