@@ -12,7 +12,7 @@ test("national page keeps accessible responsive search and source links", () => 
   assert.match(page, /results\.filters\.q/);
   assert.match(page, /national-search-conditions/);
   assert.match(page, /了解更多/);
-  assert.match(page, /只提供來源線索/);
+  assert.match(page, /目前能查：六都議會質詢與答復/);
   assert.match(page, /全國資料查詢服務尚未設定/);
   assert.match(page, /aria-label=\{`開啟官方原頁（另開視窗）/);
   assert.match(page, /官方連結無法驗證/);
