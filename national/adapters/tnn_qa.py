@@ -82,7 +82,9 @@ class TnnQaAdapter(HttpAdapter):
     older sessions. Weekly runs with `today`, like backfill runs, also
     read download list pages 2..BACKFILL_LIST_PAGES so the rotation
     covers sessions older than page 1. With backfill=True up to
-    BACKFILL_MAX_PDFS PDFs are fetched instead of MAX_PDFS.
+    BACKFILL_MAX_PDFS PDFs are fetched instead of MAX_PDFS. Each run logs
+    a `TNN QA coverage` warning naming the newest regular session on the
+    list and the latest meeting date found in the records.
     """
 
     MAX_PDFS = 1
@@ -137,6 +139,7 @@ class TnnQaAdapter(HttpAdapter):
             self.warnings.append(
                 "TNN QA list page listed no regular-session proceedings PDFs")
             return [], None
+        newest_entry = entries[0]
         if self.backfill or self.today is None:
             max_pdfs = self.BACKFILL_MAX_PDFS if self.backfill else self.MAX_PDFS
             if len(entries) > max_pdfs:
@@ -201,4 +204,21 @@ class TnnQaAdapter(HttpAdapter):
             # zero records.
             raise last_error or RuntimeError(
                 "TNN QA: every proceedings PDF failed")
+        latest = None
+        for record in records:
+            value = record.get("event_date")
+            if not isinstance(value, str):
+                continue
+            try:
+                if date.fromisoformat(value).isoformat() != value:
+                    continue
+            except ValueError:
+                continue
+            if latest is None or value > latest:
+                latest = value
+        self.warnings.append(
+            f"TNN QA coverage: newest regular session "
+            f"{newest_entry['title']} published "
+            f"{newest_entry['published_on'] or 'unknown'}; latest meeting "
+            f"date in records: {latest or 'none'}")
         return records, None
