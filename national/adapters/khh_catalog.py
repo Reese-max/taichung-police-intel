@@ -2,8 +2,9 @@
 import copy
 from urllib.parse import urlsplit
 
-from national.kcc_bulletin import (bulletin_draft_records, list_bulletin_drafts,
-                                  list_councilor_pages, list_draft_pages)
+from national.kcc_bulletin import (bulletin_draft_records, draft_page_dates,
+                                  list_bulletin_drafts, list_councilor_pages,
+                                  list_draft_pages)
 from .http import HttpAdapter
 
 CATALOG_SOURCE_ID = "N-COUNCIL-KHH-CAT"
@@ -62,14 +63,21 @@ class KhhCatalogAdapter(HttpAdapter):
         self.warnings = []
         councilors = list_councilor_pages(self._read(MUNICIPAL_URL))[:self.MAX_COUNCILOR_PAGES]
         pages = []
+        page_dates = {}
         seen = set()
         for councilor in councilors:
-            for page in list_draft_pages(self._read(councilor["url"])):
+            councilor_html = self._read(councilor["url"])
+            for url, date in draft_page_dates(councilor_html).items():
+                if url not in page_dates:
+                    page_dates[url] = date
+            for page in list_draft_pages(councilor_html):
                 if page["url"] in seen:
                     continue
                 seen.add(page["url"])
                 pages.append(page)
-        pages = sorted(pages, key=lambda p: p["meetcode"], reverse=True)[:self.MAX_DRAFT_PAGES]
+        pages = sorted(pages,
+                       key=lambda p: (page_dates.get(p["url"]) or "", p["meetcode"]),
+                       reverse=True)[:self.MAX_DRAFT_PAGES]
         drafts = []
         councilors_by_url = {}
         for page in pages:
