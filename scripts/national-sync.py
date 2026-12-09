@@ -216,7 +216,7 @@ def main():
                     continue
                 options = ({"backfill": args.backfill}
                            if adapter_name in ("pcc_web", "txg_qa", "tpe_dq", "ntp_qa", "tnn_qa", "tao_qa", "tpe_qa") else {})
-                if adapter_name == "ntp_qa" and not args.backfill:
+                if adapter_name in ("ntp_qa", "tnn_qa") and not args.backfill:
                     options["today"] = datetime.now(timezone.utc).date()
                 if adapter_name in ("ly20", "ly6"):
                     # shortcut: a missed Monday run delays the full LY scan a week; track last full scan if that matters.

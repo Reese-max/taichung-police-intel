@@ -1,6 +1,8 @@
 """Tainan council proceedings PDFs: download the newest regular-session 議事錄 and emit council_qa records."""
 import copy
 import tempfile
+from datetime import date
+from math import ceil
 
 from national.tnn_list import list_proceedings_pdfs
 from national.tnn_qa import proceedings_qa_records
@@ -47,7 +49,10 @@ class TnnQaAdapter(HttpAdapter):
 
     Only 定期會 links are fetched; PDF text is parsed in a temp file and
     never stored — records hold only <=120-char excerpts and the official
-    PDF page link. With backfill=True the download list pages
+    PDF page link. Weekly runs with `today` fetch the newest MAX_PDFS
+    PDFs plus one rotating window of ROTATION_PDFS older PDFs chosen by
+    today.toordinal() // 7, so successive weekly runs walk through the
+    older sessions. With backfill=True the download list pages
     2..BACKFILL_LIST_PAGES are also read and up to BACKFILL_MAX_PDFS
     PDFs are fetched instead of MAX_PDFS.
     """
@@ -55,14 +60,18 @@ class TnnQaAdapter(HttpAdapter):
     MAX_PDFS = 1
     BACKFILL_MAX_PDFS = 8
     BACKFILL_LIST_PAGES = 4
+    ROTATION_PDFS = 1
     PAGE_MAX_BYTES = 4 * 1024 * 1024
     PDF_MAX_BYTES = 400 * 1024 * 1024
 
-    def __init__(self, source, *, session=None, backfill=False):
+    def __init__(self, source, *, session=None, backfill=False, today=None):
         super().__init__(source, session=session)
         if type(backfill) is not bool:
             raise ValueError("backfill must be a bool")
         self.backfill = backfill
+        if today is not None and type(today) is not date:
+            raise ValueError("today must be a date")
+        self.today = today
 
     def fetch(self, source, cursor):
         if cursor is not None:
@@ -100,12 +109,27 @@ class TnnQaAdapter(HttpAdapter):
             self.warnings.append(
                 "TNN QA list page listed no regular-session proceedings PDFs")
             return [], None
-        max_pdfs = self.BACKFILL_MAX_PDFS if self.backfill else self.MAX_PDFS
-        if len(entries) > max_pdfs:
+        if self.backfill or self.today is None:
+            max_pdfs = self.BACKFILL_MAX_PDFS if self.backfill else self.MAX_PDFS
+            if len(entries) > max_pdfs:
+                total = len(entries)
+                entries = entries[: max_pdfs]
+                self.warnings.append(
+                    f"TNN QA PDF cap reached: kept {len(entries)} of {total}")
+        else:
             total = len(entries)
-            entries = entries[: max_pdfs]
-            self.warnings.append(
-                f"TNN QA PDF cap reached: kept {len(entries)} of {total}")
+            newest = entries[: self.MAX_PDFS]
+            older = entries[self.MAX_PDFS:]
+            entries = newest
+            if older:
+                windows = ceil(len(older) / self.ROTATION_PDFS)
+                index = (self.today.toordinal() // 7) % windows
+                entries = newest + older[index * self.ROTATION_PDFS:
+                                          (index + 1) * self.ROTATION_PDFS]
+                if len(entries) < total:
+                    self.warnings.append(
+                        f"TNN QA PDF cap reached: kept {len(entries)} of "
+                        f"{total} (rotation window {index + 1} of {windows})")
         records = []
         for entry in entries:
             with tempfile.TemporaryFile() as handle:
