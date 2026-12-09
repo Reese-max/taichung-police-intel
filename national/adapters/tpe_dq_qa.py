@@ -99,7 +99,16 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
             rows = []
             viewers = 0
             for page in range(1, self.MAX_PAGES + 1):
-                page_rows, viewers = self._fetch_page(page, viewers)
+                try:
+                    page_rows, viewers = self._fetch_page(page, viewers)
+                except http_fetch.RobotsDisallowed:
+                    raise
+                except Exception:
+                    if page == 1:
+                        raise
+                    self.warnings.append(
+                        f"TPE QA list page {page} fetch failed")
+                    break
                 if not page_rows:
                     break
                 rows.extend(page_rows)
@@ -109,7 +118,14 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
                 rotation_page = (self.MAX_PAGES + 1
                                  + self.today.toordinal()
                                  % (self.ROTATION_LAST_PAGE - self.MAX_PAGES))
-                extra_rows, _ = self._fetch_page(rotation_page, 0)
+                try:
+                    extra_rows, _ = self._fetch_page(rotation_page, 0)
+                except http_fetch.RobotsDisallowed:
+                    raise
+                except Exception:
+                    self.warnings.append(
+                        f"TPE QA rotation page {rotation_page} fetch failed")
+                    extra_rows = []
                 self.warnings.append(
                     f"TPE QA rotation page {rotation_page} of "
                     f"{self.ROTATION_LAST_PAGE}")
