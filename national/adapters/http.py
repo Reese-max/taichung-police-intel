@@ -1,6 +1,6 @@
 """Registry-governed transport for official national metadata adapters."""
 import json
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 import requests
 
@@ -28,6 +28,8 @@ class RegistryRobotsPolicy(http_fetch.RobotsPolicy):
         if self.absent_when_redirect_to is None:
             return False
         target = urlsplit(self.absent_when_redirect_to)
+        # Servers may send a relative Location (tycc.gov.tw: "/TC/404.html"); compare the resolved URL.
+        location = urljoin(url, location) if location else location
         if (status in (301, 302) and location == self.absent_when_redirect_to
                 and target.scheme in {"http", "https"}
                 and target.hostname == urlsplit(url).hostname
