@@ -61,5 +61,5 @@ test("promoteCouncilQaIntentSentence promotes the term answer sentence for term-
 
 test("national-ask appends the term answer sentence", () => {
   const source = fs.readFileSync(new URL("../../../workers/query-gateway/src/national-ask.js", import.meta.url), "utf8");
-  assert.ok(source.includes("councilQaTermAnswerSentence(result.records)"));
+  assert.ok(source.includes("councilQaTermAnswerSentence(result.records, { meetingType: meetingTypeFromQuestion(question) })"));
 });
