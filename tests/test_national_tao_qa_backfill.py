@@ -68,13 +68,13 @@ class TaoQaBackfillTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
         return source, adapter, mock_response
 
-    def test_default_mode_fetches_newest_only(self):
+    def test_default_mode_rotates_older_reports(self):
         source, adapter, mock_response = self.adapter()
         with patch("national.adapters.tao_qa.pdf_text", return_value=TEXT):
             adapter.fetch(source, None)
-        self.assertEqual(downloaded_urls(mock_response), PDF_URLS[:4])
-        self.assertTrue(any(warning.startswith("TAO QA report cap reached")
-                            for warning in adapter.warnings))
+        self.assertEqual(downloaded_urls(mock_response), PDF_URLS)
+        self.assertFalse(any(warning.startswith("TAO QA report cap reached")
+                             for warning in adapter.warnings))
 
     def test_backfill_fetches_older_report_pdfs(self):
         source, adapter, mock_response = self.adapter(backfill=True)
