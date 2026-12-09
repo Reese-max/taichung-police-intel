@@ -262,8 +262,8 @@ export default function NationalPage() {
         {state === "error" && results && <p>目前保留先前結果，可按「載入更多」重試。</p>}
       </div>
       <details className="national-notice">
-        <summary><span>只提供來源線索，不能單獨作為治理回答證據</span><span>了解更多</span></summary>
-        <p>頁面只列來源資訊與官方連結，不能單獨作為治理回答證據；資料每日更新，首次匯入可能需要數天。TDX 金鑰尚未設定。</p>
+        <summary><span>目前能查：六都議會質詢與答復、立法院議案與質詢、政府採購</span><span>了解更多</span></summary>
+        <p>每筆結果都附日期與官方原文連結，請以官方原文為準；本站只顯示摘要與每段不超過 120 字的引文。高雄市議會只列目錄與官方連結。法規、警政署函釋與警政統計尚未收錄。資料每日更新。</p>
       </details>
     </div>
 
