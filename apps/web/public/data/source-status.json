@@ -44,18 +44,18 @@
         "NO_LAST_KNOWN_GOOD",
         "VERY_STALE_DATA"
       ],
-      "last_checked_at": "2026-12-09T06:02:02+08:00",
+      "last_checked_at": "2026-12-09T15:00:50+08:00",
       "last_known_good": null,
       "last_known_good_age": {
         "age_hours": null,
         "completed_at": null,
-        "observed_at": "2026-12-08T22:02:02.496608+00:00",
+        "observed_at": "2026-12-09T07:00:50.788580+00:00",
         "reason": "NO_LAST_KNOWN_GOOD",
         "status": "UNKNOWN"
       },
       "last_success_at": null,
       "manifest_sha256": null,
-      "next_update_at": "2026-12-09T06:30:00+08:00",
+      "next_update_at": "2026-12-09T18:30:00+08:00",
       "pagination": {
         "complete": false,
         "page_limit": 4,
@@ -85,18 +85,18 @@
         "NO_LAST_KNOWN_GOOD",
         "VERY_STALE_DATA"
       ],
-      "last_checked_at": "2026-12-09T06:02:07+08:00",
+      "last_checked_at": "2026-12-09T15:00:58+08:00",
       "last_known_good": null,
       "last_known_good_age": {
         "age_hours": null,
         "completed_at": null,
-        "observed_at": "2026-12-08T22:02:07.685967+00:00",
+        "observed_at": "2026-12-09T07:00:58.178760+00:00",
         "reason": "NO_LAST_KNOWN_GOOD",
         "status": "UNKNOWN"
       },
       "last_success_at": null,
       "manifest_sha256": "8e5c9fc6d6fb91bce50fcc471a64edb31ca21fda4674d983314017484fcdedd6",
-      "next_update_at": "2026-12-09T06:30:00+08:00",
+      "next_update_at": "2026-12-09T18:30:00+08:00",
       "pagination": {
         "complete": false,
         "page_limit": 4,
@@ -113,16 +113,16 @@
       "source_role": "PRIMARY_EVENT",
       "source_url": "https://www.traffic.taichung.gov.tw/news/index.asp?Parser=9,4,20",
       "window_completeness": "PARTIAL",
-      "window_item_count": 4
+      "window_item_count": 3
     }
   ],
-  "generated_at": "2026-12-09T06:02:07+08:00",
+  "generated_at": "2026-12-09T15:00:58+08:00",
   "latest_collection_run": {
-    "collection_run_id": "CR-DEMO-20261208-EVENING-SCHEDULE",
-    "finished_at": "2026-12-09T06:02:07+08:00",
-    "scheduled_for": "2026-12-08T18:30:00+08:00",
-    "slot": "EVENING",
-    "slot_date": "2026-12-08",
+    "collection_run_id": "CR-DEMO-20261209-MORNING-SCHEDULE",
+    "finished_at": "2026-12-09T15:00:58+08:00",
+    "scheduled_for": "2026-12-09T06:30:00+08:00",
+    "slot": "MORNING",
+    "slot_date": "2026-12-09",
     "source_policy": {
       "active_source_ids": [
         "S-004",
@@ -136,12 +136,12 @@
       "policy_version": 3,
       "retention_policy_hash": "18809f223924adaa70b3015768717f0c36a76ab7e26bb660f2fa9c0479529727"
     },
-    "started_at": "2026-12-09T06:01:23+08:00",
+    "started_at": "2026-12-09T15:00:11+08:00",
     "status": "PARTIAL",
     "trigger": "SCHEDULE"
   },
   "mode": "COMPETITION_DEMO",
-  "next_update_at": "2026-12-09T06:30:00+08:00",
+  "next_update_at": "2026-12-09T18:30:00+08:00",
   "schema_version": 1,
   "source_policy": {
     "active_source_ids": [
@@ -158,31 +158,31 @@
   },
   "sources": [
     {
-      "current_source_run_id": "SR-DEMO-20261208-EVENING-004",
+      "current_source_run_id": "SR-DEMO-20261209-MORNING-004",
       "data_as_of": "2026-10-02T00:00:00+08:00",
       "freshness_status": "STALE",
       "integration_status": "PRODUCTION_ACTIVE",
       "intelligence_gaps": [
         "STALE_DATA"
       ],
-      "last_checked_at": "2026-12-09T06:01:30+08:00",
+      "last_checked_at": "2026-12-09T15:00:17+08:00",
       "last_known_good": {
-        "completed_at": "2026-12-09T06:01:30+08:00",
+        "completed_at": "2026-12-09T15:00:17+08:00",
         "manifest_sha256": "60376b77531ff0aa07e77a424d676b750e151cd6d239de090a92b60ad9466ac2",
         "snapshot_count": 3,
         "snapshot_item_count": 1,
-        "source_run_id": "SR-DEMO-20261208-EVENING-004"
+        "source_run_id": "SR-DEMO-20261209-MORNING-004"
       },
       "last_known_good_age": {
-        "age_hours": 0.00018467666666666666,
-        "completed_at": "2026-12-09T06:01:30+08:00",
-        "observed_at": "2026-12-08T22:01:30.664836+00:00",
+        "age_hours": 0.00012008305555555555,
+        "completed_at": "2026-12-09T15:00:17+08:00",
+        "observed_at": "2026-12-09T07:00:17.432299+00:00",
         "reason": null,
         "status": "KNOWN"
       },
-      "last_success_at": "2026-12-09T06:01:30+08:00",
+      "last_success_at": "2026-12-09T15:00:17+08:00",
       "manifest_sha256": "60376b77531ff0aa07e77a424d676b750e151cd6d239de090a92b60ad9466ac2",
-      "next_update_at": "2026-12-09T06:30:00+08:00",
+      "next_update_at": "2026-12-09T18:30:00+08:00",
       "result": "NO_NEW_ITEM",
       "snapshot_count": 3,
       "snapshot_item_count": 1,
@@ -195,7 +195,7 @@
       "window_item_count": 0
     },
     {
-      "current_source_run_id": "SR-DEMO-20261208-EVENING-006",
+      "current_source_run_id": "SR-DEMO-20261209-MORNING-006",
       "data_as_of": "2026-09-15T00:00:00+08:00",
       "data_as_of_basis": "OFFICIAL_DOCUMENT_REVISION_DATE",
       "data_as_of_evidence": {
@@ -211,24 +211,24 @@
       "intelligence_gaps": [
         "VERY_STALE_DATA"
       ],
-      "last_checked_at": "2026-12-09T06:01:39+08:00",
+      "last_checked_at": "2026-12-09T15:00:27+08:00",
       "last_known_good": {
-        "completed_at": "2026-12-09T06:01:39+08:00",
+        "completed_at": "2026-12-09T15:00:27+08:00",
         "manifest_sha256": "6f6c76f0be306ca3ad99448bc8d73bed704c04a1a67fa8346f52e7769fc7c997",
         "snapshot_count": 15,
         "snapshot_item_count": 7,
-        "source_run_id": "SR-DEMO-20261208-EVENING-006"
+        "source_run_id": "SR-DEMO-20261209-MORNING-006"
       },
       "last_known_good_age": {
-        "age_hours": 0.00023985833333333334,
-        "completed_at": "2026-12-09T06:01:39+08:00",
-        "observed_at": "2026-12-08T22:01:39.863490+00:00",
+        "age_hours": 0.00012386777777777778,
+        "completed_at": "2026-12-09T15:00:27+08:00",
+        "observed_at": "2026-12-09T07:00:27.445924+00:00",
         "reason": null,
         "status": "KNOWN"
       },
-      "last_success_at": "2026-12-09T06:01:39+08:00",
+      "last_success_at": "2026-12-09T15:00:27+08:00",
       "manifest_sha256": "6f6c76f0be306ca3ad99448bc8d73bed704c04a1a67fa8346f52e7769fc7c997",
-      "next_update_at": "2026-12-09T06:30:00+08:00",
+      "next_update_at": "2026-12-09T18:30:00+08:00",
       "result": "NO_NEW_ITEM",
       "snapshot_count": 15,
       "snapshot_item_count": 7,
@@ -241,7 +241,7 @@
       "window_item_count": 0
     },
     {
-      "current_source_run_id": "SR-DEMO-20261208-EVENING-007",
+      "current_source_run_id": "SR-DEMO-20261209-MORNING-007",
       "data_as_of": "2026-09-03T08:36:00+08:00",
       "data_as_of_basis": "OFFICIAL_API_RECORD_DATE",
       "data_as_of_scope": "OBSERVED_API_PAGE",
@@ -250,24 +250,24 @@
       "intelligence_gaps": [
         "STALE_DATA"
       ],
-      "last_checked_at": "2026-12-09T06:01:50+08:00",
+      "last_checked_at": "2026-12-09T15:00:39+08:00",
       "last_known_good": {
-        "completed_at": "2026-12-09T06:01:50+08:00",
+        "completed_at": "2026-12-09T15:00:39+08:00",
         "manifest_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "snapshot_count": 2,
         "snapshot_item_count": 0,
-        "source_run_id": "SR-DEMO-20261208-EVENING-007"
+        "source_run_id": "SR-DEMO-20261209-MORNING-007"
       },
       "last_known_good_age": {
-        "age_hours": 0.00010653388888888888,
-        "completed_at": "2026-12-09T06:01:50+08:00",
-        "observed_at": "2026-12-08T22:01:50.383522+00:00",
+        "age_hours": 7.008638888888888e-05,
+        "completed_at": "2026-12-09T15:00:39+08:00",
+        "observed_at": "2026-12-09T07:00:39.252311+00:00",
         "reason": null,
         "status": "KNOWN"
       },
-      "last_success_at": "2026-12-09T06:01:50+08:00",
+      "last_success_at": "2026-12-09T15:00:39+08:00",
       "manifest_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-      "next_update_at": "2026-12-09T06:30:00+08:00",
+      "next_update_at": "2026-12-09T18:30:00+08:00",
       "result": "NO_NEW_ITEM",
       "snapshot_count": 2,
       "snapshot_item_count": 0,
@@ -280,7 +280,7 @@
       "window_item_count": 0
     },
     {
-      "current_source_run_id": "SR-DEMO-20261208-EVENING-009",
+      "current_source_run_id": "SR-DEMO-20261209-MORNING-009",
       "data_as_of": null,
       "freshness_status": "NO_DATA",
       "integration_status": "PRODUCTION_ACTIVE",
@@ -288,24 +288,24 @@
         "WINDOW_PARTIAL",
         "NO_DATA_AS_OF"
       ],
-      "last_checked_at": "2026-12-09T06:01:51+08:00",
+      "last_checked_at": "2026-12-09T15:00:40+08:00",
       "last_known_good": {
-        "completed_at": "2026-12-09T06:01:51+08:00",
+        "completed_at": "2026-12-09T15:00:40+08:00",
         "manifest_sha256": "d74de2631cff63316fb4ba717e1c63de412bb6d3ae2fdf32c3bba68fc4957490",
         "snapshot_count": 1,
         "snapshot_item_count": 108,
-        "source_run_id": "SR-DEMO-20261208-EVENING-009"
+        "source_run_id": "SR-DEMO-20261209-MORNING-009"
       },
       "last_known_good_age": {
-        "age_hours": 0.00012655666666666667,
-        "completed_at": "2026-12-09T06:01:51+08:00",
-        "observed_at": "2026-12-08T22:01:51.455604+00:00",
+        "age_hours": 1.782166666666667e-05,
+        "completed_at": "2026-12-09T15:00:40+08:00",
+        "observed_at": "2026-12-09T07:00:40.064158+00:00",
         "reason": null,
         "status": "KNOWN"
       },
-      "last_success_at": "2026-12-09T06:01:51+08:00",
+      "last_success_at": "2026-12-09T15:00:40+08:00",
       "manifest_sha256": "d74de2631cff63316fb4ba717e1c63de412bb6d3ae2fdf32c3bba68fc4957490",
-      "next_update_at": "2026-12-09T06:30:00+08:00",
+      "next_update_at": "2026-12-09T18:30:00+08:00",
       "result": "PARTIAL",
       "snapshot_count": 1,
       "snapshot_item_count": 108,
