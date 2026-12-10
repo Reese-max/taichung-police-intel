@@ -2,7 +2,7 @@ import { safeHttpsUrl } from "./public-query.js";
 
 export const KIND_LABELS = Object.freeze({
   bill: "議會議案", bill_gov: "議會市府提案", bill_other: "議會其他議案", ly_bill: "立法院議案", ly_interp: "立法院質詢", council_transcript: "議會質詢紀錄",
-  council_written_interpellation: "議員書面質詢", council_qa: "議會質詢問答",
+  council_written_interpellation: "議員書面質詢", council_qa: "議會質詢問答", stats_bulletin: "警政統計通報",
   tender: "招標", award: "決標", dataset: "開放資料集", traffic_event: "即時路況事件",
 });
 
