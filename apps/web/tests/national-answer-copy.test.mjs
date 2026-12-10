@@ -26,6 +26,13 @@ test("rejects empty answers and omits empty question and date", () => {
   assert.equal(text.split("\n")[0], "一句話答案：");
 });
 
+test("preserves non-empty whitespace strings where trimming is not specified", () => {
+  const text = answerCopyText("", { as_of: "  ", sentences: [{ text: "A", record_ids: [1] }] },
+    [{ id: 1, title: " ", event_date: " ", official_url: " " }]);
+  assert.match(text, /^一句話答案（資料截至   ）：$/m);
+  assert.ok(text.includes("#1  （官方未提供日期）  \n"));
+});
+
 test("page wires the copy button inside the answer", () => {
   const page = readFileSync(new URL("../app/national/page.js", import.meta.url), "utf8");
   for (const value of ["answerCopyText(", "複製答案與出處", "navigator.clipboard", "question: text"]) assert.ok(page.includes(value));
