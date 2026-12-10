@@ -42,15 +42,16 @@ def news_serno(url):
     try:
         parts = urlsplit(url)
         parts.port
+        host = (parts.hostname or "").lower()
+        query = parse_qs(parts.query)
     except ValueError:
         return None
-    if parts.scheme + "://" + (parts.hostname or "").lower() != NPA_BASE:
+    if parts.scheme + "://" + host != NPA_BASE:
         return None
     if ":" in parts.netloc.rsplit("@", 1)[-1]:
         return None
     if parts.path != "/ch/app/news/view":
         return None
-    query = parse_qs(parts.query)
     if query.get("module") != ["news"] or query.get("id") != ["2139"]:
         return None
     serno = query.get("serno")

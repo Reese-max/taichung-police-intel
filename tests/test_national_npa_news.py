@@ -111,6 +111,14 @@ class NewsSernoTest(unittest.TestCase):
         )
         self.assertIsNone(news_serno(None))
 
+    def test_lone_surrogate_query_never_raises(self):
+        self.assertIsNone(
+            news_serno(
+                "https://www.npa.gov.tw/ch/app/news/view?module=news"
+                "&id=2139&serno=\ud800&bad=%\ud800"
+            )
+        )
+
 
 class NewsRecordTest(unittest.TestCase):
     def test_record_shape(self):
