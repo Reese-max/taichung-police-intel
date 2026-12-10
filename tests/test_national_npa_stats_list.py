@@ -49,6 +49,7 @@ class BulletinDetailNoTest(unittest.TestCase):
         bad_urls = [
             "http://www.npa.gov.tw/ch/app/data/doc?module=wg057&detailNo=1579789907709136896&type=s",
             "https://www.npa.gov.tw:8443/ch/app/data/doc?module=wg057&detailNo=1",
+            "https://www.npa.gov.tw:/ch/app/data/doc?module=wg057&detailNo=1",
             "https://www.npa.gov.tw/ch/app/data/doc?module=wg057&detailNo=1&detailNo=2",
         ]
         for bad in bad_urls:

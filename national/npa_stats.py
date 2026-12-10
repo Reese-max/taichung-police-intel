@@ -104,12 +104,14 @@ def bulletin_detail_no(url):
         return None
     try:
         parts = urlsplit(url)
-        port = parts.port
+        parts.port
     except ValueError:
         return None
     if parts.scheme + "://" + (parts.hostname or "").lower() != NPA_BASE:
         return None
-    if port is not None or parts.path != "/ch/app/data/doc":
+    if ":" in parts.netloc.rsplit("@", 1)[-1]:
+        return None
+    if parts.path != "/ch/app/data/doc":
         return None
     query = parse_qs(parts.query)
     if query.get("module") != ["wg057"]:
