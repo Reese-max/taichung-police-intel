@@ -69,6 +69,16 @@ export function emptyResultHintSentence(filters, question) {
   return { text: "可以改這樣問：" + suggestions.join("；") + "。" + uncoveredSourceNotes(question) + EMPTY_COVERAGE_NOTE, record_ids: [] };
 }
 
+export const UNCOVERED_COUNCIL_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)議(?:會|員)/;
+
+export function uncoveredCouncilSentence(question) {
+  if (typeof question !== "string") return null;
+  const match = question.match(UNCOVERED_COUNCIL_PATTERN);
+  if (match === null) return null;
+  const name = match[0].replace(/^台/, "臺");
+  return { text: `本站議會資料目前只收錄六都（臺北市、新北市、桃園市、臺中市、臺南市、高雄市）議會；「${name}」的議員質詢、提案與答復尚未收錄，以下若有紀錄，是採購或其他來源，不是該議會的質詢或提案。`, record_ids: [] };
+}
+
 export function councilorNotFoundSentence(name, records) {
   if (typeof name !== "string" || name.trim() === "") return null;
   if (!Array.isArray(records) || records.length === 0) return null;
