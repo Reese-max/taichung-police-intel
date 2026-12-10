@@ -147,3 +147,14 @@
 - 授權原文：官方頁面未載明
 - 實際抓取證據：https://gazette.nat.gov.tw/robots.txt — HTTP 404，text/html;charset=utf-8；https://gazette.nat.gov.tw/egFront/openData03.do — HTTP 200，text/html;charset=utf-8；https://gazette.nat.gov.tw/egFront/about03.do — HTTP 200，text/html;charset=utf-8
 - 建議下一步：需 owner 決定：依規則取得的第一匹配頁（作業規範）未載授權條款，開放資料授權仍待查證；建議另批額度探測 https://gazette.nat.gov.tw/egFront/openData01.do（使用說明頁）後再定是否接進每日同步；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
+
+## 行政院公報開放資料使用說明頁探測結果
+- 探測日期：2026-12-10
+- 請求次數：2（GET /robots.txt、/egFront/openData01.do 各 1 次，間隔 ≥1 秒）
+- robots.txt：無 robots.txt：HTTP 404，Content-Type: text/html;charset=utf-8，回應為 HTML 錯誤頁、無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 使用說明頁網址：https://gazette.nat.gov.tw/egFront/openData01.do（實際取得，標題「行政院公報資訊網 - 開放資料(Open Data)」；為開放資料專區「使用說明」頁）
+- 授權：官方頁面未載明（本頁僅說明壓縮檔命名規則、內容與 XML 欄位，無授權條款或使用規範文字；頁尾僅示「國家發展委員會　版權所有」）
+- 授權原文：官方頁面未載明
+- 更新頻率：頁面載明最新下載提供「最新一個出刊日」之公報壓縮檔、本月資料「一天一個壓縮檔」、歷史資料自民國94年度起按月分包，即每一出刊日提供一個 ZIP（未標明固定更新頻率字樣）
+- 實際抓取證據：https://gazette.nat.gov.tw/robots.txt — HTTP 404，text/html;charset=utf-8；https://gazette.nat.gov.tw/egFront/openData01.do — HTTP 200，text/html;charset=utf-8
+- 建議下一步：需 owner 決定：使用說明頁未載開放資料授權條款（頁尾僅「國家發展委員會　版權所有」），每日 ZIP 授權仍未確認，接進每日同步前需另循政府資料開放平臺條款或站方確認；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
