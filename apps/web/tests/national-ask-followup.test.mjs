@@ -35,6 +35,13 @@ test("standaloneQuestionNote describes rewritten questions", () => {
 
 test("national page wires follow-up history and standalone question", async () => {
   const page = await readFile(new URL("../app/national/page.js", import.meta.url), "utf8");
+  assert.match(page, /const data = \{ \.\.\.validateAskResponse\(json\), question: text \};/);
+  const json = { parser: { kind: "rules" }, filters: { q: "詐騙" }, notice: "n", records: [] };
+  const question = "臺中市詐騙質詢";
+  const result = { ...validateAskResponse({ ...json, standalone_question: question }), question };
+  assert.equal(standaloneQuestionNote(result.question, result.standalone_question), "");
+  const followup = { ...validateAskResponse({ ...json, standalone_question: "高雄市詐騙質詢" }), question: "那高雄呢？" };
+  assert.equal(standaloneQuestionNote(followup.question, followup.standalone_question), "已理解為：「高雄市詐騙質詢」");
   for (const text of ["buildAskBody(text, previous)", "standaloneQuestionNote(results.question, results.standalone_question)", "setAskHistory([])", "national-followup", "setResults({ ...data, filters })"]) {
     assert.ok(page.includes(text), `missing ${text}`);
   }
