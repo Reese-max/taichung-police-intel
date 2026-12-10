@@ -36,6 +36,7 @@ const HOME_COMMON_QUESTIONS = [
   { label: "可能被問什麼", question: "新北市議會議員最常問警察局哪些主題？" },
   { label: "立法院議案", question: "立法院最近有哪些和警察職權相關的議案？" },
   { label: "政府採購", question: "警察局最近有哪些監視器採購案？" },
+  { label: "警政統計", question: "警政署最近的警政統計通報公布了哪些統計？" },
 ];
 
 export default function GovIntelFrame({ children }) {
@@ -82,7 +83,7 @@ export default function GovIntelFrame({ children }) {
           <>
             <section className="govintel-intro" aria-labelledby="govintel-intro-title">
               <h1 id="govintel-intro-title">警察工作知識，一次查到官方原文</h1>
-              <p>給警察同仁的公開資料查詢：議員問過警察局什麼、警察局怎麼答、立法院議案與政府採購，用一句話就能查；每筆結果都附官方原文連結，官方未提供日期者會註明。追蹤條件只存在這台瀏覽器。</p>
+              <p>給警察同仁的公開資料查詢：議員問過警察局什麼、警察局怎麼答、立法院議案、政府採購與警政署警政統計通報，用一句話就能查；每筆結果都附官方原文連結，官方未提供日期者會註明。追蹤條件只存在這台瀏覽器。</p>
               <form className="govintel-home-search" role="search" action={`${basePath}/national/`} method="get">
                 <label htmlFor="govintel-home-q">查官方資料</label>
                 <input id="govintel-home-q" name="q" type="search" required maxLength={1000} placeholder="例如：酒駕、詐騙、監視器" />
