@@ -3,13 +3,14 @@ export const UNCOVERED_LAW_NOTE = "本站目前還沒有收錄法規條文與函
 export const UNCOVERED_STATS_NOTE = "本站目前還沒有收錄警政統計數字，統計請以內政部警政署公布的官方統計為準。";
 export const UNCOVERED_RECORDS_NOTE = "以下紀錄是提到相關主題的議會、立法院或採購資料，不是法規條文或統計數字。";
 
-const UNCOVERED_LAW_KEYWORDS = ["法規", "條文", "法條", "罰則", "函釋"];
+export const UNCOVERED_LAW_KEYWORDS = ["法規", "條文", "法條", "罰則", "函釋", "罰鍰", "自治條例", "施行細則", "法律依據"];
+export const UNCOVERED_STATS_KEYWORDS = ["統計", "犯罪率", "破獲率", "發生件數", "破獲件數", "發生數"];
 const UNCOVERED_LAW_ARTICLE = /第[0-9０-９一二三四五六七八九十百千]+條/;
 
 export function uncoveredSourceNotes(question) {
   if (typeof question !== "string") return "";
   const law = UNCOVERED_LAW_KEYWORDS.some(keyword => question.includes(keyword)) || UNCOVERED_LAW_ARTICLE.test(question);
-  const stats = question.includes("統計");
+  const stats = UNCOVERED_STATS_KEYWORDS.some(keyword => question.includes(keyword));
   return (law ? UNCOVERED_LAW_NOTE : "") + (stats ? UNCOVERED_STATS_NOTE : "");
 }
 
