@@ -34,4 +34,8 @@ test("page connects follow-up history and the submitted question", async () => {
   for (const text of ["buildAskBody(text, previous)", "standaloneQuestionNote(results.question, results.standalone_question)", "setAskHistory([])", "national-followup", "setResults({ ...data, filters })", "question: text"]) {
     assert.ok(page.includes(text), `missing ${text}`);
   }
+  assert.ok(page.includes("const data = { ...validateAskResponse(json), question: text };"));
+  const json = { parser: { kind: "rules" }, filters: {}, notice: "n", records: [], standalone_question: "臺中市詐騙質詢" };
+  const data = { ...validateAskResponse(json), question: " 臺中市詐騙質詢 " };
+  assert.equal(standaloneQuestionNote(data.question, data.standalone_question), "");
 });
