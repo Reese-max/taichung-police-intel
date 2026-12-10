@@ -169,7 +169,14 @@ export function validateAskAnswer(value) {
     .slice(0, 5);
   if (sentences.length === 0) return null;
   const as_of = typeof value.as_of === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.as_of) ? value.as_of : null;
+  if (value.kind === "llm" || value.kind === "template") return { as_of, sentences, kind: value.kind };
   return { as_of, sentences };
+}
+
+export function answerKindLabel(kind) {
+  if (kind === "llm") return "AI 整理（已逐句核對）";
+  if (kind === "template") return "範本回答";
+  return "";
 }
 
 export function validateAskResponse(json) {

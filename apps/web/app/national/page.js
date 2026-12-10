@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { buildSearchUrl, buildAskUrl, buildFeedUrl, buildNewsDashboardUrl, newsDashboardHome, validateNationalResponse, validateAskResponse, answerCitations, uncoveredSourceLinks, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery, wantsQuestionFocus, askShareSearch, filtersShareSearch, emptyResultHint } from "../../lib/national-search.js";
+import { buildSearchUrl, buildAskUrl, buildFeedUrl, buildNewsDashboardUrl, newsDashboardHome, validateNationalResponse, validateAskResponse, answerCitations, answerKindLabel, uncoveredSourceLinks, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery, wantsQuestionFocus, askShareSearch, filtersShareSearch, emptyResultHint } from "../../lib/national-search.js";
 import { addNationalWatch, loadNationalWatches, saveNationalWatches } from "../../lib/national-watches.js";
 import { fetchPoliceNewsFeed, selectPoliceNews } from "../../lib/police-news-feed.js";
 import { answerCopyText } from "../../lib/national-answer-copy.js";
@@ -311,6 +311,7 @@ export default function NationalPage() {
       <div id="national-panel-official" role="tabpanel" aria-labelledby="national-tab-official" hidden={resultTab !== "official"}>
       {results?.answer?.sentences?.length > 0 && <div className="national-answer" aria-label="一句話答案">
         <h3>一句話答案</h3>
+        {answerKindLabel(results.answer.kind) && <p className="national-answer-kind">{answerKindLabel(results.answer.kind)}</p>}
         <ul>
           {results.answer.sentences.map((sentence, index) => <li key={index}>
             {sentence.text}
