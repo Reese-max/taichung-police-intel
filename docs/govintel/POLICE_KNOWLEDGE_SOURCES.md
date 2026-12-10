@@ -101,3 +101,15 @@
 - 更新頻率：官方頁面未載明（ou3 頁面未取得，無法查證）
 - 實際抓取證據：https://ou3.npa.gov.tw/robots.txt — HTTPS GET 送出後連線被重設（curl exit 56，Recv failure: Connection was reset），未取得 HTTP 狀態碼與 Content-Type；本次探測僅此 1 次請求
 - 建議下一步：需 owner 決定：ou3.npa.gov.tw 的 HTTPS 在收到 GET 請求後即重設連線（疑為邊界防火牆／WAF 阻擋非瀏覽器連線），robots、授權與更新頻率皆無法查證，待可連線管道或站方確認後重新探測；若接入，網站僅顯示摘要、120 字以內引文及官方連結
+
+## 警政統計通報（內政部警政署）探測結果
+- 探測日期：2026-12-10
+- 請求次數：3（GET /robots.txt、/ch/app/folder/592、/ch/app/data/list?module=wg057&id=2218 各 1 次，間隔 ≥1 秒）
+- robots.txt：無 robots.txt：/robots.txt 回 HTTP 200 但為 HTML 錯誤頁（soft-404），無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制；HTTP 200，Content-Type: text/html; charset=UTF-8
+- 通報列表網址：https://www.npa.gov.tw/ch/app/data/list?module=wg057&id=2218（實際取得，標題「警政統計通報-內政部警政署全球資訊網」；為 /ch/app/folder/592 頁中第一個可見文字含「警政統計通報」的連結）
+- 最新三筆通報：115年第50週（115年1月至10月65歲以上失蹤人口以「失智症走失」占4成最多）（115-12-09）、115年第48週（115年前3季查獲外籍嫌疑犯8,705人，涉公共危險及詐欺案合計逾5成）（115-11-25）、115年第46週（115年1月至9月交通違規舉發案件中，違規停車較上年同期減少25萬8,735件）（115-11-11）
+- 檔案格式：PDF（各筆連結標題標示「(pdf)」，指向 /ch/app/data/doc 文件頁，未下載檔案）
+- 授權：本頁未載明通報專屬授權；頁尾「政府網站資料開放宣告」連結同主站宣告，採政府資料開放授權條款-第1版，見「## 警政署資料開放宣告與 OPEN DATA 清單探測結果」
+- 更新頻率：依列表日期推估，約每兩週一筆（115-12-09、115-11-25、115-11-11 各相隔 14 天，對應週次 50→48→46）
+- 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.npa.gov.tw/ch/app/folder/592 — HTTP 200，text/html; charset=UTF-8；https://www.npa.gov.tw/ch/app/data/list?module=wg057&id=2218 — HTTP 200，text/html; charset=UTF-8
+- 建議下一步：需 owner 決定：通報列表可公開取得、約每兩週更新、各筆為 PDF 文件頁且主站採政府資料開放授權條款-第1版，惟 PDF 內文擷取方式未驗證，接進每日同步前需先確認；若接入，網站僅顯示摘要、120 字以內引文及官方連結
