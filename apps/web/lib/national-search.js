@@ -209,6 +209,22 @@ export function answerCitations(recordIds, records) {
   return citations;
 }
 
+// Markers mirror workers/query-gateway/src/national-empty-hint.js; order is law, then statistics.
+export const UNCOVERED_SOURCE_LINKS = Object.freeze([
+  Object.freeze({ marker: "本站目前還沒有收錄法規條文", label: "全國法規資料庫（法務部）", url: "https://law.moj.gov.tw/" }),
+  Object.freeze({ marker: "本站目前還沒有收錄警政統計數字", label: "警政統計（內政部警政署）", url: "https://www.npa.gov.tw/ch/app/folder/592" }),
+]);
+
+export function uncoveredSourceLinks(sentences) {
+  if (!Array.isArray(sentences)) return [];
+  const texts = sentences
+    .filter(sentence => sentence && typeof sentence === "object" && !Array.isArray(sentence) && typeof sentence.text === "string")
+    .map(sentence => sentence.text);
+  return UNCOVERED_SOURCE_LINKS
+    .filter(link => texts.some(text => text.includes(link.marker)))
+    .map(({ label, url }) => ({ label, url }));
+}
+
 export function validateNationalResponse(json) {
   if (!json || !Array.isArray(json.records) || !validCursor(json.next_cursor)) fail("INVALID_RESPONSE");
   const records = json.records.map(row => {
