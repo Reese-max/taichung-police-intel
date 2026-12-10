@@ -121,6 +121,22 @@ export function buildAskUrl(base) {
   return url.href;
 }
 
+export function buildAskBody(question, previousQuestions = []) {
+  const text = typeof question === "string" ? question.trim() : "";
+  const kept = (Array.isArray(previousQuestions) ? previousQuestions : [])
+    .filter(q => typeof q === "string")
+    .map(q => q.trim())
+    .filter(q => q && q.length <= 200 && !q.includes("\0"))
+    .slice(-3);
+  return kept.length ? { question: text, history: kept.map(q => ({ question: q })) } : { question: text };
+}
+
+export function standaloneQuestionNote(question, standalone) {
+  if (typeof standalone !== "string" || !standalone.trim()) return "";
+  if (typeof question === "string" && question.trim() === standalone.trim()) return "";
+  return `已理解為：「${standalone.trim()}」`;
+}
+
 export function buildFeedUrl(base, filters = {}) {
   const url = new URL(buildSearchUrl(base, filters));
   url.pathname = url.pathname.replace(/\/search$/, "/feed.xml");
@@ -194,8 +210,13 @@ export function validateAskResponse(json) {
     total_capped: json.total_capped,
   });
   const { records, next_cursor, ...total } = data;
-  return { parser: json.parser, filters: json.filters, records, notice: json.notice, next_cursor, ...total, answer: validateAskAnswer(json.answer),
+  const result = { parser: json.parser, filters: json.filters, records, notice: json.notice, next_cursor, ...total, answer: validateAskAnswer(json.answer),
     paging: { ...(json.scope === "council" ? { scope: "council" } : {}), ...(json.filters.region === "six" ? { region: "six" } : {}) } };
+  if (typeof json.standalone_question === "string") {
+    const standalone = json.standalone_question.trim();
+    if (standalone && standalone.length <= 200) result.standalone_question = standalone;
+  }
+  return result;
 }
 
 export function answerCitations(recordIds, records) {

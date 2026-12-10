@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { buildSearchUrl, buildAskUrl, buildFeedUrl, buildNewsDashboardUrl, newsDashboardHome, validateNationalResponse, validateAskResponse, answerCitations, answerKindLabel, uncoveredSourceLinks, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery, wantsQuestionFocus, askShareSearch, filtersShareSearch, emptyResultHint } from "../../lib/national-search.js";
+import { buildSearchUrl, buildAskUrl, buildAskBody, standaloneQuestionNote, buildFeedUrl, buildNewsDashboardUrl, newsDashboardHome, validateNationalResponse, validateAskResponse, answerCitations, answerKindLabel, uncoveredSourceLinks, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery, wantsQuestionFocus, askShareSearch, filtersShareSearch, emptyResultHint } from "../../lib/national-search.js";
 import { addNationalWatch, loadNationalWatches, saveNationalWatches } from "../../lib/national-watches.js";
 import { fetchPoliceNewsFeed, selectPoliceNews } from "../../lib/police-news-feed.js";
 import { answerCopyText } from "../../lib/national-answer-copy.js";
@@ -23,6 +23,7 @@ const EXAMPLE_QUESTIONS = [
 export default function NationalPage() {
   const [draft, setDraft] = useState(EMPTY);
   const [question, setQuestion] = useState("");
+  const [askHistory, setAskHistory] = useState([]);
   const [results, setResults] = useState(null);
   const [resultTab, setResultTab] = useState("official");
   const [state, setState] = useState("idle");
@@ -59,7 +60,7 @@ export default function NationalPage() {
 
   useEffect(() => {
     const initialQuestion = questionFromQuery(window.location.search);
-    if (initialQuestion) { setQuestion(initialQuestion); ask(initialQuestion); return; }
+    if (initialQuestion) { setQuestion(initialQuestion); ask(initialQuestion, []); return; }
     if (wantsQuestionFocus(window.location.hash)) questionInput.current?.focus();
     const initial = filtersFromQuery(window.location.search);
     if (Object.values(initial).some(value => value !== "")) {
@@ -113,7 +114,7 @@ export default function NationalPage() {
     }
   }
 
-  async function ask(text = question) {
+  async function ask(text = question, previous = askHistory) {
     if (!GATEWAY || !text.trim()) return;
     syncAddress(askShareSearch(text));
     const request = ++sequence.current;
@@ -121,7 +122,7 @@ export default function NationalPage() {
     try {
       const response = await fetch(buildAskUrl(GATEWAY), {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: text }), cache: "no-store", signal: AbortSignal.timeout(12000),
+        body: JSON.stringify(buildAskBody(text, previous)), cache: "no-store", signal: AbortSignal.timeout(12000),
       });
       let json;
       try { json = await response.json(); }
@@ -132,6 +133,7 @@ export default function NationalPage() {
       const filters = Object.fromEntries(Object.keys(EMPTY).map(key => [key, data.filters[key] || ""]));
       setDraft(filters);
       setResults({ ...data, filters });
+      setAskHistory([...previous, data.standalone_question || text.trim()].slice(-3));
       setState("ready");
     } catch (reason) {
       if (sequence.current !== request) return;
@@ -142,11 +144,13 @@ export default function NationalPage() {
 
   function askExample(text) {
     setQuestion(text);
-    ask(text);
+    setAskHistory([]);
+    ask(text, []);
   }
 
   function clear() {
     sequence.current += 1;
+    setAskHistory([]);
     setDraft(EMPTY); setQuestion(""); setResults(null); setError(""); setState("idle");
     setResultTab("official");
     syncAddress("");
@@ -214,6 +218,8 @@ export default function NationalPage() {
       </div>
       <button className="pq-btn-primary" type="submit" disabled={!GATEWAY || state === "loading" || !question.trim()}>提問</button>
     </form>
+
+    {askHistory.length > 0 && <p className="national-followup">接著前 {askHistory.length} 個問題追問；要問不相關的事請按 <button type="button" onClick={() => setAskHistory([])}>改問新問題</button></p>}
 
     <div className="national-examples" role="group" aria-label="常用問法">
       <span>常用問法</span>
@@ -292,6 +298,7 @@ export default function NationalPage() {
           </span>}
         </p>}
         {results?.parser && <p>{results.parser.kind === "llm" ? "AI 解析（MiniMax-M2.7）" : `規則解析${results.parser.fallback_reason ? `（${fallbackReasons[results.parser.fallback_reason] || "AI 解析暫時無法使用"}）` : ""}`}</p>}
+        {results && standaloneQuestionNote(results.question, results.standalone_question) && <p className="national-standalone-question">{standaloneQuestionNote(results.question, results.standalone_question)}</p>}
         {results?.notice !== undefined && <p>{results.notice}</p>}
         {changed && <p>條件已修改，請重新搜尋；「載入更多」仍沿用上次搜尋條件。</p>}
         {state === "error" && results && <p>目前保留先前結果，可按「載入更多」重試。</p>}
