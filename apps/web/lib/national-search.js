@@ -213,6 +213,7 @@ export function answerCitations(recordIds, records) {
 export const UNCOVERED_SOURCE_LINKS = Object.freeze([
   Object.freeze({ marker: "本站目前還沒有收錄法規條文", label: "全國法規資料庫（法務部）", url: "https://law.moj.gov.tw/" }),
   Object.freeze({ marker: "本站目前還沒有收錄法規條文", label: "全國警察法規（內政部警政署）", url: "https://www.npa.gov.tw/ch/app/folder/622" }),
+  Object.freeze({ marker: "本站目前還沒有收錄法規條文", label: "內政部主管法規（警政分類）", url: "https://glrs.moi.gov.tw/LawCategoryContentList.aspx?CategoryID=10" }),
   Object.freeze({ marker: "本站目前還沒有收錄警政統計數字", label: "警政統計（內政部警政署）", url: "https://www.npa.gov.tw/ch/app/folder/592" }),
   Object.freeze({ marker: "本站目前還沒有收錄警政統計數字", label: "警政統計通報（內政部警政署）", url: "https://www.npa.gov.tw/ch/app/data/list?module=wg057&id=2218" }),
 ]);
