@@ -6,6 +6,7 @@ export const UNCOVERED_RECORDS_NOTE = "以下紀錄是提到相關主題的議�
 
 export const UNCOVERED_LAW_KEYWORDS = ["法規", "條文", "法條", "罰則", "函釋", "罰鍰", "自治條例", "施行細則", "法律依據"];
 export const UNCOVERED_STATS_KEYWORDS = ["統計", "犯罪率", "破獲率", "發生件數", "破獲件數", "發生數"];
+export const STATS_BULLETIN_SUGGESTION = "改問「警政署最近的警政統計通報有哪些？」查看本站收錄的警政統計通報標題與日期";
 const UNCOVERED_LAW_ARTICLE = /第[0-9０-９一二三四五六七八九十百千]+條/;
 
 export function uncoveredSourceNotes(question) {
@@ -57,6 +58,9 @@ export function emptyResultHintSentence(filters, question) {
   if (filters.scope === "council") suggestions.push("不限議案與質詢類紀錄");
   if (suggestions.length === 0) {
     suggestions.push("寫出轄區（例如臺中市）、議員姓名或具體主題（例如酒駕、詐騙）");
+  }
+  if (typeof question === "string" && UNCOVERED_STATS_KEYWORDS.some(keyword => question.includes(keyword)) && filters.kind !== "stats_bulletin") {
+    suggestions.push(STATS_BULLETIN_SUGGESTION);
   }
   return { text: "可以改這樣問：" + suggestions.join("；") + "。" + uncoveredSourceNotes(question) + EMPTY_COVERAGE_NOTE, record_ids: [] };
 }
