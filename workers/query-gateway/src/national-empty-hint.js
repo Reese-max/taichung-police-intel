@@ -45,3 +45,11 @@ export function emptyResultHintSentence(filters, question) {
   }
   return { text: "可以改這樣問：" + suggestions.join("；") + "。" + uncoveredSourceNotes(question) + EMPTY_COVERAGE_NOTE, record_ids: [] };
 }
+
+export function councilorNotFoundSentence(name, records) {
+  if (typeof name !== "string" || name.trim() === "") return null;
+  if (!Array.isArray(records) || records.length === 0) return null;
+  const n = name.trim();
+  if (records.some(record => record !== null && typeof record === "object" && typeof record.proposer === "string" && record.proposer.includes(n))) return null;
+  return { text: `查不到列名「${n}」議員的紀錄；以下列出的是其他符合條件的紀錄，不是${n}議員的質詢或提案。可確認議員姓名與所屬議會是否正確，或改用議題關鍵字（例如酒駕、詐騙）再問一次。`, record_ids: [] };
+}
