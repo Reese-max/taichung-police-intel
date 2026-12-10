@@ -129,6 +129,24 @@ export function validateAskResponse(json) {
     paging: { ...(json.scope === "council" ? { scope: "council" } : {}), ...(json.filters.region === "six" ? { region: "six" } : {}) } };
 }
 
+export function answerCitations(recordIds, records) {
+  if (!Array.isArray(recordIds)) return [];
+  const list = Array.isArray(records) ? records : [];
+  const seen = new Set();
+  const citations = [];
+  for (const id of recordIds) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const record = list.find(row => row && row.id === id);
+    const dateLabel = !record ? null
+      : typeof record.event_date === "string" && record.event_date.trim() ? record.event_date.trim()
+      : "官方未提供日期";
+    citations.push({ id, dateLabel });
+    if (citations.length >= 5) break;
+  }
+  return citations;
+}
+
 export function validateNationalResponse(json) {
   if (!json || !Array.isArray(json.records) || !validCursor(json.next_cursor)) fail("INVALID_RESPONSE");
   const records = json.records.map(row => {
