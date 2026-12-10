@@ -137,3 +137,13 @@
 - 更新頻率：官方頁面未載明；（估計）民國115年12月1日至9日列有 7 個每日檔（12-05、12-06 無檔、應為無出刊之週末），檔名即出刊日，推估每出刊日（約每工作日）提供一個 ZIP
 - 實際抓取證據：https://gazette.nat.gov.tw/robots.txt — HTTP 404，text/html;charset=utf-8；https://gazette.nat.gov.tw/egFront/openData03.do — HTTP 200，text/html;charset=utf-8；https://gazette.nat.gov.tw/egFront/fileView.do?fileType=zipPath&fileName=2b63dd53c67147498a1fb8567cef75ab&attached&log=openData03&zipfile=115-12-09.zip — HTTP 200，application/zip;charset=UTF-8
 - 建議下一步：需 owner 決定：每日 ZIP 內含結構化 XML（MetaId、Title、PubGovName、Date_Published、GazetteHTML 欄位），可按出刊日逐日下載並篩出警政署與內政部條目，惟開放資料頁未載明授權條款、需先確認使用說明之授權；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
+
+## 行政院公報開放資料授權探測結果
+- 探測日期：2026-12-10
+- 請求次數：3（GET /robots.txt、/egFront/openData03.do、/egFront/about03.do 各 1 次，間隔 ≥1 秒）
+- robots.txt：無 robots.txt：HTTP 404，Content-Type: text/html;charset=utf-8，回應為 HTML 錯誤頁、無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 使用說明頁網址：https://gazette.nat.gov.tw/egFront/about03.do（openData03.do 頁第一個可見文字含「使用說明／授權／規範」的連結為「作業規範」，相對網址解析所得；實際取得，標題「行政院公報資訊網 - 關於公報 - 作業規範」）
+- 授權：官方頁面未載明（作業規範頁僅列公報編印作業之 PDF 下載清單，無開放資料授權條款文字；同站另有「使用說明」連結 openData01.do，已逾 3 次請求額度未取得）
+- 授權原文：官方頁面未載明
+- 實際抓取證據：https://gazette.nat.gov.tw/robots.txt — HTTP 404，text/html;charset=utf-8；https://gazette.nat.gov.tw/egFront/openData03.do — HTTP 200，text/html;charset=utf-8；https://gazette.nat.gov.tw/egFront/about03.do — HTTP 200，text/html;charset=utf-8
+- 建議下一步：需 owner 決定：依規則取得的第一匹配頁（作業規範）未載授權條款，開放資料授權仍待查證；建議另批額度探測 https://gazette.nat.gov.tw/egFront/openData01.do（使用說明頁）後再定是否接進每日同步；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
