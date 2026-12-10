@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { readGptCache, writeGptCache, getGptAnswer, runCodex, isModelRefused, FALLBACK_MODEL } from "./gpt-baseline.mjs";
 import { scoreQuestion } from "./score.mjs";
 import { judgeQuestion } from "./judge-runner.mjs";
+import { checkAnswerSentences } from "./mechanical.mjs";
 
 export const DEFAULT_GATEWAY_URL = "https://govintel-query-gateway.irisx-tracker.workers.dev";
 export const DEFAULT_JUDGE_MODEL = "gemini-2.5-flash";
@@ -112,6 +113,7 @@ export async function askSite(question, { gatewayUrl, fetchImpl, history }) {
     total_capped: typeof body?.total_capped === "boolean" ? body.total_capped : null,
     has_next: typeof body?.next_cursor === "string",
     answer: trimAnswer(body?.answer),
+    answer_check: checkAnswerSentences(body?.answer, records),
     answer_kind: isPlainObject(body?.answer) && (body.answer.kind === "llm" || body.answer.kind === "template") ? body.answer.kind : null,
     answer_fallback_reason: typeof body?.answer?.fallback_reason === "string" && /^[A-Z0-9_]{1,40}$/.test(body.answer.fallback_reason) ? body.answer.fallback_reason : null,
   };
