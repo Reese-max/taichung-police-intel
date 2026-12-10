@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { buildSearchUrl, buildAskUrl, buildFeedUrl, buildNewsDashboardUrl, validateNationalResponse, validateAskResponse, answerCitations, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery, wantsQuestionFocus, askShareSearch, filtersShareSearch } from "../../lib/national-search.js";
+import { buildSearchUrl, buildAskUrl, buildFeedUrl, buildNewsDashboardUrl, NEWS_DASHBOARD_URL, validateNationalResponse, validateAskResponse, answerCitations, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery, wantsQuestionFocus, askShareSearch, filtersShareSearch } from "../../lib/national-search.js";
 import { addNationalWatch, loadNationalWatches, saveNationalWatches } from "../../lib/national-watches.js";
 import { fetchPoliceNewsFeed, selectPoliceNews } from "../../lib/police-news-feed.js";
 import "./national.css";
@@ -358,7 +358,7 @@ export default function NationalPage() {
           {` · ${item.publisher} · ${item.date || "日期未提供"}`}
         </li>)}
       </ul>}
-      {results && state !== "loading" && newsItems.length === 0 && <p className="national-news-empty">{newsUrl ? "新聞來源目前沒有符合的報導，或新聞來源暫時無法使用。" : "請輸入關鍵字搜尋，才能列出相關新聞。"}</p>}
+      {results && state !== "loading" && newsItems.length === 0 && <p className="national-news-empty">{newsUrl ? "新聞來源目前沒有符合的報導，或新聞來源暫時無法使用。" : results.parser ? <>這個問題沒有可用來找新聞的關鍵字；請在問題中寫出主題（例如酒駕、詐騙）再問一次，或<a href={NEWS_DASHBOARD_URL} target="_blank" rel="noreferrer">開啟新聞儀表板（另開視窗）</a>。</> : "請輸入關鍵字搜尋，才能列出相關新聞。"}</p>}
       </div>
     </section>
   </main>;
