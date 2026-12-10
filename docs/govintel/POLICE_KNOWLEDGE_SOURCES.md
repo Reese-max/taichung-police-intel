@@ -23,3 +23,14 @@
 - 更新頻率：官方頁面未載明（頁面未取得，無法查證）
 - 實際抓取證據：https://law.moj.gov.tw/robots.txt — HTTP 200，Content-Type: text/plain。
 - 建議下一步：暫不接入，待 owner 確認可合法取得資料與授權，網站僅顯示摘要、120 字以內引文及官方連結。
+
+## 立法院資料開放平臺探測結果
+- 探測日期：2026-12-10
+- 請求次數：1（僅對 https://data.ly.gov.tw/robots.txt 發出 1 次 GET；取得 HTTP 500 回應後依規則停止，未再發出其他請求）
+- robots.txt：禁止；HTTP 500；未取得 robots.txt 內容，亦無任何 Disallow/Allow 行可判定允許，故停止後續請求
+- 開放資料頁網址：https://data.ly.gov.tw/（因 robots.txt 禁止，未請求）
+- 警察相關資料集：官方頁面未載明（未取得 robots.txt，依規則停止，未請求首頁、資料集列表或質詢／議案頁面）
+- 授權：官方頁面未載明（因 robots.txt 未取得、依規則停止後續請求，未取得任何頁面可查證）
+- 更新頻率：官方頁面未載明（因 robots.txt 未取得、依規則停止後續請求，未取得任何頁面可查證）
+- 實際抓取證據：https://data.ly.gov.tw/robots.txt — HTTP 500，Content-Type 未提供
+- 建議下一步：需 owner 決定：data.ly.gov.tw 的 robots.txt 目前回 HTTP 500，無法確認可抓取範圍，待站方修復後重新探測；若接入，網站僅顯示摘要、120 字以內引文及官方連結
