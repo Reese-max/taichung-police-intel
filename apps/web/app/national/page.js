@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { buildSearchUrl, buildAskUrl, buildFeedUrl, buildNewsDashboardUrl, validateNationalResponse, validateAskResponse, answerCitations, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery, askShareSearch, filtersShareSearch } from "../../lib/national-search.js";
+import { buildSearchUrl, buildAskUrl, buildFeedUrl, buildNewsDashboardUrl, validateNationalResponse, validateAskResponse, answerCitations, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery, wantsQuestionFocus, askShareSearch, filtersShareSearch } from "../../lib/national-search.js";
 import { addNationalWatch, loadNationalWatches, saveNationalWatches } from "../../lib/national-watches.js";
 import { fetchPoliceNewsFeed, selectPoliceNews } from "../../lib/police-news-feed.js";
 import "./national.css";
@@ -31,6 +31,7 @@ export default function NationalPage() {
   const [newsFeed, setNewsFeed] = useState(null);
   const sequence = useRef(0);
   const keyword = useRef(null);
+  const questionInput = useRef(null);
   useEffect(() => () => { sequence.current += 1; }, []);
 
   useEffect(() => {
@@ -54,12 +55,19 @@ export default function NationalPage() {
   useEffect(() => {
     const initialQuestion = questionFromQuery(window.location.search);
     if (initialQuestion) { setQuestion(initialQuestion); ask(initialQuestion); return; }
+    if (wantsQuestionFocus(window.location.hash)) questionInput.current?.focus();
     const initial = filtersFromQuery(window.location.search);
     if (Object.values(initial).some(value => value !== "")) {
       setDraft(initial);
       if (initial.from || initial.to) setDatesOpen(true);
       search(null, initial);
     }
+  }, []);
+
+  useEffect(() => {
+    const focusQuestion = () => { if (wantsQuestionFocus(window.location.hash)) questionInput.current?.focus(); };
+    window.addEventListener("hashchange", focusQuestion);
+    return () => window.removeEventListener("hashchange", focusQuestion);
   }, []);
 
   function syncAddress(searchPart) {
@@ -196,7 +204,7 @@ export default function NationalPage() {
     <form className="national-form" onSubmit={event => { event.preventDefault(); ask(); }}>
       <div className="pq-field">
         <label htmlFor="national-question">用一句話問</label>
-        <input id="national-question" value={question} onChange={event => setQuestion(event.target.value)} placeholder="例如：臺中市議會議員最近質詢警察局哪些議題？" maxLength={200} required />
+        <input id="national-question" ref={questionInput} value={question} onChange={event => setQuestion(event.target.value)} placeholder="例如：臺中市議會議員最近質詢警察局哪些議題？" maxLength={200} required />
       </div>
       <button className="pq-btn-primary" type="submit" disabled={!GATEWAY || state === "loading" || !question.trim()}>提問</button>
     </form>
