@@ -66,6 +66,19 @@
 
 共用頁首與新聞區塊中，媒體項目只顯示標題、媒體名稱、日期與原始連結，不顯示摘要或節錄內容。
 
+## 跨站深連結
+
+兩站互連的深連結規格如下；網址中的參數值一律先以 `encodeURIComponent` 編碼再拼接。
+
+| 用途 | 網址形式 | 說明 |
+| --- | --- | --- |
+| 關鍵字搜尋 | `https://reese-max.github.io/taichung-police-intel/national/?q=<關鍵字>` | 關鍵字以 `encodeURIComponent` 編碼，最長 1000 字；進站即自動執行關鍵字搜尋，結果顯示在「官方資料｜新聞」分頁下。新聞站的「同時查官方資料」使用此連結。 |
+| 一句話問答 | `https://reese-max.github.io/taichung-police-intel/national/?ask=<問題>` | 問題以 `encodeURIComponent` 編碼，最長 200 字；進站即自動帶入「用一句話問」輸入框並作答。 |
+| 回連新聞站 | `https://taiwan-intel-dashboard.pages.dev/#scope=domestic&q=<關鍵字>` | 本站相關新聞區塊回連新聞站國內範圍的對應關鍵字，關鍵字同樣以 `encodeURIComponent` 編碼。 |
+
+- 新聞站的「問 AI」必須使用 `?ask=` 而不是 `?q=`：`?q=` 是關鍵字搜尋，把整句問題當關鍵字送進去通常查不到結果。
+- 超過長度上限或格式無效的參數值會被忽略，頁面以空白狀態開啟、不顯示錯誤。
+
 ## 分工
 
 本 repo（taichung-police-intel）擁有這份規格；新聞站迴圈在自己的 repo 中套用此規格。兩個迴圈各自只修改自己的 repo，不編輯對方的檔案。
