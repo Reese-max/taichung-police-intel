@@ -149,3 +149,47 @@ export function unknownAnswerIds(answer, records) {
   }
   return [...unknown].sort((a, b) => a - b).slice(0, 20);
 }
+
+export function checkAnswerSentences(answer, records) {
+  if (answer === null || typeof answer !== "object" || Array.isArray(answer)
+    || answer.kind !== "llm" || !Array.isArray(answer.sentences)) return null;
+  const sent = new Map((Array.isArray(records) ? records : [])
+    .filter(record => record !== null && typeof record === "object" && Number.isSafeInteger(record.id))
+    .slice(0, 12).map(record => [record.id, record]));
+  const ascii = text => text.replace(/[０-９]/g, char => String.fromCharCode(char.charCodeAt(0) - 0xFF10 + 0x30));
+  const pad = value => value.padStart(2, "0");
+  const extractDates = (text, dates) => ascii(text)
+    .replace(/(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})\s*日?/g,
+      (_match, year, month, day) => { dates.push(`${year}-${pad(month)}-${pad(day)}`); return " "; })
+    .replace(/(?:民國)?(\d{2,3})年(\d{1,2})月(\d{1,2})日/g,
+      (_match, year, month, day) => { dates.push(`${Number(year) + 1911}-${pad(month)}-${pad(day)}`); return " "; });
+  const numbers = text => (ascii(text).match(/\d+/g) ?? []).map(run => run.replace(/^0+/, "") || "0");
+  let uncited_sentences = 0, unsupported_tokens = 0;
+  for (const item of answer.sentences) {
+    if (item === null || typeof item !== "object" || typeof item.text !== "string"
+      || !Array.isArray(item.record_ids) || item.record_ids.length === 0
+      || item.text.includes("筆符合條件的紀錄") || item.text.startsWith("這些紀錄最近一次同步於")) continue;
+    const text = item.text.replace(/\[\d+\]/g, "").trim();
+    if (item.record_ids.some(id => !sent.has(id))) { uncited_sentences++; continue; }
+    if (Array.from(text).length > 200) unsupported_tokens++;
+    if (/https?:\/\/|www\./i.test(text)) unsupported_tokens++;
+    const cited = item.record_ids.map(id => sent.get(id));
+    const allowedDates = [], allowedNumbers = new Set();
+    for (const record of cited) {
+      if (typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)) allowedDates.push(record.event_date.slice(0, 10));
+      for (const key of ["title", "outcome", "case_number"]) if (typeof record[key] === "string") extractDates(record[key], allowedDates);
+      for (const key of ["title", "outcome", "case_number", "jurisdiction", "event_date"]) {
+        if (typeof record[key] === "string") for (const number of numbers(record[key])) allowedNumbers.add(number);
+      }
+    }
+    const dates = [];
+    const withoutDates = extractDates(text, dates);
+    for (const date of dates) if (!allowedDates.includes(date)) unsupported_tokens++;
+    for (const number of numbers(withoutDates)) if (!allowedNumbers.has(number)) unsupported_tokens++;
+    for (const [, quote] of text.matchAll(/「([^」]*)」/g)) {
+      if (!quote || Array.from(quote).length > 120 || !cited.some(record =>
+        (typeof record.title === "string" && record.title.includes(quote)) || (typeof record.outcome === "string" && record.outcome.includes(quote)))) unsupported_tokens++;
+    }
+  }
+  return { uncited_sentences, unsupported_tokens };
+}

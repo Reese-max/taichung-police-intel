@@ -20,6 +20,14 @@ export async function scoreQuestion({ question, site, gpt }, { now = new Date(),
   if (unknown.length > 0) {
     return { verdict: "loss", reason: "fabricated_answer_citation", fabricated: true, mechanical: { ...mechanical, fabricated: true, unknown_answer_ids: unknown }, judge_model: null };
   }
+  const check = site.answer_check;
+  if (isPlainObject(check) && Number.isSafeInteger(check.uncited_sentences) && Number.isSafeInteger(check.unsupported_tokens)) {
+    const { uncited_sentences, unsupported_tokens } = check;
+    if (uncited_sentences > 0 || unsupported_tokens > 0) {
+      return { verdict: "loss", reason: "fabricated_answer_sentence", fabricated: true, mechanical: { ...mechanical, fabricated: true, uncited_sentences, unsupported_tokens }, judge_model: null };
+    }
+    mechanical = { ...mechanical, uncited_sentences: 0, unsupported_tokens: 0 };
+  }
   if (typeof judgeModel !== "string" || judgeModel.length === 0) {
     return { verdict: "invalid", reason: "not_judged", fabricated: false, mechanical, judge_model: null };
   }
