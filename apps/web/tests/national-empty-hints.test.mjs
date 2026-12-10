@@ -59,13 +59,8 @@ describe("emptyResultHint", () => {
       from: "2026-01-01",
       topic: "police",
     });
-    ok(msg.startsWith("沒有符合條件的資料。"), `expected start: ${msg}`);
-    ok(msg.includes("1–2 個字只比對標題，可改用 3 個字以上的關鍵字做全文比對。"), `missing q hint: ${msg}`);
-    ok(msg.includes("目前只查「桃園市」，可改選「全國」再試。"), `missing jurisdiction hint: ${msg}`);
-    ok(msg.includes("目前只查類型「議會質詢問答」"), `missing kind hint: ${msg}`);
-    ok(msg.includes("目前有日期限制，可放寬或清除日期再試。"), `missing date hint: ${msg}`);
-    ok(msg.includes("已勾選「只看警政相關」（依標題判斷，可能漏列），可取消勾選再試。"), `missing topic hint: ${msg}`);
-    ok(!msg.includes("請換個關鍵字，或清除條件瀏覽已收錄的資料。"), `should not contain generic fallback: ${msg}`);
+    const expected = "沒有符合條件的資料。1–2 個字只比對標題，可改用 3 個字以上的關鍵字做全文比對。目前只查「桃園市」，可改選「全國」再試。目前只查類型「議會質詢問答」，可改選「全部」再試。目前有日期限制，可放寬或清除日期再試。已勾選「只看警政相關」（依標題判斷，可能漏列），可取消勾選再試。";
+    strictEqual(msg, expected);
   });
 });
 
