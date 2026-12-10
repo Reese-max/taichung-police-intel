@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import V2DailyDashboard from "./V2DailyDashboard.js";
 import PoliceNewsSection from "./PoliceNewsSection.js";
 import { buildAskPath } from "../lib/national-search.js";
+import { resolveNewsHref } from "../lib/unified-host.js";
 
 const destinations = [
   ["/", "概覽"],
@@ -45,6 +46,10 @@ export default function GovIntelFrame({ children }) {
     : pathname;
   const home = route === "/" || route === "";
   const normalized = route?.replace(/\/$/, "") || "/";
+  const [newsHref, setNewsHref] = useState(NEWS_DASHBOARD_URL);
+  useEffect(() => {
+    setNewsHref(resolveNewsHref(NEWS_DASHBOARD_URL, window.location.hostname));
+  }, []);
   // Keep the current page visible when the mobile nav row scrolls sideways.
   useEffect(() => {
     document.querySelector('.govintel-header nav [aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -60,7 +65,7 @@ export default function GovIntelFrame({ children }) {
         <nav aria-label="主要導覽">
           {sharedNav.map((item) => (
             item.external ? (
-              <a key={item.label} href={item.href}>{item.label}</a>
+              <a key={item.label} href={item.href === NEWS_DASHBOARD_URL ? newsHref : item.href}>{item.label}</a>
             ) : (
               <Link key={item.label} href={item.href} aria-current={item.label === "查詢" && normalized === "/national" ? "page" : undefined}>{item.label}</Link>
             )
