@@ -26,9 +26,9 @@ test("statistics marker repeated in two sentences yields the bulletin link exact
   assert.equal(links.filter(link => link.url.includes("wg057")).length, 1);
 });
 
-test("UNCOVERED_SOURCE_LINKS has four frozen entries with distinct https urls", () => {
+test("UNCOVERED_SOURCE_LINKS has five frozen entries with distinct https urls", () => {
   assert.ok(Object.isFrozen(UNCOVERED_SOURCE_LINKS));
-  assert.equal(UNCOVERED_SOURCE_LINKS.length, 4);
+  assert.equal(UNCOVERED_SOURCE_LINKS.length, 5);
   const urls = new Set();
   for (const entry of UNCOVERED_SOURCE_LINKS) {
     assert.ok(Object.isFrozen(entry));

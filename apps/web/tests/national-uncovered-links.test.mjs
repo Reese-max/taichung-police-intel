@@ -12,6 +12,7 @@ test("law marker in a sentence yields the MOJ law database link", () => {
     [
       { label: "全國法規資料庫（法務部）", url: "https://law.moj.gov.tw/" },
       { label: "全國警察法規（內政部警政署）", url: "https://www.npa.gov.tw/ch/app/folder/622" },
+      { label: "內政部主管法規（警政分類）", url: "https://glrs.moi.gov.tw/LawCategoryContentList.aspx?CategoryID=10" },
     ],
   );
 });
@@ -35,6 +36,7 @@ test("both markers across sentences yield all links, law first, each at most onc
     [
       { label: "全國法規資料庫（法務部）", url: "https://law.moj.gov.tw/" },
       { label: "全國警察法規（內政部警政署）", url: "https://www.npa.gov.tw/ch/app/folder/622" },
+      { label: "內政部主管法規（警政分類）", url: "https://glrs.moi.gov.tw/LawCategoryContentList.aspx?CategoryID=10" },
       { label: "警政統計（內政部警政署）", url: "https://www.npa.gov.tw/ch/app/folder/592" },
       { label: "警政統計通報（內政部警政署）", url: "https://www.npa.gov.tw/ch/app/data/list?module=wg057&id=2218" },
     ],
