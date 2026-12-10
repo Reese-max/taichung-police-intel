@@ -16,6 +16,7 @@ const EXAMPLE_QUESTIONS = [
   { label: "可能被問什麼", question: "新北市議會議員最常問警察局哪些主題？" },
   { label: "立法院議案", question: "立法院最近有哪些和警察職權相關的議案？" },
   { label: "政府採購", question: "警察局最近有哪些監視器採購案？" },
+  { label: "警政統計", question: "警政署最近的警政統計通報公布了哪些統計？" },
 ];
 
 export default function NationalPage() {
