@@ -56,3 +56,15 @@
 - 更新頻率：官方頁面未載明（統計頁僅標「更新日期：115年12月10日」，並列警政統計月報、年報電子書與通報項目）
 - 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，回應前 200 字元錄於上列 robots.txt 項）；https://www.npa.gov.tw/ — HTTP 301，text/html（Location: /ch/index）；https://www.npa.gov.tw/ch/index — HTTP 200，text/html; charset=UTF-8；https://www.npa.gov.tw/ch/app/folder/592 — HTTP 200，text/html; charset=UTF-8
 - 建議下一步：需 owner 決定，統計頁可公開取得且有 OPEN DATA 與資料開放宣告連結，但宣告全文與資料集格式未查證，接進每日同步前需先確認
+
+## 警政署資料開放宣告與 OPEN DATA 清單探測結果
+- 探測日期：2026-12-10
+- 請求次數：3（GET /robots.txt、/ch/app/artwebsite/view 資料開放宣告頁、/ch/app/data/list OPEN DATA 清單頁各 1 次，間隔 ≥1 秒）
+- robots.txt：無 robots.txt：/robots.txt 回 HTTP 200 但為 HTML 錯誤頁（title「錯誤訊息頁面」），無 Disallow/Allow/User-agent 行，依 RFC 9309 視為無 robots.txt 即無限制；Content-Type: text/html; charset=UTF-8
+- 資料開放宣告網址：https://www.npa.gov.tw/ch/app/artwebsite/view?module=artwebsite&id=895&serno=1057af14-0d7d-464c-836a-0856d014cc9a （實際取得，標題「政府網站資料開放宣告-內政部警政署全球資訊網」，頁面標示更新日期：113-07-17、發布單位：警政署）
+- 授權：政府資料開放授權條款-第1版；宣告原文：「採政府資料開放授權條款-第1版發布，以無償、非專屬、得由使用者再授權之方式提供公眾使用」（使用時應註明出處）
+- OPEN DATA 清單網址：https://www.npa.gov.tw/ch/app/data/list?module=wg051&id=2177 （實際取得，標題「OPEN DATA-內政部警政署全球資訊網」，列 15 筆資料集、各筆連結至 data.gov.tw 資料集頁，清單本身另提供 XML/JSON 輸出）
+- 資料集範例：內政部警政署打詐儀錶板打擊詐欺犯罪執行成效（data.gov.tw/dataset/172159）；112年傷亡道路交通事故資料（data.gov.tw/dataset/167905）；歷年重大交通事故地點資料（data.gov.tw/dataset/6132）；本清單頁未標示各資料集檔案格式與更新日期
+- 更新頻率：官方頁面未載明（宣告頁僅標更新日期：113-07-17；OPEN DATA 清單各筆僅示分類與發布單位，未標示更新頻率）
+- 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁）；https://www.npa.gov.tw/ch/app/artwebsite/view?module=artwebsite&id=895&serno=1057af14-0d7d-464c-836a-0856d014cc9a — HTTP 200，text/html; charset=UTF-8；https://www.npa.gov.tw/ch/app/data/list?module=wg051&id=2177 — HTTP 200，text/html; charset=UTF-8
+- 建議下一步：需 owner 決定：宣告確認採政府資料開放授權條款-第1版（使用時應註明出處），惟資料集實際檔案在 data.gov.tw、其格式與更新頻率需另案探測；若接入，網站僅顯示摘要、120 字以內引文及官方連結
