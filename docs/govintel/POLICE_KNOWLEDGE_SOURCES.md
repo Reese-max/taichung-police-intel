@@ -84,8 +84,8 @@
 - 探測日期：2026-12-10
 - 請求次數：3（GET /robots.txt、/ch/index、/ch/app/folder/622 各 1 次，間隔 ≥1 秒）
 - robots.txt：無 robots.txt：/robots.txt 回 HTTP 200 但為 HTML 錯誤頁（title「錯誤訊息頁面」），無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制
-- 法規頁網址：https://www.npa.gov.tw/ch/app/folder/622 （實際取得，標題「全國警察法規-內政部警政署全球資訊網」；首頁第一個含「法規」的連結為站外「法令規範」→law.moj.gov.tw，第一個站內法規連結為「全國警察法規」→本網址）
-- 函釋或規定列表：本頁為專區入口，未直接列函釋或規定條目；內容區列 3 個子連結：草案預告（/ch/app/data/list?module=wg076&id=2305）、法規命令發布（/ch/app/data/list?module=wg076&id=2306）、全國警察法規查詢（https://ou3.npa.gov.tw/law，另屬子網域，未請求），函釋與行政規則條目預期在該查詢系統內
+- 法規頁網址：https://www.npa.gov.tw/ch/app/folder/622（實際取得，標題「全國警察法規-內政部警政署全球資訊網」；/ch/index 連結依出現順序檢查，第一個可見文字含「法規」者為「全國警察法規」，其 href 即本網址）
+- 函釋或規定列表：本頁僅為法規專區入口，未直接列出函釋或行政規則／規定條目，無條目日期與筆數；內容區提供數個子區連結，含 1 個指向 ou3.npa.gov.tw/law 的查詢系統連結（不同主機，未請求），函釋與規定條目預期位於該系統
 - 授權：官方頁面未載明（本頁無授權文字；全站「政府網站資料開放宣告」採政府資料開放授權條款-第1版，見「## 警政署資料開放宣告與 OPEN DATA 清單探測結果」）
 - 更新頻率：官方頁面未載明（本專區未標更新頻率；頁尾僅示全站更新日期：115年12月10日）
 - 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁）；https://www.npa.gov.tw/ch/index — HTTP 200，text/html; charset=UTF-8；https://www.npa.gov.tw/ch/app/folder/622 — HTTP 200，text/html; charset=UTF-8
