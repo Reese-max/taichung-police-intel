@@ -323,6 +323,49 @@ export function llmAnswerRecordLines(records) {
     .join("\n");
 }
 
+export function verifyLlmAnswerSentences(sentences, records) {
+  if (!Array.isArray(sentences)) return null;
+  const sent = new Map((Array.isArray(records) ? records : [])
+    .filter(record => record !== null && typeof record === "object" && Number.isSafeInteger(record.id))
+    .slice(0, 12)
+    .map(record => [record.id, record]));
+  const ascii = text => text.replace(/[０-９]/g, char => String.fromCharCode(char.charCodeAt(0) - 0xFF10 + 0x30));
+  const pad = value => String(value).padStart(2, "0");
+  const extractDates = (text, dates) => text
+    .replace(/(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})\s*日?/g,
+      (_match, year, month, day) => { dates.add(`${year}-${pad(month)}-${pad(day)}`); return " "; })
+    .replace(/(?:民國)?(\d{2,3})年(\d{1,2})月(\d{1,2})日/g,
+      (_match, year, month, day) => { dates.add(`${Number(year) + 1911}-${pad(month)}-${pad(day)}`); return " "; });
+  const digitRuns = text => (ascii(text).match(/\d+/g) ?? []).map(run => run.replace(/^0+/, "") || "0");
+  const kept = [];
+  for (const item of sentences) {
+    if (item === null || typeof item !== "object" || Array.isArray(item) || typeof item.text !== "string") continue;
+    const text = item.text.replace(/\[\d+\]/g, "").trim();
+    const cited = Array.isArray(item.record_ids) && item.record_ids.length > 0 ? item.record_ids.map(id => sent.get(id)) : [];
+    if (cited.length === 0 || cited.some(record => record === undefined)) continue;
+    if (Array.from(text).length > 200 || text === "" || /https?:\/\/|www\./i.test(text)) continue;
+    const dates = new Set(), allowedDates = new Set(), allowedNumbers = new Set();
+    for (const record of cited) {
+      if (typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)) allowedDates.add(record.event_date.slice(0, 10));
+      for (const key of ["title", "outcome", "case_number"]) if (typeof record[key] === "string") extractDates(ascii(record[key]), allowedDates);
+      for (const key of ["title", "outcome", "case_number", "jurisdiction", "event_date"]) if (typeof record[key] === "string") for (const run of digitRuns(record[key])) allowedNumbers.add(run);
+    }
+    const checking = extractDates(ascii(text), dates);
+    if ([...dates].some(date => !allowedDates.has(date))) continue;
+    if (digitRuns(checking).some(run => !allowedNumbers.has(run))) continue;
+    let badQuote = false;
+    for (const match of text.matchAll(/「([^」]*)」/g)) {
+      const quote = match[1];
+      if (quote === "" || Array.from(quote).length > 120
+        || !cited.some(record => (typeof record.title === "string" && record.title.includes(quote))
+          || (typeof record.outcome === "string" && record.outcome.includes(quote)))) { badQuote = true; break; }
+    }
+    if (badQuote) continue;
+    kept.push({ text, record_ids: [...item.record_ids] });
+  }
+  return kept.length === 0 || (sentences.length - kept.length) * 2 > sentences.length ? null : kept;
+}
+
 export async function writeLlmAnswer(question, records, env) {
   const controller = new AbortController();
   let timer;
@@ -796,13 +839,15 @@ export async function handleNationalAsk(request, env, responseJson) {
   else {
     try {
       const written = await writeLlmAnswer(question, result.records, env);
+      const verified = verifyLlmAnswerSentences(written, result.records);
+      if (verified === null) throw new Error("MODEL_ANSWER_UNVERIFIED");
       answer.sentences = [...answer.sentences.filter(sentence => sentence === countSentence
-        || (Array.isArray(sentence?.record_ids) && sentence.record_ids.length === 0)), ...written];
+        || (Array.isArray(sentence?.record_ids) && sentence.record_ids.length === 0)), ...verified];
       answer.kind = "llm";
       delete answer.fallback_reason;
     } catch (error) {
       const message = error?.message;
-      answer.fallback_reason = message === "MODEL_TIMEOUT" || message === "MODEL_FETCH_ERROR" || message === "MODEL_OUTPUT_INVALID" || /^MODEL_HTTP_\d{3}$/.test(message)
+      answer.fallback_reason = message === "MODEL_TIMEOUT" || message === "MODEL_FETCH_ERROR" || message === "MODEL_OUTPUT_INVALID" || message === "MODEL_ANSWER_UNVERIFIED" || /^MODEL_HTTP_\d{3}$/.test(message)
         ? message : error?.name === "AbortError" ? "MODEL_TIMEOUT" : "MODEL_OUTPUT_INVALID";
       console.error(`national ask answer fallback: ${answer.fallback_reason}`);
     }
