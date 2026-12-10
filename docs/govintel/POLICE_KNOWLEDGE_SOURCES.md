@@ -126,3 +126,14 @@
 - 擷取樣本：- 1 - 警政統計通報 （115年第 50週） 警政署統計室 115年 12月 9日 115年1月至10月65歲以上失蹤人口以「失智症走失」占4成最多
 - 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.npa.gov.tw/ch/app/data/list?module=wg057&id=2218 — HTTP 200，text/html; charset=UTF-8；https://www.npa.gov.tw/ch/app/data/doc?module=wg057&detailNo=1579789907709136896&type=s — HTTP 200，application/pdf; charset=UTF-8，Content-Length: 802115
 - 建議下一步：接進每日同步：PDF 具文字層、可用 pypdf 自動擷取內文，網站僅顯示通報標題、日期、摘要、120 字以內引文及官方連結
+## 行政院公報警政署公告重新探測結果
+- 探測日期：2026-12-10
+- 請求次數：3（GET /robots.txt、/egFront/openData03.do、最新每日 ZIP 各 1 次，間隔 ≥1 秒）
+- robots.txt：無 robots.txt：HTTP 404，Content-Type: text/html;charset=utf-8，回應為 HTML 錯誤頁（HTTP Status 404 – Not Found）、無 User-agent/Disallow/Allow 行，依規則 (b) 視為無 robots.txt 即無限制，繼續後續請求
+- 開放資料頁網址：https://gazette.nat.gov.tw/egFront/openData03.do（實際取得，標題「行政院公報資訊網 - 開放資料(Open Data)」；頁面列有 7 個每日 ZIP 連結，檔名為出刊日）
+- 最新每日檔：https://gazette.nat.gov.tw/egFront/fileView.do?fileType=zipPath&fileName=2b63dd53c67147498a1fb8567cef75ab&attached&log=openData03&zipfile=115-12-09.zip（民國 115-12-09，即 2026-12-09，為頁面所列最新每日檔）
+- 警政署相關內容：當日 XML 共 11 筆，PubGovName 含「警政署」0 筆、Title 含「警察」或「警政」0 筆，此出刊日無警政署相關條目（公報依出刊日收錄各機關文件，警政署公告須逐日檔案檢出）
+- 授權：官方頁面未載明（本頁未見授權條款文字；「使用說明」頁未於本次 3 次請求額度內取得，授權待另行查證）
+- 更新頻率：官方頁面未載明；（估計）民國115年12月1日至9日列有 7 個每日檔（12-05、12-06 無檔、應為無出刊之週末），檔名即出刊日，推估每出刊日（約每工作日）提供一個 ZIP
+- 實際抓取證據：https://gazette.nat.gov.tw/robots.txt — HTTP 404，text/html;charset=utf-8；https://gazette.nat.gov.tw/egFront/openData03.do — HTTP 200，text/html;charset=utf-8；https://gazette.nat.gov.tw/egFront/fileView.do?fileType=zipPath&fileName=2b63dd53c67147498a1fb8567cef75ab&attached&log=openData03&zipfile=115-12-09.zip — HTTP 200，application/zip;charset=UTF-8
+- 建議下一步：需 owner 決定：每日 ZIP 內含結構化 XML（MetaId、Title、PubGovName、Date_Published、GazetteHTML 欄位），可按出刊日逐日下載並篩出警政署與內政部條目，惟開放資料頁未載明授權條款、需先確認使用說明之授權；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
