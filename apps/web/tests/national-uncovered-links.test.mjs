@@ -16,14 +16,17 @@ test("law marker in a sentence yields the MOJ law database link", () => {
   );
 });
 
-test("statistics marker alone yields only the NPA statistics link", () => {
+test("statistics marker alone yields the NPA statistics links", () => {
   assert.deepEqual(
     uncoveredSourceLinks([{ text: "本站目前還沒有收錄警政統計數字，統計請以內政部警政署公布的官方統計為準。", record_ids: [] }]),
-    [{ label: "警政統計（內政部警政署）", url: "https://www.npa.gov.tw/ch/app/folder/592" }],
+    [
+      { label: "警政統計（內政部警政署）", url: "https://www.npa.gov.tw/ch/app/folder/592" },
+      { label: "警政統計通報（內政部警政署）", url: "https://www.npa.gov.tw/ch/app/data/list?module=wg057&id=2218" },
+    ],
   );
 });
 
-test("both markers across sentences yield both links, law first, each at most once", () => {
+test("both markers across sentences yield all links, law first, each at most once", () => {
   assert.deepEqual(
     uncoveredSourceLinks([
       { text: "本站目前還沒有收錄法規條文與函釋。本站目前還沒有收錄警政統計數字。", record_ids: [] },
@@ -33,6 +36,7 @@ test("both markers across sentences yield both links, law first, each at most on
       { label: "全國法規資料庫（法務部）", url: "https://law.moj.gov.tw/" },
       { label: "全國警察法規（內政部警政署）", url: "https://www.npa.gov.tw/ch/app/folder/622" },
       { label: "警政統計（內政部警政署）", url: "https://www.npa.gov.tw/ch/app/folder/592" },
+      { label: "警政統計通報（內政部警政署）", url: "https://www.npa.gov.tw/ch/app/data/list?module=wg057&id=2218" },
     ],
   );
 });
