@@ -95,6 +95,8 @@ export async function askSite(question, { gatewayUrl, fetchImpl }) {
     total_capped: typeof body?.total_capped === "boolean" ? body.total_capped : null,
     has_next: typeof body?.next_cursor === "string",
     answer: trimAnswer(body?.answer),
+    answer_kind: isPlainObject(body?.answer) && (body.answer.kind === "llm" || body.answer.kind === "template") ? body.answer.kind : null,
+    answer_fallback_reason: typeof body?.answer?.fallback_reason === "string" && /^[A-Z0-9_]{1,40}$/.test(body.answer.fallback_reason) ? body.answer.fallback_reason : null,
   };
 }
 
@@ -230,7 +232,14 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
     bucket.n++;
     bucket[row.verdict]++;
   }
-  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged, judge_model: judged ? effectiveJudgeModel : null, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, invalid_reasons: Object.fromEntries(invalidReasons), site_retried: siteRetried, site_error_reasons, gpt_retried: gptRetried, gpt_error_reasons, loss_breakdown, overall, overall_by_parser, byCategory, counted, questions: rows };
+  const overall_by_answer_kind = { llm: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 }, template: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 } };
+  for (const row of rows) {
+    if (row.site?.ok !== true) continue;
+    const bucket = row.site.answer_kind === "llm" ? overall_by_answer_kind.llm : overall_by_answer_kind.template;
+    bucket.n++;
+    bucket[row.verdict]++;
+  }
+  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged, judge_model: judged ? effectiveJudgeModel : null, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, invalid_reasons: Object.fromEntries(invalidReasons), site_retried: siteRetried, site_error_reasons, gpt_retried: gptRetried, gpt_error_reasons, loss_breakdown, overall, overall_by_parser, overall_by_answer_kind, byCategory, counted, questions: rows };
   await mkdir(path.dirname(args.out), { recursive: true });
   await writeFile(args.out, JSON.stringify(report, null, 2) + "\n");
   const pairs = (entries) => entries.length === 0 ? "none" : entries.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([key, count]) => `${key}=${count}`).join(",");
@@ -240,7 +249,7 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
     const key = String(row.reason).split(" ", 1)[0].replace(/:$/, "").slice(0, 60);
     invalidCounts.set(key, (invalidCounts.get(key) ?? 0) + 1);
   }
-  log(`ask-vs-gpt summary: n=${overall.n} win=${overall.win} tie=${overall.tie} loss=${overall.loss} invalid=${overall.invalid} fabricated=${overall.fabricated} counted=${counted} | losses site_error=${loss_breakdown.site_error} fabricated=${loss_breakdown.fabricated} judged=${loss_breakdown.judged} | site_errors ${pairs(Object.entries(site_error_reasons))} | invalid ${pairs([...invalidCounts.entries()])}`);
+  log(`ask-vs-gpt summary: n=${overall.n} win=${overall.win} tie=${overall.tie} loss=${overall.loss} invalid=${overall.invalid} fabricated=${overall.fabricated} counted=${counted} | losses site_error=${loss_breakdown.site_error} fabricated=${loss_breakdown.fabricated} judged=${loss_breakdown.judged} | site_errors ${pairs(Object.entries(site_error_reasons))} | invalid ${pairs([...invalidCounts.entries()])} | answers llm=${overall_by_answer_kind.llm.n} template=${overall_by_answer_kind.template.n}`);
   return 0;
 }
 
