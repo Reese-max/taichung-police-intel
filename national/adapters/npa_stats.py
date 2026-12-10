@@ -93,3 +93,42 @@ class NpaStatsAdapter(HttpAdapter):
             seen.add(record["external_id"])
             unique.append(record)
         return unique, None
+
+
+def stats_source():
+    """Return the code-defined registry row for the NPA 警政統計通報 source.
+
+    A new dict is built on every call so a caller mutating the result
+    never affects the next call.
+    """
+    return {
+        "national_source_id": STATS_SOURCE_ID,
+        "provider": "內政部警政署",
+        "official_authority": "內政部警政署",
+        "tier": "REFERENCE",
+        "status": "IMPLEMENTED_PDF",
+        "transport": "HTTPS_PDF",
+        "endpoints": [BULLETIN_LIST_URL],
+        "allowed_hosts": ["https://www.npa.gov.tw"],
+        "official_url_hosts": ["https://www.npa.gov.tw"],
+        "robots": {"status": "HTML_NOT_ROBOTS", "failure_disallow_prefixes": ["/"],
+                   "url": "https://www.npa.gov.tw/robots.txt", "observed_at": "2026-12-10",
+                   "http_status": 200,
+                   "observed_text": "HTTP 200 text/html error page (soft-404), no robots directives"},
+        "min_request_interval_seconds": 2,
+        "license": "政府資料開放授權條款-第1版（主站宣告；通報頁未另載授權）",
+        "license_source_url": None,
+        "rights_class": "METADATA_ONLY",
+        "public_fields": ["title", "case_number", "event_date", "jurisdiction",
+                          "authority", "official_url", "license"],
+        "required_secret": None,
+        "scope": {"jurisdiction": "內政部警政署", "refresh_days": 1},
+        "capacity_estimate_mb": None,
+        "verified_at": "2026-12-10",
+        "notes": ["Defined in code (no registry row): newest 警政統計通報 PDFs from the "
+                  "wg057 list page become stats_bulletin records holding the ROC year/week "
+                  "title, publish date, a <=120-char cover excerpt and the official link; "
+                  "PDF text is never stored (POLICE_KNOWLEDGE_SOURCES.md probes, 2026-12-10)."],
+        "runner": "github-actions",
+        "documented_open_api": False,
+    }
