@@ -1,5 +1,6 @@
 """NPA 警政統計通報 bulletins: emit stats_bulletin records from PDF cover pages; PDF text is parsed in memory and never stored."""
 import io
+from datetime import date
 
 import requests
 
@@ -32,14 +33,24 @@ class NpaStatsAdapter(HttpAdapter):
     document links in page order (newest first), reads only page-1 cover
     text in memory, and emits stats_bulletin records holding the ROC
     year/week title, publish date, a <=120-char excerpt and the official
-    link; PDF text is never stored. A failed PDF download is skipped with
-    a warning so the other PDFs' records are still returned.
+    link; PDF text is never stored. With `today` set, each run also
+    downloads one rotating window of ROTATION_DOCS older list-page
+    bulletins chosen by today.toordinal(), so daily syncs step through
+    every bulletin on the list page. A failed PDF download is skipped
+    with a warning so the other PDFs' records are still returned.
     """
 
     REQUEST_PATHS = {"/ch/app/data/list", "/ch/app/data/doc"}
     MAX_DOCS = 4
+    ROTATION_DOCS = 2
     PAGE_MAX_BYTES = 4 * 1024 * 1024
     PDF_MAX_BYTES = 16 * 1024 * 1024
+
+    def __init__(self, source, *, session=None, today=None):
+        super().__init__(source, session=session)
+        if today is not None and type(today) is not date:
+            raise ValueError("today must be a date")
+        self.today = today
 
     def fetch(self, source, cursor):
         if cursor is not None:
@@ -54,10 +65,24 @@ class NpaStatsAdapter(HttpAdapter):
         if not urls:
             self.warnings.append("NPA stats list page listed no bulletin documents")
             return [], None
-        if len(urls) > self.MAX_DOCS:
-            self.warnings.append(
-                f"NPA stats bulletin cap reached: kept {self.MAX_DOCS} of {len(urls)}")
-            urls = urls[: self.MAX_DOCS]
+        total = len(urls)
+        if total > self.MAX_DOCS:
+            if self.today is None:
+                self.warnings.append(
+                    f"NPA stats bulletin cap reached: kept {self.MAX_DOCS} of {total}")
+                urls = urls[: self.MAX_DOCS]
+            else:
+                newest = urls[: self.MAX_DOCS]
+                older = urls[self.MAX_DOCS:]
+                windows = -(-len(older) // self.ROTATION_DOCS)
+                index = self.today.toordinal() % windows
+                extra = older[index * self.ROTATION_DOCS:
+                              (index + 1) * self.ROTATION_DOCS]
+                urls = newest + extra
+                if len(urls) < total:
+                    self.warnings.append(
+                        f"NPA stats bulletin cap reached: kept {len(urls)} of "
+                        f"{total} (rotation window {index + 1} of {windows})")
         records = []
         for url in urls:
             try:
