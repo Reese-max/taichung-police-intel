@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { buildSearchUrl, buildAskUrl, buildFeedUrl, buildNewsDashboardUrl, validateNationalResponse, validateAskResponse, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery } from "../../lib/national-search.js";
+import { buildSearchUrl, buildAskUrl, buildFeedUrl, buildNewsDashboardUrl, validateNationalResponse, validateAskResponse, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery, askShareSearch, filtersShareSearch } from "../../lib/national-search.js";
 import { addNationalWatch, loadNationalWatches, saveNationalWatches } from "../../lib/national-watches.js";
 import { fetchPoliceNewsFeed, selectPoliceNews } from "../../lib/police-news-feed.js";
 import "./national.css";
@@ -62,10 +62,15 @@ export default function NationalPage() {
     }
   }, []);
 
+  function syncAddress(searchPart) {
+    try { window.history.replaceState(null, "", window.location.pathname + searchPart + window.location.hash); } catch { /* address sync is best effort */ }
+  }
+
   async function search(cursor = null, filters = null) {
     if (!GATEWAY) return;
     const request = ++sequence.current;
     const submitted = cursor ? results.filters : { ...(filters ?? draft) };
+    if (!cursor) syncAddress(filtersShareSearch(submitted));
     setState("loading");
     setError("");
     if (!cursor) { setResults(null); setResultTab("official"); }
@@ -97,6 +102,7 @@ export default function NationalPage() {
 
   async function ask(text = question) {
     if (!GATEWAY || !text.trim()) return;
+    syncAddress(askShareSearch(text));
     const request = ++sequence.current;
     setState("loading"); setError(""); setResults(null); setResultTab("official");
     try {
@@ -130,6 +136,7 @@ export default function NationalPage() {
     sequence.current += 1;
     setDraft(EMPTY); setQuestion(""); setResults(null); setError(""); setState("idle");
     setResultTab("official");
+    syncAddress("");
     keyword.current?.focus();
   }
 
