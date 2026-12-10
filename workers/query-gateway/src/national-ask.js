@@ -10,6 +10,7 @@ export const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
 // 連同後面的泛稱尾詞（的議題／的問題…）一起移除，否則會殘留成 q 而把主題搜尋變空
 const POLICE_TOPIC = /(?:警政|警察|治安)(?:相關|有關|議題|方面)(?:的)?(?:議題|問題|事項|事務)?/g;
 const JURISDICTIONS = new Set(["臺北市", "新北市", "桃園市", "臺中市", "臺南市", "高雄市", "基隆市", "新竹市", "嘉義市", "新竹縣", "苗栗縣", "彰化縣", "南投縣", "雲林縣", "嘉義縣", "屏東縣", "宜蘭縣", "花蓮縣", "臺東縣", "澎湖縣", "金門縣", "連江縣", "立法院", "全國"]);
+const JURISDICTION_TEXT = /(?:[台臺](?:北|中|南|東)|新北|桃園|高雄|基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|澎湖|金門|連江)[市縣]?|立法院|全國/;
 const CROSS_COUNCIL = /全國各?縣?市?議會|全國各縣市|各縣市|各議會|哪些縣市|六都/;
 const CROSS_COUNCIL_ALL = /全國各?縣?市?議會|全國各縣市|各縣市|各議會|哪些縣市|六都/g;
 const STATS_BULLETIN_QUESTION = /統計通報/;
@@ -164,7 +165,7 @@ function rulesFilters(question) {
   const police = /(?:警政|警察|治安)(?:相關|有關|議題|方面)/.test(question);
   const bulletin = STATS_BULLETIN_QUESTION.test(question);
   const cross = CROSS_COUNCIL.test(question);
-  const match = cross ? null : question.match(/(?:[台臺](?:北|中|南|東)|新北|桃園|高雄|基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|澎湖|金門|連江)[市縣]?|立法院|全國/);
+  const match = cross ? null : question.match(JURISDICTION_TEXT);
   const base = match?.[0].replace(/^台/, "臺");
   let jurisdiction = JURISDICTIONS.has(base) ? base : undefined;
   if (base && !jurisdiction && !/[市縣]$/.test(base)) {
@@ -187,6 +188,25 @@ function rulesFilters(question) {
   }
   q = q.replace(/^[\s，。！？、,.!?：:]+|[\s，。！？、,.!?：:]+$/g, "").trim();
   return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police && !bulletin ? { topic: "police" } : {}), ...(/六都/.test(question) && !bulletin ? { region: "six" } : {}), ...(bulletin ? { kind: "stats_bulletin" } : {}) };
+}
+
+// 追問句以「那／還有／改查／換」等開頭或以「呢」結尾；能獨立成立就沿用，否則接續前一題的轄區與議案範圍
+function resolve(current, previous) {
+  if (!/^(?:那麼|那|還有|改查|換成|換)/.test(current) && !/呢[？?！!。\s]*$/.test(current)) return current;
+  const rest = current.replace(/^(?:那麼|那|還有|改查|換成|換)/, "").replace(/呢?[？?！!。\s]*$/, "").trim();
+  if (!rest) return current;
+  const jurisdiction = rulesFilters(rest).jurisdiction;
+  if (jurisdiction) return JURISDICTION_TEXT.test(previous) ? previous.replace(JURISDICTION_TEXT, jurisdiction) : jurisdiction + previous;
+  const prevJ = previous.match(JURISDICTION_TEXT)?.[0] ?? "";
+  const scope = previous.match(/質詢|提案|議案|法案|修法/)?.[0] ?? "";
+  return prevJ + rest + scope;
+}
+
+export function standaloneFromHistory(question, history) {
+  if (!Array.isArray(history) || history.length === 0) return question;
+  let s = history[0];
+  for (const item of history.slice(1)) s = resolve(item, s);
+  return resolve(question, s);
 }
 
 export function splitKeyword(q) {
@@ -406,13 +426,19 @@ export async function writeLlmAnswer(question, records, env) {
 export async function handleNationalAsk(request, env, responseJson) {
   const reply = (payload, status) => responseJson(payload, status, request, env);
   if (request.method !== "POST") return reply({ error: "NOT_FOUND" }, 404);
-  let question;
+  let question, historyQuestions = [];
   try {
     const body = await readBoundedJson(request, 8192);
-    if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some(key => key !== "question")
-      || typeof body.question !== "string" || !body.question.trim() || body.question.trim().length > 200 || body.question.includes("\0")) throw new Error("INVALID_ARGUMENTS");
+    const valid = value => typeof value === "string" && value.trim().length > 0 && value.trim().length <= 200 && !value.includes("\0");
+    if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some(key => !["question", "history"].includes(key))
+      || !valid(body.question)
+      || (body.history !== undefined && (!Array.isArray(body.history) || body.history.length > 3
+        || body.history.some(item => item === null || typeof item !== "object" || Array.isArray(item)
+          || Object.keys(item).some(key => key !== "question") || !valid(item.question))))) throw new Error("INVALID_ARGUMENTS");
     question = parseResearchInput({ question: body.question.trim(), public_data_only: true }).question;
+    historyQuestions = (body.history ?? []).map(item => parseResearchInput({ question: item.question.trim(), public_data_only: true }).question);
   } catch (error) { return reply({ error: error.code === "INPUT_RESTRICTED" ? "INPUT_RESTRICTED" : "INVALID_ARGUMENTS" }, 400); }
+  question = standaloneFromHistory(question, historyQuestions);
   await recordVisitor(env, taipeiDay(), request.headers.get("CF-Connecting-IP") || "anonymous");
   const councilScope = /提案|質詢|議案|法案|修法/.test(question);
 
@@ -890,7 +916,7 @@ export async function handleNationalAsk(request, env, responseJson) {
       }
     }
   }
-  return reply({ parser, filters, records: [...result.records, ...crossCityExtras, ...citedExtras], next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
+  return reply({ parser, filters, standalone_question: question, records: [...result.records, ...crossCityExtras, ...citedExtras], next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
 }
 
 export async function handleNationalAskUsage(request, env, responseJson) {
