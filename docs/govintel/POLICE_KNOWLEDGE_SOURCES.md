@@ -34,3 +34,14 @@
 - 更新頻率：官方頁面未載明（未取得任何官方頁面，無法查證）
 - 實際抓取證據：https://data.ly.gov.tw/robots.txt — HTTP 500，Content-Type: text/html; charset=utf-8（回應為系統維護頁，非 robots.txt 內容）
 - 建議下一步：需 owner 決定：data.ly.gov.tw 的 robots.txt 目前回 HTTP 500，存取政策未知，待站方修復後重新探測；若接入，網站僅顯示摘要、120 字以內引文及官方連結
+
+## 行政院公報資訊網探測結果
+- 探測日期：2026-12-10
+- 請求次數：1（僅對 https://gazette.nat.gov.tw/robots.txt 發出 1 次 GET，取得 HTTP 404 回應後依規則停止，未再發出其他請求）
+- robots.txt：無 robots.txt；HTTP 404，Content-Type: text/html（Tomcat 錯誤頁，非 robots.txt 內容）；無 Disallow/Allow 行可判定，存取政策未以 robots.txt 宣告
+- 開放資料頁網址：https://gazette.nat.gov.tw/egFront/openData03.do（未請求：robots.txt 未回 HTTP 200，依探測規則停止後續請求）
+- 警政署相關內容：官方頁面未載明（依規則停止，未請求開放資料頁或列表頁；本 repo 先前 fetch_s017 曾由每日 zip 的 XML 取得 PubGovName 欄位）
+- 授權：官方頁面未載明（未取得任何官方頁面，無法查證）
+- 更新頻率：官方頁面未載明（未取得任何官方頁面，無法查證）
+- 實際抓取證據：https://gazette.nat.gov.tw/robots.txt — HTTP 404，Content-Type: text/html;charset=utf-8（回應為 Tomcat 404 錯誤頁，非 robots.txt 內容）
+- 建議下一步：需 owner 決定：robots.txt 回 HTTP 404 依規則停止；若採 RFC 9309「robots.txt 4xx 視為無限制」解釋可重新探測開放資料頁，網站僅顯示摘要、120 字以內引文及官方連結
