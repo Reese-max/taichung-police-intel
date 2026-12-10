@@ -2,8 +2,8 @@ export const EMPTY_COVERAGE_NOTE = "本站只收錄已接上每日同步的官�
 export const UNCOVERED_LAW_NOTE = "本站目前還沒有收錄法規條文與函釋，法規內容請以全國法規資料庫等官方法規網站為準。";
 export const UNCOVERED_STATS_NOTE = "本站目前還沒有收錄警政統計數字，統計請以內政部警政署公布的官方統計為準。";
 export const UNCOVERED_STATS_BULLETIN_NOTE = "本站目前還沒有收錄警政統計數字的完整資料表，只收錄內政部警政署警政統計通報的標題、日期與摘要；下列通報請開啟官方原文查證數字。";
-export const UNCOVERED_RECORDS_NOTE = "以下紀錄是提到相關主題的議會、立法院或採購資料，不是法規條文或統計數字。";
-export const UNCOVERED_RECORDS_WITH_BULLETIN_NOTE = "以下紀錄是提到相關主題的議會、立法院、採購資料或警政統計通報，不是法規條文；警政統計通報只收錄標題、日期與摘要，數字請開啟官方原文查證。";
+export const UNCOVERED_RECORDS_NOTE = "以下紀錄是提到相關主題的議會、立法院、採購資料或警政署新聞稿，不是法規條文或統計數字。";
+export const UNCOVERED_RECORDS_WITH_BULLETIN_NOTE = "以下紀錄是提到相關主題的議會、立法院、採購資料、警政署新聞稿或警政統計通報，不是法規條文；警政統計通報只收錄標題、日期與摘要，數字請開啟官方原文查證。";
 
 export const UNCOVERED_LAW_KEYWORDS = ["法規", "條文", "法條", "罰則", "函釋", "罰鍰", "自治條例", "施行細則", "法律依據"];
 export const UNCOVERED_STATS_KEYWORDS = ["統計", "犯罪率", "破獲率", "發生件數", "破獲件數", "發生數"];
