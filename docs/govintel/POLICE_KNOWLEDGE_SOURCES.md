@@ -113,3 +113,16 @@
 - 更新頻率：依列表日期推估，約每兩週一筆（115-12-09、115-11-25、115-11-11 各相隔 14 天，對應週次 50→48→46）
 - 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.npa.gov.tw/ch/app/folder/592 — HTTP 200，text/html; charset=UTF-8；https://www.npa.gov.tw/ch/app/data/list?module=wg057&id=2218 — HTTP 200，text/html; charset=UTF-8
 - 建議下一步：需 owner 決定：通報列表可公開取得、約每兩週更新、各筆為 PDF 文件頁且主站採政府資料開放授權條款-第1版，惟 PDF 內文擷取方式未驗證，接進每日同步前需先確認；若接入，網站僅顯示摘要、120 字以內引文及官方連結
+
+## 警政統計通報 PDF 文字層探測結果
+- 探測日期：2026-12-10
+- 請求次數：3（GET /robots.txt、/ch/app/data/list?module=wg057&id=2218、/ch/app/data/doc?module=wg057&detailNo=1579789907709136896&type=s 各 1 次，間隔 ≥1 秒；文件頁直接回傳 PDF，未再發出其他請求）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html; charset=UTF-8，回應為 HTML 錯誤頁、無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 通報標題：115年第50週（115年1月至10月65歲以上失蹤人口以「失智症走失」占4成最多）（115-12-09）
+- 文件頁網址：https://www.npa.gov.tw/ch/app/data/doc?module=wg057&detailNo=1579789907709136896&type=s
+- PDF 網址：https://www.npa.gov.tw/ch/app/data/doc?module=wg057&detailNo=1579789907709136896&type=s（文件頁回應 Content-Type 為 application/pdf，即 PDF 本體，與文件頁同一網址）
+- 文字層：有：pypdf extract_text() 於第 1 頁取得 874 個非空白字元（≥20 判定為有文字層），內容為可讀中文
+- 頁數：7
+- 擷取樣本：- 1 - 警政統計通報 （115年第 50週） 警政署統計室 115年 12月 9日 115年1月至10月65歲以上失蹤人口以「失智症走失」占4成最多
+- 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.npa.gov.tw/ch/app/data/list?module=wg057&id=2218 — HTTP 200，text/html; charset=UTF-8；https://www.npa.gov.tw/ch/app/data/doc?module=wg057&detailNo=1579789907709136896&type=s — HTTP 200，application/pdf; charset=UTF-8，Content-Length: 802115
+- 建議下一步：接進每日同步：PDF 具文字層、可用 pypdf 自動擷取內文，網站僅顯示通報標題、日期、摘要、120 字以內引文及官方連結
