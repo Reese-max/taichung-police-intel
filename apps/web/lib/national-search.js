@@ -218,7 +218,7 @@ export const UNCOVERED_SOURCE_LINKS = Object.freeze([
 export function uncoveredSourceLinks(sentences) {
   if (!Array.isArray(sentences)) return [];
   const texts = sentences
-    .filter(sentence => sentence && typeof sentence === "object" && !Array.isArray(sentence) && typeof sentence.text === "string")
+    .filter(sentence => sentence && typeof sentence === "object" && typeof sentence.text === "string")
     .map(sentence => sentence.text);
   return UNCOVERED_SOURCE_LINKS
     .filter(link => texts.some(text => text.includes(link.marker)))
