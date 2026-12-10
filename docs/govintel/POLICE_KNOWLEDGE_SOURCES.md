@@ -196,12 +196,12 @@
 
 ## 警政署新聞稿探測結果
 - 探測日期：2026-12-10
-- 請求次數：3（依探測規則為 3 個目標請求：GET /robots.txt、/ch/index、/ch/app/news/list?module=news&id=2139 各 1 次，間隔 ≥1 秒；/ch/index 因本機暫存檔讀取失敗重複 GET 1 次，實際共 4 次連線，回應內容一致）
-- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html; charset=UTF-8，回應為 HTML 錯誤頁（title「錯誤訊息頁面」）、無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 請求次數：3（GET https://www.npa.gov.tw/robots.txt、https://www.npa.gov.tw/ch/index、https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139 各 1 次，間隔 ≥1 秒，本次探測共 3 次連線）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html; charset=UTF-8，回應為 HTML 錯誤頁、無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
 - 新聞稿列表網址：https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139（頁面標題「各警察機關新聞發布-內政部警政署全球資訊網」；/ch/index 無可見文字含「新聞稿」的連結，依規則改用第一個含「新聞」的連結「各警察機關新聞發布」）
 - 最新三筆新聞稿：1. 斷絕海外求職陷阱！刑事局跨國合作瓦解人口販運集團，境外主嫌潛逃泰國落網遣返（115-12-09）；2. 刑事局科技大樓換裝，化身北市東區「識詐新地標」 攜手金融機構守護民眾財產 臺北市（115-12-04）；3. 淘寶批假貨藏身傳統市場！刑事局破獲「愛馬仕」、「百達翡麗」等精品仿冒案 侵權市值（115-12-01）
-- 條目連結格式：相對路徑 /ch/app/news/view?module=news&id=2139&serno={UUID}（條目標題在 <a> 的 title 屬性，內文另示「更新日期：YYYY-MM-DD」；未追蹤翻頁、未開啟條目頁）
+- 條目連結格式：相對路徑 /ch/app/news/view?module=news&id=2139&serno={UUID}（條目標題在 <a> 的 title 屬性，條目旁示「更新日期：YYYY-MM-DD」；未追蹤翻頁、未開啟條目頁）
 - 授權：官方頁面未載明（本頁無授權條款文字，頁尾僅有「政府網站資料開放宣告」連結；主站宣告採政府資料開放授權條款-第1版，見「## 警政署資料開放宣告與 OPEN DATA 清單探測結果」）
-- 更新頻率：官方頁面未載明；（估計）依列表更新日期推估約每週 2–4 筆（115-12-09、12-04、12-01、11-24 三筆、11-19 等），內容多為刑事局新聞發布
-- 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.npa.gov.tw/ch/index — HTTP 200，text/html; charset=UTF-8（曾重複取得 1 次，回應相同）；https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139 — HTTP 200，text/html; charset=UTF-8
+- 更新頻率：官方頁面未載明；（估計）依列表更新日期推估約每週 2–4 筆（115-12-09、12-04、12-01 兩筆、11-24 三筆、11-19、11-18、11-16 兩筆等 15 筆分佈於 115-11-11 至 12-09），內容多為刑事局新聞發布
+- 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.npa.gov.tw/ch/index — HTTP 200，text/html; charset=UTF-8；https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139 — HTTP 200，text/html; charset=UTF-8
 - 建議下一步：接進每日同步：列表可匿名 GET 取得、條目為規律網址之 HTML 頁、約每週更新，且主站宣告採政府資料開放授權條款-第1版；接入時網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
