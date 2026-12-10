@@ -34,7 +34,9 @@ test("national ask retries by councilor name before falling back to rules", asyn
       for (const id of sentence.record_ids) assert.ok(ids.has(id));
     content = '{"q":"警察局問題","jurisdiction":"臺中市","from":"2026-01-01","to":"2026-12-31"}';
     result = await request("臺中市議會吳佩芸議員問過警察局什麼？");
-    assert.deepEqual(result.parser, { kind: "rules", fallback_reason: "MODEL_NO_RESULTS" });
+    assert.deepEqual(result.parser, { kind: "rules", fallback_reason: "MODEL_NO_RESULTS",
+      llm_filters: { q: "警察局問題", jurisdiction: "臺中市", from: "2026-01-01", to: "2026-12-31" },
+      llm_retry: { drop_date_range: true, split_keyword: true } });
     assert.deepEqual(result.records.map(row => row.id), [1]);
     content = '{"q":"警察局問題","jurisdiction":"臺中市"}';
     result = await request("臺中市議會警察局問題");
