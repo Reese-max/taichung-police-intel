@@ -1,4 +1,4 @@
-"""Tests for the NPA police regulations site probe record."""
+"""Tests for the National Police Agency police regulations source probe record."""
 import re
 from pathlib import Path
 import unittest
@@ -19,8 +19,9 @@ class NpaLawProbeTests(unittest.TestCase):
         lines = DOC.read_text(encoding="utf-8").splitlines()
         self.assertEqual(lines[0], "# 警察工作知識來源探測")
         self.assertEqual(lines.count(HEADING), 1)
-        self.assertLess(lines.index(HEADING), lines.index(LAW_HEADING))
+        self.assertEqual(lines.count(LAW_HEADING), 1)
         start = lines.index(HEADING) + 1
+        self.assertLess(lines.index(HEADING), lines.index(LAW_HEADING))
         end = next((i for i in range(start, len(lines))
                     if lines[i].startswith("#")), len(lines))
         return lines[start:end]
@@ -35,17 +36,16 @@ class NpaLawProbeTests(unittest.TestCase):
             self.assertTrue(values[label], label)
 
         self.assertRegex(values[LABELS[0]], r"^\d{4}-\d{2}-\d{2}")
-        count = re.match(r"^\d+", values[LABELS[1]])
-        self.assertIsNotNone(count)
-        self.assertGreaterEqual(int(count.group()), 1)
-        self.assertLessEqual(int(count.group()), 5)
+        count = re.fullmatch(r"([1-5])(?:（.*）)?", values[LABELS[1]])
+        self.assertIsNotNone(count, values[LABELS[1]])
         self.assertTrue(values[LABELS[2]].startswith(("允許", "禁止", "無 robots.txt")))
         self.assertTrue(values[LABELS[3]].startswith("https://law.npa.gov.tw/"))
-        query = values[LABELS[4]]
-        self.assertTrue(query.startswith("https://") or query == "官方頁面未載明")
+        interpretation = values[LABELS[4]]
+        self.assertTrue(interpretation.startswith("https://")
+                        or interpretation == "官方頁面未載明")
         evidence = values[LABELS[7]]
-        self.assertTrue(re.search(r"\b[1-5]\d\d\b", evidence)
-                        or evidence.startswith("無法連線"))
+        self.assertTrue(evidence.startswith("無法連線")
+                        or re.search(r"\b[1-5]\d\d\b", evidence))
         self.assertTrue(values[LABELS[8]].startswith(
             ("接進每日同步", "暫不接入", "需 owner 決定")))
         for line in section:
