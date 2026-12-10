@@ -79,3 +79,14 @@
 - 更新頻率：官方頁面未載明（未取得官方頁面，無法查證）
 - 實際抓取證據：https://data.gov.tw/robots.txt — HTTP 500，Content-Type: text/html;charset=UTF-8（經 Cloudflare 回傳之 Nuxt 500 錯誤頁，非 robots.txt 內容）
 - 建議下一步：需 owner 決定：data.gov.tw 的 robots.txt 目前回 HTTP 500，存取政策未知，待站方修復後重新探測資料集格式、授權與更新頻率；若接入，網站僅顯示摘要、120 字以內引文及官方連結
+
+## 警政署全球資訊網法規專區探測結果
+- 探測日期：2026-12-10
+- 請求次數：3（GET /robots.txt、/ch/index、/ch/app/folder/622 各 1 次，間隔 ≥1 秒）
+- robots.txt：無 robots.txt：/robots.txt 回 HTTP 200 但為 HTML 錯誤頁（soft-404），無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制
+- 法規頁網址：https://www.npa.gov.tw/ch/app/folder/622（實際取得，標題「全國警察法規-內政部警政署全球資訊網」；/ch/index 中第一個可見文字含「法規」的連結即指向本網址）
+- 函釋或規定列表：本頁僅為法規專區入口，未直接列出函釋或行政規則／規定條目，無條目日期與筆數；內容區提供數個子區連結，含 1 個指向 ou3.npa.gov.tw/law 的查詢系統連結（不同主機，未請求），函釋與規定條目預期位於該系統
+- 授權：官方頁面未載明（本頁無授權文字；全站「政府網站資料開放宣告」採政府資料開放授權條款-第1版，見「## 警政署資料開放宣告與 OPEN DATA 清單探測結果」）
+- 更新頻率：官方頁面未載明（本專區未標更新頻率；頁尾僅示全站更新日期：115年12月10日）
+- 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁）；https://www.npa.gov.tw/ch/index — HTTP 200，text/html; charset=UTF-8；https://www.npa.gov.tw/ch/app/folder/622 — HTTP 200，text/html; charset=UTF-8
+- 建議下一步：需 owner 決定：www 站法規專區僅為入口頁，實際函釋／規定在 ou3.npa.gov.tw/law 查詢系統（不同主機，robots 與授權未探測），接入前須另行探測；若接入，網站僅顯示摘要、120 字以內引文及官方連結
