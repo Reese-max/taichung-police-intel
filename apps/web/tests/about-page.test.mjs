@@ -22,7 +22,7 @@ test("shared navigation keeps existing destinations and adds about last", () => 
 });
 
 test("about page metadata and guided-tour links match the required routes", () => {
-  assert.match(page, /title:\s*"關於｜議政雷達"/);
+  assert.match(page, /title:\s*"關於｜警察工作知識查詢"/);
   for (const href of ["/national/", "/tracking/", "/sources/", "/public-query/"]) {
     assert.ok(page.includes(`href="${href}"`), `${href} link is present`);
   }
