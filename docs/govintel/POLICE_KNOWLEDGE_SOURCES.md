@@ -93,11 +93,11 @@
 
 ## 警政署法規查詢系統（ou3.npa.gov.tw）探測結果
 - 探測日期：2026-12-10
-- 請求次數：4（GET https://ou3.npa.gov.tw/robots.txt 3 次、GET http://ou3.npa.gov.tw/robots.txt 1 次，間隔 ≥1 秒；HTTPS 請求均在送出後被重設連線，依規則停止，未請求 /law/ 或任何列表頁）
-- robots.txt：無法取得：https://ou3.npa.gov.tw/robots.txt 的 HTTPS GET 於請求送出後連線被重設（Recv failure: Connection was reset），未取得 HTTP 狀態碼與 Content-Type；http:// 同路徑回 HTTP 302 導向 https（Server: BigIP），依 RFC 9309 無法取得即停止
+- 請求次數：1（僅對 https://ou3.npa.gov.tw/robots.txt 發出 1 次 GET；連線於請求送出後被重設、未取得 HTTP 回應，依規則停止，未再發出其他請求）
+- robots.txt：無法取得：HTTPS GET https://ou3.npa.gov.tw/robots.txt 於請求送出後連線被重設（curl exit 56，Recv failure: Connection was reset），未取得 HTTP 狀態碼與 Content-Type；依 RFC 9309，robots.txt 無法取得即停止後續請求
 - 查詢系統網址：https://ou3.npa.gov.tw/law/（未請求：robots.txt 無法取得，依探測規則停止後續請求；網址取自「## 警政署全球資訊網法規專區探測結果」記錄的 ou3 連結）
 - 函釋或規定列表：官方頁面未載明（robots.txt 無法取得、依規則停止，未請求任何函釋或規定列表頁）
 - 授權：官方頁面未載明（ou3 頁面未取得，無法查證；www.npa.gov.tw 主站「政府網站資料開放宣告」採政府資料開放授權條款-第1版，屬主站聲明，見「## 警政署資料開放宣告與 OPEN DATA 清單探測結果」）
 - 更新頻率：官方頁面未載明（ou3 頁面未取得，無法查證）
-- 實際抓取證據：https://ou3.npa.gov.tw/robots.txt — TLS 建立並送出 GET 後連線被重設（Recv failure: Connection was reset），未取得 HTTP 狀態碼與 Content-Type，3 次嘗試（curl UA 2 次、瀏覽器 UA 1 次）結果相同；http://ou3.npa.gov.tw/robots.txt — HTTP 302 Moved Temporarily，Content-Type 無標示（Content-Length: 0），Location: https://ou3.npa.gov.tw/robots.txt，Server: BigIP
-- 建議下一步：需 owner 決定：ou3.npa.gov.tw 的 HTTPS 在收到請求後即重設連線（疑為 BigIP/WAF 阻擋非瀏覽器連線），robots、授權與更新頻率皆無法查證，待可連線管道或站方確認後重新探測；若接入，網站僅顯示摘要、120 字以內引文及官方連結
+- 實際抓取證據：https://ou3.npa.gov.tw/robots.txt — HTTPS GET 送出後連線被重設（curl exit 56，Recv failure: Connection was reset），未取得 HTTP 狀態碼與 Content-Type；本次探測僅此 1 次請求
+- 建議下一步：需 owner 決定：ou3.npa.gov.tw 的 HTTPS 在收到 GET 請求後即重設連線（疑為邊界防火牆／WAF 阻擋非瀏覽器連線），robots、授權與更新頻率皆無法查證，待可連線管道或站方確認後重新探測；若接入，網站僅顯示摘要、120 字以內引文及官方連結
