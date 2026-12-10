@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { buildSearchUrl, buildAskUrl, buildFeedUrl, buildNewsDashboardUrl, validateNationalResponse, validateAskResponse, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery, askShareSearch, filtersShareSearch } from "../../lib/national-search.js";
+import { buildSearchUrl, buildAskUrl, buildFeedUrl, buildNewsDashboardUrl, validateNationalResponse, validateAskResponse, answerCitations, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery, askShareSearch, filtersShareSearch } from "../../lib/national-search.js";
 import { addNationalWatch, loadNationalWatches, saveNationalWatches } from "../../lib/national-watches.js";
 import { fetchPoliceNewsFeed, selectPoliceNews } from "../../lib/police-news-feed.js";
 import "./national.css";
@@ -302,7 +302,7 @@ export default function NationalPage() {
             {sentence.text}
             {sentence.record_ids.length > 0 && <>
               {" 依據："}
-              {sentence.record_ids.slice(0, 5).map((id, i) => <Fragment key={id}>{i > 0 && " "}<a href={`#national-record-${id}`}>#{id}</a></Fragment>)}
+              {answerCitations(sentence.record_ids, results.records).map((citation, i) => <Fragment key={citation.id}>{i > 0 && " "}<a href={`#national-record-${citation.id}`}>#{citation.id}</a>{citation.dateLabel && `（${citation.dateLabel}）`}</Fragment>)}
               {sentence.record_ids.length > 5 && ` 等 ${sentence.record_ids.length} 筆`}
             </>}
           </li>)}
