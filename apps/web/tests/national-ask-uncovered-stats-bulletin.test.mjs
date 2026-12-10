@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { uncoveredSourceSentence, UNCOVERED_LAW_NOTE, UNCOVERED_STATS_NOTE, UNCOVERED_STATS_BULLETIN_NOTE, UNCOVERED_RECORDS_NOTE } from "../../../workers/query-gateway/src/national-empty-hint.js";
+import { uncoveredSourceSentence, UNCOVERED_LAW_NOTE, UNCOVERED_STATS_NOTE, UNCOVERED_STATS_BULLETIN_NOTE, UNCOVERED_RECORDS_NOTE, UNCOVERED_RECORDS_WITH_BULLETIN_NOTE } from "../../../workers/query-gateway/src/national-empty-hint.js";
 
 test("statistics question with a stats_bulletin record points at the bulletin", () => {
   assert.deepEqual(
@@ -37,7 +37,7 @@ test("statistics questions without bulletin records keep the old wording", () =>
 test("law-only question with a bulletin still uses the records note", () => {
   assert.deepEqual(
     uncoveredSourceSentence("酒駕罰則是什麼", [{ id: 1, kind: "stats_bulletin" }]),
-    { text: UNCOVERED_LAW_NOTE + UNCOVERED_RECORDS_NOTE, record_ids: [] },
+    { text: UNCOVERED_LAW_NOTE + UNCOVERED_RECORDS_WITH_BULLETIN_NOTE, record_ids: [1] },
   );
 });
 
