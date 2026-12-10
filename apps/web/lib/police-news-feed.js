@@ -146,10 +146,12 @@ export function selectPoliceNews(feed, keyword, now = new Date()) {
   }
 }
 
-export function policeNewsFeedUrl(hostname = globalThis.location?.hostname) {
+export function policeNewsFeedUrl(hostname) {
   try {
-    if (isUnifiedHost(hostname)) {
-      return "https://" + hostname.toLowerCase() + POLICE_NEWS_FEED_PATH;
+    const host =
+      hostname === undefined ? globalThis.location?.hostname : hostname;
+    if (isUnifiedHost(host)) {
+      return "https://" + host.toLowerCase() + POLICE_NEWS_FEED_PATH;
     }
     return POLICE_NEWS_FEED_URL;
   } catch {
