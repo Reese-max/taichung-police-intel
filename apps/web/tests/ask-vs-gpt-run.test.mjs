@@ -52,7 +52,11 @@ test("main queries sequentially and writes conservative results", async (t) => {
   assert.equal(report.judged, false);
   assert.deepEqual(report.questions[0].site.record_ids, [5, 7]);
   assert.equal(report.questions[0].site.total, 2);
-  assert.equal(report.questions[0].reason, "parser_not_llm:rules");
+  assert.equal(report.questions[0].reason, "not_judged");
+  assert.deepEqual(report.overall_by_parser, {
+    llm: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 },
+    rules: { n: 1, win: 0, tie: 0, loss: 0, invalid: 1 },
+  });
   assert.deepEqual(report.questions[1].site, { ok: false, error: "HTTP_503" });
   assert.equal(report.questions[1].reason, "site_error");
   let savedCache = JSON.parse(await readFile(cache, "utf8"));

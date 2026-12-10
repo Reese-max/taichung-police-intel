@@ -24,7 +24,7 @@ test("transient fetch error is retried once and can recover", async (t) => {
   assert.equal(calls, 2);
   assert.deepEqual(sleeps, [5000]);
   const report = JSON.parse(await readFile(out, "utf8"));
-  assert.equal(report.questions[0].reason, "parser_not_llm:rules");
+  assert.equal(report.questions[0].reason, "not_judged");
   assert.equal(report.site_retried, 1);
   assert.deepEqual(report.site_error_reasons, {});
 });

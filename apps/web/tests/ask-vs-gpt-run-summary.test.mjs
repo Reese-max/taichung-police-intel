@@ -27,7 +27,7 @@ test("summary line counts losses and site error reasons", async (t) => {
   assert.ok(line.includes("invalid none"));
 });
 
-test("summary line counts invalid reasons when parser is not llm", async (t) => {
+test("summary line counts invalid reasons when a rules-parser answer is not judged", async (t) => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "askgpt-summary-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const q = path.join(dir, "questions.jsonl"), out = path.join(dir, "out", "report.json"), cache = path.join(dir, "cache", "gpt.json");
@@ -43,7 +43,7 @@ test("summary line counts invalid reasons when parser is not llm", async (t) => 
   assert.ok(line.includes("invalid=1"));
   assert.ok(line.includes("counted=false"));
   assert.ok(line.includes("site_errors none"));
-  assert.ok(line.includes("invalid parser_not_llm:rules:MODEL_TIMEOUT=1"));
+  assert.ok(line.includes("invalid not_judged=1"));
 });
 
 test("missing --out returns 2 and logs no summary line", async (t) => {
