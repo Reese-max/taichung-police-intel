@@ -127,11 +127,26 @@ function allowlisted(env, ip) {
 }
 
 const BUDGET_TABLE_SQL = "CREATE TABLE IF NOT EXISTS national_ask_budget (day TEXT NOT NULL, client_hash TEXT NOT NULL, calls INTEGER NOT NULL, PRIMARY KEY (day, client_hash))";
+const VISITOR_TABLE_SQL = "CREATE TABLE IF NOT EXISTS national_ask_visitors (day TEXT NOT NULL, client_hash TEXT NOT NULL, PRIMARY KEY (day, client_hash))";
+
+async function clientHash(ip) {
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip)))].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+
+// Counts every valid ask once per day per source, even when model parsing is off.
+// Only the IP hash is stored; a failure here must never change the ask response.
+async function recordVisitor(env, day, ip) {
+  try {
+    if (!env.NATIONAL_DB || allowlisted(env, ip)) return;
+    await env.NATIONAL_DB.prepare(VISITOR_TABLE_SQL).run();
+    await env.NATIONAL_DB.prepare("INSERT INTO national_ask_visitors (day, client_hash) VALUES (?, ?) ON CONFLICT(day, client_hash) DO NOTHING").bind(day, await clientHash(ip)).run();
+  } catch { /* visitor counting is best-effort */ }
+}
 
 async function reserve(env, day, ip) {
   const globalCap = Number(env.NATIONAL_ASK_DAILY_CALLS), ipCap = Number(env.NATIONAL_ASK_IP_DAILY_CALLS);
   if (!Number.isSafeInteger(globalCap) || globalCap < 1 || !Number.isSafeInteger(ipCap) || ipCap < 1) return false;
-  const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip)))].map(x => x.toString(16).padStart(2, "0")).join("");
+  const hash = await clientHash(ip);
   const created = await env.NATIONAL_DB.prepare(BUDGET_TABLE_SQL).run();
   if (created?.success === false) throw new Error("budget store error");
   // A single write statement checks both caps and reserves the call atomically.
@@ -302,6 +317,7 @@ export async function handleNationalAsk(request, env, responseJson) {
       || typeof body.question !== "string" || !body.question.trim() || body.question.trim().length > 200 || body.question.includes("\0")) throw new Error("INVALID_ARGUMENTS");
     question = parseResearchInput({ question: body.question.trim(), public_data_only: true }).question;
   } catch (error) { return reply({ error: error.code === "INPUT_RESTRICTED" ? "INPUT_RESTRICTED" : "INVALID_ARGUMENTS" }, 400); }
+  await recordVisitor(env, taipeiDay(), request.headers.get("CF-Connecting-IP") || "anonymous");
   const councilScope = /提案|質詢|議案|法案|修法/.test(question);
 
   let filters = rulesFilters(question), parser = { kind: "rules" }, modelSnippet, fetchError;
@@ -715,11 +731,14 @@ export async function handleNationalAskUsage(request, env, responseJson) {
   if (!env.NATIONAL_DB) return reply({ error: "USAGE_UNAVAILABLE" }, 503);
   const day = taipeiDay();
   const since = new Date(Date.parse(day + "T00:00:00Z") - 13 * 86400000).toISOString().slice(0, 10);
-  let days;
+  let days, visitorDays;
   try {
     await env.NATIONAL_DB.prepare(BUDGET_TABLE_SQL).run();
     const result = await env.NATIONAL_DB.prepare("SELECT day, COUNT(*) AS users, SUM(calls) AS calls FROM national_ask_budget WHERE day >= ? AND day <= ? GROUP BY day ORDER BY day DESC").bind(since, day).all();
     days = (result?.results ?? []).map(row => ({ day: String(row.day), users: Number(row.users), calls: Number(row.calls) }));
+    await env.NATIONAL_DB.prepare(VISITOR_TABLE_SQL).run();
+    const visitors = await env.NATIONAL_DB.prepare("SELECT day, COUNT(*) AS visitors FROM national_ask_visitors WHERE day >= ? AND day <= ? GROUP BY day ORDER BY day DESC").bind(since, day).all();
+    visitorDays = (visitors?.results ?? []).map(row => ({ day: String(row.day), visitors: Number(row.visitors) }));
   } catch { return reply({ error: "USAGE_UNAVAILABLE" }, 503); }
-  return reply({ schema_version: 1, today: day, since, days, note: "只計入經模型解析額度登記的提問；站長允許清單的 IP 不計入；僅提供每日彙總數字，不含任何使用者識別資料。" }, 200);
+  return reply({ schema_version: 1, today: day, since, days, visitor_days: visitorDays, note: "days 只計入經模型解析額度登記的提問；visitor_days 計入每一個有效提問的不同來源；站長允許清單的 IP 都不計入；僅提供每日彙總數字，不含任何使用者識別資料。" }, 200);
 }
