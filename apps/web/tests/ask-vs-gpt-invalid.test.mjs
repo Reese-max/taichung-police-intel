@@ -54,7 +54,7 @@ test("main marks unjudgeable questions invalid without calling the judge", async
   const code = await main(["--questions", questions, "--out", out, "--gpt-cache", cache], {
     fetchImpl, log: () => {},
     runGpt: async (q) => {
-      if (q === "今年丙") throw new Error("model_not_found");
+      if (q === "今年乙" || q === "今年丙") throw new Error("model_not_found");
       return "GPT:" + q;
     },
     now: () => new Date("2026-12-07T00:00:00Z"),
@@ -64,8 +64,12 @@ test("main marks unjudgeable questions invalid without calling the judge", async
   assert.equal(code, 0);
   const report = JSON.parse(await readFile(out, "utf8"));
   assert.deepEqual(report.questions.map(r => r.verdict), ["win", "invalid", "invalid"]);
-  assert.deepEqual(report.questions.map(r => r.reason), ["ok", "parser_not_llm:rules", "gpt_unavailable"]);
+  assert.deepEqual(report.questions.map(r => r.reason), ["ok", "gpt_unavailable", "gpt_unavailable"]);
   assert.equal(judgeCalls.length, 1);
   assert.deepEqual(report.overall, { n: 3, win: 1, tie: 0, loss: 0, invalid: 2, fabricated: 0 });
+  assert.deepEqual(report.overall_by_parser, {
+    llm: { n: 2, win: 1, tie: 0, loss: 0, invalid: 1 },
+    rules: { n: 1, win: 0, tie: 0, loss: 0, invalid: 1 },
+  });
   assert.equal(report.counted, false);
 });

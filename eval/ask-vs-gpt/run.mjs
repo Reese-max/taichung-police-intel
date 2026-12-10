@@ -167,10 +167,6 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
     if (site.ok !== true) {
       row.verdict = "loss";
       row.reason = "site_error";
-    } else if (site.parser_kind !== "llm") {
-      row.verdict = "invalid";
-      row.reason = "parser_not_llm:" + String(site.parser_kind);
-      if (typeof site.parser_fallback_reason === "string") row.reason += ":" + site.parser_fallback_reason;
     } else if (gpt.ok !== true) {
       row.verdict = "invalid";
       row.reason = "gpt_unavailable";
@@ -219,7 +215,14 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
     }
   }
   const { overall, byCategory, counted } = summarize(rows);
-  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged, judge_model: judged ? effectiveJudgeModel : null, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, invalid_reasons: Object.fromEntries(invalidReasons), site_retried: siteRetried, site_error_reasons, gpt_retried: gptRetried, gpt_error_reasons, loss_breakdown, overall, byCategory, counted, questions: rows };
+  const overall_by_parser = { llm: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 }, rules: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 } };
+  for (const row of rows) {
+    if (row.site?.ok !== true) continue;
+    const bucket = row.site.parser_kind === "llm" ? overall_by_parser.llm : overall_by_parser.rules;
+    bucket.n++;
+    bucket[row.verdict]++;
+  }
+  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged, judge_model: judged ? effectiveJudgeModel : null, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, invalid_reasons: Object.fromEntries(invalidReasons), site_retried: siteRetried, site_error_reasons, gpt_retried: gptRetried, gpt_error_reasons, loss_breakdown, overall, overall_by_parser, byCategory, counted, questions: rows };
   await mkdir(path.dirname(args.out), { recursive: true });
   await writeFile(args.out, JSON.stringify(report, null, 2) + "\n");
   const pairs = (entries) => entries.length === 0 ? "none" : entries.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([key, count]) => `${key}=${count}`).join(",");
