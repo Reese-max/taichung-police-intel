@@ -40,6 +40,9 @@ export function uncoveredSourceSentence(question, records = []) {
   return { text: notes + UNCOVERED_RECORDS_NOTE, record_ids: [] };
 }
 
+export const PRESS_RELEASE_KIND_SUGGESTION = "不限警政署新聞稿，改查議會質詢、立法院與採購等全部紀錄";
+export const STATS_BULLETIN_KIND_SUGGESTION = "不限警政統計通報，改查議會質詢、立法院與採購等全部紀錄";
+
 export function emptyResultHintSentence(filters, question) {
   if (typeof filters !== "object" || filters === null) return null;
   const proto = Object.getPrototypeOf(filters);
@@ -60,6 +63,11 @@ export function emptyResultHintSentence(filters, question) {
   }
   if (filters.topic === "police") suggestions.push("拿掉警政主題限制");
   if (filters.scope === "council") suggestions.push("不限議案與質詢類紀錄");
+  if (filters.kind === "police_press_release") {
+    suggestions.push(PRESS_RELEASE_KIND_SUGGESTION);
+  } else if (filters.kind === "stats_bulletin") {
+    suggestions.push(STATS_BULLETIN_KIND_SUGGESTION);
+  }
   if (suggestions.length === 0) {
     suggestions.push("寫出轄區（例如臺中市）、議員姓名或具體主題（例如酒駕、詐騙）");
   }
