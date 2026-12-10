@@ -84,11 +84,24 @@ export function buildFeedUrl(base, filters = {}) {
 }
 
 export const NEWS_DASHBOARD_URL = "https://taiwan-intel-dashboard.pages.dev/";
-export function buildNewsDashboardUrl(keyword) {
+export const UNIFIED_HOSTNAME = "police-knowledge.pages.dev";
+export const UNIFIED_NEWS_PATH = "/news";
+
+export function isUnifiedHost(hostname) {
+  if (typeof hostname !== "string") return false;
+  const lower = hostname.toLowerCase();
+  return lower === UNIFIED_HOSTNAME || lower.endsWith("." + UNIFIED_HOSTNAME);
+}
+
+export function newsDashboardBase(hostname) {
+  return isUnifiedHost(hostname) ? UNIFIED_NEWS_PATH : NEWS_DASHBOARD_URL;
+}
+
+export function buildNewsDashboardUrl(keyword, hostname = globalThis.location?.hostname) {
   if (typeof keyword !== "string") return "";
   const value = keyword.trim();
   if (!value || value.length > 1000 || value.includes("\0")) return "";
-  return `${NEWS_DASHBOARD_URL}#scope=domestic&q=${encodeURIComponent(value)}`;
+  return `${newsDashboardBase(hostname)}#scope=domestic&q=${encodeURIComponent(value)}`;
 }
 
 export function validateAskAnswer(value) {
