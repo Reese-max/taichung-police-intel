@@ -837,19 +837,57 @@ export async function handleNationalAsk(request, env, responseJson) {
   else if (typeof env.MINIMAX_API_KEY !== "string" || !env.MINIMAX_API_KEY.trim()) answer.fallback_reason = "KEY_MISSING";
   else if (result.records.length === 0) answer.fallback_reason = "NO_RECORDS";
   else {
-    try {
-      const written = await writeLlmAnswer(question, result.records, env);
-      const verified = verifyLlmAnswerSentences(written, result.records);
-      if (verified === null) throw new Error("MODEL_ANSWER_UNVERIFIED");
+    const sentIds = result.records.filter(record => record !== null && typeof record === "object" && Number.isSafeInteger(record.id)).slice(0, 12).map(record => record.id);
+    const acceptVerified = verified => {
       answer.sentences = [...answer.sentences.filter(sentence => sentence === countSentence
         || (Array.isArray(sentence?.record_ids) && sentence.record_ids.length === 0)), ...verified];
       answer.kind = "llm";
       delete answer.fallback_reason;
-    } catch (error) {
-      const message = error?.message;
-      answer.fallback_reason = message === "MODEL_TIMEOUT" || message === "MODEL_FETCH_ERROR" || message === "MODEL_OUTPUT_INVALID" || message === "MODEL_ANSWER_UNVERIFIED" || /^MODEL_HTTP_\d{3}$/.test(message)
-        ? message : error?.name === "AbortError" ? "MODEL_TIMEOUT" : "MODEL_OUTPUT_INVALID";
-      console.error(`national ask answer fallback: ${answer.fallback_reason}`);
+    };
+    const store = typeof caches !== "undefined" ? caches?.default : undefined;
+    let cacheRequest, hit = false;
+    if (store) {
+      const key = question + "\n" + [...sentIds].sort((a, b) => a - b).join(",");
+      const hex = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))].map(x => x.toString(16).padStart(2, "0")).join("");
+      cacheRequest = new Request("https://national-ask-llm-answer.invalid/" + hex);
+      try {
+        const cached = await store.match(cacheRequest);
+        const data = cached ? await cached.json() : null;
+        if (data !== null && typeof data === "object" && !Array.isArray(data)
+          && Array.isArray(data.sentences) && data.sentences.length > 0
+          && data.sentences.every(item => item !== null && typeof item === "object" && !Array.isArray(item)
+            && typeof item.text === "string" && Array.isArray(item.record_ids) && item.record_ids.length > 0
+            && item.record_ids.every(id => sentIds.includes(id)))) {
+          acceptVerified(data.sentences);
+          hit = true;
+        }
+      } catch { /* a cache read failure or an invalid body is a miss */ }
+    }
+    if (!hit) {
+      const ip = request.headers.get("CF-Connecting-IP") || "anonymous";
+      let reserved;
+      try { reserved = allowlisted(env, ip) || await reserve(env, taipeiDay(), ip); }
+      catch { reserved = undefined; }
+      if (reserved !== true) {
+        answer.fallback_reason = reserved === false ? "DAILY_BUDGET_EXCEEDED" : "BUDGET_STORE_ERROR";
+        console.error(`national ask answer fallback: ${answer.fallback_reason}`);
+      } else {
+        try {
+          const written = await writeLlmAnswer(question, result.records, env);
+          const verified = verifyLlmAnswerSentences(written, result.records);
+          if (verified === null) throw new Error("MODEL_ANSWER_UNVERIFIED");
+          acceptVerified(verified);
+          if (store) {
+            try { await store.put(cacheRequest, new Response(JSON.stringify({ sentences: verified }), { headers: { "Content-Type": "application/json", "Cache-Control": "max-age=86400" } })); }
+            catch { /* a cache write failure is ignored */ }
+          }
+        } catch (error) {
+          const message = error?.message;
+          answer.fallback_reason = message === "MODEL_TIMEOUT" || message === "MODEL_FETCH_ERROR" || message === "MODEL_OUTPUT_INVALID" || message === "MODEL_ANSWER_UNVERIFIED" || /^MODEL_HTTP_\d{3}$/.test(message)
+            ? message : error?.name === "AbortError" ? "MODEL_TIMEOUT" : "MODEL_OUTPUT_INVALID";
+          console.error(`national ask answer fallback: ${answer.fallback_reason}`);
+        }
+      }
     }
   }
   return reply({ parser, filters, records: [...result.records, ...crossCityExtras, ...citedExtras], next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
