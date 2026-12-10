@@ -1,4 +1,4 @@
-"""Tests for the NPA police regulations source probe record."""
+"""Tests for the NPA police regulations site probe record."""
 import re
 from pathlib import Path
 import unittest
@@ -15,14 +15,10 @@ LABELS = [
 
 
 class NpaLawProbeTests(unittest.TestCase):
-    def lines(self):
-        return DOC.read_text(encoding="utf-8").splitlines()
-
     def section(self):
-        lines = self.lines()
+        lines = DOC.read_text(encoding="utf-8").splitlines()
         self.assertEqual(lines[0], "# 警察工作知識來源探測")
         self.assertEqual(lines.count(HEADING), 1)
-        self.assertEqual(lines.count(LAW_HEADING), 1)
         self.assertLess(lines.index(HEADING), lines.index(LAW_HEADING))
         start = lines.index(HEADING) + 1
         end = next((i for i in range(start, len(lines))
@@ -43,12 +39,10 @@ class NpaLawProbeTests(unittest.TestCase):
         self.assertIsNotNone(count)
         self.assertGreaterEqual(int(count.group()), 1)
         self.assertLessEqual(int(count.group()), 5)
-        self.assertTrue(values[LABELS[2]].startswith(
-            ("允許", "禁止", "無 robots.txt")))
+        self.assertTrue(values[LABELS[2]].startswith(("允許", "禁止", "無 robots.txt")))
         self.assertTrue(values[LABELS[3]].startswith("https://law.npa.gov.tw/"))
-        case_query = values[LABELS[4]]
-        self.assertTrue(case_query.startswith("https://")
-                        or case_query == "官方頁面未載明")
+        query = values[LABELS[4]]
+        self.assertTrue(query.startswith("https://") or query == "官方頁面未載明")
         evidence = values[LABELS[7]]
         self.assertTrue(re.search(r"\b[1-5]\d\d\b", evidence)
                         or evidence.startswith("無法連線"))

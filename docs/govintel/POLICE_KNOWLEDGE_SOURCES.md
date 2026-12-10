@@ -4,12 +4,12 @@
 
 ## 警政署警察法規查詢系統探測結果
 - 探測日期：2026-12-10
-- 請求次數：1（僅對 robots.txt 發出 1 次 GET 嘗試；DNS 解析失敗，未取得 HTTP 回應，依規則未再發出其他請求）
-- robots.txt：無 robots.txt 可讀取；DNS 名稱不存在（NXDOMAIN），未取得 HTTP 狀態碼，無法判定 robots 政策
-- 首頁網址：https://law.npa.gov.tw/（未連線；DNS 名稱不存在，未取得頁面）
+- 請求次數：1（僅對 https://law.npa.gov.tw/robots.txt 發出 1 次 GET；DNS 名稱不存在，未取得 HTTP 回應，依規則未再發出其他請求）
+- robots.txt：無 robots.txt 判定（請求未完成：DNS 名稱不存在 NXDOMAIN，未取得 HTTP 回應，無法得知 robots 政策）
+- 首頁網址：https://law.npa.gov.tw/（未連線：DNS 名稱不存在，未取得頁面）
 - 函釋查詢網址：官方頁面未載明
-- 授權：官方頁面未載明
-- 更新頻率：官方頁面未載明
+- 授權：官方頁面未載明（主機無法連線，未取得官方頁面，未查證）
+- 更新頻率：官方頁面未載明（主機無法連線，未取得官方頁面，未查證）
 - 實際抓取證據：無法連線：https://law.npa.gov.tw/robots.txt — DNS 名稱不存在（NXDOMAIN），未取得 HTTP 狀態碼與 Content-Type
 - 建議下一步：需 owner 決定：law.npa.gov.tw 無法解析，需先確認現行警察法規查詢系統網址後再重新探測，暫不接入
 
