@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { buildSearchUrl, buildAskUrl, buildFeedUrl, buildNewsDashboardUrl, newsDashboardHome, validateNationalResponse, validateAskResponse, answerCitations, uncoveredSourceLinks, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery, wantsQuestionFocus, askShareSearch, filtersShareSearch, emptyResultHint } from "../../lib/national-search.js";
 import { addNationalWatch, loadNationalWatches, saveNationalWatches } from "../../lib/national-watches.js";
 import { fetchPoliceNewsFeed, selectPoliceNews } from "../../lib/police-news-feed.js";
+import { answerCopyText } from "../../lib/national-answer-copy.js";
 import "./national.css";
 
 const GATEWAY = (process.env.NEXT_PUBLIC_QUERY_GATEWAY_URL || "").trim();
@@ -30,6 +31,7 @@ export default function NationalPage() {
   const [watchNotice, setWatchNotice] = useState(null);
   const [alreadyTracked, setAlreadyTracked] = useState(false);
   const [newsFeed, setNewsFeed] = useState(null);
+  const [copyNotice, setCopyNotice] = useState("");
   const sequence = useRef(0);
   const keyword = useRef(null);
   const questionInput = useRef(null);
@@ -52,6 +54,8 @@ export default function NationalPage() {
       setAlreadyTracked(false);
     }
   }, [results, watchable]);
+
+  useEffect(() => { setCopyNotice(""); }, [results]);
 
   useEffect(() => {
     const initialQuestion = questionFromQuery(window.location.search);
@@ -123,7 +127,7 @@ export default function NationalPage() {
       try { json = await response.json(); }
       catch { throw Object.assign(new Error(), { status: response.status, code: "INVALID_RESPONSE" }); }
       if (!response.ok) throw Object.assign(new Error(), { status: response.status, code: json?.error });
-      const data = validateAskResponse(json);
+      const data = { ...validateAskResponse(json), question: text };
       if (sequence.current !== request) return;
       const filters = Object.fromEntries(Object.keys(EMPTY).map(key => [key, data.filters[key] || ""]));
       setDraft(filters);
@@ -322,6 +326,7 @@ export default function NationalPage() {
           {officialLinks.map((link, index) => <Fragment key={link.url}>{index > 0 && "、"}<a href={link.url} target="_blank" rel="noreferrer">{link.label}</a></Fragment>)}
         </p>}
         {results.answer.as_of && <p>資料截至 {results.answer.as_of}</p>}
+        <p className="national-answer-copy"><button type="button" onClick={copyAnswer}>複製答案與出處</button>{copyNotice && <span role="status">{copyNotice}</span>}</p>
         {newsItems.length > 0 && <div className="national-answer-news">
           <h4>相關新聞（媒體報導，不是官方資料）</h4>
           <ul>
@@ -368,4 +373,15 @@ export default function NationalPage() {
       </div>
     </section>
   </main>;
+
+  async function copyAnswer() {
+    const text = answerCopyText(results?.question, results?.answer, results?.records);
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyNotice("已複製答案與出處，可貼到備詢資料。");
+    } catch {
+      setCopyNotice("無法自動複製，請手動選取上方文字。");
+    }
+  }
 }
