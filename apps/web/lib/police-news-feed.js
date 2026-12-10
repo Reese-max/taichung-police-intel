@@ -1,11 +1,14 @@
 // apps/web/lib/police-news-feed.js
 // Pure selection helper for the police news feed envelope.
-// No imports, no side effects, never throws.
+// No side effects, never throws.
+
+import { isUnifiedHost } from "./national-search.js";
 
 export const POLICE_NEWS_MAX_ITEMS = 5;
 export const POLICE_NEWS_MAX_AGE_HOURS = 48;
 export const POLICE_NEWS_FEED_URL =
   "https://taiwan-intel-dashboard.pages.dev/data/govintel-discovery.json";
+export const POLICE_NEWS_FEED_PATH = "/data/govintel-discovery.json";
 export const POLICE_NEWS_FEED_MAX_CHARS = 262144;
 
 const MAX_AGE_MS = POLICE_NEWS_MAX_AGE_HOURS * 60 * 60 * 1000;
@@ -143,6 +146,17 @@ export function selectPoliceNews(feed, keyword, now = new Date()) {
   }
 }
 
+export function policeNewsFeedUrl(hostname = globalThis.location?.hostname) {
+  try {
+    if (isUnifiedHost(hostname)) {
+      return "https://" + hostname.toLowerCase() + POLICE_NEWS_FEED_PATH;
+    }
+    return POLICE_NEWS_FEED_URL;
+  } catch {
+    return POLICE_NEWS_FEED_URL;
+  }
+}
+
 export async function fetchPoliceNewsFeed(options = {}) {
   try {
     const opts =
@@ -152,7 +166,7 @@ export async function fetchPoliceNewsFeed(options = {}) {
       opts.fetchImpl === undefined ? globalThis.fetch : opts.fetchImpl;
     if (typeof fetchImpl !== "function") return null;
 
-    const url = opts.url === undefined ? POLICE_NEWS_FEED_URL : opts.url;
+    const url = opts.url === undefined ? policeNewsFeedUrl() : opts.url;
     if (typeof url !== "string") return null;
     let parsedUrl;
     try {
