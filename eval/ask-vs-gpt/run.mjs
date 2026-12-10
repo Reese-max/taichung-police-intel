@@ -10,9 +10,9 @@ export const DEFAULT_GATEWAY_URL = "https://govintel-query-gateway.irisx-tracker
 export const DEFAULT_JUDGE_MODEL = "gemini-2.5-flash";
 
 export function parseArgs(argv) {
-  const args = { questions: undefined, out: undefined, gptCache: undefined, gatewayUrl: process.env.QUERY_GATEWAY_URL || DEFAULT_GATEWAY_URL, judgeModel: process.env.ASK_EVAL_JUDGE_MODEL || undefined };
-  const flags = { "--questions": "questions", "--out": "out", "--gpt-cache": "gptCache", "--gateway-url": "gatewayUrl", "--judge-model": "judgeModel" };
-  const usage = "USAGE: --questions <path> --out <path> --gpt-cache <path> [--gateway-url <url>] [--judge-model <name>]";
+  const args = { questions: undefined, out: undefined, gptCache: undefined, gatewayUrl: process.env.QUERY_GATEWAY_URL || DEFAULT_GATEWAY_URL, previewUrl: process.env.ASK_EVAL_PREVIEW_URL || undefined, judgeModel: process.env.ASK_EVAL_JUDGE_MODEL || undefined };
+  const flags = { "--questions": "questions", "--out": "out", "--gpt-cache": "gptCache", "--gateway-url": "gatewayUrl", "--endpoint": "gatewayUrl", "--preview-endpoint": "previewUrl", "--judge-model": "judgeModel" };
+  const usage = "USAGE: --questions <path> --out <path> --gpt-cache <path> [--gateway-url <url>] [--endpoint <url>] [--preview-endpoint <url>] [--judge-model <name>]";
   for (let i = 0; i < argv.length; i++) {
     const key = Object.hasOwn(flags, argv[i]) && flags[argv[i]];
     if (!key || !argv[i + 1] || argv[i + 1].startsWith("--")) throw new Error(usage);
@@ -148,6 +148,17 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
   let effectiveJudgeModel = judgeModel ?? args.judgeModel ?? defaultJudgeModel;
   if (typeof effectiveJudgeModel === "string" && effectiveJudgeModel.trim().toLowerCase() === "none") effectiveJudgeModel = undefined;
   const judged = typeof effectiveJudgeModel === "string" && effectiveJudgeModel.length > 0;
+  const previewEnabled = typeof args.previewUrl === "string" && args.previewUrl.trim().length > 0;
+  async function decide(site, gpt, prompt) {
+    if (site.ok !== true) return { verdict: "loss", reason: "site_error", fabricated: false };
+    if (gpt.ok !== true) return { verdict: "invalid", reason: "gpt_unavailable", fabricated: false };
+    if (!judged) return { verdict: "invalid", reason: "not_judged", fabricated: false };
+    const scored = await scoreQuestion({ question: prompt, site, gpt }, { now: now(), judgeModel: effectiveJudgeModel, judge });
+    const decision = { verdict: scored.verdict, reason: scored.reason, fabricated: scored.fabricated, mechanical: scored.mechanical, judge_model: scored.judge_model };
+    if (scored.judge_retried === true) decision.judge_retried = true;
+    if (scored.criteria !== undefined) decision.criteria = scored.criteria;
+    return decision;
+  }
   const rows = [];
   let siteRetried = 0;
   let gptRetried = 0;
@@ -194,24 +205,14 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
       }
     }
     const row = { id, category, question, ...(history === undefined ? {} : { history }), site, gpt, verdict: undefined, reason: undefined, fabricated: false };
-    if (site.ok !== true) {
-      row.verdict = "loss";
-      row.reason = "site_error";
-    } else if (gpt.ok !== true) {
-      row.verdict = "invalid";
-      row.reason = "gpt_unavailable";
-    } else if (!judged) {
-      row.verdict = "invalid";
-      row.reason = "not_judged";
-    } else {
-      const scored = await scoreQuestion({ question: prompt, site, gpt }, { now: now(), judgeModel: effectiveJudgeModel, judge });
-      row.verdict = scored.verdict;
-      row.reason = scored.reason;
-      row.fabricated = scored.fabricated;
-      row.mechanical = scored.mechanical;
-      row.judge_model = scored.judge_model;
-      if (scored.judge_retried === true) row.judge_retried = true;
-      if (scored.criteria !== undefined) row.criteria = scored.criteria;
+    Object.assign(row, await decide(site, gpt, prompt));
+    if (previewEnabled) {
+      let previewSite = await askSite(question, { gatewayUrl: args.previewUrl, fetchImpl, history });
+      if (previewSite.ok === false && typeof previewSite.error === "string" && previewSite.error.startsWith("FETCH_ERROR")) {
+        await sleep(siteRetryDelayMs);
+        previewSite = await askSite(question, { gatewayUrl: args.previewUrl, fetchImpl, history });
+      }
+      row.preview = { site: previewSite, ...await decide(previewSite, gpt, prompt) };
     }
     rows.push(row);
     await writeGptCache(args.gptCache, cache);
@@ -260,6 +261,17 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
     bucket[row.verdict]++;
   }
   const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged, judge_model: judged ? effectiveJudgeModel : null, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, invalid_reasons: Object.fromEntries(invalidReasons), site_retried: siteRetried, site_error_reasons, gpt_retried: gptRetried, gpt_error_reasons, loss_breakdown, overall, overall_by_parser, overall_by_answer_kind, byCategory, counted, questions: rows };
+  if (previewEnabled) {
+    const preview_by_answer_kind = { llm: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 }, template: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 } };
+    for (const row of rows) {
+      if (row.preview?.site?.ok !== true) continue;
+      const bucket = row.preview.site.answer_kind === "llm" ? preview_by_answer_kind.llm : preview_by_answer_kind.template;
+      bucket.n++;
+      bucket[row.preview.verdict]++;
+    }
+    const previewSummary = summarize(rows.map((row) => ({ category: row.category, verdict: row.preview.verdict, fabricated: row.preview.fabricated })));
+    report.preview = { gateway_url: args.previewUrl, overall: previewSummary.overall, byCategory: previewSummary.byCategory, counted: previewSummary.counted, overall_by_answer_kind: preview_by_answer_kind };
+  }
   await mkdir(path.dirname(args.out), { recursive: true });
   await writeFile(args.out, JSON.stringify(report, null, 2) + "\n");
   const pairs = (entries) => entries.length === 0 ? "none" : entries.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([key, count]) => `${key}=${count}`).join(",");
@@ -270,6 +282,10 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
     invalidCounts.set(key, (invalidCounts.get(key) ?? 0) + 1);
   }
   log(`ask-vs-gpt summary: n=${overall.n} win=${overall.win} tie=${overall.tie} loss=${overall.loss} invalid=${overall.invalid} fabricated=${overall.fabricated} counted=${counted} | losses site_error=${loss_breakdown.site_error} fabricated=${loss_breakdown.fabricated} judged=${loss_breakdown.judged} | site_errors ${pairs(Object.entries(site_error_reasons))} | invalid ${pairs([...invalidCounts.entries()])} | answers llm=${overall_by_answer_kind.llm.n} template=${overall_by_answer_kind.template.n}`);
+  if (previewEnabled) {
+    const p = report.preview;
+    log(`ask-vs-gpt preview summary: n=${p.overall.n} win=${p.overall.win} tie=${p.overall.tie} loss=${p.overall.loss} invalid=${p.overall.invalid} fabricated=${p.overall.fabricated} counted=${p.counted} | answers llm=${p.overall_by_answer_kind.llm.n} template=${p.overall_by_answer_kind.template.n}`);
+  }
   return 0;
 }
 
