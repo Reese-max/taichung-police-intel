@@ -9,7 +9,10 @@ const page = await readFile(new URL("../app/national/page.js", import.meta.url),
 test("law marker in a sentence yields the MOJ law database link", () => {
   assert.deepEqual(
     uncoveredSourceLinks([{ text: "xx本站目前還沒有收錄法規條文與函釋", record_ids: [] }]),
-    [{ label: "全國法規資料庫（法務部）", url: "https://law.moj.gov.tw/" }],
+    [
+      { label: "全國法規資料庫（法務部）", url: "https://law.moj.gov.tw/" },
+      { label: "全國警察法規（內政部警政署）", url: "https://www.npa.gov.tw/ch/app/folder/622" },
+    ],
   );
 });
 
@@ -28,6 +31,7 @@ test("both markers across sentences yield both links, law first, each at most on
     ]),
     [
       { label: "全國法規資料庫（法務部）", url: "https://law.moj.gov.tw/" },
+      { label: "全國警察法規（內政部警政署）", url: "https://www.npa.gov.tw/ch/app/folder/622" },
       { label: "警政統計（內政部警政署）", url: "https://www.npa.gov.tw/ch/app/folder/592" },
     ],
   );
