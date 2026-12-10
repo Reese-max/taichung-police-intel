@@ -68,3 +68,14 @@
 - 更新頻率：官方頁面未載明（宣告頁僅標更新日期：113-07-17；OPEN DATA 清單各筆僅示分類與發布單位，未標示更新頻率）
 - 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁）；https://www.npa.gov.tw/ch/app/artwebsite/view?module=artwebsite&id=895&serno=1057af14-0d7d-464c-836a-0856d014cc9a — HTTP 200，text/html; charset=UTF-8；https://www.npa.gov.tw/ch/app/data/list?module=wg051&id=2177 — HTTP 200，text/html; charset=UTF-8
 - 建議下一步：需 owner 決定：宣告確認採政府資料開放授權條款-第1版（使用時應註明出處），惟資料集實際檔案在 data.gov.tw、其格式與更新頻率需另案探測；若接入，網站僅顯示摘要、120 字以內引文及官方連結
+
+## 打詐儀錶板資料集（政府資料開放平臺）探測結果
+- 探測日期：2026-12-10
+- 請求次數：1（僅對 https://data.gov.tw/robots.txt 發出 1 次 GET，取得 HTTP 500 回應後依規則停止，未再發出其他請求）
+- robots.txt：無 robots.txt 可判定；HTTP 500；回應為 Nuxt 錯誤頁（title「500 - undefined | Nuxt」），非 robots.txt 內容，無 User-agent/Disallow/Allow 行可判定，存取政策未知，故依規則停止後續請求
+- 資料集頁網址：https://data.gov.tw/dataset/172159（未請求：robots.txt 回 HTTP 500，存取政策未知，依保守原則停止；頁面標題未取得）
+- 檔案格式與下載網址：官方頁面未載明（依規則停止，未請求資料集頁與詮釋資料 API https://data.gov.tw/api/v2/rest/dataset/172159）
+- 授權：官方頁面未載明（未取得官方頁面，無法查證）
+- 更新頻率：官方頁面未載明（未取得官方頁面，無法查證）
+- 實際抓取證據：https://data.gov.tw/robots.txt — HTTP 500，Content-Type: text/html;charset=UTF-8（經 Cloudflare 回傳之 Nuxt 500 錯誤頁，非 robots.txt 內容）
+- 建議下一步：需 owner 決定：data.gov.tw 的 robots.txt 目前回 HTTP 500，存取政策未知，待站方修復後重新探測資料集格式、授權與更新頻率；若接入，網站僅顯示摘要、120 字以內引文及官方連結
