@@ -39,7 +39,7 @@
 - 探測日期：2026-12-10
 - 請求次數：1（僅對 https://gazette.nat.gov.tw/robots.txt 發出 1 次 GET，取得 HTTP 404 回應後依規則停止，未再發出其他請求）
 - robots.txt：無 robots.txt；HTTP 404，Content-Type: text/html（Tomcat 錯誤頁，非 robots.txt 內容）；無 Disallow/Allow 行可判定，存取政策未以 robots.txt 宣告
-- 開放資料頁網址：https://gazette.nat.gov.tw/egFront/openData03.do（未請求：robots.txt 未回 HTTP 200，依探測規則停止後續請求）
+- 開放資料頁網址：https://gazette.nat.gov.tw/egFront/openData03.do（未請求），robots.txt 未回 HTTP 200，依探測規則停止後續請求
 - 警政署相關內容：官方頁面未載明（依規則停止，未請求開放資料頁或列表頁；本 repo 先前 fetch_s017 曾由每日 zip 的 XML 取得 PubGovName 欄位）
 - 授權：官方頁面未載明（未取得任何官方頁面，無法查證）
 - 更新頻率：官方頁面未載明（未取得任何官方頁面，無法查證）
