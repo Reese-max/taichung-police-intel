@@ -32,9 +32,23 @@ export function readQuestions(text) {
     } catch {
       throw new Error(`QUESTIONS_INVALID line ${index + 1}`);
     }
-    rows.push({ id: typeof row.id === "string" ? row.id : `#${rows.length + 1}`, question: row.question, category: row.category });
+    const parsed = { id: typeof row.id === "string" ? row.id : `#${rows.length + 1}`, question: row.question, category: row.category };
+    if (Object.hasOwn(row, "history")) {
+      const history = row.history;
+      if (!Array.isArray(history) || history.length < 1 || history.length > 3
+        || !history.every((item) => typeof item === "string" && !/[\r\n]/.test(item) && item.trim().length >= 1 && item.trim().length <= 200)) {
+        throw new Error(`QUESTIONS_INVALID line ${index + 1}`);
+      }
+      parsed.history = history.map((item) => item.trim());
+    }
+    rows.push(parsed);
   }
   return rows;
+}
+
+export function gptPrompt(question, history) {
+  if (!Array.isArray(history) || history.length === 0) return question;
+  return `先前的問題：${history.join("；")}。目前的問題：${question}`;
 }
 
 function isPlainObject(value) {
@@ -57,12 +71,15 @@ export function trimAnswer(value) {
   return { as_of, sentences };
 }
 
-export async function askSite(question, { gatewayUrl, fetchImpl }) {
+export async function askSite(question, { gatewayUrl, fetchImpl, history }) {
   let response;
   try {
     response = await fetchImpl(new URL("/national/ask", gatewayUrl).href, {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ question }), signal: AbortSignal.timeout(60000),
+      body: Array.isArray(history) && history.length > 0
+        ? JSON.stringify({ question, history: history.map((q) => ({ question: q })) })
+        : JSON.stringify({ question }),
+      signal: AbortSignal.timeout(60000),
     });
   } catch (error) {
     return { ok: false, error: "FETCH_ERROR: " + String(error?.message ?? error).slice(0, 200) };
@@ -130,24 +147,25 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
   const rows = [];
   let siteRetried = 0;
   let gptRetried = 0;
-  for (const { id, category, question } of questions) {
-    let site = await askSite(question, { gatewayUrl: args.gatewayUrl, fetchImpl });
+  for (const { id, category, question, history } of questions) {
+    let site = await askSite(question, { gatewayUrl: args.gatewayUrl, fetchImpl, history });
     if (site.ok === false && typeof site.error === "string" && site.error.startsWith("FETCH_ERROR")) {
       siteRetried++;
       await sleep(siteRetryDelayMs);
-      site = await askSite(question, { gatewayUrl: args.gatewayUrl, fetchImpl });
+      site = await askSite(question, { gatewayUrl: args.gatewayUrl, fetchImpl, history });
     }
+    const prompt = gptPrompt(question, history);
     let gpt;
     const gptOptions = { cache, now: now().getTime(), run: runGpt };
     try {
-      gpt = { ok: true, ...await getGptAnswer(question, gptOptions) };
+      gpt = { ok: true, ...await getGptAnswer(prompt, gptOptions) };
     } catch (error) {
       const message = String(error?.message ?? error);
       const primary_error = message.slice(0, 200);
       const retryFallback = async () => {
         try {
-          gpt = { ok: true, ...await getGptAnswer(question, { ...gptOptions, run: (q) => runGpt(q, { model: FALLBACK_MODEL }) }), fallback_model: FALLBACK_MODEL, primary_error };
-          delete cache[question]; // a fallback answer must not stand in for the configured model on later runs
+          gpt = { ok: true, ...await getGptAnswer(prompt, { ...gptOptions, run: (q) => runGpt(q, { model: FALLBACK_MODEL }) }), fallback_model: FALLBACK_MODEL, primary_error };
+          delete cache[prompt]; // a fallback answer must not stand in for the configured model on later runs
         } catch (retryError) {
           gpt = { ok: false, error: String(retryError?.message ?? retryError).slice(0, 200), fallback_model: FALLBACK_MODEL, primary_error };
         }
@@ -163,7 +181,7 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
         gptRetried++;
         await sleep(gptRetryDelayMs);
         try {
-          gpt = { ok: true, ...await getGptAnswer(question, gptOptions) };
+          gpt = { ok: true, ...await getGptAnswer(prompt, gptOptions) };
         } catch (retryError) {
           gpt = { ok: false, error: String(retryError?.message ?? retryError).slice(0, 200), primary_error };
         }
@@ -171,7 +189,7 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
         gpt = { ok: false, error: primary_error };
       }
     }
-    const row = { id, category, question, site, gpt, verdict: undefined, reason: undefined, fabricated: false };
+    const row = { id, category, question, ...(history === undefined ? {} : { history }), site, gpt, verdict: undefined, reason: undefined, fabricated: false };
     if (site.ok !== true) {
       row.verdict = "loss";
       row.reason = "site_error";
@@ -182,7 +200,7 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
       row.verdict = "invalid";
       row.reason = "not_judged";
     } else {
-      const scored = await scoreQuestion({ question, site, gpt }, { now: now(), judgeModel: effectiveJudgeModel, judge });
+      const scored = await scoreQuestion({ question: prompt, site, gpt }, { now: now(), judgeModel: effectiveJudgeModel, judge });
       row.verdict = scored.verdict;
       row.reason = scored.reason;
       row.fabricated = scored.fabricated;
