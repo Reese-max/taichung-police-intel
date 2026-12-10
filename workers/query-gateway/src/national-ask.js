@@ -320,7 +320,8 @@ export async function handleNationalAsk(request, env, responseJson) {
   await recordVisitor(env, taipeiDay(), request.headers.get("CF-Connecting-IP") || "anonymous");
   const councilScope = /提案|質詢|議案|法案|修法/.test(question);
 
-  let filters = rulesFilters(question), parser = { kind: "rules" }, modelSnippet, fetchError;
+  let filters = rulesFilters(question), parser = { kind: "rules" }, modelSnippet, fetchError, llmFilters;
+  const llmRetry = { drop_date_range: false, split_keyword: false };
   const ruleTopic = filters.topic;
   const ruleJurisdiction = filters.jurisdiction;
   if (env.NATIONAL_ASK_ENABLED !== "true") parser.fallback_reason = "DISABLED";
@@ -334,6 +335,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     if (reserved === false) parser.fallback_reason = "DAILY_BUDGET_EXCEEDED";
     else if (reserved) {
       try { filters = await parseWithModel(question, day, env);
+        llmFilters = { ...filters };
         if (filters.jurisdiction === undefined && ruleJurisdiction !== undefined) filters.jurisdiction = ruleJurisdiction;
         if (filters.from === undefined && filters.to === undefined) Object.assign(filters, impliedDateRange(question, day, filters.jurisdiction));
         if (CROSS_COUNCIL.test(question)) delete filters.jurisdiction;
@@ -370,6 +372,7 @@ export async function handleNationalAsk(request, env, responseJson) {
   if (result.records.length === 0) {
     const split = splitKeyword(filters.q);
     if (split !== null) {
+      llmRetry.split_keyword = true;
       const splitFilters = { ...filters, q: split };
       const retry = await searchWith(splitFilters);
       if (!retry.ok) return retry;
@@ -399,6 +402,7 @@ export async function handleNationalAsk(request, env, responseJson) {
   let droppedRange;
   let termSorted = false;
   if (parser.kind === "llm" && result.records.length === 0 && (filters.from !== undefined || filters.to !== undefined)) {
+    llmRetry.drop_date_range = true;
     let retryFilters = { ...(filters.q !== undefined ? { q: filters.q } : {}), ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.topic ? { topic: filters.topic } : {}), ...(filters.region ? { region: filters.region } : {}) };
     // Term numbers are only comparable within one council; cross-jurisdiction retries keep the old order.
     const termSort = typeof retryFilters.jurisdiction === "string" && retryFilters.jurisdiction ? "term" : undefined;
@@ -408,6 +412,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     if (result.records.length === 0) {
       const split = splitKeyword(retryFilters.q);
       if (split !== null) {
+        llmRetry.split_keyword = true;
         const retry = await searchWith({ ...retryFilters, q: split }, termSort);
         if (!retry.ok) return retry;
         const retryResult = await retry.json();
@@ -425,7 +430,7 @@ export async function handleNationalAsk(request, env, responseJson) {
       notice += " 因許多紀錄缺少日期，已捨棄日期範圍重試。";
     } else {
       filters = rulesFilters(question);
-      parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS" };
+      parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS", llm_filters: llmFilters, llm_retry: llmRetry };
       console.error("national ask fallback: MODEL_NO_RESULTS");
       search = await searchWith(filters);
       if (!search.ok) return search;
@@ -433,7 +438,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     }
   } else if (parser.kind === "llm" && result.records.length === 0) {
     filters = rulesFilters(question);
-    parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS" };
+    parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS", llm_filters: llmFilters, llm_retry: llmRetry };
     console.error("national ask fallback: MODEL_NO_RESULTS");
     search = await searchWith(filters);
     if (!search.ok) return search;

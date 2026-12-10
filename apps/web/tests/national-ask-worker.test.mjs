@@ -100,13 +100,16 @@ test("national ask cleans model keywords and retries empty model searches with r
     assert.deepEqual(result.records.map(row => row.id), [2]);
     filters = { q: "監視器", jurisdiction: "臺北市", from: "2026-01-01" };
     result = await request("臺中市議會監視器議案");
-    assert.deepEqual(result.parser, { kind: "rules", fallback_reason: "MODEL_NO_RESULTS" });
+    assert.deepEqual(result.parser, { kind: "rules", fallback_reason: "MODEL_NO_RESULTS",
+      llm_filters: { q: "監視器", jurisdiction: "臺北市", from: "2026-01-01" },
+      llm_retry: { drop_date_range: true, split_keyword: false } });
     assert.deepEqual(result.filters, { jurisdiction: "臺中市", q: "監視器" });
     assert.deepEqual(result.records.map(row => row.id), [1]);
     assert.ok(logs.at(-1).includes("MODEL_NO_RESULTS"));
     filters = { q: "不存在的資料" };
     result = await request("不存在的資料");
-    assert.deepEqual(result.parser, { kind: "rules", fallback_reason: "MODEL_NO_RESULTS" });
+    assert.deepEqual(result.parser, { kind: "rules", fallback_reason: "MODEL_NO_RESULTS",
+      llm_filters: { q: "不存在資料" }, llm_retry: { drop_date_range: false, split_keyword: true } });
     assert.deepEqual(result.records, []);
   } finally { globalThis.fetch = originalFetch; console.error = originalError; sqlite.close(); }
 });
@@ -336,8 +339,42 @@ test("national ask retries without dates when model filters with dates find no r
 
     modelFilters = { q: "不存在", jurisdiction: "立法院", from: "2030-01-01" };
     result = await request("立法院不存在");
-    assert.deepEqual(result.parser, { kind: "rules", fallback_reason: "MODEL_NO_RESULTS" });
+    assert.deepEqual(result.parser, { kind: "rules", fallback_reason: "MODEL_NO_RESULTS",
+      llm_filters: { q: "不存在", jurisdiction: "立法院", from: "2030-01-01" },
+      llm_retry: { drop_date_range: true, split_keyword: false } });
     assert.deepEqual(result.filters, { q: "不存在", jurisdiction: "立法院" });
     assert.deepEqual(result.records, []);
+  } finally { globalThis.fetch = originalFetch; console.error = originalError; sqlite.close(); }
+});
+
+test("national ask reports the model filters when falling back after no results", async () => {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(await readFile(new URL("../../../national/schema.sql", import.meta.url), "utf8"));
+  sqlite.exec("INSERT INTO sources VALUES ('s','p','a',NULL,'r','METADATA_ONLY','l','r','h','t')");
+  sqlite.exec("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class) VALUES (1,'s','bill','臺中市','1','監視器設置','2026-01-01','https://example.org/1','t','h','METADATA_ONLY')");
+  const db = { prepare(sql) {
+    const statement = sqlite.prepare(sql);
+    const wrap = values => ({ run: async () => statement.run(...values), first: async () => statement.get(...values) ?? null,
+      all: async () => ({ success: true, results: statement.all(...values) }) });
+    return { ...wrap([]), bind: (...values) => wrap(values) };
+  } };
+  const env = { NATIONAL_DB: db, NATIONAL_ASK_ENABLED: "true", MINIMAX_API_KEY: "secret", NATIONAL_ASK_DAILY_CALLS: "10", NATIONAL_ASK_IP_DAILY_CALLS: "10" };
+  let modelFilters;
+  const originalFetch = globalThis.fetch, originalError = console.error;
+  globalThis.fetch = async () => Response.json({ choices: [{ message: { content: JSON.stringify(modelFilters) } }] });
+  console.error = () => {};
+  const request = async question => (await worker.fetch(new Request("https://gateway.example/national/ask", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }),
+  }), env)).json();
+  try {
+    modelFilters = { q: "測試資料" };
+    const result = await request("測試資料");
+    assert.equal(result.parser.kind, "rules");
+    assert.equal(result.parser.fallback_reason, "MODEL_NO_RESULTS");
+    assert.deepEqual(result.parser.llm_filters, modelFilters);
+    modelFilters = { q: "監視器" };
+    const ok = await request("臺中市監視器");
+    assert.equal(ok.parser.kind, "llm");
+    assert.ok(!("llm_filters" in ok.parser));
   } finally { globalThis.fetch = originalFetch; console.error = originalError; sqlite.close(); }
 });
