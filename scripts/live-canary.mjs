@@ -12,6 +12,7 @@ const RETRY_WAIT_MS = 500;
 const LATENCY_SAMPLES = 5;
 const LATENCY_TARGET_MS = 1000;
 const LATENCY_QUERY = "警察";
+const SITE_BRANDS = ["警察工作知識查詢", "議政雷達"];
 
 function usage(message) {
   if (message) console.error(`錯誤：${message}`);
@@ -139,7 +140,7 @@ async function runCheck(name, check) {
 async function checkPage(baseUrl, pathname) {
   const { status, text } = await requestText(joinUrl(baseUrl, pathname));
   if (status !== 200) throw new Error(`HTTP ${status}`);
-  if (!text.includes("議政雷達")) throw new Error("HTTP 200 但內容缺少 議政雷達");
+  if (!SITE_BRANDS.some(brand => text.includes(brand))) throw new Error("HTTP 200 但內容缺少 警察工作知識查詢");
   return "HTTP 200";
 }
 
