@@ -81,16 +81,16 @@ def _anchor_title(attrs, inner_html):
 def _search_updated(span):
     match = UPDATED_RE.search(span)
     if match is None:
-        return None
+        return False, None
     year = int(match.group(1))
     if year < 1000:
         year += 1911
     try:
-        return datetime.date(
+        return True, datetime.date(
             year, int(match.group(2)), int(match.group(3))
         ).isoformat()
     except ValueError:
-        return None
+        return True, None
 
 
 def list_news_items(page_html):
@@ -98,10 +98,12 @@ def list_news_items(page_html):
 
     Resolves every <a href> against NEWS_LIST_URL, keeps the official
     view links and deduplicates by serno, first occurrence in page order
-    winning (a later anchor may still fill an empty title or date). The
-    update date is searched between each anchor and the next anchor with
-    a different valid serno. Returns dicts with serno, title, published
-    (ISO date or None) and url; entries with no title are dropped.
+    winning (a later anchor may still fill an empty title). The update
+    date is searched between each anchor and the next anchor with a
+    different valid serno; the first date found for a serno wins, even
+    when it fails to parse (published stays None). Returns dicts with
+    serno, title, published (ISO date or None) and url; entries with no
+    title are dropped.
     """
     if not isinstance(page_html, str):
         raise ValueError("page_html must be a str")
@@ -116,6 +118,7 @@ def list_news_items(page_html):
         anchors.append((match.start(), match.end(), serno, title))
     items = []
     seen = {}
+    dated = set()
     for i, (_start, end, serno, title) in enumerate(anchors):
         if serno is None:
             continue
@@ -124,14 +127,18 @@ def list_news_items(page_html):
             if serno_j is not None and serno_j != serno:
                 bound = start_j
                 break
-        published = _search_updated(page_html[end:bound])
+        found, published = _search_updated(page_html[end:bound])
         if serno in seen:
             item = seen[serno]
             if not item["title"] and title:
                 item["title"] = title
-            if item["published"] is None and published is not None:
-                item["published"] = published
+            if serno not in dated:
+                if found:
+                    item["published"] = published
+                    dated.add(serno)
             continue
+        if found:
+            dated.add(serno)
         item = {
             "serno": serno,
             "title": title,
