@@ -47,6 +47,13 @@ class NpaNewsProbeTests(unittest.TestCase):
             ("允許", "禁止", "無 robots.txt", "無法取得")))
         self.assertTrue(values["- 新聞稿列表網址："].startswith(
             ("https://www.npa.gov.tw/", "官方頁面未載明")))
+        news = values["- 最新三筆新聞稿："]
+        if not news.startswith("官方頁面未載明"):
+            titles = re.findall(
+                r"\d+\.\s*(.+?)（\d{3}-\d{2}-\d{2}）", news)
+            self.assertEqual(len(titles), 3, news)
+            for t in titles:
+                self.assertLessEqual(len(t), 40, t)
         self.assertTrue(values["- 授權："].startswith(
             ("政府資料開放授權條款", "其他：", "官方頁面未載明")))
         evidence = values["- 實際抓取證據："]
