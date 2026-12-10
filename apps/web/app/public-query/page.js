@@ -188,7 +188,7 @@ export default function PublicQueryPage() {
   function closeDetail() { detailSequence.current += 1; dialog.current?.close(); setSelectedEvent(null); setComparison(null); }
 
   return <main className="pq-page" aria-labelledby="pq-title">
-    <header className="pq-header"><div><p className="pq-eyebrow">議政雷達 · 免登入公開查詢</p><h1 id="pq-title">公共資訊查詢</h1>
+    <header className="pq-header"><div><p className="pq-eyebrow">警察工作知識查詢 · 免登入公開查詢</p><h1 id="pq-title">公共資訊查詢</h1>
       <p className="pq-desc">查詢已准入的公開索引；來源未准入或涵蓋不完整時顯示暫不可用，不當作零筆資料。</p><a href={`${BASE_PATH}/#v2-archive-title`}>閱讀既有歷史資料與原文</a></div></header>
     <QueryChat endpoint={GATEWAY} releaseContext={{ basePath: BASE_PATH, codeSha: process.env.NEXT_PUBLIC_RELEASE_CODE_SHA, publicationGeneration: sourceStatus?.latest_collection_run?.collection_run_id }} />
     <p id="pq-mode-note" className="pq-coverage">行政區、類型、路段、日期篩選與正式事件查詢尚未提供。合成示例非真實資料。</p>
