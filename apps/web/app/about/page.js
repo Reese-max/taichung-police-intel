@@ -4,8 +4,8 @@ import { optionalFeedUrl } from "../../lib/about-feed.js";
 import "./about.css";
 
 export const metadata = {
-  title: "關於｜議政雷達",
-  description: "三分鐘了解議政雷達的用途、試用方式、AI 使用範圍、限制與成效證據。",
+  title: "關於｜警察工作知識查詢",
+  description: "三分鐘了解警察工作知識查詢能查什麼、怎麼試用、AI 使用範圍、限制與成效證據。",
 };
 
 const ASK_DISCLOSURE = {
@@ -21,8 +21,8 @@ export default function AboutPage() {
   return <main className="about-page" aria-labelledby="about-title">
     <header className="about-hero">
       <p className="about-eyebrow">給評審與第一次使用者的三分鐘導覽</p>
-      <h1 id="about-title">關於議政雷達</h1>
-      <p className="about-lede">議政雷達把縣市議會、立法院和政府採購的官方紀錄集中到一個地方搜尋與追蹤，不必分別打開每個機關網站。每一筆紀錄都連回官方來源，方便回到原頁核對。</p>
+      <h1 id="about-title">關於警察工作知識查詢</h1>
+      <p className="about-lede">警察工作知識查詢把警察工作常用的官方公開資料集中在一個地方查詢與追蹤：六都議會質詢與答復、立法院議案、政府採購與內政部警政署警政統計通報，不必分別打開每個機關網站。每一筆紀錄都連回官方原文，官方未提供日期者會註明。</p>
       <div className="about-actions">
         <Link className="about-primary-action" href="/national/">從一句話開始試用</Link>
         <a className="about-secondary-action" href="#ai-disclosure">看 AI 使用說明</a>
