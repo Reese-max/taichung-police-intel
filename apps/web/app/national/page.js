@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { buildSearchUrl, buildAskUrl, buildFeedUrl, buildNewsDashboardUrl, newsDashboardHome, validateNationalResponse, validateAskResponse, answerCitations, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery, wantsQuestionFocus, askShareSearch, filtersShareSearch, emptyResultHint } from "../../lib/national-search.js";
+import { buildSearchUrl, buildAskUrl, buildFeedUrl, buildNewsDashboardUrl, newsDashboardHome, validateNationalResponse, validateAskResponse, answerCitations, uncoveredSourceLinks, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery, wantsQuestionFocus, askShareSearch, filtersShareSearch, emptyResultHint } from "../../lib/national-search.js";
 import { addNationalWatch, loadNationalWatches, saveNationalWatches } from "../../lib/national-watches.js";
 import { fetchPoliceNewsFeed, selectPoliceNews } from "../../lib/police-news-feed.js";
 import "./national.css";
@@ -194,6 +194,7 @@ export default function NationalPage() {
   };
   const newsUrl = results && state !== "loading" ? buildNewsDashboardUrl(results.filters.q) : "";
   const newsItems = newsUrl && newsFeed ? selectPoliceNews(newsFeed, results.filters.q) : [];
+  const officialLinks = results?.answer ? uncoveredSourceLinks(results.answer.sentences) : [];
 
   return <main className="national-page" aria-labelledby="national-title">
     <header className="national-header">
@@ -315,6 +316,10 @@ export default function NationalPage() {
             </>}
           </li>)}
         </ul>
+        {officialLinks.length > 0 && <p className="national-answer-official-links">
+          查官方網站：
+          {officialLinks.map((link, index) => <Fragment key={link.url}>{index > 0 && "、"}<a href={link.url} target="_blank" rel="noreferrer">{link.label}</a></Fragment>)}
+        </p>}
         {results.answer.as_of && <p>資料截至 {results.answer.as_of}</p>}
         {newsItems.length > 0 && <div className="national-answer-news">
           <h4>相關新聞（媒體報導，不是官方資料）</h4>
