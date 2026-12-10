@@ -651,6 +651,7 @@ export async function handleNationalAsk(request, env, responseJson) {
   } catch { source_synced = undefined; }
   const answer = buildAskAnswer(result.records, { ...total, has_more: typeof result.next_cursor === "string", dropped_range: droppedRange, term_sorted: termSorted, filters: { ...filters, ...(councilScope ? { scope: "council" } : {}) }, jurisdiction_counts: result.jurisdiction_counts, outside_range_counts: outsideRange, asks_interpellation: /質詢/.test(question), source_synced, meeting_type: meetingTypeFromQuestion(question) });
   const countSentence = answer.sentences[0];
+  const syncSentence = answer.sentences.find(sentence => typeof sentence?.text === "string" && sentence.text.startsWith("這些紀錄最近一次同步於")) ?? null;
   const forecast = councilQaTopicSentence(result.records, { councilor: councilorName, meetingType: meetingTypeFromQuestion(question) });
   if (forecast !== null) {
     if (answer.sentences[answer.sentences.length - 1].text.startsWith("這些紀錄最近一次同步於")) {
@@ -847,11 +848,13 @@ export async function handleNationalAsk(request, env, responseJson) {
     const growth = councilTermGrowthSentence(result.records);
     if (growth !== null) answer.sentences.splice(1, 0, growth);
   }
+  let uncoveredNote = null;
   if (result.records.length === 0) {
     const hint = emptyResultHintSentence({ ...filters, ...(councilScope ? { scope: "council" } : {}) }, question);
     if (hint !== null) answer.sentences.push(hint);
   } else {
     const uncovered = uncoveredSourceSentence(question, result.records);
+    uncoveredNote = uncovered;
     if (uncovered !== null) answer.sentences.unshift(uncovered);
     const missingCouncilor = councilorNotFoundSentence(councilorName, result.records);
     if (missingCouncilor !== null) answer.sentences.unshift(missingCouncilor);
@@ -865,8 +868,11 @@ export async function handleNationalAsk(request, env, responseJson) {
   else {
     const sentIds = result.records.filter(record => record !== null && typeof record === "object" && Number.isSafeInteger(record.id)).slice(0, 12).map(record => record.id);
     const acceptVerified = verified => {
-      answer.sentences = [...answer.sentences.filter(sentence => sentence === countSentence
-        || (Array.isArray(sentence?.record_ids) && sentence.record_ids.length === 0)), ...verified];
+      const kept = answer.sentences.filter(sentence => sentence !== syncSentence
+        && (sentence === countSentence
+          || (uncoveredNote !== null && sentence === uncoveredNote)
+          || (Array.isArray(sentence?.record_ids) && sentence.record_ids.length === 0)));
+      answer.sentences = [...kept, ...verified, ...(syncSentence === null ? [] : [syncSentence])];
       answer.kind = "llm";
       delete answer.fallback_reason;
     };
