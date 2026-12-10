@@ -1,18 +1,26 @@
-"""Parse the cover-page text layer of an NPA 警政統計通報 bulletin PDF.
+"""Parse the NPA 警政統計通報 bulletin list page and PDF cover-page text.
 
-Pure parser: extracts the ROC year/week, publish date and a short excerpt
-from pypdf page-1 text, and maps one parsed cover plus its official URL to
-a national record. Never fetches, downloads or stores anything.
+Pure parsers: list_bulletin_docs() extracts official wg057 document links
+from the bulletin list-page HTML, parse_bulletin_cover() extracts the ROC
+year/week, publish date and a short excerpt from pypdf page-1 text, and
+bulletin_record() maps one parsed cover plus its official URL to a national
+record. Never fetches, downloads or stores anything.
 """
 import datetime
+import html
 import re
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 NPA_BASE = "https://www.npa.gov.tw"
 BULLETIN_LIST_URL = NPA_BASE + "/ch/app/data/list?module=wg057&id=2218"
 EXCERPT_MAX = 120
 
 DETAIL_NO_RE = re.compile(r"^[0-9]{1,30}$")
+LINK_RE = re.compile(
+    r"<a\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*?\shref\s*=\s*([\"'])"
+    r"(.*?)\1(?:[^>\"']|\"[^\"]*\"|'[^']*')*>",
+    re.IGNORECASE | re.DOTALL,
+)
 
 HEADER_RE = re.compile(
     r"警政統計通報\s*[（(]\s*(\d{2,3})\s*年\s*第\s*(\d{1,2})\s*週\s*[）)]"
@@ -68,20 +76,8 @@ def bulletin_record(cover, url):
             raise ValueError("cover " + key + " must be a str or None")
     if not isinstance(url, str):
         raise ValueError("url must be a str")
-    try:
-        parts = urlsplit(url)
-        port = parts.port
-    except ValueError:
-        return None
-    if parts.scheme + "://" + (parts.hostname or "").lower() != NPA_BASE:
-        return None
-    if port is not None or parts.path != "/ch/app/data/doc":
-        return None
-    query = parse_qs(parts.query)
-    if query.get("module") != ["wg057"]:
-        return None
-    detail_no = query.get("detailNo")
-    if detail_no is None or len(detail_no) != 1 or not DETAIL_NO_RE.match(detail_no[0]):
+    detail_no = bulletin_detail_no(url)
+    if detail_no is None:
         return None
     title = "警政統計通報（{}年第{}週）".format(cover["roc_year"], cover["week"])
     excerpt = cover.get("excerpt")
@@ -89,9 +85,60 @@ def bulletin_record(cover, url):
         title += "：" + excerpt.strip()[:EXCERPT_MAX]
     return {
         "kind": "stats_bulletin",
-        "external_id": "npa-bulletin:" + detail_no[0],
+        "external_id": "npa-bulletin:" + detail_no,
         "title": title,
         "case_number": "警政統計通報",
         "event_date": cover.get("published"),
         "official_url": url,
     }
+
+
+def bulletin_detail_no(url):
+    """Return the detailNo of an official wg057 bulletin document URL.
+
+    Returns None unless url is a str whose scheme+hostname is NPA_BASE with
+    no explicit port, whose path is exactly /ch/app/data/doc, whose query
+    has module exactly ["wg057"] and exactly one numeric detailNo.
+    """
+    if not isinstance(url, str):
+        return None
+    try:
+        parts = urlsplit(url)
+        parts.port
+    except ValueError:
+        return None
+    if parts.scheme + "://" + (parts.hostname or "").lower() != NPA_BASE:
+        return None
+    if ":" in parts.netloc.rsplit("@", 1)[-1]:
+        return None
+    if parts.path != "/ch/app/data/doc":
+        return None
+    query = parse_qs(parts.query)
+    if query.get("module") != ["wg057"]:
+        return None
+    detail_no = query.get("detailNo")
+    if detail_no is None or len(detail_no) != 1 or not DETAIL_NO_RE.match(detail_no[0]):
+        return None
+    return detail_no[0]
+
+
+def list_bulletin_docs(page_html):
+    """List official wg057 bulletin document links on a list-page HTML.
+
+    Resolves every <a href> against BULLETIN_LIST_URL, keeps the official
+    document links and deduplicates by detailNo, first occurrence in page
+    order winning. Returns the absolute URL strings in page order.
+    """
+    if not isinstance(page_html, str):
+        raise ValueError("page_html must be a str")
+    results = []
+    seen = set()
+    for match in LINK_RE.finditer(page_html):
+        href = html.unescape(match.group(2)).strip()
+        url = urljoin(BULLETIN_LIST_URL, href)
+        detail_no = bulletin_detail_no(url)
+        if detail_no is None or detail_no in seen:
+            continue
+        seen.add(detail_no)
+        results.append(url)
+    return results
