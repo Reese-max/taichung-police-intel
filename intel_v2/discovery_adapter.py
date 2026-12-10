@@ -13,6 +13,8 @@ import importlib.util
 import json
 import math
 import re
+import urllib.error
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -23,6 +25,9 @@ from intel_v2.entity_binding import registry_runtime
 
 SCHEMA_VERSION = 1
 FEED_ID = "taiwan-intel-dashboard:govintel-discovery"
+DEFAULT_FEED_URL = "https://taiwan-intel-dashboard.pages.dev/data/govintel-discovery.json"
+FETCH_TIMEOUT_SECONDS = 10
+FETCH_USER_AGENT = "police-knowledge-discovery-adapter/1"
 DISCOVERY_SOURCE = "taiwan-intel-dashboard"
 MAX_TTL_HOURS = 72
 MAX_CANDIDATES_PER_SNAPSHOT = 50
@@ -55,6 +60,16 @@ PRESENTATION_FIELDS = ("summary", "risk_level", "entities", "topic")
 
 class DiscoveryFeedError(ValueError):
     """The producer contract is invalid; callers must fail closed."""
+
+
+def _parse_feed_bytes(raw: bytes, label: str) -> dict[str, Any]:
+    if len(raw) > MAX_FEED_BYTES:
+        raise DiscoveryFeedError(f"feed exceeds {MAX_FEED_BYTES} bytes")
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise DiscoveryFeedError(f"cannot load feed: {label}") from exc
+    return validate_feed(payload)
 
 
 def _canonical(value: Any) -> bytes:
@@ -214,14 +229,34 @@ def load_feed(path: str) -> dict[str, Any]:
     try:
         with open(path, "rb") as handle:
             raw = handle.read(MAX_FEED_BYTES + 1)
-        if len(raw) > MAX_FEED_BYTES:
-            raise DiscoveryFeedError(f"feed exceeds {MAX_FEED_BYTES} bytes")
-        payload = json.loads(raw.decode("utf-8"))
-    except DiscoveryFeedError:
-        raise
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except OSError as exc:
         raise DiscoveryFeedError(f"cannot load feed: {path}") from exc
-    return validate_feed(payload)
+    return _parse_feed_bytes(raw, path)
+
+
+def fetch_feed(
+    url: str = DEFAULT_FEED_URL,
+    *,
+    opener=None,
+    timeout: float = FETCH_TIMEOUT_SECONDS,
+) -> dict[str, Any]:
+    """Read-only GET of the producer feed; fails closed."""
+    parsed = urlsplit(url)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username is not None or parsed.password is not None:
+        raise DiscoveryFeedError("feed url must be https without credentials")
+    if opener is None:
+        opener = urllib.request.urlopen
+    request = urllib.request.Request(
+        url,
+        method="GET",
+        headers={"User-Agent": FETCH_USER_AGENT, "Accept": "application/json"},
+    )
+    try:
+        with opener(request, timeout=timeout) as response:
+            raw = response.read(MAX_FEED_BYTES + 1)
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        raise DiscoveryFeedError(f"cannot fetch feed: {url}") from exc
+    return _parse_feed_bytes(raw, url)
 
 
 def generation_id(feed: dict[str, Any]) -> str:
