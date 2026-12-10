@@ -97,6 +97,10 @@ export function newsDashboardBase(hostname) {
   return isUnifiedHost(hostname) ? UNIFIED_NEWS_PATH : NEWS_DASHBOARD_URL;
 }
 
+export function newsDashboardHome(hostname = globalThis.location?.hostname) {
+  return newsDashboardBase(hostname);
+}
+
 export function buildNewsDashboardUrl(keyword, hostname = globalThis.location?.hostname) {
   if (typeof keyword !== "string") return "";
   const value = keyword.trim();
