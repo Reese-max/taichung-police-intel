@@ -7,6 +7,8 @@ const jurisdictionOf = record =>
 export const SIX_MUNICIPALITIES_LABEL = "六都（臺北市、新北市、桃園市、臺中市、臺南市、高雄市）";
 export const MAX_DISTRIBUTION_JURISDICTIONS = 12;
 
+const DESCRIBED_KINDS = Object.freeze({ stats_bulletin: "警政統計通報", police_press_release: "警政署新聞稿" });
+
 export function describeFilters(filters) {
   if (typeof filters !== "object" || filters === null) return "";
   const proto = Object.getPrototypeOf(filters);
@@ -28,6 +30,9 @@ export function describeFilters(filters) {
   if (from && to) parts.push(`日期 ${from} 至 ${to}`);
   else if (from) parts.push(`日期 ${from} 起`);
   else if (to) parts.push(`日期至 ${to}`);
+  if (typeof filters.kind === "string" && Object.hasOwn(DESCRIBED_KINDS, filters.kind)) {
+    parts.push(`類型 ${DESCRIBED_KINDS[filters.kind]}`);
+  }
   if (filters.topic === "police") parts.push("警政主題");
   if (filters.scope === "council") parts.push("僅限議案與質詢類紀錄");
   return "查詢條件：" + parts.join("、");
