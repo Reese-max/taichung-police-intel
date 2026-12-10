@@ -15,6 +15,8 @@ const CROSS_COUNCIL = /全國各?縣?市?議會|全國各縣市|各縣市|各議
 const CROSS_COUNCIL_ALL = /全國各?縣?市?議會|全國各縣市|各縣市|各議會|哪些縣市|六都/g;
 const STATS_BULLETIN_QUESTION = /統計通報/;
 const STATS_BULLETIN_WORDS = /內政部|警政署|警政統計通報|統計通報|警政統計|統計數字|統計|公布了|公布|發布了|發布/g;
+const PRESS_RELEASE_QUESTION = /新聞稿|新聞發布/;
+const PRESS_RELEASE_WORDS = /內政部|警政署|各警察機關|警察機關|新聞稿|新聞發布|發布了|發布|公布了|公布/g;
 const MAX_CROSS_CITY_RECORDS = 48;
 const TERM_BASE = { 臺北市: { term: 11, year: 2010 }, 新北市: { term: 1, year: 2010 }, 臺中市: { term: 1, year: 2010 }, 臺南市: { term: 1, year: 2010 }, 高雄市: { term: 1, year: 2010 }, 桃園市: { term: 1, year: 2014 } };
 const validDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -164,6 +166,7 @@ async function reserve(env, day, ip) {
 function rulesFilters(question) {
   const police = /(?:警政|警察|治安)(?:相關|有關|議題|方面)/.test(question);
   const bulletin = STATS_BULLETIN_QUESTION.test(question);
+  const press = !bulletin && PRESS_RELEASE_QUESTION.test(question);
   const cross = CROSS_COUNCIL.test(question);
   const match = cross ? null : question.match(JURISDICTION_TEXT);
   const base = match?.[0].replace(/^台/, "臺");
@@ -176,6 +179,7 @@ function rulesFilters(question) {
     .replace(POLICE_TOPIC, "")
     .replace(/(?:最近|近期|過去|近|前)[0-9０-９一二兩三四五六七八九十半]+個?(?:月|週|周|星期|年|天|日)(?:內|以來|來)?|我想找|有沒有人|有什麼|總共|一共|有幾件|有多少件|幾件|多少件|幾筆|多少筆|提到|提及|有沒有|市議會|議會|[市縣]?議員|關於|有關|相關|(?:最近|近期|近|過去)?(?:一個月|這個月|本月|上個月|一週|一周|這週|這周|本週|本周|上週|上周)|最近|近期|前年度|前年|上半年|下半年|今年度|去年度|本年度|今年|去年|請問|查詢|的/g, "");
   if (bulletin) text = text.replace(STATS_BULLETIN_WORDS, "");
+  if (press) text = text.replace(PRESS_RELEASE_WORDS, "");
   const words = Array.from(new Intl.Segmenter("zh-Hant", { granularity: "word" }).segment(text), item => item.segment);
   let q = words.filter((word, i) => !/^(?:跟|對|和|與|及|或|有沒有|有哪些|哪些|是否|什麼|嗎)$/.test(word)
       && !(word === "有" && words[i + 1] === "哪些")
@@ -187,7 +191,7 @@ function rulesFilters(question) {
     q = stripped;
   }
   q = q.replace(/^[\s，。！？、,.!?：:]+|[\s，。！？、,.!?：:]+$/g, "").trim();
-  return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police && !bulletin ? { topic: "police" } : {}), ...(/六都/.test(question) && !bulletin ? { region: "six" } : {}), ...(bulletin ? { kind: "stats_bulletin" } : {}) };
+  return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police && !bulletin && !press ? { topic: "police" } : {}), ...(/六都/.test(question) && !bulletin && !press ? { region: "six" } : {}), ...(bulletin ? { kind: "stats_bulletin" } : press ? { kind: "police_press_release" } : {}) };
 }
 
 // 追問句以「那／還有／改查／換」等開頭或以「呢」結尾；能獨立成立就沿用，否則接續前一題的轄區與議案範圍
@@ -281,7 +285,7 @@ function validateFilters(content) {
     || (data.from !== undefined && !validDate(data.from)) || (data.to !== undefined && !validDate(data.to))
     || (data.from && data.to && data.from > data.to)) throw new Error("invalid output");
   const parsed = rulesFilters(data.q);
-  if (!parsed.q && parsed.topic !== "police" && parsed.kind !== "stats_bulletin") throw new Error("invalid output");
+  if (!parsed.q && parsed.topic !== "police" && parsed.kind !== "stats_bulletin" && parsed.kind !== "police_press_release") throw new Error("invalid output");
   const jurisdiction = typeof data.jurisdiction === "string" ? data.jurisdiction.trim().replace(/^台/, "臺") : data.jurisdiction;
   return { ...(parsed.q ? { q: parsed.q } : {}), ...(JURISDICTIONS.has(jurisdiction) ? { jurisdiction } : {}),
     ...(data.from !== undefined ? { from: data.from } : {}), ...(data.to !== undefined ? { to: data.to } : {}),
@@ -484,7 +488,7 @@ export async function handleNationalAsk(request, env, responseJson) {
         if (/六都/.test(question)) filters.region = "six";
         if (ruleTopic) filters.topic = ruleTopic;
         if (filters.topic === "police" && typeof filters.q === "string" && /^(?:警政|警察|治安)$/.test(filters.q.trim())) delete filters.q;
-        if (STATS_BULLETIN_QUESTION.test(question)) filters = rulesFilters(question);
+        if (STATS_BULLETIN_QUESTION.test(question) || PRESS_RELEASE_QUESTION.test(question)) filters = rulesFilters(question);
         parser = { kind: "llm", model: MODEL }; }
       catch (error) {
         modelSnippet = error?.modelSnippet;
