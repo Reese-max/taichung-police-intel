@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { fetchPoliceNewsFeed, selectPoliceNews } from "../lib/police-news-feed.js";
+import { OLD_NEWS_DASHBOARD_URL, resolveNewsHref } from "../lib/unified-host.js";
 
 export default function PoliceNewsSection() {
   const [items, setItems] = useState([]);
+  const [moreHref, setMoreHref] = useState(OLD_NEWS_DASHBOARD_URL);
 
   useEffect(() => {
     let active = true;
@@ -14,6 +16,14 @@ export default function PoliceNewsSection() {
     return () => {
       active = false;
     };
+  }, []);
+
+  useEffect(() => {
+    try {
+      setMoreHref(resolveNewsHref(OLD_NEWS_DASHBOARD_URL, window.location.hostname));
+    } catch {
+      // Keep the old dashboard URL when hostname resolution is unavailable.
+    }
   }, []);
 
   if (items.length === 0) return null;
@@ -30,6 +40,7 @@ export default function PoliceNewsSection() {
           </li>
         ))}
       </ul>
+      <p className="govintel-police-news-more"><a href={moreHref}>看更多警政新聞</a></p>
     </section>
   );
 }
