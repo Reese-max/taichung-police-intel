@@ -158,3 +158,14 @@
 - 更新頻率：頁面載明最新下載提供「最新一個出刊日」之公報壓縮檔、本月資料「一天一個壓縮檔」、歷史資料自民國94年度起按月分包，即每一出刊日提供一個 ZIP（未標明固定更新頻率字樣）
 - 實際抓取證據：https://gazette.nat.gov.tw/robots.txt — HTTP 404，text/html;charset=utf-8；https://gazette.nat.gov.tw/egFront/openData01.do — HTTP 200，text/html;charset=utf-8
 - 建議下一步：需 owner 決定：使用說明頁未載開放資料授權條款（頁尾僅「國家發展委員會　版權所有」），每日 ZIP 授權仍未確認，接進每日同步前需另循政府資料開放平臺條款或站方確認；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
+
+## 內政部主管法規查詢系統（glrs.moi.gov.tw）探測結果
+- 探測日期：2026-12-10
+- 請求次數：3（GET /robots.txt、/、/LawCategoryMain.aspx?type=M 各 1 次，間隔 ≥1 秒）
+- robots.txt：無 robots.txt：HTTP 404，Content-Type: text/html（Big5 之 IIS 錯誤頁，title「404 - 找不到檔案或目錄」），無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 查詢系統網址：https://glrs.moi.gov.tw/（實際取得，標題「內政部主管法規共用系統-最新訊息」；首頁另列「法規檢索」連結 LawQuery.aspx，未請求）
+- 函釋或規定列表：https://glrs.moi.gov.tw/LawCategoryMain.aspx?type=M（首頁第一個可見文字含「法規」的連結「法規體系」，實際取得，標題「內政部主管法規共用系統-法規體系」）列 25 個業務分類，各連結 LawCategoryContentList.aspx?CategoryID=NN 條目清單；含警政（CategoryID=10）與警察教育（CategoryID=11）分類；分類頁未顯示各類條目數與日期，函釋與規定條目在次層清單頁（未請求）
+- 授權：官方頁面未載明（首頁與法規體系頁均未見授權條款或資料開放宣告文字）
+- 更新頻率：官方頁面未載明（頁尾僅示系統版本 115.09.10、系統更新日期 115.11.13，未標資料更新頻率）
+- 實際抓取證據：https://glrs.moi.gov.tw/robots.txt — HTTP 404，text/html（IIS Big5 錯誤頁，無 robots 指令行）；https://glrs.moi.gov.tw/ — HTTP 200，text/html; charset=utf-8；https://glrs.moi.gov.tw/LawCategoryMain.aspx?type=M — HTTP 200，text/html; charset=utf-8
+- 建議下一步：需 owner 決定：法規體系頁可公開取得且設警政、警察教育分類，法規條目在 LawCategoryContentList.aspx 次層頁，惟授權與更新頻率未載明，接進每日同步前需先確認授權並探測條目清單頁；若接入，網站僅顯示摘要、120 字以內引文及官方連結
