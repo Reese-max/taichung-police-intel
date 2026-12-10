@@ -312,12 +312,14 @@ async function parseWithModel(question, day, env) {
 }
 
 export function llmAnswerRecordLines(records) {
-  const field = value => (typeof value === "string" ? value : "").replace(/[\r\n\u2028\u2029]+/g, " ").trim();
+  const clean = value => value.replace(/[\r\n\u2028\u2029]+/g, " ");
+  const field = value => clean(typeof value === "string" ? value : "").trim();
   const clip = (value, limit) => Array.from(value).slice(0, limit).join("");
+  const jurisdiction = record => typeof record.jurisdiction === "string" && record.jurisdiction !== "" ? clean(record.jurisdiction) : "未標示轄區";
   return (Array.isArray(records) ? records : [])
     .filter(record => record !== null && typeof record === "object" && Number.isSafeInteger(record.id))
     .slice(0, 12)
-    .map(record => `[${record.id}] ${typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date) ? record.event_date.slice(0, 10) : "未標示日期"}｜${field(record.jurisdiction) || "未標示轄區"}｜${clip(field(record.title), 60)}｜${clip(field(record.outcome), 120)}｜${field(record.case_number)}`)
+    .map(record => `[${record.id}] ${typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date) ? record.event_date.slice(0, 10) : "未標示日期"}｜${jurisdiction(record)}｜${clip(field(record.title), 60)}｜${clip(field(record.outcome), 120)}｜${field(record.case_number)}`)
     .join("\n");
 }
 
