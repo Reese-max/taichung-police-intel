@@ -143,24 +143,32 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
       gpt = { ok: true, ...await getGptAnswer(question, gptOptions) };
     } catch (error) {
       const message = String(error?.message ?? error);
-      if (isModelRefused(message)) {
-        gptRetried++;
+      const primary_error = message.slice(0, 200);
+      const retryFallback = async () => {
         try {
-          gpt = { ok: true, ...await getGptAnswer(question, { ...gptOptions, run: (q) => runGpt(q, { model: FALLBACK_MODEL }) }), fallback_model: FALLBACK_MODEL };
+          gpt = { ok: true, ...await getGptAnswer(question, { ...gptOptions, run: (q) => runGpt(q, { model: FALLBACK_MODEL }) }), fallback_model: FALLBACK_MODEL, primary_error };
           delete cache[question]; // a fallback answer must not stand in for the configured model on later runs
         } catch (retryError) {
-          gpt = { ok: false, error: String(retryError?.message ?? retryError).slice(0, 200) };
+          gpt = { ok: false, error: String(retryError?.message ?? retryError).slice(0, 200), fallback_model: FALLBACK_MODEL, primary_error };
         }
-      } else if (message.startsWith("CODEX_EXIT_") || message === "GPT_EMPTY_ANSWER") {
+      };
+      if (isModelRefused(message)) {
+        gptRetried++;
+        await retryFallback();
+      } else if (message.startsWith("CODEX_EXIT_")) {
+        gptRetried++;
+        await sleep(gptRetryDelayMs);
+        await retryFallback();
+      } else if (message === "GPT_EMPTY_ANSWER") {
         gptRetried++;
         await sleep(gptRetryDelayMs);
         try {
           gpt = { ok: true, ...await getGptAnswer(question, gptOptions) };
         } catch (retryError) {
-          gpt = { ok: false, error: String(retryError?.message ?? retryError).slice(0, 200) };
+          gpt = { ok: false, error: String(retryError?.message ?? retryError).slice(0, 200), primary_error };
         }
       } else {
-        gpt = { ok: false, error: message.slice(0, 200) };
+        gpt = { ok: false, error: primary_error };
       }
     }
     const row = { id, category, question, site, gpt, verdict: undefined, reason: undefined, fabricated: false };

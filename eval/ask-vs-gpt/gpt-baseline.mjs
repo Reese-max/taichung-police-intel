@@ -34,8 +34,8 @@ export function isCodexErrorText(text) {
   return /^ERROR\b/.test(t) || /model_not_found/i.test(t);
 }
 
-// The ChatGPT account intermittently refuses the configured model (2026-12-09: gpt-6.1-terra refused at 12:26, accepted at 15:17; gpt-6.1-luna always refused).
-export const FALLBACK_MODEL = "gpt-6.1-sol";
+// The ChatGPT account intermittently refuses the configured model (2026-12-09: gpt-6.1-terra refused at 12:26, accepted at 15:17; gpt-6.1-luna always refused; 2026-12-10: gpt-6.1-sol always refused, gpt-6-sol accepted).
+export const FALLBACK_MODEL = "gpt-6-sol";
 
 export function isModelRefused(message) {
   return /model_not_found|not supported when using Codex/i.test(String(message));
