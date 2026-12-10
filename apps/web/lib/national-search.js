@@ -188,6 +188,29 @@ export function buildAskPath(question) {
   return `/national/?ask=${encodeURIComponent(value)}`;
 }
 
+export function askShareSearch(question) {
+  if (typeof question !== "string") return "";
+  const value = question.trim();
+  if (!value || value.length > 200 || value.includes("\0")) return "";
+  return `?ask=${encodeURIComponent(value)}`;
+}
+
+const SHARE_KEYS = ["q", "jurisdiction", "kind", "from", "to", "topic", "sort"];
+
+export function filtersShareSearch(filters) {
+  if (!filters || typeof filters !== "object") return "";
+  const raw = SHARE_KEYS
+    .filter(key => typeof filters[key] === "string")
+    .map(key => `${key}=${encodeURIComponent(filters[key])}`)
+    .join("&");
+  const normalized = filtersFromQuery(`?${raw}`);
+  const share = SHARE_KEYS
+    .filter(key => normalized[key] !== "")
+    .map(key => `${key}=${encodeURIComponent(normalized[key])}`)
+    .join("&");
+  return share ? `?${share}` : "";
+}
+
 export function questionFromQuery(search) {
   if (typeof search !== "string") return "";
   let params;
