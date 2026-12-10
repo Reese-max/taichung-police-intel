@@ -6,6 +6,51 @@ export const KIND_LABELS = Object.freeze({
   tender: "招標", award: "決標", dataset: "開放資料集", traffic_event: "即時路況事件",
 });
 
+export function emptyResultHint(filters) {
+  const f = filters && typeof filters === "object" && !Array.isArray(filters) ? filters : {};
+  const q = typeof f.q === "string" ? f.q.trim() : "";
+  const jurisdiction = typeof f.jurisdiction === "string" ? f.jurisdiction : "";
+  const kind = typeof f.kind === "string" ? f.kind : "";
+  const from = typeof f.from === "string" ? f.from : "";
+  const to = typeof f.to === "string" ? f.to : "";
+  const topic = typeof f.topic === "string" ? f.topic : "";
+
+  let msg = "沒有符合條件的資料。";
+  let hasHint = false;
+
+  if ([...q].length >= 1 && [...q].length <= 2) {
+    msg += "1–2 個字只比對標題，可改用 3 個字以上的關鍵字做全文比對。";
+    hasHint = true;
+  }
+
+  if (jurisdiction && jurisdiction !== "全國") {
+    msg += `目前只查「${jurisdiction}」，可改選「全國」再試。`;
+    hasHint = true;
+  }
+
+  if (kind) {
+    const label = Object.hasOwn(KIND_LABELS, kind) ? KIND_LABELS[kind] : kind;
+    msg += `目前只查類型「${label}」，可改選「全部」再試。`;
+    hasHint = true;
+  }
+
+  if (from || to) {
+    msg += "目前有日期限制，可放寬或清除日期再試。";
+    hasHint = true;
+  }
+
+  if (topic === "police") {
+    msg += "已勾選「只看警政相關」（依標題判斷，可能漏列），可取消勾選再試。";
+    hasHint = true;
+  }
+
+  if (!hasHint) {
+    msg += "請換個關鍵字，或清除條件瀏覽已收錄的資料。";
+  }
+
+  return msg;
+}
+
 // Council names follow national-sources.v1.json; central filters follow the W8 API contract.
 export const JURISDICTIONS = Object.freeze([
   "臺北市", "新北市", "桃園市", "臺中市", "臺南市", "高雄市", "基隆市", "新竹市",
