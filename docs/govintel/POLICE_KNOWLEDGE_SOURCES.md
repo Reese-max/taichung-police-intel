@@ -169,3 +169,16 @@
 - 更新頻率：官方頁面未載明（頁尾僅示系統版本 115.09.10、系統更新日期 115.11.13，未標資料更新頻率）
 - 實際抓取證據：https://glrs.moi.gov.tw/robots.txt — HTTP 404，text/html（IIS Big5 錯誤頁，無 robots 指令行）；https://glrs.moi.gov.tw/ — HTTP 200，text/html; charset=utf-8；https://glrs.moi.gov.tw/LawCategoryMain.aspx?type=M — HTTP 200，text/html; charset=utf-8
 - 建議下一步：需 owner 決定：法規體系頁可公開取得且設警政、警察教育分類，法規條目在 LawCategoryContentList.aspx 次層頁，惟授權與更新頻率未載明，接進每日同步前需先確認授權並探測條目清單頁；若接入，網站僅顯示摘要、120 字以內引文及官方連結
+
+## 內政部主管法規警政分類清單（glrs.moi.gov.tw）探測結果
+- 探測日期：2026-12-10
+- 請求次數：2（GET /robots.txt、/LawCategoryContentList.aspx?CategoryID=10 各 1 次，間隔 ≥1 秒；未翻頁、未開啟法規內容頁）
+- robots.txt：無 robots.txt：HTTP 404，Content-Type: text/html（Big5 之 IIS 錯誤頁，title「404 - 找不到檔案或目錄」），無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 分類清單網址：https://glrs.moi.gov.tw/LawCategoryContentList.aspx?CategoryID=10（實際取得，標題「內政部主管法規共用系統-法規體系-警政」）
+- 條目數：10（本頁第 1 頁列 10 筆；頁面載明「共 249 筆，頁次：1/25」，每頁顯示筆數 10（可選 20/30/40），設「下一頁」page=2、「最末頁」page=25 分頁連結，未追蹤翻頁）
+- 前三筆條目：1. 詐欺犯罪危害防制條例（115.01.21，法律）；2. 社會秩序維護法（114.06.11，法律）；3. 警察人員人事條例（114.04.25，法律）
+- 條目連結格式：相對路徑 LawContent.aspx?id={GL|FL}NNNNNN（如 LawContent.aspx?id=GL001650）；各條目另附「英」字連結 EngLawList.aspx?id=同 id；另有列印版 LawCategoryContentList.aspx?media=print&CategoryID=10（未請求）
+- 授權：官方頁面未載明（本頁未見授權條款或資料開放宣告文字；頁尾僅示電話總機 1996、系統版本、系統更新日期）
+- 更新頻率：官方頁面未載明（頁尾僅示系統版本 115.09.10、系統更新日期 115.11.13，未標資料更新頻率；各條目日期欄為法規發布或修正日期）
+- 實際抓取證據：https://glrs.moi.gov.tw/robots.txt — HTTP 404，text/html（IIS Big5 錯誤頁，無 robots 指令行）；https://glrs.moi.gov.tw/LawCategoryContentList.aspx?CategoryID=10 — HTTP 200，text/html; charset=utf-8
+- 建議下一步：需 owner 決定：警政分類共 249 筆、25 頁，清單頁可匿名 GET 取得且條目連結規律（LawContent.aspx?id=），惟授權與更新頻率仍未載明，接進每日同步前需先確認授權並評估逐頁抓取（page=1..25）；若接入，網站僅顯示標題、日期、法規類別及官方連結
