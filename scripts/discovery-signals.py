@@ -89,7 +89,7 @@ def main() -> int:
     if args.command == "self-check":
         self_check()
         return 0
-    if args.feed is not None and args.feed_url:
+    if args.feed is not None and args.feed_url is not None:
         parser.error("generate accepts only one of --feed or --feed-url")
     if (args.feed is None and not args.feed_url) or args.output is None:
         parser.error("generate requires --feed or --feed-url and --output")
