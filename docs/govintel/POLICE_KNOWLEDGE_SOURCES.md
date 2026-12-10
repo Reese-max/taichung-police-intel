@@ -182,3 +182,14 @@
 - 更新頻率：官方頁面未載明（頁尾僅示系統版本 115.09.10、系統更新日期 115.11.13，未標資料更新頻率；各條目日期欄為法規發布或修正日期）
 - 實際抓取證據：https://glrs.moi.gov.tw/robots.txt — HTTP 404，text/html（IIS Big5 錯誤頁，無 robots 指令行）；https://glrs.moi.gov.tw/LawCategoryContentList.aspx?CategoryID=10 — HTTP 200，text/html; charset=utf-8
 - 建議下一步：需 owner 決定：警政分類共 249 筆、25 頁，清單頁可匿名 GET 取得且條目連結規律（LawContent.aspx?id=），惟授權與更新頻率仍未載明，接進每日同步前需先確認授權並評估逐頁抓取（page=1..25）；若接入，網站僅顯示標題、日期、法規類別及官方連結
+
+## 內政部全球資訊網資料開放宣告探測結果
+- 探測日期：2026-12-10
+- 請求次數：1（僅對 https://www.moi.gov.tw/robots.txt 發出 1 次 GET，取得 HTTP 503 回應後依規則停止，未再發出其他請求）
+- robots.txt：無法取得：HTTP 503，Content-Type: text/html（回應為 Incapsula WAF 錯誤頁，含 /_Incapsula_Resource 腳本與 incident_id，非 robots.txt 內容），無 User-agent/Disallow/Allow 行可判定，存取政策未知，依 5xx 規則停止後續請求
+- 宣告頁網址：官方頁面未載明（robots.txt 回 HTTP 503，依規則停止，未請求首頁與資料開放宣告頁）
+- 授權：官方頁面未載明（宣告頁未取得，無法查證）
+- 授權原文：官方頁面未載明
+- 適用範圍：官方頁面未載明（宣告頁未取得，無法確認涵蓋範圍，亦無法查證是否提及 glrs.moi.gov.tw 或主管法規）
+- 實際抓取證據：https://www.moi.gov.tw/robots.txt — HTTP 503，Content-Type: text/html（Incapsula WAF 錯誤頁）；本次探測僅此 1 次請求
+- 建議下一步：需 owner 決定：www.moi.gov.tw 的 robots.txt 目前回 HTTP 503（Incapsula WAF），存取政策未知，待站方修復或可連線管道後重新探測資料開放宣告，glrs 警政清單授權仍未確認；若授權確認接入，網站僅顯示標題、日期、法規類別及官方連結
