@@ -240,6 +240,10 @@ export function questionFromQuery(search) {
   return question;
 }
 
+export function wantsQuestionFocus(hash) {
+  return hash === "#national-question";
+}
+
 export function errorMessage(status, code) {
   if (status === 503 || code === "NATIONAL_STORE_UNAVAILABLE") return "全國資料庫目前無法使用（可能尚未載入或今日額度已滿），請稍後再試";
   if (status === 429 || code === "RATE_LIMITED") return "查詢次數過多，請稍候再試。";
