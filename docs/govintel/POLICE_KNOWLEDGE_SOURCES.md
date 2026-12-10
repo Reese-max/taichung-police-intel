@@ -45,3 +45,14 @@
 - 更新頻率：官方頁面未載明（未取得任何官方頁面，無法查證）
 - 實際抓取證據：https://gazette.nat.gov.tw/robots.txt — HTTP 404，Content-Type: text/html;charset=utf-8（回應為 Tomcat 404 錯誤頁，非 robots.txt 內容）
 - 建議下一步：需 owner 決定：robots.txt 回 HTTP 404 依規則停止；若採 RFC 9309「robots.txt 4xx 視為無限制」解釋可重新探測開放資料頁，網站僅顯示摘要、120 字以內引文及官方連結
+
+## 警政統計（內政部警政署）探測結果
+- 探測日期：2026-12-10
+- 請求次數：4（GET /robots.txt、/、/ch/index、/ch/app/folder/592 各 1 次，間隔 ≥1 秒）
+- robots.txt：無 robots.txt：robots.txt 不存在（回傳 HTML 錯誤頁，依 RFC 9309 視為無限制）；HTTP 200，Content-Type: text/html; charset=UTF-8，無 Disallow/Allow 行；回應前 200 字元（␍␊=CRLF）：「<!DOCTYPE html>␍␊<html lang="zh-TW">␍␊␍␊<head>␍␊    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">␍␊    <meta charset="utf-8">␍␊    <meta http-equiv="X-UA-Compatible" content="IE=」
+- 統計頁網址：https://www.npa.gov.tw/ch/app/folder/592 （實際取得，標題「警政統計-內政部警政署全球資訊網」）
+- 開放資料或下載網址：https://www.npa.gov.tw/ch/app/data/list?module=wg051&id=2177 （統計頁所列 OPEN DATA 連結，未請求）
+- 授權：官方頁面未載明（頁尾有「政府網站資料開放宣告」連結 https://www.npa.gov.tw/ch/app/artwebsite/view?module=artwebsite&id=895&serno=1057af14-0d7d-464c-836a-0856d014cc9a，全文未請求）
+- 更新頻率：官方頁面未載明（統計頁僅標「更新日期：115年12月10日」，並列警政統計月報、年報電子書與通報項目）
+- 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，回應前 200 字元錄於上列 robots.txt 項）；https://www.npa.gov.tw/ — HTTP 301，text/html（Location: /ch/index）；https://www.npa.gov.tw/ch/index — HTTP 200，text/html; charset=UTF-8；https://www.npa.gov.tw/ch/app/folder/592 — HTTP 200，text/html; charset=UTF-8
+- 建議下一步：需 owner 決定，統計頁可公開取得且有 OPEN DATA 與資料開放宣告連結，但宣告全文與資料集格式未查證，接進每日同步前需先確認
