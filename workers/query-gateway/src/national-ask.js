@@ -3,7 +3,7 @@ import { buildAskAnswer } from "./national-answer.js";
 import { councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilQaUnclearReplySentence, UNCLEAR_REPLY_PREFIX, councilQaImprovementPledgeSentence, IMPROVEMENT_PLEDGE_PREFIX, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence, txgBillReviewSession, councilBillReviewDatesSentence, asksTermGrowth, councilTermGrowthSentence, councilQaTermAnswerSentence, TERM_ANSWER_PREFIX, councilQaLatestDaySentence, LATEST_DAY_PREFIX, asksLatestFollowup, councilQaLatestDayFollowupSentence, meetingTypeFromQuestion, CROSS_CITY_JURISDICTIONS, asksLatestSession } from "./national-forecast.js";
 import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence } from "./national-reply-gap.js";
-import { emptyResultHintSentence } from "./national-empty-hint.js";
+import { emptyResultHintSentence, uncoveredSourceSentence } from "./national-empty-hint.js";
 
 export const MODEL = "MiniMax-M2.7";
 export const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
@@ -721,6 +721,9 @@ export async function handleNationalAsk(request, env, responseJson) {
   if (result.records.length === 0) {
     const hint = emptyResultHintSentence({ ...filters, ...(councilScope ? { scope: "council" } : {}) }, question);
     if (hint !== null) answer.sentences.push(hint);
+  } else {
+    const uncovered = uncoveredSourceSentence(question);
+    if (uncovered !== null) answer.sentences.unshift(uncovered);
   }
   return reply({ parser, filters, records: [...result.records, ...crossCityExtras, ...citedExtras], next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
 }
