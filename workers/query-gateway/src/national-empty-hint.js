@@ -1,6 +1,18 @@
 export const EMPTY_COVERAGE_NOTE = "本站只收錄已接上每日同步的官方公開來源，查不到不代表官方沒有這筆資料。";
+export const UNCOVERED_LAW_NOTE = "本站目前還沒有收錄法規條文與函釋，法規內容請以全國法規資料庫等官方法規網站為準。";
+export const UNCOVERED_STATS_NOTE = "本站目前還沒有收錄警政統計數字，統計請以內政部警政署公布的官方統計為準。";
 
-export function emptyResultHintSentence(filters) {
+const UNCOVERED_LAW_KEYWORDS = ["法規", "條文", "法條", "罰則", "函釋"];
+const UNCOVERED_LAW_ARTICLE = /第[0-9０-９一二三四五六七八九十百千]+條/;
+
+export function uncoveredSourceNotes(question) {
+  if (typeof question !== "string") return "";
+  const law = UNCOVERED_LAW_KEYWORDS.some(keyword => question.includes(keyword)) || UNCOVERED_LAW_ARTICLE.test(question);
+  const stats = question.includes("統計");
+  return (law ? UNCOVERED_LAW_NOTE : "") + (stats ? UNCOVERED_STATS_NOTE : "");
+}
+
+export function emptyResultHintSentence(filters, question) {
   if (typeof filters !== "object" || filters === null) return null;
   const proto = Object.getPrototypeOf(filters);
   if (proto !== Object.prototype && proto !== null) return null;
@@ -23,5 +35,5 @@ export function emptyResultHintSentence(filters) {
   if (suggestions.length === 0) {
     suggestions.push("寫出轄區（例如臺中市）、議員姓名或具體主題（例如酒駕、詐騙）");
   }
-  return { text: "可以改這樣問：" + suggestions.join("；") + "。" + EMPTY_COVERAGE_NOTE, record_ids: [] };
+  return { text: "可以改這樣問：" + suggestions.join("；") + "。" + uncoveredSourceNotes(question) + EMPTY_COVERAGE_NOTE, record_ids: [] };
 }
