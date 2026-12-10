@@ -54,7 +54,7 @@ def news_serno(url):
     if query.get("module") != ["news"] or query.get("id") != ["2139"]:
         return None
     serno = query.get("serno")
-    if serno is None or len(serno) != 1 or not SERNO_RE.match(serno[0]):
+    if serno is None or len(serno) != 1 or not SERNO_RE.fullmatch(serno[0]):
         return None
     return serno[0].lower()
 
