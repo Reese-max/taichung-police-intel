@@ -1,6 +1,6 @@
 import { executeDocumentResearch } from "./document-research.js";
 import { handleNational } from "./national.js";
-import { handleNationalAsk } from "./national-ask.js";
+import { handleNationalAsk, handleNationalAskUsage } from "./national-ask.js";
 import { handleNationalBrief, runWeeklyBrief } from "./national-brief.js";
 import { NationalError, searchCouncilBills, getNationalBill } from "./national-bills.js";
 import { parseResearchInput, researchProviderState, researchTerms, selectResearchSources, ResearchError, readBoundedJson, RESEARCH_LIMITS } from "./research.js";
@@ -1140,6 +1140,7 @@ export default {
     if (!originState.allowed) return responseJson(jsonError("ORIGIN_NOT_ALLOWED", "browser origin is not allowed"), 403, request, env);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...corsHeaders(request, env), "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "600" } });
     if (limited(request)) return responseJson(jsonError("RATE_LIMITED", "request rate limit exceeded"), 429, request, env);
+    if (url.pathname === "/national/ask/usage") return handleNationalAskUsage(request, env, responseJson);
     if (url.pathname === "/national/ask") return handleNationalAsk(request, env, responseJson);
     if (url.pathname === "/national/brief") return handleNationalBrief(request, env, responseJson, ctx);
     if (url.pathname.startsWith("/national/")) return handleNational(request, env, responseJson);
