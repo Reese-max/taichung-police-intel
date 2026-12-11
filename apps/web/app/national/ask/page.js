@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
 import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, conversationTitle, conversationListItems, conversationDateLabel } from "../../../lib/national-chat-store.js";
@@ -91,6 +91,7 @@ export default function NationalAskPage() {
     setConversations(saved);
     const initial = chatQuestionFromQuery(window.location.search);
     if (initial) {
+      try { const cleaned = chatUrlWithoutQuery(window.location.href); if (cleaned !== null) window.history.replaceState(null, "", cleaned); } catch { /* address cleanup is best effort */ }
       ask(initial, []);
       return;
     }

@@ -33,6 +33,14 @@ export function chatQuestionFromQuery(search) {
   return question;
 }
 
+export function chatUrlWithoutQuery(href) {
+  if (typeof href !== "string" || href === "") return null;
+  let url;
+  try { url = new URL(href); } catch { return null; }
+  url.searchParams.delete("q");
+  return url.pathname + url.search + url.hash;
+}
+
 export function chatHistory(turns) {
   if (!Array.isArray(turns)) return [];
   return turns
