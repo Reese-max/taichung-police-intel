@@ -90,3 +90,17 @@ test("saveConversations writes an empty array as []", () => {
   assert.equal(storage.getItem(CHAT_STORAGE_KEY), "[]");
   assert.equal(empty.length, 0);
 });
+
+test("saveConversations returns false instead of throwing for hostile inputs", () => {
+  const storage = quotaStorage(1000);
+  const { proxy, revoke } = Proxy.revocable([], {});
+  revoke();
+  assert.equal(saveConversations(storage, proxy), false);
+  const throwingLength = new Proxy(["x"], {
+    get(target, prop, receiver) {
+      if (prop === "length") throw new Error("boom");
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+  assert.equal(saveConversations(storage, throwingLength), false);
+});
