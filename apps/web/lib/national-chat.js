@@ -1,4 +1,4 @@
-import { errorMessage, JURISDICTIONS, standaloneQuestionNote, answerKindLabel, uncoveredSourceLinks } from "./national-search.js";
+import { errorMessage, JURISDICTIONS, standaloneQuestionNote, answerKindLabel, uncoveredSourceLinks, filtersShareSearch } from "./national-search.js";
 
 export const CHAT_STARTER_QUESTIONS = [
   { label: "議員問過什麼", question: "臺中市議會議員最近質詢警察局哪些議題？" },
@@ -106,6 +106,14 @@ export function chatAnswerFooter(answer) {
     officialLinks: uncoveredSourceLinks(answer.sentences),
     asOf: typeof answer.as_of === "string" && /^\d{4}-\d{2}-\d{2}$/.test(answer.as_of) ? answer.as_of : "",
   };
+}
+
+export function chatSearchPagePath(data) {
+  if (!data || typeof data !== "object" || !Array.isArray(data.records) || data.records.length === 0) return "";
+  if (data.paging?.scope === "council" || data.paging?.region === "six") return "";
+  const search = filtersShareSearch(data.filters);
+  if (search === "") return "";
+  return `/national/${search}`;
 }
 
 export function chatAnswerNotes(question, data) {
