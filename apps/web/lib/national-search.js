@@ -312,6 +312,13 @@ export function buildAskPath(question) {
   return `/national/?ask=${encodeURIComponent(value)}`;
 }
 
+export function buildChatPath(question) {
+  if (typeof question !== "string") return "";
+  const value = question.trim();
+  if (!value || value.length > 200 || value.includes("\0")) return "";
+  return `/national/ask/?q=${encodeURIComponent(value)}`;
+}
+
 export function askShareSearch(question) {
   if (typeof question !== "string") return "";
   const value = question.trim();
