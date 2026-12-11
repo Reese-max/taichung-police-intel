@@ -28,3 +28,8 @@
 {"id": "Q28", "question": "高雄市議會哪幾位議員每次警消衛環業務質詢都會發言？", "category": "forecast", "jurisdiction": "高雄市", "origin": "drafted", "gpt_baseline": null}
 {"id": "Q29", "question": "臺中市議會哪些議員問過的事，警察局還沒有明確答復？", "category": "forecast", "jurisdiction": "臺中市", "origin": "drafted", "gpt_baseline": null}
 {"id": "Q30", "question": "今年六都議會同時都有人問的警政議題有哪些？", "category": "forecast", "jurisdiction": null, "origin": "drafted", "gpt_baseline": null}
+{"id": "Q31", "question": "那高雄市呢？", "category": "councilor_history", "jurisdiction": "高雄市", "origin": "drafted", "gpt_baseline": null, "history": ["臺中市議會議員最近質詢警察局哪些詐騙議題？"]}
+{"id": "Q32", "question": "桃園市警察局當時怎麼答？", "category": "agency_answer", "jurisdiction": "桃園市", "origin": "drafted", "gpt_baseline": null, "history": ["桃園市議會議員在市政總質詢問過警察局哪些交通問題？"]}
+{"id": "Q33", "question": "其中哪些還查不到警察局的答復？", "category": "followup", "jurisdiction": "臺北市", "origin": "drafted", "gpt_baseline": null, "history": ["臺北市議會今年有哪些關於監視器的書面質詢？"]}
+{"id": "Q34", "question": "那他們下次可能會問什麼？依據是什麼？", "category": "forecast", "jurisdiction": "臺中市", "origin": "drafted", "gpt_baseline": null, "history": ["臺中市議會哪些議員質詢過酒駕？", "他們最近一次是什麼時候問的？"]}
+{"id": "Q35", "question": "那臺南市議會呢？", "category": "councilor_history", "jurisdiction": "臺南市", "origin": "drafted", "gpt_baseline": null, "history": ["新北市議會議員最常問警察局哪些主題？"]}
