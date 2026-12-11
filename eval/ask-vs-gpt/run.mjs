@@ -225,7 +225,7 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
         log(`ask-vs-gpt aborted: judge CLI failed on 3 consecutive questions with the same ${streakCategory} error: ${String(row.reason).slice(0, 200)}`);
         return 3;
       }
-    } else if (judged && site.ok === true && gpt.ok === true) {
+    } else {
       judgeStreak = 0;
       judgeStreakCategory = null;
     }

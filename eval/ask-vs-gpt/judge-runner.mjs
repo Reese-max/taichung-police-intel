@@ -12,7 +12,7 @@ export function toWslPath(winPath) {
   return "/mnt/" + winPath[0].toLowerCase() + "/" + rest;
 }
 
-export function runJudgeCli(prompt, { model, command, cli = process.env.ASK_EVAL_JUDGE_CLI || "gemini", tmpRoot = undefined, spawnImpl = spawn, platform = process.platform, timeoutMs = 300000 } = {}) {
+export function runJudgeCli(prompt, { model, cli = process.env.ASK_EVAL_JUDGE_CLI || "gemini", command = cli === "codex" ? "codex" : cli === "agy" ? "agy" : "gemini", tmpRoot = undefined, spawnImpl = spawn, platform = process.platform, timeoutMs = 300000 } = {}) {
   return new Promise((resolve, reject) => {
     assertCrossFamilyJudge(model);
     if (!/^[A-Za-z0-9._:\/-]+$/.test(model)) throw new Error("JUDGE_MODEL_UNSAFE");
@@ -30,8 +30,8 @@ export function runJudgeCli(prompt, { model, command, cli = process.env.ASK_EVAL
         const agyArgs = ["--model", model, "--mode", "plan",
           "--add-dir", windows ? toWslPath(dir) : dir,
           "-p", "Read the file " + (windows ? toWslPath(file) : file) + " and reply with only the JSON object it asks for."];
-        child = spawnImpl(windows ? "wsl.exe" : "agy",
-          windows ? ["-d", "Ubuntu", "-u", "root", "--", "/usr/local/bin/agy", ...agyArgs] : agyArgs,
+        child = spawnImpl(windows ? "wsl.exe" : command,
+          windows ? ["-d", "Ubuntu", "-u", "root", "--", command === "agy" ? "/usr/local/bin/agy" : command, ...agyArgs] : agyArgs,
           { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
       } catch (error) {
         if (dir) fs.rmSync(dir, { recursive: true, force: true });
@@ -45,7 +45,7 @@ export function runJudgeCli(prompt, { model, command, cli = process.env.ASK_EVAL
           "-o", windows ? '"' + lastMessageFile + '"' : lastMessageFile];
         const options = { stdio: ["pipe", "pipe", "pipe"], windowsHide: true };
         if (windows) options.shell = true;
-        child = spawnImpl(command ?? "codex", args, options);
+        child = spawnImpl(command, args, options);
       } catch (error) {
         if (dir) fs.rmSync(dir, { recursive: true, force: true });
         throw error;
@@ -54,7 +54,7 @@ export function runJudgeCli(prompt, { model, command, cli = process.env.ASK_EVAL
       const args = ["-m", model, "-p", windows ? '"' + JUDGE_INSTRUCTION + '"' : JUDGE_INSTRUCTION];
       const options = { stdio: ["pipe", "pipe", "pipe"], windowsHide: true };
       if (windows) options.shell = true;
-      child = spawnImpl(command ?? "gemini", args, options);
+      child = spawnImpl(command, args, options);
     } else {
       throw new Error("JUDGE_CLI_UNKNOWN: " + cli);
     }
