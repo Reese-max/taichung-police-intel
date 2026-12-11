@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget, chatTurnTimeLabel } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget, chatTurnTimeLabel, chatNoAnswerMessage } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
 import { chatQueryAdjustments } from "../../../lib/national-chat-adjustments.js";
@@ -337,7 +337,7 @@ export default function NationalAskPage() {
               <ChatAnswer turn={turn} />
               {notes.kindLabel && <p className="national-chat-kind">{notes.kindLabel}</p>}
             </>
-            : <p>查不到可直接回答的官方紀錄，請換個關鍵字或指定縣市再問一次。</p>)}
+            : <p>{chatNoAnswerMessage(turn.data)}</p>)}
           {searchPath !== "" && <p className="national-chat-search-link"><Link href={searchPath}>到查詢頁看相同條件的所有紀錄</Link></p>}
           {turn.status === "done" && turn.data?.answer
             && <button type="button" className="national-chat-action" onClick={() => copyTurn(turn)}>複製</button>}

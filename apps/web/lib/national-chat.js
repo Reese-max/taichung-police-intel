@@ -1,4 +1,4 @@
-import { errorMessage, JURISDICTIONS, standaloneQuestionNote, answerKindLabel, uncoveredSourceLinks, filtersShareSearch } from "./national-search.js";
+import { errorMessage, JURISDICTIONS, KIND_LABELS, standaloneQuestionNote, answerKindLabel, uncoveredSourceLinks, filtersShareSearch } from "./national-search.js";
 import { conversationDateLabel } from "./national-chat-store.js";
 
 export const CHAT_STARTER_QUESTIONS = [
@@ -139,6 +139,35 @@ export function chatArrivalAnnouncement(data) {
     return `回答已產生，共 ${data.answer.sentences.length} 句。`;
   }
   return "查不到可直接回答的官方紀錄。";
+}
+
+export const CHAT_NO_ANSWER_FALLBACK = "查不到可直接回答的官方紀錄，請換個關鍵字或指定縣市再問一次。";
+
+export function chatNoAnswerMessage(data) {
+  if (!data || typeof data !== "object" || !data.filters || typeof data.filters !== "object" || Array.isArray(data.filters)) {
+    return CHAT_NO_ANSWER_FALLBACK;
+  }
+  const field = name => typeof data.filters[name] === "string" ? data.filters[name].trim() : "";
+  const q = field("q");
+  const jurisdiction = field("jurisdiction");
+  const kind = field("kind");
+  const from = field("from");
+  const to = field("to");
+  const parts = [];
+  if (q !== "") parts.push(`關鍵字「${q}」`);
+  if (jurisdiction !== "") parts.push(`縣市／機關：${jurisdiction}`);
+  if (kind !== "") parts.push(`類型：${KIND_LABELS[kind] || kind}`);
+  if (from !== "" || to !== "") parts.push(`日期：${from || "不限"}～${to || "不限"}`);
+  if (parts.length === 0) return CHAT_NO_ANSWER_FALLBACK;
+  const records = Array.isArray(data.records) ? data.records : [];
+  if (records.length === 0) {
+    const tips = ["換個關鍵字"];
+    if (from !== "" || to !== "") tips.push("放寬日期");
+    tips.push(jurisdiction !== "" ? "不指定縣市" : "指定縣市");
+    const joinedTips = tips.slice(0, -1).join("、") + "或" + tips[tips.length - 1];
+    return `本站收錄的官方紀錄中，查不到符合這些條件的紀錄：${parts.join("、")}。可以${joinedTips}再問一次。`;
+  }
+  return `找到 ${records.length} 筆符合條件（${parts.join("、")}）的紀錄，但沒有能直接回答這個問題的內容；請換個問法再問一次。`;
 }
 
 export function chatPendingAnnouncement(elapsedMs) {
