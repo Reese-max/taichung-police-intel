@@ -255,12 +255,13 @@
     transition: transform 150ms ease-in, visibility 0s linear 150ms;
   }
   .national-chat-history.is-open { transform: none; visibility: visible; transition: transform 200ms ease-out; }
+  .national-chat-history-backdrop { position: fixed; inset: 0; z-index: 29; background: rgba(0, 0, 0, 0.4); }
 }
 @media (prefers-reduced-motion: reduce) {
   .national-chat-history, .national-chat-history.is-open { transition: none; }
 }
 @media (min-width: 1100px) {
-  .national-chat-history-toggle, .national-chat-history-close { display: none; }
+  .national-chat-history-toggle, .national-chat-history-close, .national-chat-history-backdrop { display: none; }
   .national-chat-history { position: fixed; top: 96px; left: 16px; width: 220px; max-height: calc(100vh - 220px); overflow-y: auto; }
 }
 .national-chat-thread {
