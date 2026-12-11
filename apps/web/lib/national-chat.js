@@ -73,6 +73,12 @@ export function chatAnswerSources(answer, records) {
   return { sentences, sources };
 }
 
+export function chatSentenceRefs(refs, limit = 3) {
+  if (!Array.isArray(refs)) return { shown: [], hiddenCount: 0 };
+  const size = Number.isSafeInteger(limit) && limit > 0 ? limit : 3;
+  return { shown: refs.slice(0, size), hiddenCount: Math.max(0, refs.length - size) };
+}
+
 export function chatAnswerSections(sentences, limit = 5) {
   if (!Array.isArray(sentences)) return { lead: [], more: [] };
   const size = Number.isSafeInteger(limit) && limit > 0 ? limit : 5;
