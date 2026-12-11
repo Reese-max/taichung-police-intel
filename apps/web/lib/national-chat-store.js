@@ -13,6 +13,17 @@ export function conversationListItems(conversations, activeId) {
     }));
 }
 
+export function conversationDateLabel(updatedAt) {
+  if (typeof updatedAt !== "number" || !Number.isFinite(updatedAt)) return "";
+  const d = new Date(updatedAt + 8 * 60 * 60 * 1000);
+  if (!Number.isFinite(d.getTime())) return "";
+  const month = d.getUTCMonth() + 1;
+  const day = d.getUTCDate();
+  const hours = String(d.getUTCHours()).padStart(2, "0");
+  const minutes = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${month}/${day} ${hours}:${minutes}`;
+}
+
 export function getChatStorage(win) {
   if (!win) return null;
   try {

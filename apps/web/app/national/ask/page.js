@@ -5,7 +5,7 @@ import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/nat
 import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
-import { getChatStorage, loadConversations, saveConversations, upsertConversation, conversationTitle, conversationListItems } from "../../../lib/national-chat-store.js";
+import { getChatStorage, loadConversations, saveConversations, upsertConversation, conversationTitle, conversationListItems, conversationDateLabel } from "../../../lib/national-chat-store.js";
 import "../national.css";
 
 const GATEWAY = (process.env.NEXT_PUBLIC_QUERY_GATEWAY_URL || "").trim();
@@ -234,7 +234,8 @@ export default function NationalAskPage() {
       {conversations.length === 0 ? <p>還沒有對話紀錄。</p> : <ul>
         {conversationListItems(conversations, conversationId).map(item => <li key={item.id}>
           <button type="button" aria-current={item.active ? "true" : undefined}
-            onClick={() => selectConversation(item.id)} disabled={turns.some(turn => turn.status === "loading")}>{item.title}</button>
+            onClick={() => selectConversation(item.id)} disabled={turns.some(turn => turn.status === "loading")}>{item.title}
+            {conversationDateLabel(item.updatedAt) && <span className="national-chat-history-date">{conversationDateLabel(item.updatedAt)}</span>}</button>
         </li>)}
       </ul>}
     </nav>
