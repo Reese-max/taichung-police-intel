@@ -6,6 +6,7 @@ import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/nat
 import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
+import { chatQueryAdjustments } from "../../../lib/national-chat-adjustments.js";
 import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, conversationTitle, conversationListItems, conversationDateLabel } from "../../../lib/national-chat-store.js";
 import { fetchPoliceNewsFeed } from "../../../lib/police-news-feed.js";
 import { chatRelatedNews } from "../../../lib/national-chat-news.js";
@@ -316,6 +317,7 @@ export default function NationalAskPage() {
         const followUps = turn.status === "done" ? chatFollowUpSuggestions(turn.question, turn.data) : [];
         const retries = turn.status === "done" ? chatEmptyRetrySuggestions(turn.question, turn.data) : [];
         const notes = turn.status === "done" ? chatAnswerNotes(turn.question, turn.data) : { understood: "", kindLabel: "" };
+        const adjustments = turn.status === "done" ? chatQueryAdjustments(turn.data?.notice) : [];
         const searchPath = turn.status === "done" ? chatSearchPagePath(turn.data) : "";
         return <li key={turn.id} id={`chat-turn-${turn.id}`}>
         <p className="national-chat-question">{turn.question}</p>
@@ -327,6 +329,7 @@ export default function NationalAskPage() {
           {turn.status === "error" && index === turns.length - 1 && !turns.some(t => t.status === "loading")
             && <button type="button" ref={retryButtonRef} className="national-chat-action" onClick={() => retry(turn.id)}>重試</button>}
           {notes.understood && <p className="national-chat-understood">{notes.understood}</p>}
+          {adjustments.length > 0 && <p className="national-chat-adjustments">查詢調整：{adjustments.join(" ")}</p>}
           {turn.status === "done" && (turn.data?.answer
             ? <>
               <ChatAnswer turn={turn} />
