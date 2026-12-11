@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { getChatStorage, loadConversations, saveConversations, upsertConversation, conversationTitle, conversationListItems } from "../../../lib/national-chat-store.js";
 import "../national.css";
@@ -51,6 +51,9 @@ export default function NationalAskPage() {
   const initialTurnsRef = useRef(turns);
   const skippedTurnsRef = useRef(null);
   const abortRef = useRef(null);
+  const stopButtonRef = useRef(null);
+  const retryButtonRef = useRef(null);
+  const focusAfterRef = useRef(null);
 
   useEffect(() => {
     const saved = loadConversations(getChatStorage(window));
@@ -83,6 +86,14 @@ export default function NationalAskPage() {
   const pending = turns.some(turn => turn.status === "loading");
 
   useEffect(() => {
+    const target = chatFocusTarget(focusAfterRef.current, turns);
+    if (target === null) return;
+    focusAfterRef.current = null;
+    const element = target === "retry" ? retryButtonRef.current : target === "stop" ? stopButtonRef.current : inputRef.current;
+    element?.focus();
+  }, [turns]);
+
+  useEffect(() => {
     if (!pending) return;
     setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -105,6 +116,7 @@ export default function NationalAskPage() {
   function selectConversation(id) {
     const entry = conversations.find(conversation => conversation.id === id);
     if (!entry || turns.some(turn => turn.status === "loading")) return;
+    focusAfterRef.current = null;
     if (entry.id !== conversationId || entry.turns !== turns) {
       skipSaveRef.current = true;
       skippedTurnsRef.current = entry.turns;
@@ -118,6 +130,7 @@ export default function NationalAskPage() {
   }
 
   function startNewConversation() {
+    focusAfterRef.current = null;
     setTurns([]);
     setConversationId(String(Date.now()));
     setDraft("");
@@ -155,12 +168,14 @@ export default function NationalAskPage() {
   }
 
   function stopAsking() {
+    focusAfterRef.current = "retry";
     abortRef.current?.abort();
   }
 
   function retry(id) {
     const target = retryTarget(turns, id);
     if (!target) return;
+    focusAfterRef.current = "stop";
     setTurns(target.turns);
     ask(target.question, target.turns);
   }
@@ -179,6 +194,7 @@ export default function NationalAskPage() {
   function regenerate(id) {
     const target = regenerateTarget(turns, id);
     if (!target) return;
+    focusAfterRef.current = "stop";
     setCopyNotice({ id: null, text: "" });
     setTurns(target.turns);
     ask(target.question, target.turns);
@@ -217,10 +233,10 @@ export default function NationalAskPage() {
         <p className="national-chat-question">{turn.question}</p>
         <div className="national-chat-answer">
           {turn.status === "loading" && <p role="status">{chatPendingStatus(now - turn.id)}</p>}
-          {turn.status === "loading" && <button type="button" className="national-chat-action" onClick={stopAsking}>停止</button>}
+          {turn.status === "loading" && <button type="button" ref={stopButtonRef} className="national-chat-action" onClick={stopAsking}>停止</button>}
           {turn.status === "error" && <p role="alert">{turn.error}</p>}
           {turn.status === "error" && index === turns.length - 1 && !turns.some(t => t.status === "loading")
-            && <button type="button" className="national-chat-action" onClick={() => retry(turn.id)}>重試</button>}
+            && <button type="button" ref={retryButtonRef} className="national-chat-action" onClick={() => retry(turn.id)}>重試</button>}
           {notes.understood && <p className="national-chat-understood">{notes.understood}</p>}
           {turn.status === "done" && (turn.data?.answer
             ? <>

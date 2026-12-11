@@ -117,6 +117,21 @@ export function retryTarget(turns, id) {
   return { question: last.question.trim(), turns: turns.slice(0, -1) };
 }
 
+export function chatFocusTarget(pending, turns) {
+  if (pending !== "retry" && pending !== "stop") return null;
+  if (!Array.isArray(turns) || turns.length === 0) return null;
+  const last = turns[turns.length - 1];
+  if (last === null || typeof last !== "object") return null;
+  if (pending === "retry") {
+    if (last.status === "error") return "retry";
+    if (last.status === "loading") return null;
+    return "input";
+  }
+  if (last.status === "loading") return "stop";
+  if (last.status === "error") return "retry";
+  return "input";
+}
+
 export function regenerateTarget(turns, id) {
   if (!Array.isArray(turns)) return null;
   const last = turns[turns.length - 1];
