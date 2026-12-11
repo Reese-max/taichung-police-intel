@@ -1,4 +1,4 @@
-import { errorMessage } from "./national-search.js";
+import { errorMessage, JURISDICTIONS } from "./national-search.js";
 
 export const CHAT_STARTER_QUESTIONS = [
   { label: "議員問過什麼", question: "臺中市議會議員最近質詢警察局哪些議題？" },
@@ -94,4 +94,56 @@ export function regenerateTarget(turns, id) {
   if (!last || last.id !== id || last.status !== "done") return null;
   if (typeof last.question !== "string" || !last.question.trim()) return null;
   return { question: last.question.trim(), turns: turns.slice(0, -1) };
+}
+
+const COUNCIL_CITIES = JURISDICTIONS.filter(city => city !== "立法院" && city !== "全國");
+const COUNCIL_KINDS = new Set(["council_qa", "council_transcript", "council_written_interpellation", "bill", "bill_gov", "bill_other"]);
+
+export function chatFollowUpSuggestions(question, data) {
+  if (!data || typeof data !== "object" || !Array.isArray(data.records) || data.records.length === 0) return [];
+  const rawKeyword = typeof data.filters?.q === "string" ? data.filters.q.trim() : "";
+  const keyword = rawKeyword.length >= 1 && rawKeyword.length <= 20 && !rawKeyword.includes("\0") ? rawKeyword : "";
+  const filtered = data.filters?.jurisdiction;
+  let jurisdiction = "";
+  if (typeof filtered === "string" && COUNCIL_CITIES.includes(filtered)) {
+    jurisdiction = filtered;
+  } else {
+    const counts = new Map();
+    for (const record of data.records) {
+      const value = record?.jurisdiction;
+      if (typeof value === "string" && COUNCIL_CITIES.includes(value)) counts.set(value, (counts.get(value) || 0) + 1);
+    }
+    let best = 0;
+    for (const [value, count] of counts) {
+      if (count > best) { best = count; jurisdiction = value; }
+    }
+  }
+  let candidates;
+  if (jurisdiction !== "" && data.records.some(record => COUNCIL_KINDS.has(record?.kind))) {
+    candidates = [
+      { label: "本局怎麼答", question: keyword ? `${jurisdiction}政府警察局怎麼答復議員有關${keyword}的質詢？` : `${jurisdiction}政府警察局最近怎麼答復議員質詢？` },
+      { label: "待追蹤事項", question: keyword ? `${jurisdiction}議會質詢中，警察局答應研議或會後提供的${keyword}相關事項有哪些？` : `${jurisdiction}議會質詢中，警察局答應研議或會後提供的事項有哪些？` },
+      { label: "可能被問什麼", question: keyword ? `${jurisdiction}議會議員最常問警察局哪些和${keyword}有關的主題？` : `${jurisdiction}議會議員最常問警察局哪些主題？` },
+    ];
+  } else if (keyword !== "") {
+    candidates = [
+      { label: "議會質詢", question: jurisdiction ? `${jurisdiction}議會議員最近有哪些${keyword}相關的警察局質詢？` : `各縣市議會議員最近有哪些${keyword}相關的警察局質詢？` },
+      { label: "立法院議案", question: `立法院最近有哪些和${keyword}相關的議案？` },
+      { label: "警政署新聞稿", question: `警政署最近有哪些和${keyword}相關的新聞稿？` },
+    ];
+  } else {
+    return [];
+  }
+  const asked = new Set();
+  if (typeof question === "string") asked.add(question.trim());
+  if (typeof data.standalone_question === "string") asked.add(data.standalone_question.trim());
+  const seen = new Set();
+  const suggestions = [];
+  for (const candidate of candidates) {
+    if (asked.has(candidate.question) || seen.has(candidate.question)) continue;
+    seen.add(candidate.question);
+    suggestions.push({ label: candidate.label, question: candidate.question });
+    if (suggestions.length === 3) break;
+  }
+  return suggestions;
 }
