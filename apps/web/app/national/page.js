@@ -34,6 +34,7 @@ export default function NationalPage() {
   const [newsFeed, setNewsFeed] = useState(null);
   const [copyNotice, setCopyNotice] = useState("");
   const sequence = useRef(0);
+  const resetAt = useRef(0);
   const keyword = useRef(null);
   const questionInput = useRef(null);
   useEffect(() => () => { sequence.current += 1; }, []);
@@ -118,6 +119,7 @@ export default function NationalPage() {
     if (!GATEWAY || !text.trim()) return;
     syncAddress(askShareSearch(text));
     const request = ++sequence.current;
+    const reset = resetAt.current;
     setState("loading"); setError(""); setResults(null); setResultTab("official");
     try {
       const response = await fetch(buildAskUrl(GATEWAY), {
@@ -133,7 +135,7 @@ export default function NationalPage() {
       const filters = Object.fromEntries(Object.keys(EMPTY).map(key => [key, data.filters[key] || ""]));
       setDraft(filters);
       setResults({ ...data, filters });
-      setAskHistory([...previous, data.standalone_question || text.trim()].slice(-3));
+      if (resetAt.current === reset) setAskHistory([...previous, data.standalone_question || text.trim()].slice(-3));
       setState("ready");
     } catch (reason) {
       if (sequence.current !== request) return;
@@ -219,7 +221,7 @@ export default function NationalPage() {
       <button className="pq-btn-primary" type="submit" disabled={!GATEWAY || state === "loading" || !question.trim()}>提問</button>
     </form>
 
-    {askHistory.length > 0 && <p className="national-followup">接著前 {askHistory.length} 個問題追問；要問不相關的事請按 <button type="button" onClick={() => setAskHistory([])}>改問新問題</button></p>}
+    {askHistory.length > 0 && <p className="national-followup">接著前 {askHistory.length} 個問題追問；要問不相關的事請按 <button type="button" onClick={() => { resetAt.current += 1; setAskHistory([]); }}>改問新問題</button></p>}
     <div className="national-examples" role="group" aria-label="常用問法">
       <span>常用問法</span>
       {EXAMPLE_QUESTIONS.map(item => <button key={item.label} type="button" title={item.question} disabled={!GATEWAY || state === "loading"} onClick={() => askExample(item.question)}>{item.label}</button>)}
