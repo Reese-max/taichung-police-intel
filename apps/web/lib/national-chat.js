@@ -73,6 +73,13 @@ export function chatAnswerSources(answer, records) {
   return { sentences, sources };
 }
 
+export function chatPendingStatus(elapsedMs) {
+  const ms = typeof elapsedMs === "number" && Number.isFinite(elapsedMs) && elapsedMs >= 0 ? elapsedMs : 0;
+  const seconds = Math.floor(ms / 1000);
+  const step = seconds < 8 ? "正在查詢官方紀錄並整理回答" : "回應較慢，仍在等待";
+  return `${step}…已等待 ${seconds} 秒`;
+}
+
 export const CHAT_STOPPED_MESSAGE = "已停止這次查詢，可以按「重試」再問一次。";
 
 export function chatErrorMessage(reason) {

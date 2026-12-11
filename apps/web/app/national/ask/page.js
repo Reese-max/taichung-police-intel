@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatErrorMessage, retryTarget, regenerateTarget, chatFollowUpSuggestions } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatErrorMessage, chatPendingStatus, retryTarget, regenerateTarget, chatFollowUpSuggestions } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { getChatStorage, loadConversations, saveConversations, upsertConversation, conversationTitle, conversationListItems } from "../../../lib/national-chat-store.js";
 import "../national.css";
@@ -31,6 +31,7 @@ export default function NationalAskPage() {
   const [conversationId, setConversationId] = useState(String(Date.now()));
   const [saveFailed, setSaveFailed] = useState(false);
   const [copyNotice, setCopyNotice] = useState({ id: null, text: "" });
+  const [now, setNow] = useState(() => Date.now());
   const inputRef = useRef(null);
   const skipSaveRef = useRef(false);
   const initialTurnsRef = useRef(turns);
@@ -64,6 +65,15 @@ export default function NationalAskPage() {
     setSaveFailed(!saveConversations(storage, next));
     setConversations(next);
   }, [turns, conversationId]);
+
+  const pending = turns.some(turn => turn.status === "loading");
+
+  useEffect(() => {
+    if (!pending) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [pending]);
 
   function selectConversation(id) {
     const entry = conversations.find(conversation => conversation.id === id);
@@ -174,7 +184,7 @@ export default function NationalAskPage() {
         return <li key={turn.id}>
         <p className="national-chat-question">{turn.question}</p>
         <div className="national-chat-answer">
-          {turn.status === "loading" && <p role="status">查詢中…</p>}
+          {turn.status === "loading" && <p role="status">{chatPendingStatus(now - turn.id)}</p>}
           {turn.status === "loading" && <button type="button" onClick={stopAsking}>停止</button>}
           {turn.status === "error" && <p role="alert">{turn.error}</p>}
           {turn.status === "error" && index === turns.length - 1 && !turns.some(t => t.status === "loading")
