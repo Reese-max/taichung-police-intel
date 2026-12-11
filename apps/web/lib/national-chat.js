@@ -179,6 +179,18 @@ export function chatFocusTarget(pending, turns) {
   return "input";
 }
 
+export function chatDrawerTabTarget(event, index, count) {
+  if (!event || typeof event !== "object") return null;
+  if (event.key !== "Tab") return null;
+  if (!Number.isSafeInteger(count) || count <= 0) return null;
+  if (!Number.isInteger(index) || index < 0 || index >= count) {
+    return event.shiftKey ? "last" : "first";
+  }
+  if (!event.shiftKey && index === count - 1) return "first";
+  if (event.shiftKey && index === 0) return "last";
+  return null;
+}
+
 export function regenerateTarget(turns, id) {
   if (!Array.isArray(turns)) return null;
   const last = turns[turns.length - 1];

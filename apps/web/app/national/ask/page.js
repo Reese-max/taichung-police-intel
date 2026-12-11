@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
 import { chatQueryAdjustments } from "../../../lib/national-chat-adjustments.js";
@@ -164,7 +164,21 @@ export default function NationalAskPage() {
   useEffect(() => {
     if (!historyOpen) return;
     historyCloseRef.current?.focus();
-    function onKey(event) { if (event.key === "Escape") closeHistory(); }
+    function onKey(event) {
+      if (event.key === "Escape") closeHistory();
+      if (event.key === "Tab") {
+        const drawer = document.getElementById("national-chat-history");
+        if (drawer) {
+          const focusables = Array.from(drawer.querySelectorAll("button:not([disabled]), a[href]"));
+          const target = chatDrawerTabTarget({ key: event.key, shiftKey: event.shiftKey }, focusables.indexOf(document.activeElement), focusables.length);
+          if (target !== null) {
+            event.preventDefault();
+            const element = target === "first" ? focusables[0] : focusables[focusables.length - 1];
+            element?.focus();
+          }
+        }
+      }
+    }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [historyOpen]);
