@@ -305,7 +305,7 @@ export default function NationalAskPage() {
     {saveFailed && <p role="status">無法儲存對話紀錄，重新整理後對話會消失。</p>}
 
     {turns.length === 0 && <div className="national-chat-starters" role="group" aria-label="常用問法">
-      {CHAT_STARTER_QUESTIONS.map(item => <button key={item.label} type="button" title={item.question} onClick={() => ask(item.question)}>{item.label}</button>)}
+      {CHAT_STARTER_QUESTIONS.map(item => <button key={item.label} type="button" className="national-chat-starter" onClick={() => ask(item.question)}><span className="national-chat-starter-label">{item.label}</span><span className="national-chat-starter-question">{item.question}</span></button>)}
     </div>}
 
     <button type="button" onClick={startNewConversation} disabled={turns.some(turn => turn.status === "loading")}>新對話</button>

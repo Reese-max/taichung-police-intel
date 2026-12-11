@@ -207,6 +207,17 @@
   cursor: pointer;
 }
 .national-chat-starters button:disabled { cursor: not-allowed; opacity: .65; }
+.national-chat-starters .national-chat-starter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  max-width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+}
+.national-chat-starter-label { font-weight: 600; }
+.national-chat-starter-question { font-size: .85rem; color: var(--text-muted); overflow-wrap: anywhere; }
 .national-chat-history { margin: 1rem 0; }
 .national-chat-history h2 { font-size: 1rem; margin: 0; }
 .national-chat-history ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
