@@ -6,9 +6,35 @@ import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatH
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
 import { getChatStorage, loadConversations, saveConversations, upsertConversation, conversationTitle, conversationListItems, conversationDateLabel } from "../../../lib/national-chat-store.js";
+import { fetchPoliceNewsFeed } from "../../../lib/police-news-feed.js";
+import { chatRelatedNews } from "../../../lib/national-chat-news.js";
 import "../national.css";
 
 const GATEWAY = (process.env.NEXT_PUBLIC_QUERY_GATEWAY_URL || "").trim();
+
+let chatNewsFeedPromise = null;
+function loadChatNewsFeed() {
+  if (chatNewsFeedPromise === null) chatNewsFeedPromise = fetchPoliceNewsFeed();
+  return chatNewsFeedPromise;
+}
+
+function ChatRelatedNews({ data }) {
+  const [feed, setFeed] = useState(null);
+  useEffect(() => {
+    let active = true;
+    loadChatNewsFeed().then(f => { if (active) setFeed(f); });
+    return () => { active = false; };
+  }, []);
+  const { dashboardUrl, items } = chatRelatedNews(data, feed);
+  if (dashboardUrl === "") return null;
+  const keyword = data.filters.q.trim();
+  return <div className="national-chat-news">
+    <p>相關新聞（媒體報導，不是官方資料）：<a href={dashboardUrl} target="_blank" rel="noopener noreferrer">在新聞儀表板查看「{keyword}」的報導（另開視窗）</a></p>
+    {items.length > 0 && <ul aria-label="相關新聞（媒體報導，不是官方資料）">
+      {items.map(item => <li key={item.url}><a href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a>{` · ${item.publisher} · ${item.date || "日期未提供"}`}</li>)}
+    </ul>}
+  </div>;
+}
 
 function ChatAnswer({ turn }) {
   const { sentences, sources } = chatAnswerSources(turn.data.answer, turn.data.records);
@@ -35,6 +61,7 @@ function ChatAnswer({ turn }) {
       {footer.officialLinks.map((link, index) => <Fragment key={link.url}>{index > 0 && "、"}<a href={link.url} target="_blank" rel="noopener noreferrer">{link.label}</a></Fragment>)}
     </p>}
     {footer.asOf !== "" && <p className="national-chat-as-of">資料截至 {footer.asOf}</p>}
+    <ChatRelatedNews data={turn.data} />
   </>;
 }
 
