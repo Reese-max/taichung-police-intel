@@ -1,12 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatErrorMessage, retryTarget } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatErrorMessage, retryTarget } from "../../../lib/national-chat.js";
 import { getChatStorage, loadConversations, saveConversations, upsertConversation, conversationTitle, conversationListItems } from "../../../lib/national-chat-store.js";
 import "../national.css";
 
 const GATEWAY = (process.env.NEXT_PUBLIC_QUERY_GATEWAY_URL || "").trim();
+
+function ChatAnswer({ turn }) {
+  const { sentences, sources } = chatAnswerSources(turn.data.answer, turn.data.records);
+  return <>
+    {sentences.map((sentence, index) => <p key={index}>{sentence.text}
+      {sentence.refs.map(n => <Fragment key={n}> <a href={`#chat-source-${turn.id}-${n}`} aria-label={`來源 ${n}`}>[{n}]</a></Fragment>)}
+    </p>)}
+    {sources.length > 0 && <ol className="national-chat-sources" aria-label="來源">
+      {sources.map(source => <li key={source.number} id={`chat-source-${turn.id}-${source.number}`}>
+        [{source.number}] {source.title}｜{source.authority}｜{source.dateLabel}{" "}
+        {source.url === null ? "官方連結無法驗證" : <a href={source.url} target="_blank" rel="noopener noreferrer">官方原文</a>}
+      </li>)}
+    </ol>}
+  </>;
+}
 
 export default function NationalAskPage() {
   const [turns, setTurns] = useState([]);
@@ -140,7 +155,7 @@ export default function NationalAskPage() {
           {turn.status === "error" && index === turns.length - 1 && !turns.some(t => t.status === "loading")
             && <button type="button" onClick={() => retry(turn.id)}>重試</button>}
           {turn.status === "done" && (turn.data?.answer
-            ? turn.data.answer.sentences.map((sentence, index) => <p key={index}>{sentence.text}</p>)
+            ? <ChatAnswer turn={turn} />
             : <p>查不到可直接回答的官方紀錄，請換個關鍵字或指定縣市再問一次。</p>)}
         </div>
       </li>)}
