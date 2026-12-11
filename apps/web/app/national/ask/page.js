@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
 import { chatQueryAdjustments } from "../../../lib/national-chat-adjustments.js";
@@ -76,6 +76,7 @@ export default function NationalAskPage() {
   const [saveFailed, setSaveFailed] = useState(false);
   const [copyNotice, setCopyNotice] = useState({ id: null, text: "" });
   const [now, setNow] = useState(() => Date.now());
+  const [arrivalNotice, setArrivalNotice] = useState("");
   const historyToggleRef = useRef(null);
   const historyCloseRef = useRef(null);
   const inputRef = useRef(null);
@@ -181,6 +182,7 @@ export default function NationalAskPage() {
     setTurns(entry.turns);
     setDraft("");
     setCopyNotice({ id: null, text: "" });
+    setArrivalNotice("");
     inputRef.current?.focus();
   }
 
@@ -191,6 +193,7 @@ export default function NationalAskPage() {
     setDraft("");
     setSaveFailed(false);
     setCopyNotice({ id: null, text: "" });
+    setArrivalNotice("");
     inputRef.current?.focus();
   }
 
@@ -211,6 +214,7 @@ export default function NationalAskPage() {
     const id = Date.now();
     const controller = new AbortController();
     abortRef.current = controller;
+    setArrivalNotice("");
     setTurns(previous => [...previous, { id, question: text.trim(), status: "loading", data: null, error: "" }]);
     setDraft("");
     try {
@@ -225,6 +229,7 @@ export default function NationalAskPage() {
       if (!response.ok) throw Object.assign(new Error(), { status: response.status, code: json?.error });
       const data = validateAskResponse(json);
       setTurns(previous => previous.map(turn => turn.id === id ? { ...turn, status: "done", data } : turn));
+      setArrivalNotice(chatArrivalAnnouncement(data));
     } catch (reason) {
       const message = chatErrorMessage(reason);
       setTurns(previous => previous.map(turn => turn.id === id ? { ...turn, status: "error", error: message } : turn));
@@ -293,7 +298,7 @@ export default function NationalAskPage() {
       </ul>}
     </nav>
     {historyOpen && <div className="national-chat-history-backdrop" aria-hidden="true" onClick={closeHistory} />}
-    <ol className="national-chat-thread" aria-live="polite">
+    <ol className="national-chat-thread">
       {turns.map((turn, index) => {
         const followUps = turn.status === "done" ? chatFollowUpSuggestions(turn.question, turn.data) : [];
         const retries = turn.status === "done" ? chatEmptyRetrySuggestions(turn.question, turn.data) : [];
@@ -334,6 +339,7 @@ export default function NationalAskPage() {
       </li>;
       })}
     </ol>
+    <p role="status" aria-live="polite" className="national-visually-hidden">{arrivalNotice}</p>
 
     <form className="national-chat-composer" onSubmit={e => { e.preventDefault(); ask(draft); }}>
       <label htmlFor="national-chat-input">輸入問題</label>
