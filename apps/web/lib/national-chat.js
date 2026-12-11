@@ -30,7 +30,7 @@ export function chatHistory(turns) {
     .filter(turn => turn && turn.status === "done")
     .map(turn => {
       const standalone = turn.data?.standalone_question;
-      const value = typeof standalone === "string" && standalone.trim() ? standalone : turn.question;
+      const value = typeof standalone === "string" && standalone !== "" ? standalone : turn.question;
       return typeof value === "string" ? value.trim() : "";
     })
     .filter(value => value !== "")
