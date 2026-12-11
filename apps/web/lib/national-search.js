@@ -179,7 +179,7 @@ export function validateAskAnswer(value) {
         ? sentence.record_ids.filter(id => Number.isSafeInteger(id) && id > 0).slice(0, 50)
         : [],
     }))
-    .slice(0, 5);
+    .slice(0, 12);
   if (sentences.length === 0) return null;
   const as_of = typeof value.as_of === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.as_of) ? value.as_of : null;
   if (value.kind === "llm" || value.kind === "template") return { as_of, sentences, kind: value.kind };
