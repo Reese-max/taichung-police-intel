@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { buildSearchUrl, buildAskUrl, buildAskBody, standaloneQuestionNote, buildFeedUrl, buildNewsDashboardUrl, newsDashboardHome, validateNationalResponse, validateAskResponse, answerCitations, answerKindLabel, uncoveredSourceLinks, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery, wantsQuestionFocus, askShareSearch, filtersShareSearch, emptyResultHint } from "../../lib/national-search.js";
+import { buildSearchUrl, buildAskUrl, buildAskBody, standaloneQuestionNote, buildFeedUrl, buildNewsDashboardUrl, newsDashboardHome, validateNationalResponse, validateAskResponse, answerCitations, answerKindLabel, uncoveredSourceLinks, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery, wantsQuestionFocus, askShareSearch, filtersShareSearch, emptyResultHint, buildChatPath } from "../../lib/national-search.js";
 import { CHAT_ASK_TIMEOUT_MS } from "../../lib/national-chat.js";
 import { addNationalWatch, loadNationalWatches, saveNationalWatches } from "../../lib/national-watches.js";
 import { fetchPoliceNewsFeed, selectPoliceNews } from "../../lib/police-news-feed.js";
@@ -207,6 +208,7 @@ export default function NationalPage() {
   const newsUrl = results && state !== "loading" ? buildNewsDashboardUrl(results.filters.q) : "";
   const newsItems = newsUrl && newsFeed ? selectPoliceNews(newsFeed, results.filters.q) : [];
   const officialLinks = results?.answer ? uncoveredSourceLinks(results.answer.sentences) : [];
+  const chatPath = results?.answer ? buildChatPath(results.standalone_question || results.question) : "";
 
   return <main className="national-page" aria-labelledby="national-title">
     <header className="national-header">
@@ -337,6 +339,7 @@ export default function NationalPage() {
         </p>}
         {results.answer.as_of && <p>資料截至 {results.answer.as_of}</p>}
         <p className="national-answer-copy"><button type="button" onClick={copyAnswer}>複製答案與出處</button>{copyNotice && <span role="status">{copyNotice}</span>}</p>
+        {chatPath && <p className="national-answer-chat"><Link href={chatPath}>到對話頁繼續追問</Link></p>}
         {newsItems.length > 0 && <div className="national-answer-news">
           <h4>相關新聞（媒體報導，不是官方資料）</h4>
           <ul>
