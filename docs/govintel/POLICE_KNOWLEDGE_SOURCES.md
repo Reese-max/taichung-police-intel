@@ -205,3 +205,14 @@
 - 更新頻率：官方頁面未載明；（估計）依列表更新日期推估約每週 2–4 筆（115-12-09、12-04、12-01 兩筆、11-24 三筆、11-19、11-18、11-16 兩筆等 15 筆分佈於 115-11-11 至 12-09），內容多為刑事局新聞發布
 - 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.npa.gov.tw/ch/index — HTTP 200，text/html; charset=UTF-8；https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139 — HTTP 200，text/html; charset=UTF-8
 - 建議下一步：接進每日同步：列表可匿名 GET 取得、條目為規律網址之 HTML 頁、約每週更新，且主站宣告採政府資料開放授權條款-第1版；接入時網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
+
+## 警政署新聞稿列表分頁探測結果
+- 探測日期：2026-12-11
+- 請求次數：2（GET https://www.npa.gov.tw/robots.txt、https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139 各 1 次，間隔 ≥1 秒；分頁非純 GET 連結，未發第 3 次請求）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html; charset=UTF-8，回應為 HTML 錯誤頁、無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 第 1 頁網址：https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139（實際取得，頁面標題「各警察機關新聞發布-內政部警政署全球資訊網」，分頁區顯示「頁數 1/72 共有1077筆」）
+- 分頁網址格式：非 GET 分頁：「第一頁/上一頁/下一頁/最末頁」錨點均為 href="javascript:void(0);"，點擊由 JS 設定 #filterForm 內 select[name='page']（值 0–71）後 form.submit()；表單 method="post"、action="/ch/app/news/query?module=news&id=2139"；另有 select[name='pageSize']（15/25/50/100）與跳頁下拉
+- 總頁數與總筆數：共 1077 筆，頁數 1/72（頁面原文「頁數 1/72 共有1077筆」；預設每頁 15 筆）
+- 第 2 頁前三筆：未請求（第 2 頁連結為 javascript:void(0) 觸發的 #filterForm POST 提交，非純 GET 連結，依探測規則不發第 3 次請求）
+- 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139 — HTTP 200，text/html; charset=UTF-8
+- 建議下一步：需 owner 決定：回補須走 #filterForm POST 分頁（72 頁 × 每頁 15 筆，每秒 1 次請求至少約 72 秒；pageSize=100 可減至約 11 頁），現行 adapter 僅 GET 第 1 頁，需先支援 POST 翻頁再評估接入
