@@ -68,6 +68,11 @@ export function loadConversations(storage) {
   return conversations.slice(0, MAX_CONVERSATIONS);
 }
 
+export function removeConversation(conversations, id) {
+  if (!Array.isArray(conversations)) return [];
+  return conversations.filter(entry => entry !== null && typeof entry === "object" && entry.id !== id);
+}
+
 export function upsertConversation(conversations, conversation) {
   const list = Array.isArray(conversations) ? [...conversations] : [];
   const source = conversation && typeof conversation === "object" ? conversation : {};

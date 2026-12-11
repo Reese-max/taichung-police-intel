@@ -5,7 +5,7 @@ import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/nat
 import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
-import { getChatStorage, loadConversations, saveConversations, upsertConversation, conversationTitle, conversationListItems, conversationDateLabel } from "../../../lib/national-chat-store.js";
+import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, conversationTitle, conversationListItems, conversationDateLabel } from "../../../lib/national-chat-store.js";
 import { fetchPoliceNewsFeed } from "../../../lib/police-news-feed.js";
 import { chatRelatedNews } from "../../../lib/national-chat-news.js";
 import "../national.css";
@@ -183,6 +183,17 @@ export default function NationalAskPage() {
     inputRef.current?.focus();
   }
 
+  function deleteConversation(id) {
+    if (turns.some(turn => turn.status === "loading")) return;
+    if (!window.confirm("刪除這段對話紀錄？刪除後無法復原。")) return;
+    const storage = getChatStorage(window);
+    const next = removeConversation(loadConversations(storage), id);
+    const saved = saveConversations(storage, next);
+    if (id === conversationId) startNewConversation(); else inputRef.current?.focus();
+    setConversations(next);
+    setSaveFailed(!saved);
+  }
+
   async function ask(text, baseTurns = turns) {
     if (!GATEWAY || !text.trim() || baseTurns.some(turn => turn.status === "loading")) return;
     const history = chatHistory(baseTurns);
@@ -266,6 +277,7 @@ export default function NationalAskPage() {
           <button type="button" aria-current={item.active ? "true" : undefined}
             onClick={() => selectConversation(item.id)} disabled={turns.some(turn => turn.status === "loading")}>{item.title}
             {conversationDateLabel(item.updatedAt) && <span className="national-chat-history-date">{conversationDateLabel(item.updatedAt)}</span>}</button>
+          <button type="button" className="national-chat-history-delete" aria-label={`刪除對話「${item.title}」`} onClick={() => deleteConversation(item.id)} disabled={turns.some(turn => turn.status === "loading")}>刪除</button>
         </li>)}
       </ul>}
     </nav>
