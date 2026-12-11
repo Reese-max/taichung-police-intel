@@ -289,8 +289,11 @@
 }
 .national-chat-answer { overflow-wrap: anywhere; }
 .national-chat-sources { margin: 0.5rem 0 0; padding-left: 1.5rem; color: var(--text-muted); font-size: .84rem; }
-.national-chat-sources li { margin: 2px 0; }
+.national-chat-sources li { margin: 2px 0; scroll-margin-top: 16px; }
 .national-chat-sources a { color: var(--text); text-underline-offset: 3px; }
+.national-chat-ref { display: inline-block; min-width: 24px; min-height: 24px; padding: 0 2px; text-align: center; color: var(--text); text-underline-offset: 3px; }
+.national-chat-ref:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+.national-chat-sources li:target { background: var(--border); outline: 2px solid var(--text); outline-offset: 2px; border-radius: var(--radius-sm); }
 .national-chat-news { margin: 0.5rem 0 0; color: var(--text-muted); font-size: .84rem; }
 .national-chat-news ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }
 .national-chat-news a { color: var(--text); text-underline-offset: 3px; }
