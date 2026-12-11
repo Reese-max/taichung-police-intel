@@ -7,7 +7,7 @@ const jurisdictionOf = record =>
 export const SIX_MUNICIPALITIES_LABEL = "六都（臺北市、新北市、桃園市、臺中市、臺南市、高雄市）";
 export const MAX_DISTRIBUTION_JURISDICTIONS = 12;
 
-const DESCRIBED_KINDS = Object.freeze({ stats_bulletin: "警政統計通報", police_press_release: "警政署新聞稿" });
+const DESCRIBED_KINDS = Object.freeze({ stats_bulletin: "警政統計通報", police_press_release: "警政署新聞稿", fraud_statistic: "打詐執行成效" });
 
 export function describeFilters(filters) {
   if (typeof filters !== "object" || filters === null) return "";
