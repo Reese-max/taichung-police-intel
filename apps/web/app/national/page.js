@@ -60,7 +60,7 @@ export default function NationalPage() {
 
   useEffect(() => {
     const initialQuestion = questionFromQuery(window.location.search);
-    if (initialQuestion) { setQuestion(initialQuestion); ask(initialQuestion, []); return; }
+    if (initialQuestion) { setQuestion(initialQuestion); ask(initialQuestion); return; }
     if (wantsQuestionFocus(window.location.hash)) questionInput.current?.focus();
     const initial = filtersFromQuery(window.location.search);
     if (Object.values(initial).some(value => value !== "")) {
