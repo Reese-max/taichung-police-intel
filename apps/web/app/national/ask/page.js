@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatAnswerNotes } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { getChatStorage, loadConversations, saveConversations, upsertConversation, conversationTitle, conversationListItems } from "../../../lib/national-chat-store.js";
 import "../national.css";
@@ -211,6 +211,7 @@ export default function NationalAskPage() {
     <ol className="national-chat-thread" aria-live="polite">
       {turns.map((turn, index) => {
         const followUps = turn.status === "done" ? chatFollowUpSuggestions(turn.question, turn.data) : [];
+        const retries = turn.status === "done" ? chatEmptyRetrySuggestions(turn.question, turn.data) : [];
         const notes = turn.status === "done" ? chatAnswerNotes(turn.question, turn.data) : { understood: "", kindLabel: "" };
         return <li key={turn.id}>
         <p className="national-chat-question">{turn.question}</p>
@@ -234,6 +235,10 @@ export default function NationalAskPage() {
           {copyNotice.id === turn.id && <p role="status">{copyNotice.text}</p>}
           {followUps.length > 0 && <div className="national-chat-starters national-chat-followups" role="group" aria-label="追問建議">
             {followUps.map(item => <button key={item.question} type="button" onClick={() => ask(item.question)} disabled={turns.some(t => t.status === "loading")}>{item.question}</button>)}
+          </div>}
+          {retries.length > 0 && <div className="national-chat-starters national-chat-followups" role="group" aria-label="改問建議">
+            <p>可以改問：</p>
+            {retries.map(item => <button key={item.question} type="button" onClick={() => ask(item.question)} disabled={turns.some(t => t.status === "loading")}>{item.question}</button>)}
           </div>}
         </div>
       </li>;

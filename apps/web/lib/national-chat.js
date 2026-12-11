@@ -176,3 +176,32 @@ export function chatFollowUpSuggestions(question, data) {
   }
   return suggestions;
 }
+
+export function chatEmptyRetrySuggestions(question, data) {
+  if (!data || typeof data !== "object" || !Array.isArray(data.records) || data.records.length !== 0) return [];
+  const rawKeyword = typeof data.filters?.q === "string" ? data.filters.q.trim() : "";
+  const keyword = rawKeyword.length >= 1 && rawKeyword.length <= 20 && !rawKeyword.includes("\0") ? rawKeyword : "";
+  if (keyword === "") return [];
+  const filtered = data.filters?.jurisdiction;
+  const jurisdiction = typeof filtered === "string" && filtered !== "" ? filtered : "";
+  const candidates = [];
+  if (jurisdiction !== "" && jurisdiction !== "全國" && jurisdiction !== "立法院") {
+    candidates.push({ label: "改查各縣市", question: `各縣市議會議員有哪些${keyword}相關的警察局質詢？` });
+  }
+  candidates.push(
+    { label: "立法院議案", question: `立法院有哪些和${keyword}相關的議案？` },
+    { label: "警政署新聞稿", question: `警政署有哪些和${keyword}相關的新聞稿？` },
+  );
+  const asked = new Set();
+  if (typeof question === "string") asked.add(question.trim());
+  if (typeof data.standalone_question === "string") asked.add(data.standalone_question.trim());
+  const seen = new Set();
+  const suggestions = [];
+  for (const candidate of candidates) {
+    if (asked.has(candidate.question) || seen.has(candidate.question)) continue;
+    seen.add(candidate.question);
+    suggestions.push({ label: candidate.label, question: candidate.question });
+    if (suggestions.length === 3) break;
+  }
+  return suggestions;
+}
