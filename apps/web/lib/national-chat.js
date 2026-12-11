@@ -143,12 +143,16 @@ export function chatPendingStatus(elapsedMs) {
 }
 
 export const CHAT_STOPPED_MESSAGE = "已停止這次查詢，可以按「重試」再問一次。";
+export const CHAT_RESTRICTED_MESSAGE = "問題含有可能的個人資料或敏感字詞（例如身分證、電話號碼、住址、密碼、個資、未公開），本站不處理這類問題；請移除這些字詞後再問一次。";
+export const CHAT_INVALID_QUESTION_MESSAGE = "這個問題無法送出，請確認問題在 200 字以內、不是空白後再問一次。";
 
 // Must exceed the gateway's two sequential 10 s model calls (parse + answer) plus D1 queries.
 export const CHAT_ASK_TIMEOUT_MS = 30000;
 
 export function chatErrorMessage(reason) {
   if (reason?.name === "AbortError") return CHAT_STOPPED_MESSAGE;
+  if (reason?.code === "INPUT_RESTRICTED") return CHAT_RESTRICTED_MESSAGE;
+  if (reason?.status === 400 || reason?.code === "INVALID_ARGUMENTS") return CHAT_INVALID_QUESTION_MESSAGE;
   return errorMessage(reason?.status, reason?.name === "TimeoutError" ? "TIMEOUT" : reason?.code || reason?.name);
 }
 
