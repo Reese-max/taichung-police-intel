@@ -8,7 +8,7 @@ import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatConversationCopyText } from "../../../lib/national-chat-export.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
 import { chatQueryAdjustments } from "../../../lib/national-chat-adjustments.js";
-import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, conversationTitle, conversationListItems, conversationDateLabel } from "../../../lib/national-chat-store.js";
+import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, conversationTitle, conversationListItems, conversationDateLabel, isChatStorageEvent } from "../../../lib/national-chat-store.js";
 import { fetchPoliceNewsFeed } from "../../../lib/police-news-feed.js";
 import { chatRelatedNews } from "../../../lib/national-chat-news.js";
 import "../national.css";
@@ -109,6 +109,15 @@ export default function NationalAskPage() {
       skippedTurnsRef.current = restored.turns;
       setTurns(restored.turns);
     }
+  }, []);
+
+  useEffect(() => {
+    function onStorage(event) {
+      if (isChatStorageEvent(event)) setConversations(loadConversations(getChatStorage(window)));
+    }
+    if (typeof window.addEventListener !== "function") return;
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   useEffect(() => {

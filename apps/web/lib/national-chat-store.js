@@ -34,6 +34,11 @@ export function getChatStorage(win) {
   }
 }
 
+export function isChatStorageEvent(event) {
+  if (!event || typeof event !== "object") return false;
+  return event.key === CHAT_STORAGE_KEY || event.key === null;
+}
+
 export function conversationTitle(turns) {
   if (!Array.isArray(turns)) return "";
   for (const turn of turns) {
