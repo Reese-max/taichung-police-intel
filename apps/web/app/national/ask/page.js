@@ -3,22 +3,27 @@
 import { useEffect, useRef, useState } from "react";
 import { buildAskUrl, buildAskBody, validateAskResponse, errorMessage } from "../../../lib/national-search.js";
 import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory } from "../../../lib/national-chat.js";
-import { getChatStorage, loadConversations, saveConversations, upsertConversation, conversationTitle } from "../../../lib/national-chat-store.js";
+import { getChatStorage, loadConversations, saveConversations, upsertConversation, conversationTitle, conversationListItems } from "../../../lib/national-chat-store.js";
 import "../national.css";
 
 const GATEWAY = (process.env.NEXT_PUBLIC_QUERY_GATEWAY_URL || "").trim();
 
 export default function NationalAskPage() {
   const [turns, setTurns] = useState([]);
+  const [conversations, setConversations] = useState([]);
   const [draft, setDraft] = useState("");
   const [conversationId, setConversationId] = useState(String(Date.now()));
   const [saveFailed, setSaveFailed] = useState(false);
   const inputRef = useRef(null);
+  const skipSaveRef = useRef(false);
 
   useEffect(() => {
-    const restored = loadConversations(getChatStorage(window))[0];
+    const saved = loadConversations(getChatStorage(window));
+    setConversations(saved);
+    const restored = saved[0];
     if (restored) {
       setConversationId(restored.id);
+      skipSaveRef.current = true;
       setTurns(restored.turns);
     }
     const initial = chatQuestionFromQuery(window.location.search);
@@ -26,12 +31,24 @@ export default function NationalAskPage() {
   }, []);
 
   useEffect(() => {
+    if (skipSaveRef.current) { skipSaveRef.current = false; return; }
     if (!turns.some(turn => turn.status === "done" || turn.status === "error")) return;
     const storage = getChatStorage(window);
     const conversation = { id: conversationId, title: conversationTitle(turns), updatedAt: Date.now(), turns };
     const next = upsertConversation(loadConversations(storage), conversation);
     setSaveFailed(!saveConversations(storage, next));
+    setConversations(next);
   }, [turns, conversationId]);
+
+  function selectConversation(id) {
+    const entry = conversations.find(conversation => conversation.id === id);
+    if (!entry || turns.some(turn => turn.status === "loading")) return;
+    skipSaveRef.current = true;
+    setConversationId(entry.id);
+    setTurns(entry.turns);
+    setDraft("");
+    inputRef.current?.focus();
+  }
 
   function startNewConversation() {
     setTurns([]);
@@ -76,6 +93,16 @@ export default function NationalAskPage() {
     </div>}
 
     <button type="button" onClick={startNewConversation} disabled={turns.some(turn => turn.status === "loading")}>新對話</button>
+    <nav className="national-chat-history" aria-label="對話紀錄">
+      <h2>對話紀錄</h2>
+      <p>只存在這個瀏覽器</p>
+      {conversations.length === 0 ? <p>還沒有對話紀錄。</p> : <ul>
+        {conversationListItems(conversations, conversationId).map(item => <li key={item.id}>
+          <button type="button" aria-current={item.active ? "true" : undefined}
+            onClick={() => selectConversation(item.id)} disabled={turns.some(turn => turn.status === "loading")}>{item.title}</button>
+        </li>)}
+      </ul>}
+    </nav>
     <ol className="national-chat-thread" aria-live="polite">
       {turns.map(turn => <li key={turn.id}>
         <p className="national-chat-question">{turn.question}</p>

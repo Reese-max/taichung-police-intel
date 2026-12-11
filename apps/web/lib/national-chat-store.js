@@ -1,6 +1,18 @@
 export const CHAT_STORAGE_KEY = "national-chat-conversations-v1";
 export const MAX_CONVERSATIONS = 30;
 
+export function conversationListItems(conversations, activeId) {
+  if (!Array.isArray(conversations)) return [];
+  return conversations
+    .filter(entry => entry && typeof entry === "object" && typeof entry.id === "string")
+    .map(entry => ({
+      id: entry.id,
+      title: typeof entry.title === "string" && entry.title.trim() ? entry.title.trim() : "未命名對話",
+      updatedAt: entry.updatedAt,
+      active: entry.id === activeId,
+    }));
+}
+
 export function getChatStorage(win) {
   if (!win) return null;
   try {
