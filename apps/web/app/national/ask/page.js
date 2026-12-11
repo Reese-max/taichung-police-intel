@@ -89,6 +89,11 @@ export default function NationalAskPage() {
   useEffect(() => {
     const saved = loadConversations(getChatStorage(window));
     setConversations(saved);
+    const initial = chatQuestionFromQuery(window.location.search);
+    if (initial) {
+      ask(initial, []);
+      return;
+    }
     const restored = saved[0];
     if (restored) {
       setConversationId(restored.id);
@@ -96,8 +101,6 @@ export default function NationalAskPage() {
       skippedTurnsRef.current = restored.turns;
       setTurns(restored.turns);
     }
-    const initial = chatQuestionFromQuery(window.location.search);
-    if (initial) ask(initial, restored ? restored.turns : []);
   }, []);
 
   useEffect(() => {
