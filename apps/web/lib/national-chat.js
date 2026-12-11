@@ -124,6 +124,13 @@ export function chatAnswerNotes(question, data) {
   };
 }
 
+export function chatArrivalAnnouncement(data) {
+  if (data && typeof data === "object" && data.answer && typeof data.answer === "object" && Array.isArray(data.answer.sentences) && data.answer.sentences.length > 0) {
+    return `回答已產生，共 ${data.answer.sentences.length} 句。`;
+  }
+  return "查不到可直接回答的官方紀錄。";
+}
+
 export function chatPendingAnnouncement(elapsedMs) {
   const ms = typeof elapsedMs === "number" && Number.isFinite(elapsedMs) && elapsedMs >= 0 ? elapsedMs : 0;
   return Math.floor(ms / 1000) < 8 ? "正在查詢官方紀錄並整理回答" : "回應較慢，仍在等待";
