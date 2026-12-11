@@ -226,7 +226,41 @@
 .national-chat-history button:disabled { cursor: not-allowed; opacity: .65; }
 .national-chat-history button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 .national-chat-history button[aria-current="true"] { font-weight: 700; border-left: 3px solid var(--text); }
+.national-chat-history-toggle, .national-chat-history-close {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.national-chat-history-toggle:focus-visible, .national-chat-history-close:focus-visible { outline: 3px solid var(--text); }
+@media (max-width: 1099px) {
+  .national-chat-history {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    width: min(320px, 85vw);
+    margin: 0;
+    padding: 16px;
+    overflow-y: auto;
+    background: var(--bg);
+    border-right: 1px solid var(--border);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 150ms ease-in, visibility 0s linear 150ms;
+  }
+  .national-chat-history.is-open { transform: none; visibility: visible; transition: transform 200ms ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .national-chat-history, .national-chat-history.is-open { transition: none; }
+}
 @media (min-width: 1100px) {
+  .national-chat-history-toggle, .national-chat-history-close { display: none; }
   .national-chat-history { position: fixed; top: 96px; left: 16px; width: 220px; max-height: calc(100vh - 220px); overflow-y: auto; }
 }
 .national-chat-thread {

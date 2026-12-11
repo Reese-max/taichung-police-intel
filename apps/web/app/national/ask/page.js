@@ -25,6 +25,7 @@ function ChatAnswer({ turn }) {
 }
 
 export default function NationalAskPage() {
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [turns, setTurns] = useState([]);
   const [conversations, setConversations] = useState([]);
   const [draft, setDraft] = useState("");
@@ -32,6 +33,8 @@ export default function NationalAskPage() {
   const [saveFailed, setSaveFailed] = useState(false);
   const [copyNotice, setCopyNotice] = useState({ id: null, text: "" });
   const [now, setNow] = useState(() => Date.now());
+  const historyToggleRef = useRef(null);
+  const historyCloseRef = useRef(null);
   const inputRef = useRef(null);
   const skipSaveRef = useRef(false);
   const initialTurnsRef = useRef(turns);
@@ -75,6 +78,19 @@ export default function NationalAskPage() {
     return () => clearInterval(timer);
   }, [pending]);
 
+  function closeHistory() {
+    setHistoryOpen(false);
+    historyToggleRef.current?.focus();
+  }
+
+  useEffect(() => {
+    if (!historyOpen) return;
+    historyCloseRef.current?.focus();
+    function onKey(event) { if (event.key === "Escape") closeHistory(); }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [historyOpen]);
+
   function selectConversation(id) {
     const entry = conversations.find(conversation => conversation.id === id);
     if (!entry || turns.some(turn => turn.status === "loading")) return;
@@ -82,6 +98,7 @@ export default function NationalAskPage() {
       skipSaveRef.current = true;
       skippedTurnsRef.current = entry.turns;
     }
+    setHistoryOpen(false);
     setConversationId(entry.id);
     setTurns(entry.turns);
     setDraft("");
@@ -168,7 +185,9 @@ export default function NationalAskPage() {
     </div>}
 
     <button type="button" onClick={startNewConversation} disabled={turns.some(turn => turn.status === "loading")}>新對話</button>
-    <nav className="national-chat-history" aria-label="對話紀錄">
+    <button type="button" className="national-chat-history-toggle" ref={historyToggleRef} aria-expanded={historyOpen} aria-controls="national-chat-history" onClick={() => setHistoryOpen(true)}>對話紀錄</button>
+    <nav id="national-chat-history" className={historyOpen ? "national-chat-history is-open" : "national-chat-history"} aria-label="對話紀錄">
+      <button type="button" className="national-chat-history-close" ref={historyCloseRef} onClick={closeHistory}>關閉對話紀錄</button>
       <h2>對話紀錄</h2>
       <p>只存在這個瀏覽器</p>
       {conversations.length === 0 ? <p>還沒有對話紀錄。</p> : <ul>
