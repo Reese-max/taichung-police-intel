@@ -10,15 +10,11 @@ test("chatArrivalAnnouncement announces the number of sentences", () => {
   );
 });
 
-test("chatArrivalAnnouncement falls back when there is no answer", () => {
-  for (const data of [
-    { answer: { sentences: [] } },
-    { answer: null },
-    null,
-    undefined,
-  ]) {
-    assert.equal(chatArrivalAnnouncement(data), "查不到可直接回答的官方紀錄。");
-  }
+test("chatArrivalAnnouncement falls back when there is no direct answer", () => {
+  assert.equal(chatArrivalAnnouncement({ answer: { sentences: [] } }), "查不到可直接回答的官方紀錄。");
+  assert.equal(chatArrivalAnnouncement({ answer: null }), "查不到可直接回答的官方紀錄。");
+  assert.equal(chatArrivalAnnouncement(null), "查不到可直接回答的官方紀錄。");
+  assert.equal(chatArrivalAnnouncement(undefined), "查不到可直接回答的官方紀錄。");
 });
 
 const page = await readFile(new URL("../app/national/ask/page.js", import.meta.url), "utf8");
