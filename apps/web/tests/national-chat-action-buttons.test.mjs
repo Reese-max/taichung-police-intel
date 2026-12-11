@@ -2,14 +2,15 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-test("chat answer action buttons carry the national-chat-action class exactly four times", async () => {
+test("chat answer action buttons carry the national-chat-action class exactly five times", async () => {
   const page = await readFile(new URL("../app/national/ask/page.js", import.meta.url), "utf8");
-  assert.equal(page.split('className="national-chat-action"').length - 1, 4);
+  assert.equal(page.split('className="national-chat-action"').length - 1, 5);
   for (const needle of [
     'className="national-chat-action" onClick={stopAsking}>停止</button>',
     'className="national-chat-action" onClick={() => retry(turn.id)}>重試</button>',
     'className="national-chat-action" onClick={() => copyTurn(turn)}>複製</button>',
     'className="national-chat-action" onClick={() => regenerate(turn.id)}>重新產生</button>',
+    'className="national-chat-action" onClick={() => editQuestion(turn.id)}>修改問題</button>',
   ]) {
     assert.ok(page.includes(needle), `ask page is missing ${needle}`);
   }

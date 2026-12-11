@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, CHAT_QUESTION_LIMIT, chatDraftCount, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatSourceDetails, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget, chatTurnTimeLabel, chatNoAnswerMessage } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, CHAT_QUESTION_LIMIT, chatDraftCount, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatSourceDetails, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, editTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget, chatTurnTimeLabel, chatNoAnswerMessage } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatConversationCopyText } from "../../../lib/national-chat-export.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
@@ -310,6 +310,17 @@ export default function NationalAskPage() {
     ask(target.question, target.turns);
   }
 
+  function editQuestion(id) {
+    const target = editTarget(turns, id);
+    if (!target) return;
+    focusAfterRef.current = null;
+    setCopyNotice({ id: null, text: "" });
+    setArrivalNotice("");
+    setTurns(target.turns);
+    setDraft(target.question);
+    inputRef.current?.focus();
+  }
+
   return <main className="national-chat" aria-labelledby="national-chat-title">
     <h1 id="national-chat-title">問一句</h1>
     <p>回答只依本站收錄的官方公開紀錄。</p>
@@ -370,6 +381,8 @@ export default function NationalAskPage() {
             && <button type="button" className="national-chat-action" onClick={() => copyTurn(turn)}>複製</button>}
           {turn.status === "done" && index === turns.length - 1 && !turns.some(t => t.status === "loading")
             && <button type="button" className="national-chat-action" onClick={() => regenerate(turn.id)}>重新產生</button>}
+          {(turn.status === "done" || turn.status === "error") && index === turns.length - 1 && !turns.some(t => t.status === "loading")
+            && <button type="button" className="national-chat-action" onClick={() => editQuestion(turn.id)}>修改問題</button>}
           {copyNotice.id === turn.id && <p role="status">{copyNotice.text}</p>}
           {followUps.length > 0 && <div className="national-chat-starters national-chat-followups" role="group" aria-label="追問建議">
             {followUps.map(item => <button key={item.question} type="button" onClick={() => ask(item.question)} disabled={turns.some(t => t.status === "loading")}>{item.question}</button>)}
