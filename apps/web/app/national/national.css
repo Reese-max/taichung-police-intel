@@ -267,6 +267,7 @@
 @media (min-width: 1100px) {
   .national-chat-history-toggle, .national-chat-history-close, .national-chat-history-backdrop { display: none; }
   .national-chat-history { position: fixed; top: 96px; left: 16px; width: 220px; max-height: calc(100vh - 220px); overflow-y: auto; }
+  .national-chat { margin-left: max(252px, calc((100vw - 760px) / 2)); }
 }
 .national-chat-thread {
   list-style: none;
