@@ -1,0 +1,69 @@
+export const CHAT_STORAGE_KEY = "national-chat-conversations-v1";
+export const MAX_CONVERSATIONS = 30;
+
+export function getChatStorage(win) {
+  if (!win) return null;
+  try {
+    const storage = win.localStorage;
+    return storage || null;
+  } catch {
+    return null;
+  }
+}
+
+export function conversationTitle(turns) {
+  if (!Array.isArray(turns)) return "";
+  for (const turn of turns) {
+    if (!turn || typeof turn.question !== "string") continue;
+    const title = turn.question.trim();
+    if (title !== "") return title.slice(0, 30);
+  }
+  return "";
+}
+
+export function loadConversations(storage) {
+  if (!storage) return [];
+  let raw;
+  try { raw = storage.getItem(CHAT_STORAGE_KEY); } catch { return []; }
+  if (raw === null) return [];
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { return []; }
+  if (!Array.isArray(parsed)) return [];
+  const conversations = [];
+  for (const entry of parsed) {
+    if (!entry || typeof entry !== "object") continue;
+    if (typeof entry.id !== "string" || typeof entry.title !== "string") continue;
+    if (!Number.isFinite(entry.updatedAt) || !Array.isArray(entry.turns)) continue;
+    const turns = entry.turns.filter(turn =>
+      turn && typeof turn === "object" &&
+      typeof turn.question === "string" && turn.question !== "" &&
+      (turn.status === "done" || turn.status === "error"));
+    if (turns.length === 0) continue;
+    conversations.push({ ...entry, turns });
+  }
+  conversations.sort((a, b) => b.updatedAt - a.updatedAt);
+  return conversations.slice(0, MAX_CONVERSATIONS);
+}
+
+export function upsertConversation(conversations, conversation) {
+  const list = Array.isArray(conversations) ? [...conversations] : [];
+  const source = conversation && typeof conversation === "object" ? conversation : {};
+  const turns = Array.isArray(source.turns)
+    ? source.turns.filter(turn => turn && (turn.status === "done" || turn.status === "error"))
+    : [];
+  if (turns.length === 0) return list;
+  const kept = list.filter(entry => !entry || entry.id !== source.id);
+  const next = [{ ...source, turns }, ...kept];
+  next.sort((a, b) => b.updatedAt - a.updatedAt);
+  return next.slice(0, MAX_CONVERSATIONS);
+}
+
+export function saveConversations(storage, conversations) {
+  if (!storage) return false;
+  try {
+    storage.setItem(CHAT_STORAGE_KEY, JSON.stringify(conversations));
+    return true;
+  } catch {
+    return false;
+  }
+}
