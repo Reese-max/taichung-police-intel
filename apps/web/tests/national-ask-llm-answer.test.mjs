@@ -47,8 +47,8 @@ test("national ask writes the answer with MiniMax and falls back to the template
     const written = await request();
     assert.equal(written.answer.kind, "llm");
     assert.equal(written.answer.fallback_reason, undefined);
-    assert.deepEqual(written.answer.sentences.at(-1), { text: "臺中市議會曾審議交通改善案。", record_ids: [2] });
-    assert.match(written.answer.sentences[0].text, /共找到|本頁列出/);
+    assert.deepEqual(written.answer.sentences[0], { text: "臺中市議會曾審議交通改善案。", record_ids: [2] });
+    assert.match(written.answer.sentences[1].text, /共找到|本頁列出/);
     assert.equal(calls, 1);
     assert.equal(bodies[0].temperature, 0.2);
     assert.equal(bodies[0].max_tokens, 800);
