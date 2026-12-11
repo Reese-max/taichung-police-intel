@@ -112,6 +112,8 @@ test("conversationTitle returns the first question trimmed and cut to 30 charact
 test("ask page persists conversations through the chat store", () => {
   for (const needle of [
     "national-chat-store.js",
+    "loadConversations(getChatStorage(window))",
+    "setTurns(restored.turns)",
     "saveConversations(",
     "loadConversations(",
     "新對話",

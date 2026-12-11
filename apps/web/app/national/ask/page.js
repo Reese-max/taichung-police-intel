@@ -16,6 +16,11 @@ export default function NationalAskPage() {
   const inputRef = useRef(null);
 
   useEffect(() => {
+    const restored = loadConversations(getChatStorage(window))[0];
+    if (restored) {
+      setConversationId(restored.id);
+      setTurns(restored.turns);
+    }
     const initial = chatQuestionFromQuery(window.location.search);
     if (initial) ask(initial);
   }, []);
