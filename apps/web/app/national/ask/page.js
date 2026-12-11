@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
 import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
+import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
 import { getChatStorage, loadConversations, saveConversations, upsertConversation, conversationTitle, conversationListItems } from "../../../lib/national-chat-store.js";
 import "../national.css";
 
@@ -56,6 +57,7 @@ export default function NationalAskPage() {
   const stopButtonRef = useRef(null);
   const retryButtonRef = useRef(null);
   const focusAfterRef = useRef(null);
+  const previousTurnsRef = useRef(turns);
 
   useEffect(() => {
     const saved = loadConversations(getChatStorage(window));
@@ -93,6 +95,16 @@ export default function NationalAskPage() {
     focusAfterRef.current = null;
     const element = target === "retry" ? retryButtonRef.current : target === "stop" ? stopButtonRef.current : inputRef.current;
     element?.focus();
+  }, [turns]);
+
+  useEffect(() => {
+    const target = chatScrollTarget(previousTurnsRef.current, turns);
+    previousTurnsRef.current = turns;
+    if (target === null) return;
+    document.getElementById(`chat-turn-${target}`)?.scrollIntoView({
+      block: "start",
+      behavior: chatScrollBehavior(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true),
+    });
   }, [turns]);
 
   useEffect(() => {
@@ -232,7 +244,7 @@ export default function NationalAskPage() {
         const followUps = turn.status === "done" ? chatFollowUpSuggestions(turn.question, turn.data) : [];
         const retries = turn.status === "done" ? chatEmptyRetrySuggestions(turn.question, turn.data) : [];
         const notes = turn.status === "done" ? chatAnswerNotes(turn.question, turn.data) : { understood: "", kindLabel: "" };
-        return <li key={turn.id}>
+        return <li key={turn.id} id={`chat-turn-${turn.id}`}>
         <p className="national-chat-question">{turn.question}</p>
         <div className="national-chat-answer">
           {turn.status === "loading" && <p role="status">{chatPendingStatus(now - turn.id)}</p>}
