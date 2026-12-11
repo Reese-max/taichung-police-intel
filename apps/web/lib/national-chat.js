@@ -258,6 +258,14 @@ export function regenerateTarget(turns, id) {
   return { question: last.question.trim(), turns: turns.slice(0, -1) };
 }
 
+export function editTarget(turns, id) {
+  if (!Array.isArray(turns)) return null;
+  const last = turns[turns.length - 1];
+  if (!last || last.id !== id || (last.status !== "done" && last.status !== "error")) return null;
+  if (typeof last.question !== "string" || !last.question.trim()) return null;
+  return { question: last.question.trim(), turns: turns.slice(0, -1) };
+}
+
 const COUNCIL_CITIES = JURISDICTIONS.filter(city => city !== "立法院" && city !== "全國");
 const COUNCIL_KINDS = new Set(["council_qa", "council_transcript", "council_written_interpellation", "bill", "bill_gov", "bill_other"]);
 
