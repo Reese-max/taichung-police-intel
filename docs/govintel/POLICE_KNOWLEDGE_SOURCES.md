@@ -216,3 +216,14 @@
 - 第 2 頁前三筆：未請求（第 2 頁連結為 javascript:void(0) 觸發的 #filterForm POST 提交，非純 GET 連結，依探測規則不發第 3 次請求）
 - 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139 — HTTP 200，text/html; charset=UTF-8
 - 建議下一步：需 owner 決定：回補須走 #filterForm POST 分頁（72 頁 × 每頁 15 筆，每秒 1 次請求至少約 72 秒；pageSize=100 可減至約 11 頁），現行 adapter 僅 GET 第 1 頁，需先支援 POST 翻頁再評估接入
+
+## 打詐儀錶板資料集重新探測結果
+- 探測日期：2026-12-11
+- 請求次數：2（GET https://data.gov.tw/robots.txt、GET https://data.gov.tw/api/v2/rest/dataset/172159 各 1 次，間隔 ≥1 秒；API 已回傳完整詮釋資料，依規則未再請求資料集頁）
+- robots.txt：允許；HTTP 200，Content-Type: text/plain; charset=utf-8；內容僅 User-agent: * 與 Allow: /，未禁止 /api/ 或 /dataset/ 路徑
+- 資料集頁網址：https://data.gov.tw/dataset/172159（資料集標題「內政部警政署打詐儀錶板打擊詐欺犯罪執行成效」，取自 API JSON title 欄位；資料集頁面本身未請求）
+- 檔案格式與下載網址：CSV（UTF-8）共 1 筆 distribution：https://opdadm.moi.gov.tw/api/v1/no-auth/resource/api/dataset/7F7EEF1C-0946-4A09-87E5-EC34C14C3A80/resource/A5BEF027-71D5-4967-BC5E-2B3320A81C13/download（依探測規則未下載檔案）
+- 授權：政府資料開放授權條款-第1版（API license 欄位值 "1"；依政府資料開放平臺資料集詮釋資料標準，代碼 1 即政府資料開放授權條款第 1 版）
+- 更新頻率：每月（API updateFrequency：regularupdate=1、Frequency=1、unittime=「月」；modifiedDate 2026-11-23 15:08:16）
+- 實際抓取證據：https://data.gov.tw/robots.txt — HTTP 200，text/plain; charset=utf-8；https://data.gov.tw/api/v2/rest/dataset/172159 — HTTP 200，application/json
+- 建議下一步：需 owner 決定：robots.txt 已恢復且允許全站，詮釋資料 API 可匿名 GET 取得、資料集每月更新、授權為政府資料開放授權條款-第1版；惟 CSV 下載檔位於 opdadm.moi.gov.tw（不同主機，其 robots.txt 未探測），接進每日同步前需先探測該主機；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
