@@ -1,0 +1,38 @@
+export const CHAT_STARTER_QUESTIONS = [
+  { label: "議員問過什麼", question: "臺中市議會議員最近質詢警察局哪些議題？" },
+  { label: "本局怎麼答", question: "桃園市政府警察局在市政總質詢怎麼答復詐騙問題？" },
+  { label: "待追蹤事項", question: "臺北市議會書面質詢中，警察局答應研議或會後提供的事項有哪些？" },
+  { label: "可能被問什麼", question: "新北市議會議員最常問警察局哪些主題？" },
+  { label: "立法院議案", question: "立法院最近有哪些和警察職權相關的議案？" },
+  { label: "政府採購", question: "警察局最近有哪些監視器採購案？" },
+  { label: "警政統計", question: "警政署最近的警政統計通報公布了哪些統計？" },
+];
+
+export function shouldSubmitOnKey(event) {
+  if (!event || typeof event !== "object") return false;
+  return event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229;
+}
+
+export function chatQuestionFromQuery(search) {
+  if (typeof search !== "string") return "";
+  let params;
+  try { params = new URLSearchParams(search.replace(/^\?/, "")); } catch { return ""; }
+  const value = params.get("q");
+  if (value === null) return "";
+  const question = value.trim();
+  if (!question || question.length > 200 || question.includes("\0")) return "";
+  return question;
+}
+
+export function chatHistory(turns) {
+  if (!Array.isArray(turns)) return [];
+  return turns
+    .filter(turn => turn && turn.status === "done")
+    .map(turn => {
+      const standalone = turn.data?.standalone_question;
+      const value = typeof standalone === "string" && standalone.trim() ? standalone : turn.question;
+      return typeof value === "string" ? value.trim() : "";
+    })
+    .filter(value => value !== "")
+    .slice(-3);
+}
