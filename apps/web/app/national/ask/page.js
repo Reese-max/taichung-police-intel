@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget, chatTurnTimeLabel } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
 import { chatQueryAdjustments } from "../../../lib/national-chat-adjustments.js";
@@ -319,8 +319,10 @@ export default function NationalAskPage() {
         const notes = turn.status === "done" ? chatAnswerNotes(turn.question, turn.data) : { understood: "", kindLabel: "" };
         const adjustments = turn.status === "done" ? chatQueryAdjustments(turn.data?.notice) : [];
         const searchPath = turn.status === "done" ? chatSearchPagePath(turn.data) : "";
+        const timeLabel = chatTurnTimeLabel(turn);
         return <li key={turn.id} id={`chat-turn-${turn.id}`}>
         <p className="national-chat-question">{turn.question}</p>
+        {timeLabel !== "" && <p className="national-chat-question-time">{timeLabel}</p>}
         <div className="national-chat-answer">
           {turn.status === "loading" && <p aria-hidden="true">{chatPendingStatus(now - turn.id)}</p>}
           {turn.status === "loading" && <p role="status" className="national-visually-hidden">{chatPendingAnnouncement(now - turn.id)}</p>}

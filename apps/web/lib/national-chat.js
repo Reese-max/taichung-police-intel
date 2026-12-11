@@ -1,4 +1,5 @@
 import { errorMessage, JURISDICTIONS, standaloneQuestionNote, answerKindLabel, uncoveredSourceLinks, filtersShareSearch } from "./national-search.js";
+import { conversationDateLabel } from "./national-chat-store.js";
 
 export const CHAT_STARTER_QUESTIONS = [
   { label: "議員問過什麼", question: "臺中市議會議員最近質詢警察局哪些議題？" },
@@ -39,6 +40,15 @@ export function chatUrlWithoutQuery(href) {
   try { url = new URL(href); } catch { return null; }
   url.searchParams.delete("q");
   return url.pathname + url.search + url.hash;
+}
+
+export function chatTurnTimeLabel(turn) {
+  if (!turn || typeof turn !== "object") return "";
+  if (turn.status !== "done" && turn.status !== "error") return "";
+  if (typeof turn.id !== "number" || !Number.isFinite(turn.id) || turn.id <= 0) return "";
+  const label = conversationDateLabel(turn.id);
+  if (label === "") return "";
+  return `提問於 ${label}`;
 }
 
 export function chatHistory(turns) {
