@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
 import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, conversationTitle, conversationListItems, conversationDateLabel } from "../../../lib/national-chat-store.js";
@@ -299,7 +299,8 @@ export default function NationalAskPage() {
         return <li key={turn.id} id={`chat-turn-${turn.id}`}>
         <p className="national-chat-question">{turn.question}</p>
         <div className="national-chat-answer">
-          {turn.status === "loading" && <p role="status">{chatPendingStatus(now - turn.id)}</p>}
+          {turn.status === "loading" && <p aria-hidden="true">{chatPendingStatus(now - turn.id)}</p>}
+          {turn.status === "loading" && <p role="status" className="national-visually-hidden">{chatPendingAnnouncement(now - turn.id)}</p>}
           {turn.status === "loading" && <button type="button" ref={stopButtonRef} className="national-chat-action" onClick={stopAsking}>停止</button>}
           {turn.status === "error" && <p role="alert">{turn.error}</p>}
           {turn.status === "error" && index === turns.length - 1 && !turns.some(t => t.status === "loading")
