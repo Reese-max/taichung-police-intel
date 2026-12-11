@@ -5,6 +5,7 @@ import Link from "next/link";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
 import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget, chatTurnTimeLabel, chatNoAnswerMessage } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
+import { chatConversationCopyText } from "../../../lib/national-chat-export.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
 import { chatQueryAdjustments } from "../../../lib/national-chat-adjustments.js";
 import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, conversationTitle, conversationListItems, conversationDateLabel } from "../../../lib/national-chat-store.js";
@@ -276,6 +277,17 @@ export default function NationalAskPage() {
     }
   }
 
+  async function copyConversation() {
+    const text = chatConversationCopyText(turns);
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyNotice({ id: "conversation", text: "已複製整段對話與出處。" });
+    } catch {
+      setCopyNotice({ id: "conversation", text: "無法自動複製，請手動選取回答文字。" });
+    }
+  }
+
   function regenerate(id) {
     const target = regenerateTarget(turns, id);
     if (!target) return;
@@ -297,6 +309,8 @@ export default function NationalAskPage() {
     </div>}
 
     <button type="button" onClick={startNewConversation} disabled={turns.some(turn => turn.status === "loading")}>新對話</button>
+    <button type="button" onClick={copyConversation} disabled={turns.some(turn => turn.status === "loading") || chatConversationCopyText(turns) === ""}>複製整段對話</button>
+    {copyNotice.id === "conversation" && <p role="status">{copyNotice.text}</p>}
     <button type="button" className="national-chat-history-toggle" ref={historyToggleRef} aria-expanded={historyOpen} aria-controls="national-chat-history" onClick={() => setHistoryOpen(true)}>對話紀錄</button>
     <nav id="national-chat-history" className={historyOpen ? "national-chat-history is-open" : "national-chat-history"} aria-label="對話紀錄">
       <button type="button" className="national-chat-history-close" ref={historyCloseRef} onClick={closeHistory}>關閉對話紀錄</button>
