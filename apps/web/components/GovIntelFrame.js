@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import V2DailyDashboard from "./V2DailyDashboard.js";
 import PoliceNewsSection from "./PoliceNewsSection.js";
-import { buildAskPath } from "../lib/national-search.js";
+import { buildChatPath } from "../lib/national-search.js";
 import { resolveNewsHref } from "../lib/unified-host.js";
 
 const destinations = [
@@ -91,7 +91,7 @@ export default function GovIntelFrame({ children }) {
               </form>
               <div className="govintel-home-questions" role="group" aria-label="常用問法">
                 <span>常用問法</span>
-                {HOME_COMMON_QUESTIONS.map((item) => <Link key={item.label} href={buildAskPath(item.question)} title={item.question}>{item.label}</Link>)}
+                {HOME_COMMON_QUESTIONS.map((item) => <Link key={item.label} href={buildChatPath(item.question)} title={item.question}>{item.label}</Link>)}
               </div>
               <div><Link href="/national/">開始查詢</Link><Link href="/national/?topic=police">只看警政相關資料</Link><Link href="/tracking/">管理我的追蹤</Link><Link href="/about/">第一次使用？看三分鐘導覽</Link></div>
             </section>
