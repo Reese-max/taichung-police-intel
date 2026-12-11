@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatErrorMessage, chatPendingStatus, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatAnswerNotes } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatAnswerNotes } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { getChatStorage, loadConversations, saveConversations, upsertConversation, conversationTitle, conversationListItems } from "../../../lib/national-chat-store.js";
 import "../national.css";
@@ -12,6 +12,7 @@ const GATEWAY = (process.env.NEXT_PUBLIC_QUERY_GATEWAY_URL || "").trim();
 function ChatAnswer({ turn }) {
   const { sentences, sources } = chatAnswerSources(turn.data.answer, turn.data.records);
   const { lead, more } = chatAnswerSections(sentences);
+  const footer = chatAnswerFooter(turn.data.answer);
   function renderSentence(sentence, index) {
     return <p key={index}>{sentence.text}
       {sentence.refs.map(n => <Fragment key={n}> <a href={`#chat-source-${turn.id}-${n}`} aria-label={`來源 ${n}`}>[{n}]</a></Fragment>)}
@@ -26,6 +27,11 @@ function ChatAnswer({ turn }) {
         {source.url === null ? "官方連結無法驗證" : <a href={source.url} target="_blank" rel="noopener noreferrer">官方原文</a>}
       </li>)}
     </ol>}
+    {footer.officialLinks.length > 0 && <p className="national-chat-official-links">
+      查官方網站：
+      {footer.officialLinks.map((link, index) => <Fragment key={link.url}>{index > 0 && "、"}<a href={link.url} target="_blank" rel="noopener noreferrer">{link.label}</a></Fragment>)}
+    </p>}
+    {footer.asOf !== "" && <p className="national-chat-as-of">資料截至 {footer.asOf}</p>}
   </>;
 }
 
