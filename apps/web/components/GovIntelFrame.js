@@ -23,7 +23,7 @@ const destinations = [
 const NEWS_DASHBOARD_URL = "https://taiwan-intel-dashboard.pages.dev/";
 const sharedNav = [
   { href: "/national/", label: "查詢" },
-  { href: "/national/#national-question", label: "問一句" },
+  { href: "/national/ask/", label: "問一句" },
   { href: "/national/?kind=council_qa", label: "議會備詢" },
   { href: NEWS_DASHBOARD_URL, label: "新聞", external: true },
   { href: NEWS_DASHBOARD_URL, label: "地圖", external: true },
@@ -68,7 +68,7 @@ export default function GovIntelFrame({ children }) {
             item.external ? (
               <a key={item.label} href={item.href === NEWS_DASHBOARD_URL ? newsHref : item.href}>{item.label}</a>
             ) : (
-              <Link key={item.label} href={item.href} aria-current={item.label === "查詢" && normalized === "/national" ? "page" : undefined}>{item.label}</Link>
+              <Link key={item.label} href={item.href} aria-current={(item.label === "查詢" && normalized === "/national") || (item.href === "/national/ask/" && normalized === "/national/ask") ? "page" : undefined}>{item.label}</Link>
             )
           ))}
           {destinations.filter(([href]) => href !== "/national/").map(([href, label]) => (

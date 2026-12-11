@@ -7,7 +7,7 @@ const frame = await readFile(new URL("../components/GovIntelFrame.js", import.me
 test("main nav leads with the shared header items", () => {
   const sharedItems = [
     '{ href: "/national/", label: "查詢" }',
-    '{ href: "/national/#national-question", label: "問一句" }',
+    '{ href: "/national/ask/", label: "問一句" }',
     '{ href: "/national/?kind=council_qa", label: "議會備詢" }',
     '{ href: NEWS_DASHBOARD_URL, label: "新聞", external: true }',
     '{ href: NEWS_DASHBOARD_URL, label: "地圖", external: true }',
