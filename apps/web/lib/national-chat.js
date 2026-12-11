@@ -39,6 +39,40 @@ export function chatHistory(turns) {
     .slice(-3);
 }
 
+export function chatAnswerSources(answer, records) {
+  const empty = { sentences: [], sources: [] };
+  if (!answer || typeof answer !== "object" || !Array.isArray(answer.sentences) || answer.sentences.length === 0) return empty;
+  const list = Array.isArray(records) ? records : [];
+  const numbers = new Map();
+  const sources = [];
+  const sentences = answer.sentences.map(sentence => {
+    const text = typeof sentence?.text === "string" ? sentence.text : "";
+    const refs = [];
+    for (const id of (Array.isArray(sentence?.record_ids) ? sentence.record_ids : [])) {
+      const record = list.find(row => row && row.id === id);
+      if (!record) continue;
+      let number = numbers.get(id);
+      if (number === undefined) {
+        if (sources.length >= 20) continue;
+        number = sources.length + 1;
+        numbers.set(id, number);
+        const trimmed = value => typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+        sources.push({
+          number,
+          id,
+          title: trimmed(record.title) ?? "標題未提供",
+          authority: trimmed(record.authority) ?? trimmed(record.jurisdiction) ?? "機關未提供",
+          dateLabel: trimmed(record.event_date) ?? "官方未提供日期",
+          url: typeof record.official_url === "string" && record.official_url !== "" ? record.official_url : null,
+        });
+      }
+      if (!refs.includes(number)) refs.push(number);
+    }
+    return { text, refs };
+  });
+  return { sentences, sources };
+}
+
 export const CHAT_STOPPED_MESSAGE = "已停止這次查詢，可以按「重試」再問一次。";
 
 export function chatErrorMessage(reason) {
