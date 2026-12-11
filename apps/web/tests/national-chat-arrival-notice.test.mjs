@@ -24,5 +24,5 @@ test("ask page announces only a short arrival notice, not the whole thread", () 
   assert.doesNotMatch(page, /className="national-chat-thread"[^>]*aria-live/);
   assert.ok(page.includes("chatArrivalAnnouncement(data)"));
   assert.ok(page.includes("{arrivalNotice}"));
-  assert.match(page, /role='status' aria-live='polite' className='national-visually-hidden'>\{arrivalNotice\}/);
+  assert.match(page, /role="status" aria-live="polite" className="national-visually-hidden">\{arrivalNotice\}/);
 });

@@ -307,7 +307,7 @@ export default function NationalAskPage() {
         <p className="national-chat-question">{turn.question}</p>
         <div className="national-chat-answer">
           {turn.status === "loading" && <p aria-hidden="true">{chatPendingStatus(now - turn.id)}</p>}
-          {turn.status === "loading" && <p role="status" aria-live="polite" className="national-visually-hidden">{chatPendingAnnouncement(now - turn.id)}</p>}
+          {turn.status === "loading" && <p role="status" className="national-visually-hidden">{chatPendingAnnouncement(now - turn.id)}</p>}
           {turn.status === "loading" && <button type="button" ref={stopButtonRef} className="national-chat-action" onClick={stopAsking}>停止</button>}
           {turn.status === "error" && <p role="alert">{turn.error}</p>}
           {turn.status === "error" && index === turns.length - 1 && !turns.some(t => t.status === "loading")
@@ -336,7 +336,7 @@ export default function NationalAskPage() {
       </li>;
       })}
     </ol>
-    <p role='status' aria-live='polite' className='national-visually-hidden'>{arrivalNotice}</p>
+    <p role="status" aria-live="polite" className="national-visually-hidden">{arrivalNotice}</p>
 
     <form className="national-chat-composer" onSubmit={e => { e.preventDefault(); ask(draft); }}>
       <label htmlFor="national-chat-input">輸入問題</label>
