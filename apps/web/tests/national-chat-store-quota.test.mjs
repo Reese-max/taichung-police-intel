@@ -30,12 +30,20 @@ function storedIds(storage) {
   return JSON.parse(storage.getItem(CHAT_STORAGE_KEY)).map(entry => entry.id);
 }
 
+function assertInputUnchanged(list, a, b, c) {
+  assert.equal(list.length, 3);
+  assert.equal(list[0], a);
+  assert.equal(list[1], b);
+  assert.equal(list[2], c);
+}
+
 test("saveConversations stores the full list when it fits", () => {
   const list = makeList();
+  const [a, b, c] = list;
   const storage = quotaStorage(JSON.stringify(list).length);
   assert.equal(saveConversations(storage, list), true);
   assert.deepEqual(storedIds(storage), ["a", "b", "c"]);
-  assert.equal(list.length, 3);
+  assertInputUnchanged(list, a, b, c);
 });
 
 test("saveConversations drops the oldest conversations until the write fits", () => {
@@ -45,37 +53,40 @@ test("saveConversations drops the oldest conversations until the write fits", ()
   const twoStorage = quotaStorage(JSON.stringify([a, b]).length);
   assert.equal(saveConversations(twoStorage, list), true);
   assert.deepEqual(storedIds(twoStorage), ["a", "b"]);
+  assertInputUnchanged(list, a, b, c);
 
   const oneStorage = quotaStorage(JSON.stringify([a]).length);
   assert.equal(saveConversations(oneStorage, list), true);
   assert.deepEqual(storedIds(oneStorage), ["a"]);
-
-  assert.equal(list.length, 3);
-  assert.equal(list[0], a);
-  assert.equal(list[1], b);
-  assert.equal(list[2], c);
+  assertInputUnchanged(list, a, b, c);
 });
 
 test("saveConversations returns false when even a single conversation exceeds the quota", () => {
   const list = makeList();
+  const [a, b, c] = list;
   const storage = quotaStorage(10);
   assert.equal(saveConversations(storage, list), false);
   assert.equal(storage.getItem(CHAT_STORAGE_KEY), null);
-  assert.equal(list.length, 3);
+  assertInputUnchanged(list, a, b, c);
 });
 
 test("saveConversations returns false for unusable storage", () => {
   const list = makeList();
+  const [a, b, c] = list;
   const alwaysThrow = {
     setItem() { throw new Error("QuotaExceededError"); },
     getItem() { return null; },
   };
   assert.equal(saveConversations(alwaysThrow, list), false);
+  assertInputUnchanged(list, a, b, c);
   assert.equal(saveConversations(null, list), false);
+  assertInputUnchanged(list, a, b, c);
 });
 
 test("saveConversations writes an empty array as []", () => {
+  const empty = [];
   const storage = quotaStorage(1000);
-  assert.equal(saveConversations(storage, []), true);
+  assert.equal(saveConversations(storage, empty), true);
   assert.equal(storage.getItem(CHAT_STORAGE_KEY), "[]");
+  assert.equal(empty.length, 0);
 });
