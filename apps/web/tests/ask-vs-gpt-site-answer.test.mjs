@@ -18,10 +18,10 @@ test("trimAnswer keeps valid sentences and cleans fields", () => {
   );
 });
 
-test("trimAnswer validates as_of and caps at five sentences", () => {
+test("trimAnswer validates as_of and caps at twelve sentences", () => {
   assert.deepEqual(trimAnswer({ as_of: "2026/12/06", sentences: [] }), { as_of: null, sentences: [] });
-  const many = { as_of: "2026-12-06", sentences: Array.from({ length: 7 }, (_, i) => ({ text: `句${i + 1}`, record_ids: [] })) };
-  assert.equal(trimAnswer(many).sentences.length, 5);
+  const many = { as_of: "2026-12-06", sentences: Array.from({ length: 14 }, (_, i) => ({ text: `句${i + 1}`, record_ids: [] })) };
+  assert.equal(trimAnswer(many).sentences.length, 12);
 });
 
 test("askSite keeps the site answer", async () => {

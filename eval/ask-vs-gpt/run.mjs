@@ -9,6 +9,7 @@ import { checkAnswerSentences } from "./mechanical.mjs";
 
 export const DEFAULT_GATEWAY_URL = "https://govintel-query-gateway.irisx-tracker.workers.dev";
 export const DEFAULT_JUDGE_MODEL = "gemini-2.5-flash";
+export const MAX_SITE_ANSWER_SENTENCES = 12;
 
 export function parseArgs(argv) {
   const args = { questions: undefined, out: undefined, gptCache: undefined, gatewayUrl: process.env.QUERY_GATEWAY_URL || DEFAULT_GATEWAY_URL, previewUrl: process.env.ASK_EVAL_PREVIEW_URL || undefined, judgeModel: process.env.ASK_EVAL_JUDGE_MODEL || undefined };
@@ -65,7 +66,7 @@ export function trimAnswer(value) {
   const as_of = typeof value.as_of === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.as_of) ? value.as_of : null;
   const sentences = value.sentences
     .filter(s => isPlainObject(s) && typeof s.text === "string" && s.text.trim().length > 0)
-    .slice(0, 5)
+    .slice(0, MAX_SITE_ANSWER_SENTENCES)
     .map(s => ({
       text: s.text.slice(0, 300),
       record_ids: Array.isArray(s.record_ids) ? s.record_ids.filter(Number.isSafeInteger).slice(0, 50) : [],
