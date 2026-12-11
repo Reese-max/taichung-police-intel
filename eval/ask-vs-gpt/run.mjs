@@ -142,7 +142,7 @@ export function judgeAbortCategory(reason) {
   return null;
 }
 
-export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new Date(), log = console.error, runGpt = runCodex, judge = judgeQuestion, judgeModel = undefined, defaultJudgeModel = undefined, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), siteRetryDelayMs = 5000, gptRetryDelayMs = 5000 } = {}) {
+export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new Date(), log = console.error, runGpt = runCodex, judge = judgeQuestion, judgeModel = undefined, defaultJudgeModel = undefined, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), siteRetryDelayMs = 5000, gptRetryDelayMs = 5000, clock = () => Date.now() } = {}) {
   let args, questions;
   try {
     args = parseArgs(argv);
@@ -173,7 +173,8 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
   let gptRetried = 0;
   let judgeStreakCategory = null;
   let judgeStreak = 0;
-  for (const { id, category, question, history } of questions) {
+  const startedAt = clock();
+  for (const [index, { id, category, question, history }] of questions.entries()) {
     let site = await askSite(question, { gatewayUrl: args.gatewayUrl, fetchImpl, history });
     if (site.ok === false && typeof site.error === "string" && site.error.startsWith("FETCH_ERROR")) {
       siteRetried++;
@@ -217,6 +218,12 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
     }
     const row = { id, category, question, ...(history === undefined ? {} : { history }), site, gpt, verdict: undefined, reason: undefined, fabricated: false };
     Object.assign(row, await decide(site, gpt, prompt));
+    const siteStatus = site.ok === true ? "ok" : (String(site.error ?? "").split(":", 1)[0].trim() || "error");
+    const gptStatus = gpt.ok === true ? (gpt.cached === true ? "cached" : "ok") : "error";
+    const reasonKey = typeof row.reason === "string" && row.reason.length > 0
+      ? String(row.reason).split(" ", 1)[0].replace(/:$/, "").slice(0, 60)
+      : "none";
+    log(`ask-vs-gpt progress: ${index + 1}/${questions.length} id=${id} site=${siteStatus} gpt=${gptStatus} verdict=${row.verdict} reason=${reasonKey} elapsed_s=${Math.round((clock() - startedAt) / 1000)}`);
     const streakCategory = judgeAbortCategory(row.reason);
     if (streakCategory !== null) {
       judgeStreak = streakCategory === judgeStreakCategory ? judgeStreak + 1 : 1;
