@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { readGptCache, writeGptCache, getGptAnswer, runCodex, isModelRefused, FALLBACK_MODEL } from "./gpt-baseline.mjs";
@@ -230,6 +230,7 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
       judgeStreakCategory = streakCategory;
       if (judgeStreak >= 3) {
         log(`ask-vs-gpt aborted: judge CLI failed on 3 consecutive questions with the same ${streakCategory} error: ${String(row.reason).slice(0, 200)}`);
+        await writeReport(buildReport(rows, true));
         return 3;
       }
     } else {
@@ -246,64 +247,74 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
     }
     rows.push(row);
     await writeGptCache(args.gptCache, cache);
+    await writeReport(buildReport(rows, true));
   }
   if (questions.length === 0) await writeGptCache(args.gptCache, cache);
-  const invalidReasons = new Map();
-  for (const row of rows) if (row.verdict === "invalid") invalidReasons.set(row.reason, (invalidReasons.get(row.reason) ?? 0) + 1);
-  const site_error_reasons = {};
-  for (const row of rows) {
-    if (row.reason === "site_error") {
-      const key = String(row.site?.error ?? "").split(":", 1)[0].trim();
-      site_error_reasons[key] = (site_error_reasons[key] ?? 0) + 1;
-    }
-  }
-  const gpt_error_reasons = Object.create(null);
-  for (const row of rows) {
-    if (row.gpt.ok !== true) {
-      const key = String(row.gpt.error).split(":", 1)[0].trim().slice(0, 60);
-      gpt_error_reasons[key] = (gpt_error_reasons[key] ?? 0) + 1;
-    }
-  }
-  const loss_breakdown = { site_error: 0, fabricated: 0, judged: 0, criteria_gpt: { correct: 0, complete: 0, cited: 0, fresh: 0 } };
-  for (const row of rows) {
-    if (row.verdict === "loss") {
-      if (row.reason === "site_error") loss_breakdown.site_error++;
-      else if (row.fabricated === true) loss_breakdown.fabricated++;
-      else loss_breakdown.judged++;
-    }
-    for (const key of ["correct", "complete", "cited", "fresh"]) {
-      if (row.criteria?.[key] === "gpt") loss_breakdown.criteria_gpt[key]++;
-    }
-  }
-  const { overall, byCategory, counted } = summarize(rows);
-  const overall_by_parser = { llm: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 }, rules: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 } };
-  for (const row of rows) {
-    if (row.site?.ok !== true) continue;
-    const bucket = row.site.parser_kind === "llm" ? overall_by_parser.llm : overall_by_parser.rules;
-    bucket.n++;
-    bucket[row.verdict]++;
-  }
-  const overall_by_answer_kind = { llm: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 }, template: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 } };
-  for (const row of rows) {
-    if (row.site?.ok !== true) continue;
-    const bucket = row.site.answer_kind === "llm" ? overall_by_answer_kind.llm : overall_by_answer_kind.template;
-    bucket.n++;
-    bucket[row.verdict]++;
-  }
-  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged, judge_model: judged ? effectiveJudgeModel : null, judge: { model: judged ? effectiveJudgeModel : null, same_family_as_baseline: judgeSameFamily }, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, invalid_reasons: Object.fromEntries(invalidReasons), site_retried: siteRetried, site_error_reasons, gpt_retried: gptRetried, gpt_error_reasons, loss_breakdown, overall, overall_by_parser, overall_by_answer_kind, byCategory, counted, questions: rows };
-  if (previewEnabled) {
-    const preview_by_answer_kind = { llm: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 }, template: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 } };
+  function buildReport(rows, partial) {
+    const invalidReasons = new Map();
+    for (const row of rows) if (row.verdict === "invalid") invalidReasons.set(row.reason, (invalidReasons.get(row.reason) ?? 0) + 1);
+    const site_error_reasons = {};
     for (const row of rows) {
-      if (row.preview?.site?.ok !== true) continue;
-      const bucket = row.preview.site.answer_kind === "llm" ? preview_by_answer_kind.llm : preview_by_answer_kind.template;
-      bucket.n++;
-      bucket[row.preview.verdict]++;
+      if (row.reason === "site_error") {
+        const key = String(row.site?.error ?? "").split(":", 1)[0].trim();
+        site_error_reasons[key] = (site_error_reasons[key] ?? 0) + 1;
+      }
     }
-    const previewSummary = summarize(rows.map((row) => ({ category: row.category, verdict: row.preview.verdict, fabricated: row.preview.fabricated })));
-    report.preview = { gateway_url: args.previewUrl, overall: previewSummary.overall, byCategory: previewSummary.byCategory, counted: previewSummary.counted, overall_by_answer_kind: preview_by_answer_kind };
+    const gpt_error_reasons = Object.create(null);
+    for (const row of rows) {
+      if (row.gpt.ok !== true) {
+        const key = String(row.gpt.error).split(":", 1)[0].trim().slice(0, 60);
+        gpt_error_reasons[key] = (gpt_error_reasons[key] ?? 0) + 1;
+      }
+    }
+    const loss_breakdown = { site_error: 0, fabricated: 0, judged: 0, criteria_gpt: { correct: 0, complete: 0, cited: 0, fresh: 0 } };
+    for (const row of rows) {
+      if (row.verdict === "loss") {
+        if (row.reason === "site_error") loss_breakdown.site_error++;
+        else if (row.fabricated === true) loss_breakdown.fabricated++;
+        else loss_breakdown.judged++;
+      }
+      for (const key of ["correct", "complete", "cited", "fresh"]) {
+        if (row.criteria?.[key] === "gpt") loss_breakdown.criteria_gpt[key]++;
+      }
+    }
+    const { overall, byCategory, counted } = summarize(rows);
+    const overall_by_parser = { llm: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 }, rules: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 } };
+    for (const row of rows) {
+      if (row.site?.ok !== true) continue;
+      const bucket = row.site.parser_kind === "llm" ? overall_by_parser.llm : overall_by_parser.rules;
+      bucket.n++;
+      bucket[row.verdict]++;
+    }
+    const overall_by_answer_kind = { llm: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 }, template: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 } };
+    for (const row of rows) {
+      if (row.site?.ok !== true) continue;
+      const bucket = row.site.answer_kind === "llm" ? overall_by_answer_kind.llm : overall_by_answer_kind.template;
+      bucket.n++;
+      bucket[row.verdict]++;
+    }
+    const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged, judge_model: judged ? effectiveJudgeModel : null, judge: { model: judged ? effectiveJudgeModel : null, same_family_as_baseline: judgeSameFamily }, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, invalid_reasons: Object.fromEntries(invalidReasons), site_retried: siteRetried, site_error_reasons, gpt_retried: gptRetried, gpt_error_reasons, loss_breakdown, overall, overall_by_parser, overall_by_answer_kind, byCategory, counted, partial, completed: rows.length, total_questions: questions.length, questions: rows };
+    if (previewEnabled) {
+      const preview_by_answer_kind = { llm: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 }, template: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 } };
+      for (const row of rows) {
+        if (row.preview?.site?.ok !== true) continue;
+        const bucket = row.preview.site.answer_kind === "llm" ? preview_by_answer_kind.llm : preview_by_answer_kind.template;
+        bucket.n++;
+        bucket[row.preview.verdict]++;
+      }
+      const previewSummary = summarize(rows.map((row) => ({ category: row.category, verdict: row.preview.verdict, fabricated: row.preview.fabricated })));
+      report.preview = { gateway_url: args.previewUrl, overall: previewSummary.overall, byCategory: previewSummary.byCategory, counted: previewSummary.counted, overall_by_answer_kind: preview_by_answer_kind };
+    }
+    return report;
   }
-  await mkdir(path.dirname(args.out), { recursive: true });
-  await writeFile(args.out, JSON.stringify(report, null, 2) + "\n");
+  async function writeReport(report) {
+    await mkdir(path.dirname(args.out), { recursive: true });
+    await writeFile(args.out + ".tmp", JSON.stringify(report, null, 2) + "\n");
+    await rename(args.out + ".tmp", args.out);
+  }
+  const report = buildReport(rows, false);
+  await writeReport(report);
+  const { overall, counted, loss_breakdown, site_error_reasons, overall_by_answer_kind } = report;
   const pairs = (entries) => entries.length === 0 ? "none" : entries.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([key, count]) => `${key}=${count}`).join(",");
   const invalidCounts = new Map();
   for (const row of rows) {
