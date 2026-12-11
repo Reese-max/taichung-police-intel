@@ -224,6 +224,7 @@ export default function NationalAskPage() {
         </li>)}
       </ul>}
     </nav>
+    {historyOpen && <div className="national-chat-history-backdrop" aria-hidden="true" onClick={closeHistory} />}
     <ol className="national-chat-thread" aria-live="polite">
       {turns.map((turn, index) => {
         const followUps = turn.status === "done" ? chatFollowUpSuggestions(turn.question, turn.data) : [];
