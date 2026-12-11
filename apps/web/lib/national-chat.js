@@ -73,6 +73,12 @@ export function chatAnswerSources(answer, records) {
   return { sentences, sources };
 }
 
+export function chatAnswerSections(sentences, limit = 5) {
+  if (!Array.isArray(sentences)) return { lead: [], more: [] };
+  const size = Number.isSafeInteger(limit) && limit > 0 ? limit : 5;
+  return { lead: sentences.slice(0, size), more: sentences.slice(size) };
+}
+
 export function chatAnswerNotes(question, data) {
   if (!data || typeof data !== "object") return { understood: "", kindLabel: "" };
   return {
