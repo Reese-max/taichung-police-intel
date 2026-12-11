@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { buildAskUrl, buildAskBody, validateAskResponse, errorMessage } from "../../../lib/national-search.js";
 import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory } from "../../../lib/national-chat.js";
+import { getChatStorage, loadConversations, saveConversations, upsertConversation, conversationTitle } from "../../../lib/national-chat-store.js";
 import "../national.css";
 
 const GATEWAY = (process.env.NEXT_PUBLIC_QUERY_GATEWAY_URL || "").trim();
@@ -10,16 +11,39 @@ const GATEWAY = (process.env.NEXT_PUBLIC_QUERY_GATEWAY_URL || "").trim();
 export default function NationalAskPage() {
   const [turns, setTurns] = useState([]);
   const [draft, setDraft] = useState("");
+  const [conversationId, setConversationId] = useState(String(Date.now()));
+  const [saveFailed, setSaveFailed] = useState(false);
   const inputRef = useRef(null);
 
   useEffect(() => {
+    const restored = loadConversations(getChatStorage(window))[0];
+    if (restored) {
+      setConversationId(restored.id);
+      setTurns(restored.turns);
+    }
     const initial = chatQuestionFromQuery(window.location.search);
-    if (initial) ask(initial);
+    if (initial) ask(initial, restored ? restored.turns : []);
   }, []);
 
-  async function ask(text) {
-    if (!GATEWAY || !text.trim() || turns.some(turn => turn.status === "loading")) return;
-    const history = chatHistory(turns);
+  useEffect(() => {
+    if (!turns.some(turn => turn.status === "done" || turn.status === "error")) return;
+    const storage = getChatStorage(window);
+    const conversation = { id: conversationId, title: conversationTitle(turns), updatedAt: Date.now(), turns };
+    const next = upsertConversation(loadConversations(storage), conversation);
+    setSaveFailed(!saveConversations(storage, next));
+  }, [turns, conversationId]);
+
+  function startNewConversation() {
+    setTurns([]);
+    setConversationId(String(Date.now()));
+    setDraft("");
+    setSaveFailed(false);
+    inputRef.current?.focus();
+  }
+
+  async function ask(text, baseTurns = turns) {
+    if (!GATEWAY || !text.trim() || baseTurns.some(turn => turn.status === "loading")) return;
+    const history = chatHistory(baseTurns);
     const id = Date.now();
     setTurns(previous => [...previous, { id, question: text.trim(), status: "loading", data: null, error: "" }]);
     setDraft("");
@@ -43,12 +67,15 @@ export default function NationalAskPage() {
   return <main className="national-chat" aria-labelledby="national-chat-title">
     <h1 id="national-chat-title">問一句</h1>
     <p>回答只依本站收錄的官方公開紀錄。</p>
+    <p>對話紀錄只存在這個瀏覽器。</p>
     {!GATEWAY && <p role="status">全國資料查詢服務尚未設定，目前無法提問。</p>}
+    {saveFailed && <p role="status">無法儲存對話紀錄，重新整理後對話會消失。</p>}
 
     {turns.length === 0 && <div className="national-chat-starters" role="group" aria-label="常用問法">
       {CHAT_STARTER_QUESTIONS.map(item => <button key={item.label} type="button" title={item.question} onClick={() => ask(item.question)}>{item.label}</button>)}
     </div>}
 
+    <button type="button" onClick={startNewConversation} disabled={turns.some(turn => turn.status === "loading")}>新對話</button>
     <ol className="national-chat-thread" aria-live="polite">
       {turns.map(turn => <li key={turn.id}>
         <p className="national-chat-question">{turn.question}</p>
