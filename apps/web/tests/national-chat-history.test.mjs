@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { conversationListItems } from "../lib/national-chat-store.js";
 import { chatFocusTarget } from "../lib/national-chat.js";
+import { chatScrollTarget, chatScrollBehavior } from "../lib/national-chat-scroll.js";
 
 test("conversation list items filter invalid entries without changing their order", () => {
   assert.deepEqual(conversationListItems(null, "a"), []);
@@ -57,7 +58,8 @@ function chatHarness(page, saved, strict = false) {
     }
   };
   const render = new Function('useState', 'useRef', 'useEffect', 'getChatStorage', 'loadConversations',
-    'saveConversations', 'upsertConversation', 'conversationTitle', 'chatQuestionFromQuery', 'chatFocusTarget', 'window', 'GATEWAY',
+    'saveConversations', 'upsertConversation', 'conversationTitle', 'chatQuestionFromQuery', 'chatFocusTarget',
+    'chatScrollTarget', 'chatScrollBehavior', 'document', 'window', 'GATEWAY',
     `${body}\nreturn { selectConversation, setTurns, getTurns: () => turns };`);
   function flush() {
     let first = true;
@@ -66,7 +68,8 @@ function chatHarness(page, saved, strict = false) {
       api = render(useState, useRef, useEffect, () => ({}), () => saved,
         (_, next) => { writes.push(next); return true; },
         (list, item) => [item, ...list.filter(entry => entry.id !== item.id)],
-        () => 'title', () => '', chatFocusTarget, { location: { search: '' } }, '');
+        () => 'title', () => '', chatFocusTarget, chatScrollTarget, chatScrollBehavior,
+        { getElementById: () => null }, { location: { search: '' } }, '');
       const callbacks = effects;
       callbacks.forEach(effect => effect());
       if (first && strict && !mounted) callbacks.forEach(effect => effect());
