@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { getChatStorage, loadConversations, saveConversations, upsertConversation, conversationTitle, conversationListItems } from "../../../lib/national-chat-store.js";
 import "../national.css";
@@ -14,14 +14,16 @@ function ChatAnswer({ turn }) {
   const { lead, more } = chatAnswerSections(sentences);
   const footer = chatAnswerFooter(turn.data.answer);
   function renderSentence(sentence, index) {
+    const { shown, hiddenCount } = chatSentenceRefs(sentence.refs);
     return <p key={index}>{sentence.text}
-      {sentence.refs.map(n => <Fragment key={n}> <a href={`#chat-source-${turn.id}-${n}`} aria-label={`來源 ${n}`}>[{n}]</a></Fragment>)}
+      {shown.map(n => <Fragment key={n}> <a href={`#chat-source-${turn.id}-${n}`} aria-label={`來源 ${n}`}>[{n}]</a></Fragment>)}
+      {hiddenCount > 0 && <> <a href={`#chat-sources-${turn.id}`}>等 {sentence.refs.length} 筆來源</a></>}
     </p>;
   }
   return <>
     {lead.map(renderSentence)}
     {more.length > 0 && <details className="national-chat-more"><summary>顯示其餘 {more.length} 句說明</summary>{more.map((sentence, index) => renderSentence(sentence, lead.length + index))}</details>}
-    {sources.length > 0 && <ol className="national-chat-sources" aria-label="來源">
+    {sources.length > 0 && <ol id={`chat-sources-${turn.id}`} className="national-chat-sources" aria-label="來源">
       {sources.map(source => <li key={source.number} id={`chat-source-${turn.id}-${source.number}`}>
         [{source.number}] {source.title}｜{source.authority}｜{source.dateLabel}{" "}
         {source.url === null ? "官方連結無法驗證" : <a href={source.url} target="_blank" rel="noopener noreferrer">官方原文</a>}
