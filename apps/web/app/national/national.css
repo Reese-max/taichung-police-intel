@@ -227,6 +227,9 @@
 .national-chat-history button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 .national-chat-history button[aria-current="true"] { font-weight: 700; border-left: 3px solid var(--text); }
 .national-chat-history-date { display: block; font-size: .78rem; font-weight: 400; color: var(--text-muted); }
+.national-chat-history li { display: flex; gap: 4px; align-items: stretch; }
+.national-chat-history li > button:first-child { flex: 1 1 auto; min-width: 0; }
+.national-chat-history .national-chat-history-delete { flex: none; width: auto; min-width: 44px; min-height: 44px; padding: 0 10px; color: var(--text-muted); }
 .national-chat-history-toggle, .national-chat-history-close {
   min-height: 44px;
   padding: 0 12px;
