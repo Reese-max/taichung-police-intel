@@ -87,3 +87,11 @@ export function retryTarget(turns, id) {
   if (typeof last.question !== "string" || !last.question.trim()) return null;
   return { question: last.question.trim(), turns: turns.slice(0, -1) };
 }
+
+export function regenerateTarget(turns, id) {
+  if (!Array.isArray(turns)) return null;
+  const last = turns[turns.length - 1];
+  if (!last || last.id !== id || last.status !== "done") return null;
+  if (typeof last.question !== "string" || !last.question.trim()) return null;
+  return { question: last.question.trim(), turns: turns.slice(0, -1) };
+}

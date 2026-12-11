@@ -2,7 +2,8 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatErrorMessage, retryTarget } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatErrorMessage, retryTarget, regenerateTarget } from "../../../lib/national-chat.js";
+import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { getChatStorage, loadConversations, saveConversations, upsertConversation, conversationTitle, conversationListItems } from "../../../lib/national-chat-store.js";
 import "../national.css";
 
@@ -29,6 +30,7 @@ export default function NationalAskPage() {
   const [draft, setDraft] = useState("");
   const [conversationId, setConversationId] = useState(String(Date.now()));
   const [saveFailed, setSaveFailed] = useState(false);
+  const [copyNotice, setCopyNotice] = useState({ id: null, text: "" });
   const inputRef = useRef(null);
   const skipSaveRef = useRef(false);
   const initialTurnsRef = useRef(turns);
@@ -73,6 +75,7 @@ export default function NationalAskPage() {
     setConversationId(entry.id);
     setTurns(entry.turns);
     setDraft("");
+    setCopyNotice({ id: null, text: "" });
     inputRef.current?.focus();
   }
 
@@ -81,6 +84,7 @@ export default function NationalAskPage() {
     setConversationId(String(Date.now()));
     setDraft("");
     setSaveFailed(false);
+    setCopyNotice({ id: null, text: "" });
     inputRef.current?.focus();
   }
 
@@ -123,6 +127,25 @@ export default function NationalAskPage() {
     ask(target.question, target.turns);
   }
 
+  async function copyTurn(turn) {
+    const text = answerCopyText(turn.question, turn.data?.answer, turn.data?.records);
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyNotice({ id: turn.id, text: "已複製答案與出處。" });
+    } catch {
+      setCopyNotice({ id: turn.id, text: "無法自動複製，請手動選取回答文字。" });
+    }
+  }
+
+  function regenerate(id) {
+    const target = regenerateTarget(turns, id);
+    if (!target) return;
+    setCopyNotice({ id: null, text: "" });
+    setTurns(target.turns);
+    ask(target.question, target.turns);
+  }
+
   return <main className="national-chat" aria-labelledby="national-chat-title">
     <h1 id="national-chat-title">問一句</h1>
     <p>回答只依本站收錄的官方公開紀錄。</p>
@@ -157,6 +180,11 @@ export default function NationalAskPage() {
           {turn.status === "done" && (turn.data?.answer
             ? <ChatAnswer turn={turn} />
             : <p>查不到可直接回答的官方紀錄，請換個關鍵字或指定縣市再問一次。</p>)}
+          {turn.status === "done" && turn.data?.answer
+            && <button type="button" onClick={() => copyTurn(turn)}>複製</button>}
+          {turn.status === "done" && index === turns.length - 1 && !turns.some(t => t.status === "loading")
+            && <button type="button" onClick={() => regenerate(turn.id)}>重新產生</button>}
+          {copyNotice.id === turn.id && <p role="status">{copyNotice.text}</p>}
         </div>
       </li>)}
     </ol>
