@@ -1,8 +1,9 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
 import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, conversationTitle, conversationListItems, conversationDateLabel } from "../../../lib/national-chat-store.js";
@@ -296,6 +297,7 @@ export default function NationalAskPage() {
         const followUps = turn.status === "done" ? chatFollowUpSuggestions(turn.question, turn.data) : [];
         const retries = turn.status === "done" ? chatEmptyRetrySuggestions(turn.question, turn.data) : [];
         const notes = turn.status === "done" ? chatAnswerNotes(turn.question, turn.data) : { understood: "", kindLabel: "" };
+        const searchPath = turn.status === "done" ? chatSearchPagePath(turn.data) : "";
         return <li key={turn.id} id={`chat-turn-${turn.id}`}>
         <p className="national-chat-question">{turn.question}</p>
         <div className="national-chat-answer">
@@ -312,6 +314,7 @@ export default function NationalAskPage() {
               {notes.kindLabel && <p className="national-chat-kind">{notes.kindLabel}</p>}
             </>
             : <p>查不到可直接回答的官方紀錄，請換個關鍵字或指定縣市再問一次。</p>)}
+          {searchPath !== "" && <p className="national-chat-search-link"><Link href={searchPath}>到查詢頁看相同條件的所有紀錄</Link></p>}
           {turn.status === "done" && turn.data?.answer
             && <button type="button" className="national-chat-action" onClick={() => copyTurn(turn)}>複製</button>}
           {turn.status === "done" && index === turns.length - 1 && !turns.some(t => t.status === "loading")
