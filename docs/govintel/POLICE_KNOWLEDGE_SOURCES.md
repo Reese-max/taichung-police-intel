@@ -231,9 +231,9 @@
 ## 打詐儀錶板 CSV 下載主機探測結果
 - 探測日期：2026-12-11
 - 請求次數：2（GET https://opdadm.moi.gov.tw/robots.txt、GET https://opdadm.moi.gov.tw/api/v1/no-auth/resource/api/dataset/7F7EEF1C-0946-4A09-87E5-EC34C14C3A80/resource/A5BEF027-71D5-4967-BC5E-2B3320A81C13/download 各 1 次，間隔 ≥1 秒）
-- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html，回應為「內政資料開放管理系統」SPA 的 index.html（soft-404，739 bytes），無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html，回應為「內政資料開放管理系統」SPA 的 index.html（soft-404），無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
 - CSV 網址：https://opdadm.moi.gov.tw/api/v1/no-auth/resource/api/dataset/7F7EEF1C-0946-4A09-87E5-EC34C14C3A80/resource/A5BEF027-71D5-4967-BC5E-2B3320A81C13/download
 - 欄位：年度,月,查緝不法犯罪集團團數,查緝不法犯罪集團人數,查扣不法所得金額,攔阻金額
 - 資料筆數與期間：26 筆；期間為民國 113 年 9 月至 115 年 10 月（依年度、月兩欄，年度為民國年）
-- 實際抓取證據：https://opdadm.moi.gov.tw/robots.txt — HTTP 200，text/html（SPA index.html，無 robots 指令行）；https://opdadm.moi.gov.tw/api/v1/no-auth/resource/api/dataset/7F7EEF1C-0946-4A09-87E5-EC34C14C3A80/resource/A5BEF027-71D5-4967-BC5E-2B3320A81C13/download — HTTP 200，text/csv;charset=UTF-8，1080 bytes，UTF-8 含 BOM
+- 實際抓取證據：https://opdadm.moi.gov.tw/robots.txt — HTTP 200，text/html（SPA index.html，無 robots 指令行）；https://opdadm.moi.gov.tw/api/v1/no-auth/resource/api/dataset/7F7EEF1C-0946-4A09-87E5-EC34C14C3A80/resource/A5BEF027-71D5-4967-BC5E-2B3320A81C13/download — HTTP 200，text/csv;charset=UTF-8
 - 建議下一步：接進每日同步：robots.txt 未設限制、CSV 可匿名 GET 取得且為單一 UTF-8 CSV、data.gov.tw 詮釋資料載明每月更新與政府資料開放授權條款-第1版；接入時網站僅顯示標題、日期、摘要、120 字以內引文及官方連結

@@ -1,4 +1,4 @@
-"""Tests for the opdadm.moi.gov.tw anti-fraud dashboard CSV host probe record."""
+"""Tests for the opdadm.moi.gov.tw anti-fraud CSV host probe record."""
 import re
 from pathlib import Path
 import unittest
@@ -9,8 +9,7 @@ HEADING = "## 打詐儀錶板 CSV 下載主機探測結果"
 OLD_HEADING = "## 打詐儀錶板資料集重新探測結果"
 LABELS = [
     "- 探測日期：", "- 請求次數：", "- robots.txt：", "- CSV 網址：",
-    "- 欄位：", "- 資料筆數與期間：", "- 實際抓取證據：",
-    "- 建議下一步：",
+    "- 欄位：", "- 資料筆數與期間：", "- 實際抓取證據：", "- 建議下一步：",
 ]
 
 
