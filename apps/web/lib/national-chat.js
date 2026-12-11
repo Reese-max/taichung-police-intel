@@ -98,6 +98,15 @@ export function chatAnswerSources(answer, records) {
   return { sentences, sources };
 }
 
+export function chatSourceDetails(source, records) {
+  if (!source || typeof source !== "object") return { kindLabel: "", linkLabel: "" };
+  const list = Array.isArray(records) ? records : [];
+  const record = list.find(row => row && row.id === source.id);
+  const kindLabel = record && typeof record.kind === "string" && Object.hasOwn(KIND_LABELS, record.kind) ? KIND_LABELS[record.kind] : "";
+  const title = typeof source.title === "string" && source.title !== "" ? source.title : "標題未提供";
+  return { kindLabel, linkLabel: `開啟官方原文（另開視窗）：${title}` };
+}
+
 export function chatSentenceRefs(refs, limit = 3) {
   if (!Array.isArray(refs)) return { shown: [], hiddenCount: 0 };
   const size = Number.isSafeInteger(limit) && limit > 0 ? limit : 3;
