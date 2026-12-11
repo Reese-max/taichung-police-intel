@@ -83,10 +83,21 @@ export function upsertConversation(conversations, conversation) {
 
 export function saveConversations(storage, conversations) {
   if (!storage) return false;
-  try {
-    storage.setItem(CHAT_STORAGE_KEY, JSON.stringify(conversations));
-    return true;
-  } catch {
-    return false;
+  if (!Array.isArray(conversations)) {
+    try {
+      storage.setItem(CHAT_STORAGE_KEY, JSON.stringify(conversations));
+      return true;
+    } catch {
+      return false;
+    }
   }
+  for (let length = Math.max(conversations.length, 1); length >= 1; length--) {
+    try {
+      storage.setItem(CHAT_STORAGE_KEY, JSON.stringify(conversations.slice(0, length)));
+      return true;
+    } catch {
+      // drop the oldest conversation and retry
+    }
+  }
+  return false;
 }
