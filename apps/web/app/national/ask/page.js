@@ -22,7 +22,7 @@ export default function NationalAskPage() {
       setTurns(restored.turns);
     }
     const initial = chatQuestionFromQuery(window.location.search);
-    if (initial) ask(initial);
+    if (initial) ask(initial, restored ? restored.turns : []);
   }, []);
 
   useEffect(() => {
@@ -41,9 +41,9 @@ export default function NationalAskPage() {
     inputRef.current?.focus();
   }
 
-  async function ask(text) {
-    if (!GATEWAY || !text.trim() || turns.some(turn => turn.status === "loading")) return;
-    const history = chatHistory(turns);
+  async function ask(text, baseTurns = turns) {
+    if (!GATEWAY || !text.trim() || baseTurns.some(turn => turn.status === "loading")) return;
+    const history = chatHistory(baseTurns);
     const id = Date.now();
     setTurns(previous => [...previous, { id, question: text.trim(), status: "loading", data: null, error: "" }]);
     setDraft("");
