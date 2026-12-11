@@ -1,3 +1,5 @@
+import { errorMessage } from "./national-search.js";
+
 export const CHAT_STARTER_QUESTIONS = [
   { label: "議員問過什麼", question: "臺中市議會議員最近質詢警察局哪些議題？" },
   { label: "本局怎麼答", question: "桃園市政府警察局在市政總質詢怎麼答復詐騙問題？" },
@@ -35,4 +37,19 @@ export function chatHistory(turns) {
     })
     .filter(value => value !== "")
     .slice(-3);
+}
+
+export const CHAT_STOPPED_MESSAGE = "已停止這次查詢，可以按「重試」再問一次。";
+
+export function chatErrorMessage(reason) {
+  if (reason?.name === "AbortError") return CHAT_STOPPED_MESSAGE;
+  return errorMessage(reason?.status, reason?.name === "TimeoutError" ? "TIMEOUT" : reason?.code || reason?.name);
+}
+
+export function retryTarget(turns, id) {
+  if (!Array.isArray(turns)) return null;
+  const last = turns[turns.length - 1];
+  if (!last || last.id !== id || last.status !== "error") return null;
+  if (typeof last.question !== "string" || !last.question.trim()) return null;
+  return { question: last.question.trim(), turns: turns.slice(0, -1) };
 }

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { buildAskUrl, buildAskBody, validateAskResponse, errorMessage } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory } from "../../../lib/national-chat.js";
+import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
+import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatErrorMessage, retryTarget } from "../../../lib/national-chat.js";
 import { getChatStorage, loadConversations, saveConversations, upsertConversation, conversationTitle, conversationListItems } from "../../../lib/national-chat-store.js";
 import "../national.css";
 
@@ -18,6 +18,7 @@ export default function NationalAskPage() {
   const skipSaveRef = useRef(false);
   const initialTurnsRef = useRef(turns);
   const skippedTurnsRef = useRef(null);
+  const abortRef = useRef(null);
 
   useEffect(() => {
     const saved = loadConversations(getChatStorage(window));
@@ -72,12 +73,15 @@ export default function NationalAskPage() {
     if (!GATEWAY || !text.trim() || baseTurns.some(turn => turn.status === "loading")) return;
     const history = chatHistory(baseTurns);
     const id = Date.now();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setTurns(previous => [...previous, { id, question: text.trim(), status: "loading", data: null, error: "" }]);
     setDraft("");
     try {
       const response = await fetch(buildAskUrl(GATEWAY), {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(buildAskBody(text, history)), cache: "no-store", signal: AbortSignal.timeout(12000),
+        body: JSON.stringify(buildAskBody(text, history)), cache: "no-store",
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
       });
       let json;
       try { json = await response.json(); }
@@ -86,9 +90,22 @@ export default function NationalAskPage() {
       const data = validateAskResponse(json);
       setTurns(previous => previous.map(turn => turn.id === id ? { ...turn, status: "done", data } : turn));
     } catch (reason) {
-      const message = errorMessage(reason.status, reason.name === "TimeoutError" ? "TIMEOUT" : reason.code || reason.name);
+      const message = chatErrorMessage(reason);
       setTurns(previous => previous.map(turn => turn.id === id ? { ...turn, status: "error", error: message } : turn));
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
     }
+  }
+
+  function stopAsking() {
+    abortRef.current?.abort();
+  }
+
+  function retry(id) {
+    const target = retryTarget(turns, id);
+    if (!target) return;
+    setTurns(target.turns);
+    ask(target.question, target.turns);
   }
 
   return <main className="national-chat" aria-labelledby="national-chat-title">
@@ -114,11 +131,14 @@ export default function NationalAskPage() {
       </ul>}
     </nav>
     <ol className="national-chat-thread" aria-live="polite">
-      {turns.map(turn => <li key={turn.id}>
+      {turns.map((turn, index) => <li key={turn.id}>
         <p className="national-chat-question">{turn.question}</p>
         <div className="national-chat-answer">
           {turn.status === "loading" && <p role="status">查詢中…</p>}
+          {turn.status === "loading" && <button type="button" onClick={stopAsking}>停止</button>}
           {turn.status === "error" && <p role="alert">{turn.error}</p>}
+          {turn.status === "error" && index === turns.length - 1 && !turns.some(t => t.status === "loading")
+            && <button type="button" onClick={() => retry(turn.id)}>重試</button>}
           {turn.status === "done" && (turn.data?.answer
             ? turn.data.answer.sentences.map((sentence, index) => <p key={index}>{sentence.text}</p>)
             : <p>查不到可直接回答的官方紀錄，請換個關鍵字或指定縣市再問一次。</p>)}
