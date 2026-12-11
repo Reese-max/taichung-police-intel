@@ -16,6 +16,8 @@ export default function NationalAskPage() {
   const [saveFailed, setSaveFailed] = useState(false);
   const inputRef = useRef(null);
   const skipSaveRef = useRef(false);
+  const initialTurnsRef = useRef(turns);
+  const skippedTurnsRef = useRef(null);
 
   useEffect(() => {
     const saved = loadConversations(getChatStorage(window));
@@ -24,6 +26,7 @@ export default function NationalAskPage() {
     if (restored) {
       setConversationId(restored.id);
       skipSaveRef.current = true;
+      skippedTurnsRef.current = restored.turns;
       setTurns(restored.turns);
     }
     const initial = chatQuestionFromQuery(window.location.search);
@@ -31,7 +34,11 @@ export default function NationalAskPage() {
   }, []);
 
   useEffect(() => {
-    if (skipSaveRef.current) { skipSaveRef.current = false; return; }
+    if (skipSaveRef.current) {
+      if (turns === initialTurnsRef.current) return;
+      skipSaveRef.current = false;
+      if (turns === skippedTurnsRef.current) return;
+    }
     if (!turns.some(turn => turn.status === "done" || turn.status === "error")) return;
     const storage = getChatStorage(window);
     const conversation = { id: conversationId, title: conversationTitle(turns), updatedAt: Date.now(), turns };
@@ -43,7 +50,10 @@ export default function NationalAskPage() {
   function selectConversation(id) {
     const entry = conversations.find(conversation => conversation.id === id);
     if (!entry || turns.some(turn => turn.status === "loading")) return;
-    skipSaveRef.current = true;
+    if (entry.id !== conversationId || entry.turns !== turns) {
+      skipSaveRef.current = true;
+      skippedTurnsRef.current = entry.turns;
+    }
     setConversationId(entry.id);
     setTurns(entry.turns);
     setDraft("");
