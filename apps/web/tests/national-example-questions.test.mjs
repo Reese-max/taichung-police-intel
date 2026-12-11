@@ -16,8 +16,8 @@ test("national page lists seven common police questions", () => {
 });
 
 test("ask accepts an explicit question text", () => {
-  assert.match(page, /async function ask\(text = question\)/);
-  assert.match(page, /JSON\.stringify\(\{ question: text \}\)/);
+  assert.match(page, /async function ask\(text = question, previous = askHistory\)/);
+  assert.match(page, /JSON\.stringify\(buildAskBody\(text, previous\)\)/);
 });
 
 test("example buttons call askExample with the full question", () => {
