@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { chatQuestionFromQuery, chatFocusTarget, chatHistory, chatErrorMessage } from "../lib/national-chat.js";
+import { CHAT_ASK_TIMEOUT_MS, chatQuestionFromQuery, chatFocusTarget, chatHistory, chatErrorMessage } from "../lib/national-chat.js";
 import { chatScrollTarget, chatScrollBehavior } from "../lib/national-chat-scroll.js";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../lib/national-search.js";
 
@@ -41,7 +41,7 @@ function chatHarness(search) {
   const render = new Function('useState', 'useRef', 'useEffect', 'getChatStorage', 'loadConversations',
     'saveConversations', 'upsertConversation', 'conversationTitle', 'chatQuestionFromQuery', 'chatFocusTarget',
     'chatScrollTarget', 'chatScrollBehavior', 'chatHistory', 'chatErrorMessage', 'buildAskUrl', 'buildAskBody',
-    'validateAskResponse', 'fetch', 'setInterval', 'clearInterval', 'document', 'window', 'GATEWAY',
+    'validateAskResponse', 'fetch', 'setInterval', 'clearInterval', 'document', 'window', 'GATEWAY', 'CHAT_ASK_TIMEOUT_MS',
     `${body}\nreturn { getTurns: () => turns, getConversationId: () => conversationId, getConversations: () => conversations };`);
   function flush() {
     do {
@@ -52,7 +52,7 @@ function chatHarness(search) {
         () => 'title', chatQuestionFromQuery, chatFocusTarget, chatScrollTarget, chatScrollBehavior,
         chatHistory, chatErrorMessage, buildAskUrl, buildAskBody, validateAskResponse,
         fetchStub, () => 0, () => {},
-        { getElementById: () => null }, { location: { search } }, 'https://gateway.example');
+        { getElementById: () => null }, { location: { search } }, 'https://gateway.example', CHAT_ASK_TIMEOUT_MS);
       const callbacks = effects;
       callbacks.forEach(effect => effect());
     } while (pending);

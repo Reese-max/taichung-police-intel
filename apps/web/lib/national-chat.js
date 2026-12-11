@@ -110,6 +110,9 @@ export function chatPendingStatus(elapsedMs) {
 
 export const CHAT_STOPPED_MESSAGE = "已停止這次查詢，可以按「重試」再問一次。";
 
+// Must exceed the gateway's two sequential 10 s model calls (parse + answer) plus D1 queries.
+export const CHAT_ASK_TIMEOUT_MS = 30000;
+
 export function chatErrorMessage(reason) {
   if (reason?.name === "AbortError") return CHAT_STOPPED_MESSAGE;
   return errorMessage(reason?.status, reason?.name === "TimeoutError" ? "TIMEOUT" : reason?.code || reason?.name);
