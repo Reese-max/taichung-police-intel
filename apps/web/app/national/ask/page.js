@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget, chatTurnTimeLabel, chatNoAnswerMessage } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatSourceDetails, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget, chatTurnTimeLabel, chatNoAnswerMessage } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatConversationCopyText } from "../../../lib/national-chat-export.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
@@ -54,10 +54,13 @@ function ChatAnswer({ turn }) {
     {lead.map(renderSentence)}
     {more.length > 0 && <details className="national-chat-more"><summary>顯示其餘 {more.length} 句說明</summary>{more.map((sentence, index) => renderSentence(sentence, lead.length + index))}</details>}
     {sources.length > 0 && <ol id={`chat-sources-${turn.id}`} className="national-chat-sources" aria-label="來源">
-      {sources.map(source => <li key={source.number} id={`chat-source-${turn.id}-${source.number}`}>
-        [{source.number}] {source.title}｜{source.authority}｜{source.dateLabel}{" "}
-        {source.url === null ? "官方連結無法驗證" : <a href={source.url} target="_blank" rel="noopener noreferrer">官方原文</a>}
-      </li>)}
+      {sources.map(source => {
+        const details = chatSourceDetails(source, turn.data.records);
+        return <li key={source.number} id={`chat-source-${turn.id}-${source.number}`}>
+          [{source.number}] {details.kindLabel !== "" && `${details.kindLabel}｜`}{source.title}｜{source.authority}｜{source.dateLabel}{" "}
+          {source.url === null ? "官方連結無法驗證" : <a href={source.url} target="_blank" rel="noopener noreferrer" aria-label={details.linkLabel}>官方原文</a>}
+        </li>;
+      })}
     </ol>}
     {footer.officialLinks.length > 0 && <p className="national-chat-official-links">
       查官方網站：
