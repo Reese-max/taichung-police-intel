@@ -24,10 +24,10 @@ test("buildAskPath rejects invalid questions like questionFromQuery", () => {
 
 test("homepage intro renders a common-questions link row", () => {
   for (const text of [
-    'import { buildAskPath } from "../lib/national-search.js";',
+    'import { buildChatPath } from "../lib/national-search.js";',
     "const HOME_COMMON_QUESTIONS = [",
     'className="govintel-home-questions" role="group" aria-label="常用問法"',
-    "href={buildAskPath(item.question)}",
+    "href={buildChatPath(item.question)}",
   ]) {
     assert.ok(frame.includes(text), `frame includes ${text}`);
   }
