@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { readGptCache, writeGptCache, getGptAnswer, runCodex, isModelRefused, FALLBACK_MODEL } from "./gpt-baseline.mjs";
 import { scoreQuestion } from "./score.mjs";
 import { judgeQuestion } from "./judge-runner.mjs";
+import { isSameFamilyJudgeModel } from "./judge.mjs";
 import { checkAnswerSentences } from "./mechanical.mjs";
 
 export const DEFAULT_GATEWAY_URL = "https://govintel-query-gateway.irisx-tracker.workers.dev";
@@ -134,6 +135,13 @@ export function summarize(results) {
   return { overall, byCategory, counted: overall.n > 0 && overall.invalid * 2 <= overall.n };
 }
 
+export function judgeAbortCategory(reason) {
+  if (typeof reason !== "string" || !reason.startsWith("judge_error:")) return null;
+  if (/429|RESOURCE_EXHAUSTED|quota/i.test(reason)) return "quota";
+  if (/401|403/.test(reason)) return "auth";
+  return null;
+}
+
 export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new Date(), log = console.error, runGpt = runCodex, judge = judgeQuestion, judgeModel = undefined, defaultJudgeModel = undefined, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), siteRetryDelayMs = 5000, gptRetryDelayMs = 5000 } = {}) {
   let args, questions;
   try {
@@ -148,6 +156,7 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
   let effectiveJudgeModel = judgeModel ?? args.judgeModel ?? defaultJudgeModel;
   if (typeof effectiveJudgeModel === "string" && effectiveJudgeModel.trim().toLowerCase() === "none") effectiveJudgeModel = undefined;
   const judged = typeof effectiveJudgeModel === "string" && effectiveJudgeModel.length > 0;
+  const judgeSameFamily = judged && isSameFamilyJudgeModel(effectiveJudgeModel);
   const previewEnabled = typeof args.previewUrl === "string" && args.previewUrl.trim().length > 0;
   async function decide(site, gpt, prompt) {
     if (site.ok !== true) return { verdict: "loss", reason: "site_error", fabricated: false };
@@ -162,6 +171,8 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
   const rows = [];
   let siteRetried = 0;
   let gptRetried = 0;
+  let judgeStreakCategory = null;
+  let judgeStreak = 0;
   for (const { id, category, question, history } of questions) {
     let site = await askSite(question, { gatewayUrl: args.gatewayUrl, fetchImpl, history });
     if (site.ok === false && typeof site.error === "string" && site.error.startsWith("FETCH_ERROR")) {
@@ -206,6 +217,18 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
     }
     const row = { id, category, question, ...(history === undefined ? {} : { history }), site, gpt, verdict: undefined, reason: undefined, fabricated: false };
     Object.assign(row, await decide(site, gpt, prompt));
+    const streakCategory = judgeAbortCategory(row.reason);
+    if (streakCategory !== null) {
+      judgeStreak = streakCategory === judgeStreakCategory ? judgeStreak + 1 : 1;
+      judgeStreakCategory = streakCategory;
+      if (judgeStreak >= 3) {
+        log(`ask-vs-gpt aborted: judge CLI failed on 3 consecutive questions with the same ${streakCategory} error: ${String(row.reason).slice(0, 200)}`);
+        return 3;
+      }
+    } else {
+      judgeStreak = 0;
+      judgeStreakCategory = null;
+    }
     if (previewEnabled) {
       let previewSite = await askSite(question, { gatewayUrl: args.previewUrl, fetchImpl, history });
       if (previewSite.ok === false && typeof previewSite.error === "string" && previewSite.error.startsWith("FETCH_ERROR")) {
@@ -260,7 +283,7 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
     bucket.n++;
     bucket[row.verdict]++;
   }
-  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged, judge_model: judged ? effectiveJudgeModel : null, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, invalid_reasons: Object.fromEntries(invalidReasons), site_retried: siteRetried, site_error_reasons, gpt_retried: gptRetried, gpt_error_reasons, loss_breakdown, overall, overall_by_parser, overall_by_answer_kind, byCategory, counted, questions: rows };
+  const report = { schema: "ask-vs-gpt-run/v0", generated_at: now().toISOString(), gateway_url: args.gatewayUrl, judged, judge_model: judged ? effectiveJudgeModel : null, judge: { model: judged ? effectiveJudgeModel : null, same_family_as_baseline: judgeSameFamily }, gpt_answered: rows.filter(row => row.gpt.ok === true).length, gpt_cached: rows.filter(row => row.gpt.cached === true).length, invalid_reasons: Object.fromEntries(invalidReasons), site_retried: siteRetried, site_error_reasons, gpt_retried: gptRetried, gpt_error_reasons, loss_breakdown, overall, overall_by_parser, overall_by_answer_kind, byCategory, counted, questions: rows };
   if (previewEnabled) {
     const preview_by_answer_kind = { llm: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 }, template: { n: 0, win: 0, tie: 0, loss: 0, invalid: 0 } };
     for (const row of rows) {
@@ -281,7 +304,7 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
     const key = String(row.reason).split(" ", 1)[0].replace(/:$/, "").slice(0, 60);
     invalidCounts.set(key, (invalidCounts.get(key) ?? 0) + 1);
   }
-  log(`ask-vs-gpt summary: n=${overall.n} win=${overall.win} tie=${overall.tie} loss=${overall.loss} invalid=${overall.invalid} fabricated=${overall.fabricated} counted=${counted} | losses site_error=${loss_breakdown.site_error} fabricated=${loss_breakdown.fabricated} judged=${loss_breakdown.judged} | site_errors ${pairs(Object.entries(site_error_reasons))} | invalid ${pairs([...invalidCounts.entries()])} | answers llm=${overall_by_answer_kind.llm.n} template=${overall_by_answer_kind.template.n}`);
+  log(`ask-vs-gpt summary: n=${overall.n} win=${overall.win} tie=${overall.tie} loss=${overall.loss} invalid=${overall.invalid} fabricated=${overall.fabricated} counted=${counted} | losses site_error=${loss_breakdown.site_error} fabricated=${loss_breakdown.fabricated} judged=${loss_breakdown.judged} | site_errors ${pairs(Object.entries(site_error_reasons))} | invalid ${pairs([...invalidCounts.entries()])} | answers llm=${overall_by_answer_kind.llm.n} template=${overall_by_answer_kind.template.n}${judgeSameFamily ? " | 裁判與 GPT 對照組同家族，分數偏向 GPT 的風險較高，不與 Gemini 裁判的輪次直接比較" : ""}`);
   if (previewEnabled) {
     const p = report.preview;
     log(`ask-vs-gpt preview summary: n=${p.overall.n} win=${p.overall.win} tie=${p.overall.tie} loss=${p.overall.loss} invalid=${p.overall.invalid} fabricated=${p.overall.fabricated} counted=${p.counted} | answers llm=${p.overall_by_answer_kind.llm.n} template=${p.overall_by_answer_kind.template.n}`);

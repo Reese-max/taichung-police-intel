@@ -1,8 +1,14 @@
 import { extractGptLinks } from "./mechanical.mjs";
 
+const SAME_FAMILY_JUDGE_PATTERN = /gpt|openai|codex|minimax|(^|[^a-z])o[134](-|$|[^a-z0-9])/i;
+
+export function isSameFamilyJudgeModel(model) {
+  return typeof model === "string" && SAME_FAMILY_JUDGE_PATTERN.test(model);
+}
+
 export function assertCrossFamilyJudge(model) {
   if (typeof model !== "string" || !model.trim()) throw new Error("JUDGE_MODEL_MISSING");
-  if (/gpt|openai|codex|minimax|(^|[^a-z])o[134](-|$|[^a-z0-9])/i.test(model)) {
+  if (isSameFamilyJudgeModel(model) && process.env.ASK_EVAL_ALLOW_SAME_FAMILY_JUDGE !== "1") {
     throw new Error("JUDGE_SAME_FAMILY: " + model);
   }
   return true;
