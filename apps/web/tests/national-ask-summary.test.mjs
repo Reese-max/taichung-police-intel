@@ -43,7 +43,13 @@ test("as_of must be YYYY-MM-DD; sentence count and text length are capped", () =
     ...base,
     answer: { sentences: Array.from({ length: 7 }, (_, index) => ({ text: `第 ${index + 1} 句` })) },
   });
-  assert.equal(seven.answer.sentences.length, 5);
+  assert.equal(seven.answer.sentences.length, 7);
+
+  const fifteen = validateAskResponse({
+    ...base,
+    answer: { sentences: Array.from({ length: 15 }, (_, index) => ({ text: `第 ${index + 1} 句` })) },
+  });
+  assert.equal(fifteen.answer.sentences.length, 12);
 
   const long = validateAskResponse({ ...base, answer: { sentences: [{ text: "字".repeat(400) }] } });
   assert.equal(long.answer.sentences[0].text.length, 300);
