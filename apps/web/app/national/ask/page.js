@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatErrorMessage, retryTarget, regenerateTarget } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatErrorMessage, retryTarget, regenerateTarget, chatFollowUpSuggestions } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { getChatStorage, loadConversations, saveConversations, upsertConversation, conversationTitle, conversationListItems } from "../../../lib/national-chat-store.js";
 import "../national.css";
@@ -169,7 +169,9 @@ export default function NationalAskPage() {
       </ul>}
     </nav>
     <ol className="national-chat-thread" aria-live="polite">
-      {turns.map((turn, index) => <li key={turn.id}>
+      {turns.map((turn, index) => {
+        const followUps = turn.status === "done" ? chatFollowUpSuggestions(turn.question, turn.data) : [];
+        return <li key={turn.id}>
         <p className="national-chat-question">{turn.question}</p>
         <div className="national-chat-answer">
           {turn.status === "loading" && <p role="status">查詢中…</p>}
@@ -185,8 +187,12 @@ export default function NationalAskPage() {
           {turn.status === "done" && index === turns.length - 1 && !turns.some(t => t.status === "loading")
             && <button type="button" onClick={() => regenerate(turn.id)}>重新產生</button>}
           {copyNotice.id === turn.id && <p role="status">{copyNotice.text}</p>}
+          {followUps.length > 0 && <div className="national-chat-starters national-chat-followups" role="group" aria-label="追問建議">
+            {followUps.map(item => <button key={item.question} type="button" onClick={() => ask(item.question)} disabled={turns.some(t => t.status === "loading")}>{item.question}</button>)}
+          </div>}
         </div>
-      </li>)}
+      </li>;
+      })}
     </ol>
 
     <form className="national-chat-composer" onSubmit={e => { e.preventDefault(); ask(draft); }}>
