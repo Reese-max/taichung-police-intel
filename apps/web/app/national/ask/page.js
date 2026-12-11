@@ -44,7 +44,7 @@ function ChatAnswer({ turn }) {
   function renderSentence(sentence, index) {
     const { shown, hiddenCount } = chatSentenceRefs(sentence.refs);
     return <p key={index}>{sentence.text}
-      {shown.map(n => <Fragment key={n}> <a href={`#chat-source-${turn.id}-${n}`} aria-label={`來源 ${n}`}>[{n}]</a></Fragment>)}
+      {shown.map(n => <Fragment key={n}> <a className="national-chat-ref" href={`#chat-source-${turn.id}-${n}`} aria-label={`來源 ${n}`}>[{n}]</a></Fragment>)}
       {hiddenCount > 0 && <> <a href={`#chat-sources-${turn.id}`}>等 {sentence.refs.length} 筆來源</a></>}
     </p>;
   }
