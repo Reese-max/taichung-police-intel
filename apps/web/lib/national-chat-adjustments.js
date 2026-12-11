@@ -1,0 +1,8 @@
+const ADJUSTMENT_PATTERN = /原關鍵字「[^」]*」查無結果，已改為同時比對「[^」]*」的各個詞。|原條件查不到列名「[^」]*」議員的紀錄，已改依議員姓名(?:並保留關鍵字「[^」]*」)?查詢。|因許多紀錄缺少日期，已捨棄日期範圍重試。/g;
+
+export function chatQueryAdjustments(notice) {
+  if (typeof notice !== "string") return [];
+  const found = notice.match(ADJUSTMENT_PATTERN);
+  if (found === null) return [];
+  return [...new Set(found)].slice(0, 4);
+}
