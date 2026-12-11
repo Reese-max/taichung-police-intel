@@ -288,6 +288,7 @@
   overflow-wrap: anywhere;
 }
 .national-chat-answer { overflow-wrap: anywhere; }
+.national-chat-adjustments { margin: 4px 0 8px; color: #b9c5ce; font-size: .85rem; line-height: 1.55; }
 .national-chat-sources { margin: 0.5rem 0 0; padding-left: 1.5rem; color: var(--text-muted); font-size: .84rem; }
 .national-chat-sources li { margin: 2px 0; scroll-margin-top: 16px; }
 .national-chat-sources a { color: var(--text); text-underline-offset: 3px; }
