@@ -1,4 +1,4 @@
-import { errorMessage, JURISDICTIONS } from "./national-search.js";
+import { errorMessage, JURISDICTIONS, standaloneQuestionNote, answerKindLabel } from "./national-search.js";
 
 export const CHAT_STARTER_QUESTIONS = [
   { label: "議員問過什麼", question: "臺中市議會議員最近質詢警察局哪些議題？" },
@@ -71,6 +71,14 @@ export function chatAnswerSources(answer, records) {
     return { text, refs };
   });
   return { sentences, sources };
+}
+
+export function chatAnswerNotes(question, data) {
+  if (!data || typeof data !== "object") return { understood: "", kindLabel: "" };
+  return {
+    understood: standaloneQuestionNote(question, data.standalone_question),
+    kindLabel: data.answer && typeof data.answer === "object" ? answerKindLabel(data.answer.kind) : "",
+  };
 }
 
 export function chatPendingStatus(elapsedMs) {

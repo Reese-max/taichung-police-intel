@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatErrorMessage, chatPendingStatus, retryTarget, regenerateTarget, chatFollowUpSuggestions } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatErrorMessage, chatPendingStatus, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatAnswerNotes } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { getChatStorage, loadConversations, saveConversations, upsertConversation, conversationTitle, conversationListItems } from "../../../lib/national-chat-store.js";
 import "../national.css";
@@ -200,6 +200,7 @@ export default function NationalAskPage() {
     <ol className="national-chat-thread" aria-live="polite">
       {turns.map((turn, index) => {
         const followUps = turn.status === "done" ? chatFollowUpSuggestions(turn.question, turn.data) : [];
+        const notes = turn.status === "done" ? chatAnswerNotes(turn.question, turn.data) : { understood: "", kindLabel: "" };
         return <li key={turn.id}>
         <p className="national-chat-question">{turn.question}</p>
         <div className="national-chat-answer">
@@ -208,8 +209,12 @@ export default function NationalAskPage() {
           {turn.status === "error" && <p role="alert">{turn.error}</p>}
           {turn.status === "error" && index === turns.length - 1 && !turns.some(t => t.status === "loading")
             && <button type="button" onClick={() => retry(turn.id)}>重試</button>}
+          {notes.understood && <p className="national-chat-understood">{notes.understood}</p>}
           {turn.status === "done" && (turn.data?.answer
-            ? <ChatAnswer turn={turn} />
+            ? <>
+              <ChatAnswer turn={turn} />
+              {notes.kindLabel && <p className="national-chat-kind">{notes.kindLabel}</p>}
+            </>
             : <p>查不到可直接回答的官方紀錄，請換個關鍵字或指定縣市再問一次。</p>)}
           {turn.status === "done" && turn.data?.answer
             && <button type="button" onClick={() => copyTurn(turn)}>複製</button>}
