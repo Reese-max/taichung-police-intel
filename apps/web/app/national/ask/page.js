@@ -217,10 +217,10 @@ export default function NationalAskPage() {
         <p className="national-chat-question">{turn.question}</p>
         <div className="national-chat-answer">
           {turn.status === "loading" && <p role="status">{chatPendingStatus(now - turn.id)}</p>}
-          {turn.status === "loading" && <button type="button" onClick={stopAsking}>停止</button>}
+          {turn.status === "loading" && <button type="button" className="national-chat-action" onClick={stopAsking}>停止</button>}
           {turn.status === "error" && <p role="alert">{turn.error}</p>}
           {turn.status === "error" && index === turns.length - 1 && !turns.some(t => t.status === "loading")
-            && <button type="button" onClick={() => retry(turn.id)}>重試</button>}
+            && <button type="button" className="national-chat-action" onClick={() => retry(turn.id)}>重試</button>}
           {notes.understood && <p className="national-chat-understood">{notes.understood}</p>}
           {turn.status === "done" && (turn.data?.answer
             ? <>
@@ -229,9 +229,9 @@ export default function NationalAskPage() {
             </>
             : <p>查不到可直接回答的官方紀錄，請換個關鍵字或指定縣市再問一次。</p>)}
           {turn.status === "done" && turn.data?.answer
-            && <button type="button" onClick={() => copyTurn(turn)}>複製</button>}
+            && <button type="button" className="national-chat-action" onClick={() => copyTurn(turn)}>複製</button>}
           {turn.status === "done" && index === turns.length - 1 && !turns.some(t => t.status === "loading")
-            && <button type="button" onClick={() => regenerate(turn.id)}>重新產生</button>}
+            && <button type="button" className="national-chat-action" onClick={() => regenerate(turn.id)}>重新產生</button>}
           {copyNotice.id === turn.id && <p role="status">{copyNotice.text}</p>}
           {followUps.length > 0 && <div className="national-chat-starters national-chat-followups" role="group" aria-label="追問建議">
             {followUps.map(item => <button key={item.question} type="button" onClick={() => ask(item.question)} disabled={turns.some(t => t.status === "loading")}>{item.question}</button>)}
