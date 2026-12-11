@@ -285,6 +285,19 @@
 .national-chat-sources { margin: 0.5rem 0 0; padding-left: 1.5rem; color: var(--text-muted); font-size: .84rem; }
 .national-chat-sources li { margin: 2px 0; }
 .national-chat-sources a { color: var(--text); text-underline-offset: 3px; }
+.national-chat-action {
+  min-height: 44px;
+  margin: 0.5rem 8px 0 0;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.national-chat-action:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+.national-chat-action:disabled { cursor: not-allowed; opacity: .65; }
 .national-chat-composer {
   position: fixed;
   left: 0;
