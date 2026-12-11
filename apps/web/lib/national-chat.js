@@ -11,6 +11,17 @@ export const CHAT_STARTER_QUESTIONS = [
   { label: "警政統計", question: "警政署最近的警政統計通報公布了哪些統計？" },
 ];
 
+export const CHAT_QUESTION_LIMIT = 200;
+
+export function chatDraftCount(value, limit = CHAT_QUESTION_LIMIT) {
+  if (typeof value !== "string") return "";
+  const size = Number.isSafeInteger(limit) && limit > 0 ? limit : 200;
+  const n = value.length;
+  if (n < size - 50) return "";
+  if (n >= size) return `${n} / ${size} 字（已達上限）`;
+  return `${n} / ${size} 字`;
+}
+
 export function shouldSubmitOnKey(event) {
   if (!event || typeof event !== "object") return false;
   return event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229;

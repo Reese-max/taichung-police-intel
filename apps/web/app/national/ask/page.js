@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatSourceDetails, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget, chatTurnTimeLabel, chatNoAnswerMessage } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, CHAT_QUESTION_LIMIT, chatDraftCount, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatSourceDetails, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget, chatTurnTimeLabel, chatNoAnswerMessage } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatConversationCopyText } from "../../../lib/national-chat-export.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
@@ -135,6 +135,7 @@ export default function NationalAskPage() {
   }, [turns, conversationId]);
 
   const pending = turns.some(turn => turn.status === "loading");
+  const draftCount = chatDraftCount(draft);
 
   useEffect(() => {
     const target = chatFocusTarget(focusAfterRef.current, turns);
@@ -385,9 +386,10 @@ export default function NationalAskPage() {
 
     <form className="national-chat-composer" onSubmit={e => { e.preventDefault(); ask(draft); }}>
       <label htmlFor="national-chat-input">輸入問題</label>
-      <textarea id="national-chat-input" ref={inputRef} rows={1} maxLength={200} value={draft}
+      <textarea id="national-chat-input" ref={inputRef} rows={1} maxLength={CHAT_QUESTION_LIMIT} value={draft} aria-describedby={draftCount !== "" ? "national-chat-count" : undefined}
         onChange={e => setDraft(e.target.value)}
         onKeyDown={e => { if (shouldSubmitOnKey({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing, keyCode: e.keyCode })) { e.preventDefault(); ask(draft); } }} />
+      {draftCount !== "" && <span id="national-chat-count" className="national-chat-count">{draftCount}</span>}
       <button className="pq-btn-primary" type="submit" disabled={!GATEWAY || !draft.trim() || turns.some(t => t.status === "loading")}>送出</button>
     </form>
   </main>;

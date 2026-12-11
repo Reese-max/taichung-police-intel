@@ -358,3 +358,5 @@
 }
 .national-chat-composer button { min-height: 44px; }
 .national-chat-composer :focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+
+.national-chat-count { align-self: center; flex-shrink: 0; font-size: .78rem; color: var(--text-muted); white-space: nowrap; }
