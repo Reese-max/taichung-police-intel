@@ -15,6 +15,13 @@ export function shouldSubmitOnKey(event) {
   return event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229;
 }
 
+export function chatComposerHeight(value, scrollHeight, max = 160) {
+  if (typeof value !== "string" || value === "") return null;
+  if (typeof scrollHeight !== "number" || !Number.isFinite(scrollHeight) || scrollHeight <= 0) return null;
+  const limit = Number.isFinite(max) && max > 0 ? max : 160;
+  return Math.min(Math.ceil(scrollHeight), limit);
+}
+
 export function chatQuestionFromQuery(search) {
   if (typeof search !== "string") return "";
   let params;

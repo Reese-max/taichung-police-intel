@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, shouldSubmitOnKey, chatQuestionFromQuery, chatHistory, chatAnswerSources, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, retryTarget, regenerateTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
 import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, conversationTitle, conversationListItems, conversationDateLabel } from "../../../lib/national-chat-store.js";
@@ -136,6 +136,14 @@ export default function NationalAskPage() {
       behavior: chatScrollBehavior(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true),
     });
   }, [turns]);
+
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const height = chatComposerHeight(draft, el.scrollHeight);
+    el.style.height = height === null ? "" : `${height}px`;
+  }, [draft]);
 
   useEffect(() => {
     if (!pending) return;
@@ -322,7 +330,7 @@ export default function NationalAskPage() {
     <form className="national-chat-composer" onSubmit={e => { e.preventDefault(); ask(draft); }}>
       <label htmlFor="national-chat-input">輸入問題</label>
       <textarea id="national-chat-input" ref={inputRef} rows={1} maxLength={200} value={draft}
-        onChange={e => { setDraft(e.target.value); const el = e.target; el.style.height = "auto"; el.style.height = Math.min(el.scrollHeight, 160) + "px"; }}
+        onChange={e => setDraft(e.target.value)}
         onKeyDown={e => { if (shouldSubmitOnKey({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing, keyCode: e.keyCode })) { e.preventDefault(); ask(draft); } }} />
       <button className="pq-btn-primary" type="submit" disabled={!GATEWAY || !draft.trim() || turns.some(t => t.status === "loading")}>送出</button>
     </form>
