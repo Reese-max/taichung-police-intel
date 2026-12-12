@@ -330,6 +330,22 @@ export function chatFollowUpSuggestions(question, data) {
       { label: "待追蹤事項", question: keyword ? `${jurisdiction}議會質詢中，警察局答應研議或會後提供的${keyword}相關事項有哪些？` : `${jurisdiction}議會質詢中，警察局答應研議或會後提供的事項有哪些？` },
       { label: "可能被問什麼", question: keyword ? `${jurisdiction}議會議員最常問警察局哪些和${keyword}有關的主題？` : `${jurisdiction}議會議員最常問警察局哪些主題？` },
     ];
+    const proposers = new Map();
+    for (const record of data.records) {
+      if (!COUNCIL_KINDS.has(record?.kind) || record.jurisdiction !== jurisdiction || typeof record.proposer !== "string") continue;
+      const name = record.proposer.trim();
+      if (!/^[一-鿿]{2,4}$/.test(name)) continue;
+      proposers.set(name, (proposers.get(name) || 0) + 1);
+    }
+    let councilor = "";
+    let top = 0;
+    for (const [name, count] of proposers) {
+      if (count > top) { top = count; councilor = name; }
+    }
+    const mentionsCouncilor = value => typeof value === "string" && value.trim().includes(councilor);
+    if (councilor !== "" && !mentionsCouncilor(question) && !mentionsCouncilor(data.standalone_question)) {
+      candidates.unshift({ label: "同一議員的其他質詢", question: `${jurisdiction}議會${councilor}議員問過警察局哪些問題？` });
+    }
   } else if (keyword !== "") {
     candidates = [
       { label: "議會質詢", kinds: COUNCIL_KINDS, question: jurisdiction ? `${jurisdiction}議會議員最近有哪些${keyword}相關的警察局質詢？` : `各縣市議會議員最近有哪些${keyword}相關的警察局質詢？` },
