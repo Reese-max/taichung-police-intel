@@ -5,12 +5,12 @@ import test from "node:test";
 const page = await readFile(new URL("../app/national/page.js", import.meta.url), "utf8");
 const css = await readFile(new URL("../app/national/national.css", import.meta.url), "utf8");
 
-test("national page lists nine common police questions", () => {
+test("national page lists ten common police questions", () => {
   const start = page.indexOf("const EXAMPLE_QUESTIONS = [");
   assert.notEqual(start, -1);
   const block = page.slice(start, page.indexOf("];", start) + 2);
-  assert.equal((block.match(/question: "/g) || []).length, 9);
-  for (const label of ["議員問過什麼", "本局怎麼答", "待追蹤事項", "可能被問什麼", "立法院議案", "政府採購", "警政統計", "打詐成效", "警政署新聞稿"]) {
+  assert.equal((block.match(/question: "/g) || []).length, 10);
+  for (const label of ["議員問過什麼", "本局怎麼答", "待追蹤事項", "可能被問什麼", "立法院議案", "政府採購", "警政統計", "打詐成效", "警政署新聞稿", "開放資料集"]) {
     assert.ok(block.includes(label), `missing label ${label}`);
   }
 });

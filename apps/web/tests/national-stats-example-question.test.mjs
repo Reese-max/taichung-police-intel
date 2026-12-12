@@ -13,9 +13,9 @@ test("national page has the police statistics example question", () => {
   assert.ok(page.includes('{ label: "警政統計", question: "警政署最近的警政統計通報公布了哪些統計？" },'));
 });
 
-test("example questions block lists exactly nine entries", () => {
+test("example questions block lists exactly ten entries", () => {
   assert.notEqual(start, -1);
-  assert.equal((block.match(/question: "/g) || []).length, 9);
+  assert.equal((block.match(/question: "/g) || []).length, 10);
 });
 
 test("police statistics is the last example question", () => {

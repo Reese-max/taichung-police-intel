@@ -23,6 +23,7 @@ const EXAMPLE_QUESTIONS = [
   { label: "警政統計", question: "警政署最近的警政統計通報公布了哪些統計？" },
   { label: "打詐成效", question: "警政署打詐儀錶板最近公布了哪些執行成效？" },
   { label: "警政署新聞稿", question: "警政署最近發布了哪些新聞稿？" },
+  { label: "開放資料集", question: "警政署有哪些開放資料集？" },
 ];
 
 export default function NationalPage() {
