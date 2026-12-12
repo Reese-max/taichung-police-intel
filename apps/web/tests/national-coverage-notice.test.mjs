@@ -9,11 +9,11 @@ test("national notice keeps the details structure", () => {
 });
 
 test("summary says what officers can look up", () => {
-  assert.ok(page.includes('<summary><span>目前能查：六都議會質詢與答復、立法院議案與質詢、政府採購、警政統計通報</span><span>了解更多</span></summary>'));
+  assert.ok(page.includes('<summary><span>目前能查：六都議會質詢與答復、立法院議案與質詢、政府採購、警政統計通報、警政署新聞稿、打詐執行成效、警政署開放資料集</span><span>了解更多</span></summary>'));
 });
 
 test("paragraph explains coverage and what is not collected", () => {
-  assert.ok(page.includes('<p>每筆結果都附官方原文連結，官方未提供日期者會註明，請以官方原文為準；本站只顯示摘要與每段不超過 120 字的引文。高雄市議會只列目錄與官方連結。警政統計只收錄內政部警政署警政統計通報的標題、日期與摘要，數字請開啟官方原文查證；法規與警政署函釋尚未收錄。資料每日更新。</p>'));
+  assert.ok(page.includes('<p>每筆結果都附官方原文連結，官方未提供日期者會註明，請以官方原文為準；本站只顯示摘要與每段不超過 120 字的引文。高雄市議會只列目錄與官方連結。警政統計只收錄內政部警政署警政統計通報的標題、日期與摘要，數字請開啟官方原文查證；警政署新聞稿只列標題、日期與官方連結；打詐執行成效為警政署打詐儀錶板的每月數字，官方未提供發布日期；開放資料集只列內政部警政署在政府資料開放平臺的資料集名稱與連結。法規與警政署函釋尚未收錄。資料每日更新。</p>'));
 });
 
 test("developer-facing wording is gone", () => {
