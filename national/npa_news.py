@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 
 NPA_BASE = "https://www.npa.gov.tw"
 NEWS_LIST_URL = NPA_BASE + "/ch/app/news/list?module=news&id=2139"
+NEWS_PAGE_SIZE = 15
 TITLE_MAX = 120
 
 SERNO_RE = re.compile(
@@ -62,6 +63,19 @@ def news_serno(url):
 
 def news_url(serno):
     return NPA_BASE + "/ch/app/news/view?module=news&id=2139&serno=" + serno
+
+
+def news_list_page_url(page):
+    """Return the list-page URL for a 0-based page index.
+
+    page 0 is NEWS_LIST_URL unchanged; page >= 1 appends the site's
+    0-based paging parameters &page=N&pageSize=15.
+    """
+    if isinstance(page, bool) or not isinstance(page, int) or page < 0:
+        raise ValueError("page must be an int >= 0")
+    if page == 0:
+        return NEWS_LIST_URL
+    return NEWS_LIST_URL + "&page=" + str(page) + "&pageSize=" + str(NEWS_PAGE_SIZE)
 
 
 def _anchor_attrs(text):
