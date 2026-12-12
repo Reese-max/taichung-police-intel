@@ -26,6 +26,10 @@ class CibGovNewsProbeTests(unittest.TestCase):
     def test_probe_format(self):
         section = self.section()
         section_text = "\n".join(section)
+        self.assertEqual(len(section), len(LABELS))
+        for line in section:
+            self.assertTrue(
+                any(line.startswith(label) for label in LABELS), line[:60])
         values = {}
         for label in LABELS:
             self.assertEqual(section_text.count(label), 1, label)
