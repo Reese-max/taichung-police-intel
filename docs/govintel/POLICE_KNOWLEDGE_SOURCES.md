@@ -270,3 +270,15 @@
 - 更新頻率：官方頁面未載明（列表頁未取得，無條目日期可估計）
 - 實際抓取證據：https://165.npa.gov.tw/robots.txt — HTTP 200，text/plain（robots.txt 內容，User-agent: * Disallow 空白）；https://165.npa.gov.tw/ — HTTP 200，text/html（Angular SPA 殼頁，2574 bytes，無公告連結）
 - 建議下一步：需 owner 決定：robots.txt 允許全部抓取，惟首頁為 Angular SPA、HTML 無公告連結，本次唯讀 GET 不執行 JavaScript 故無法取得列表，亦不呼叫未記載之 API，需 owner 決定是否改用瀏覽器渲染、官方 sitemap 或其他可查證管道後重新探測；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
+
+## 165全民防騙網 sitemap 探測結果
+- 探測日期：2026-12-12
+- 請求次數：2（GET https://165.npa.gov.tw/robots.txt、GET https://165.npa.gov.tw/sitemap.xml 各 1 次，間隔 ≥1 秒；sitemap 為 <urlset> 非 <sitemapindex>，依規則未發第 3 次請求）
+- robots.txt：允許：HTTP 200，Content-Type: text/plain，User-agent: *（另 Googlebot、googlebot-image、googlebot-mobile）Disallow 皆空白，未禁止 /sitemap.xml，附 Sitemap: https://165.npa.gov.tw/sitemap.xml
+- sitemap 網址：https://165.npa.gov.tw/sitemap.xml — HTTP 200，Content-Type: application/xml，根元素為 <urlset>（xmlns 為 sitemaps.org 0.9），非 <sitemapindex>
+- 網址總數：17 個 <loc> 條目
+- 公告相關網址：https://165.npa.gov.tw/#/articles/1；https://165.npa.gov.tw/#/article/1/1564；https://165.npa.gov.tw/#/report/statement/04（各條目均無 <lastmod>；另有 #/articles/subclass/1、3、4、5 及 #/articles/A、C、6 等文章分類路由）
+- 授權：官方頁面未載明（sitemap.xml 僅含 <loc>，無授權條款或資料開放宣告文字）
+- 更新頻率：官方頁面未載明（17 個 <url> 均無 <lastmod> 或 <changefreq>，無法據以估計）
+- 實際抓取證據：https://165.npa.gov.tw/robots.txt — HTTP 200，text/plain（Disallow 全空白並宣告 Sitemap）；https://165.npa.gov.tw/sitemap.xml — HTTP 200，application/xml（<urlset>，17 個 <loc>，1213 bytes）
+- 建議下一步：需 owner 決定：sitemap 確有列出 #/articles、#/article/1/1564、#/report/statement 等公告與防詐文章路由，惟皆為 hash fragment URL（伺服器端視為同一路徑）、頁面仍為 SPA 渲染需執行 JavaScript 方能取得內容，且無 lastmod 可判更新；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
