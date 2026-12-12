@@ -25,8 +25,10 @@ class CyCorrectionProbeTests(unittest.TestCase):
 
     def test_probe_format(self):
         section = self.section()
+        section_text = "\n".join(section)
         values = {}
         for label in LABELS:
+            self.assertEqual(section_text.count(label), 1, label)
             matching = [line for line in section if line.startswith(label)]
             self.assertEqual(len(matching), 1, label)
             values[label] = matching[0][len(label):].strip()

@@ -258,4 +258,4 @@
 - 授權：官方頁面未載明（本次取得之頁面僅為 Cloudflare 挑戰頁，無授權條款或資料開放宣告文字）
 - 更新頻率：官方頁面未載明（列表頁未取得，無條目日期可估計）
 - 實際抓取證據：https://www.cy.gov.tw/robots.txt — HTTP 403，text/html; charset=UTF-8（Cloudflare 挑戰頁，非 robots.txt 內容）；https://www.cy.gov.tw/ — HTTP 403，text/html; charset=UTF-8（Cloudflare 挑戰頁）
-- 建議下一步：需 owner 決定：www.cy.gov.tw 由 Cloudflare 保護，匿名 GET 一律回 HTTP 403 挑戰頁，糾正案列表網址、條目與授權皆無法查證，需站方放行或其他可連線管道後重新探測；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
+- 建議下一步：需 owner 決定：本次請求的 robots.txt 與首頁均回 HTTP 403 Cloudflare 挑戰頁（僅代表本次探測的兩個 URL），糾正案列表網址、條目與授權皆無法查證，需站方放行或其他可連線管道後重新探測；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
