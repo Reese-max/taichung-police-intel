@@ -390,7 +390,7 @@ export function chatEmptyRetrySuggestions(question, data) {
   if (keyword === "") {
     if (!NATIONAL_ONLY_KINDS.has(kind)) return [];
     for (const candidate of NATIONAL_FOLLOW_UP_CANDIDATES) {
-      if (!candidate.kinds.has(kind)) candidates.push(candidate);
+      if (!candidate.kinds.has(kind)) candidates.push({ label: candidate.label, question: candidate.question });
     }
   } else {
     const filtered = data.filters?.jurisdiction;
