@@ -282,3 +282,15 @@
 - 更新頻率：官方頁面未載明（17 個 <url> 均無 <lastmod> 或 <changefreq>，無法據以估計）
 - 實際抓取證據：https://165.npa.gov.tw/robots.txt — HTTP 200，text/plain（Disallow 全空白並宣告 Sitemap）；https://165.npa.gov.tw/sitemap.xml — HTTP 200，application/xml（<urlset>，17 個 <loc>，1213 bytes）
 - 建議下一步：需 owner 決定：sitemap 確有列出 #/articles、#/article/1/1564、#/report/statement 等公告與防詐文章路由，惟皆為 hash fragment URL（伺服器端視為同一路徑）、頁面仍為 SPA 渲染需執行 JavaScript 方能取得內容，且無 lastmod 可判更新；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
+
+## 警政署新聞稿 GET 分頁與 RSS 探測結果
+- 探測日期：2026-12-12
+- 請求次數：3（GET https://www.npa.gov.tw/robots.txt、GET https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139、GET https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139&page=1&pageSize=15 各 1 次，間隔 ≥1 秒）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html; charset=UTF-8，回應為 HTML 錯誤頁（標題「錯誤訊息頁面」）、無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 第 1 頁前三筆：1. 選舉結束，車輛掃街謝票活動 北市警籲請民眾配合員警指揮疏導，注意人車安全（115-12-11）；2. 115年天母SOGO週年慶登場 士林警加強管制維護交通秩序（115-12-11）；3. 凱道集會活動周邊車多回應說明（115-12-11）；分頁顯示「頁數 1/76 共有1137筆」
+- 帶參數網址：https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139&page=1&pageSize=15
+- 帶參數前三筆：1. 七旬婦血氧驟降路倒街頭 中正二警機警通報即時送醫（115-12-11）；2. 開創自我迎接挑戰　北市警交大亞特盃推廣交安（115-12-11）；3. 溯源查緝詐欺車手 槓上開花逮機車騎士涉毒駕（115-12-11）；分頁顯示「頁數 2/76 共有1137筆」
+- GET 分頁結果：有效：帶 page=1&pageSize=15 的 GET 請求回傳與第 1 頁不同之 15 筆條目，分頁文字由「頁數 1/76」變為「頁數 2/76」，顯示伺服器接受 page 查詢參數（以 0 起計頁，與 #filterForm 的 page 下拉值一致）
+- RSS：無：列表頁 HTML 無 application/rss+xml，亦無任何 href 含 rss（不分大小寫）
+- 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139 — HTTP 200，text/html; charset=UTF-8；https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139&page=1&pageSize=15 — HTTP 200，text/html; charset=UTF-8
+- 建議下一步：需 owner 決定：GET 分頁確認有效（page 以 0 起計、pageSize 接受 15），回補 76 頁約 1137 筆歷史新聞稿可全程唯讀 GET、不須提交 #filterForm POST；惟全量回補需約 76 次連線（每秒 1 次約 76 秒，改用 pageSize=100 約 12 次），是否回補及回補範圍需 owner 決定；若接入，網站僅顯示標題、日期及官方連結，不儲存新聞稿內文
