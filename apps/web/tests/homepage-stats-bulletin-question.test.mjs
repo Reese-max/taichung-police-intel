@@ -20,10 +20,10 @@ test("homepage common questions include the 警政統計 entry", () => {
   assert.ok(frame.includes(STATS_ENTRY), `frame includes ${STATS_ENTRY}`);
 });
 
-test("HOME_COMMON_QUESTIONS has exactly 7 entries", () => {
+test("HOME_COMMON_QUESTIONS has exactly 9 entries", () => {
   const block = commonQuestionsBlock();
   const count = block.split('question: "').length - 1;
-  assert.equal(count, 7, `expected 7 question entries, got ${count}`);
+  assert.equal(count, 9, `expected 9 question entries, got ${count}`);
 });
 
 test("警政統計 is the last common question", () => {
