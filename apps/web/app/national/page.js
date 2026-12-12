@@ -7,6 +7,7 @@ import { CHAT_ASK_TIMEOUT_MS } from "../../lib/national-chat.js";
 import { addNationalWatch, loadNationalWatches, saveNationalWatches } from "../../lib/national-watches.js";
 import { fetchPoliceNewsFeed, selectPoliceNews } from "../../lib/police-news-feed.js";
 import { answerCopyText } from "../../lib/national-answer-copy.js";
+import { resultTabKeyTarget } from "../../lib/national-result-tabs.js";
 import "./national.css";
 
 const GATEWAY = (process.env.NEXT_PUBLIC_QUERY_GATEWAY_URL || "").trim();
@@ -161,6 +162,14 @@ export default function NationalPage() {
     setResultTab("official");
     syncAddress("");
     keyword.current?.focus();
+  }
+
+  function onResultTabKey(event) {
+    const next = resultTabKeyTarget(event.key, resultTab);
+    if (next === null) return;
+    event.preventDefault();
+    setResultTab(next);
+    document.getElementById(`national-tab-${next}`)?.focus();
   }
 
   function saveWatch() {
@@ -318,8 +327,8 @@ export default function NationalPage() {
     <section aria-labelledby="national-results-title" aria-busy={state === "loading"}>
       <h2 id="national-results-title" className="national-visually-hidden">搜尋結果</h2>
       {results && <div className="national-result-tabs" role="tablist" aria-label="結果分類">
-        <button type="button" role="tab" id="national-tab-official" aria-controls="national-panel-official" aria-selected={resultTab === "official"} onClick={() => setResultTab("official")}>官方資料</button>
-        <button type="button" role="tab" id="national-tab-news" aria-controls="national-panel-news" aria-selected={resultTab === "news"} onClick={() => setResultTab("news")}>新聞</button>
+        <button type="button" role="tab" id="national-tab-official" aria-controls="national-panel-official" aria-selected={resultTab === "official"} tabIndex={resultTab === "official" ? 0 : -1} onKeyDown={onResultTabKey} onClick={() => setResultTab("official")}>官方資料</button>
+        <button type="button" role="tab" id="national-tab-news" aria-controls="national-panel-news" aria-selected={resultTab === "news"} tabIndex={resultTab === "news" ? 0 : -1} onKeyDown={onResultTabKey} onClick={() => setResultTab("news")}>新聞</button>
       </div>}
       <div id="national-panel-official" role="tabpanel" aria-labelledby="national-tab-official" hidden={resultTab !== "official"}>
       {results?.answer?.sentences?.length > 0 && <div className="national-answer" aria-label="一句話答案">
