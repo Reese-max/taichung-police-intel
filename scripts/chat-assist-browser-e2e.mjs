@@ -94,7 +94,7 @@ try {
   });
   await page.goto(`${origin}/public-query/`);
   const chat = page.locator(".pq-chat");
-  await chat.getByRole("heading", { name: /問議政雷達 · 對話查詢/ }).waitFor();
+  await chat.getByRole("heading", { name: /警察工作知識查詢 · 對話查詢/ }).waitFor();
   const question = chat.getByLabel("公開資料問題或追問", { exact: true });
   const submit = chat.getByRole("button", { name: "送出問題", exact: true });
   const assist = chat.getByRole("checkbox", { name: /由 AI 判斷要查哪一種資料/ });
