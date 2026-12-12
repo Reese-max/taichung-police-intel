@@ -181,6 +181,8 @@ export function chatArrivalAnnouncement(data) {
   return "查不到可直接回答的官方紀錄。";
 }
 
+const NATIONAL_ONLY_KINDS = new Set(["stats_bulletin", "fraud_statistic", "police_press_release", "dataset"]);
+
 export const CHAT_NO_ANSWER_FALLBACK = "查不到可直接回答的官方紀錄，請換個關鍵字或指定縣市再問一次。";
 
 export function chatNoAnswerMessage(data) {
@@ -203,7 +205,11 @@ export function chatNoAnswerMessage(data) {
   if (records.length === 0) {
     const tips = ["換個關鍵字"];
     if (from !== "" || to !== "") tips.push("放寬日期");
-    tips.push(jurisdiction !== "" ? "不指定縣市" : "指定縣市");
+    if (NATIONAL_ONLY_KINDS.has(kind)) {
+      tips.push("不限資料類型");
+    } else {
+      tips.push(jurisdiction !== "" ? "不指定縣市" : "指定縣市");
+    }
     const joinedTips = tips.slice(0, -1).join("、") + "或" + tips[tips.length - 1];
     return `本站收錄的官方紀錄中，查不到符合這些條件的紀錄：${parts.join("、")}。可以${joinedTips}再問一次。`;
   }
