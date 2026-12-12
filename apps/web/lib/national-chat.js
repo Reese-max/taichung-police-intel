@@ -354,14 +354,17 @@ export function chatEmptyRetrySuggestions(question, data) {
   if (keyword === "") return [];
   const filtered = data.filters?.jurisdiction;
   const jurisdiction = typeof filtered === "string" && filtered !== "" ? filtered : "";
+  const kind = typeof data.filters?.kind === "string" ? data.filters.kind.trim() : "";
   const candidates = [];
   if (jurisdiction !== "" && jurisdiction !== "全國" && jurisdiction !== "立法院") {
     candidates.push({ label: "改查各縣市", question: `各縣市議會議員有哪些${keyword}相關的警察局質詢？` });
   }
-  candidates.push(
-    { label: "立法院議案", question: `立法院有哪些和${keyword}相關的議案？` },
-    { label: "警政署新聞稿", question: `警政署有哪些和${keyword}相關的新聞稿？` },
-  );
+  if (kind !== "ly_bill" && kind !== "ly_interp") {
+    candidates.push({ label: "立法院議案", question: `立法院有哪些和${keyword}相關的議案？` });
+  }
+  if (kind !== "police_press_release") {
+    candidates.push({ label: "警政署新聞稿", question: `警政署有哪些和${keyword}相關的新聞稿？` });
+  }
   const asked = new Set();
   if (typeof question === "string") asked.add(question.trim());
   if (typeof data.standalone_question === "string") asked.add(data.standalone_question.trim());
