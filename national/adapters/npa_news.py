@@ -1,43 +1,72 @@
-"""NPA 各警察機關新聞發布 list page → police_press_release records holding only title, update date and official link; page bodies are never stored."""
-from national.npa_news import NEWS_LIST_URL, list_news_items, news_record
+"""NPA 各警察機關新聞發布 list pages → police_press_release records holding only title, update date and official link; page bodies are never stored.
+
+Each run reads up to the first 3 list pages (15 entries each) and stops
+early on a short page or a page with no new entries; entry view pages
+are still never opened.
+"""
+import requests
+
+from national.npa_news import (
+    NEWS_LIST_URL, NEWS_PAGE_SIZE, list_news_items, news_list_page_url,
+    news_record,
+)
 from .http import HttpAdapter
 
 NEWS_SOURCE_ID = "N-NPA-NEWS"
 
 
 class NpaNewsAdapter(HttpAdapter):
-    """Reads the NPA 各警察機關新聞發布 list page.
+    """Reads the NPA 各警察機關新聞發布 list pages.
 
-    One HTTP request per run fetches only the first list page (entry view
-    pages are never opened); each listed entry becomes a
-    police_press_release record holding the title, the update date and
-    the official link.
+    Each run reads up to the first NEWS_MAX_PAGES (3) list pages of 15
+    entries each, stopping early on a short page or a page with no new
+    entries; entry view pages are never opened. Each listed entry
+    becomes a police_press_release record holding the title, the update
+    date and the official link.
     """
 
     REQUEST_PATHS = {"/ch/app/news/list"}
     PAGE_MAX_BYTES = 4 * 1024 * 1024
+    NEWS_MAX_PAGES = 3
 
     def fetch(self, source, cursor):
         if cursor is not None:
             raise ValueError("NPA news has no resume cursor")
         self.warnings = []
-        response = self.response(NEWS_LIST_URL, max_bytes=self.PAGE_MAX_BYTES)
-        try:
-            page = response.content.decode("utf-8-sig")
-        finally:
-            response.close()
-        items = list_news_items(page)
-        if not items:
-            self.warnings.append("NPA news list page listed no press releases")
-            return [], None
         seen = set()
         records = []
-        for item in items:
-            record = news_record(item)
-            if record is None or record["external_id"] in seen:
-                continue
-            seen.add(record["external_id"])
-            records.append(record)
+        for page in range(self.NEWS_MAX_PAGES):
+            url = news_list_page_url(page)
+            if page == 0:
+                response = self.response(url, max_bytes=self.PAGE_MAX_BYTES)
+            else:
+                try:
+                    response = self.response(url, max_bytes=self.PAGE_MAX_BYTES)
+                except requests.RequestException as error:
+                    self.warnings.append(
+                        f"NPA news list page {page} could not be read: "
+                        f"{type(error).__name__}")
+                    break
+            try:
+                page_html = response.content.decode("utf-8-sig")
+            finally:
+                response.close()
+            items = list_news_items(page_html)
+            if not items:
+                if page == 0:
+                    self.warnings.append(
+                        "NPA news list page listed no press releases")
+                break
+            added = 0
+            for item in items:
+                record = news_record(item)
+                if record is None or record["external_id"] in seen:
+                    continue
+                seen.add(record["external_id"])
+                records.append(record)
+                added += 1
+            if added == 0 or len(items) < NEWS_PAGE_SIZE:
+                break
         return records, None
 
 
@@ -71,9 +100,10 @@ def news_source():
         "scope": {"jurisdiction": "內政部警政署", "refresh_days": 1},
         "capacity_estimate_mb": None,
         "verified_at": "2026-12-10",
-        "notes": ["Defined in code (no registry row): reads only the first page of the "
-                  "各警察機關新聞發布 list and stores each entry's title, update date "
-                  "and official link only (POLICE_KNOWLEDGE_SOURCES.md probe, 2026-12-10)."],
+        "notes": ["Defined in code (no registry row): reads up to the first 3 pages "
+                  "(15 entries each) of the 各警察機關新聞發布 list and stores each "
+                  "entry's title, update date and official link only "
+                  "(POLICE_KNOWLEDGE_SOURCES.md probe, 2026-12-10)."],
         "runner": "github-actions",
         "documented_open_api": False,
     }
