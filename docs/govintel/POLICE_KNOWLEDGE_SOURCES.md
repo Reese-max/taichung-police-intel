@@ -294,3 +294,14 @@
 - RSS：無：列表頁 HTML 無 application/rss+xml，亦無任何 href 含 rss（不分大小寫）
 - 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139 — HTTP 200，text/html; charset=UTF-8；https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139&page=1&pageSize=15 — HTTP 200，text/html; charset=UTF-8
 - 建議下一步：需 owner 決定：GET 分頁確認有效（page 以 0 起計、pageSize 接受 15），回補 76 頁約 1137 筆歷史新聞稿可全程唯讀 GET、不須提交 #filterForm POST；惟全量回補需約 76 次連線（每秒 1 次約 76 秒，改用 pageSize=100 約 12 次），是否回補及回補範圍需 owner 決定；若接入，網站僅顯示標題、日期及官方連結，不儲存新聞稿內文
+
+## 刑事警察局新聞探測結果
+- 探測日期：2026-12-12
+- 請求次數：1（GET https://cib.npa.gov.tw/robots.txt；主機 DNS 查無 A/AAAA 記錄、無法連線，依 RFC 9309 對無法取得 robots.txt 之主機視同全站禁止抓取，未再發第 2、3 次請求）
+- robots.txt：無法取得：DNS 查無 A/AAAA 記錄（向 8.8.8.8 與 1.1.1.1 查詢皆回 NOERROR 但 0 筆位址記錄；該名稱僅有 MX→mxs01.npa.gov.tw 與 SPF TXT 記錄，推測僅作郵件用途），TCP/TLS 連線無從建立，curl 回「Could not resolve host」，無 HTTP 狀態碼與 Content-Type
+- 新聞列表網址：官方頁面未載明（主機 cib.npa.gov.tw 無法連線，首頁無法取得，無從找可見文字含「新聞」之連結）
+- 條目範例：官方頁面未載明（主機無法連線，列表頁未取得，無條目可記錄標題與日期）
+- 授權：官方頁面未載明（本次未取回任何頁面，無授權條款或資料開放宣告文字可記錄）
+- 更新頻率：官方頁面未載明（列表頁未取得，無條目日期可估計）
+- 實際抓取證據：https://cib.npa.gov.tw/robots.txt — 無法連線（DNS 解析失敗：A/AAAA 查詢皆無記錄，僅 MX 與 TXT；curl 錯誤「Could not resolve host」，系統 getaddrinfo 錯誤碼 11001）
+- 建議下一步：需 owner 決定：指定網址 cib.npa.gov.tw 無網站位址記錄、判定無法連線；DNS 另顯示 www.cib.npa.gov.tw 以 CNAME 指至 cib-npa.cdn.hinet.net（A 記錄 203.66.32.x，與警政署主站同一 HiNet CDN 段），刑事警察局官網實際主機名疑為 www.cib.npa.gov.tw，是否改用該主機名重新探測需 owner 決定；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
