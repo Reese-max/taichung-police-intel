@@ -297,11 +297,11 @@
 
 ## 刑事警察局新聞探測結果
 - 探測日期：2026-12-12
-- 請求次數：1（GET https://cib.npa.gov.tw/robots.txt；主機 DNS 查無 A/AAAA 記錄、無法連線，依 RFC 9309 對無法取得 robots.txt 之主機視同全站禁止抓取，未再發第 2、3 次請求）
-- robots.txt：無法取得：DNS 查無 A/AAAA 記錄（向 8.8.8.8 與 1.1.1.1 查詢皆回 NOERROR 但 0 筆位址記錄；該名稱僅有 MX→mxs01.npa.gov.tw 與 SPF TXT 記錄，推測僅作郵件用途），TCP/TLS 連線無從建立，curl 回「Could not resolve host」，無 HTTP 狀態碼與 Content-Type
+- 請求次數：1（GET https://cib.npa.gov.tw/robots.txt；主機名稱無法解析、無法連線，依 RFC 9309 對無法取得 robots.txt 之主機視同全站禁止抓取，未再發第 2、3 次請求）
+- robots.txt：無法取得：主機名稱解析失敗，TCP/TLS 連線無從建立，curl 回「Could not resolve host: cib.npa.gov.tw」（exit 6，DNS 解析錯誤類），無 HTTP 狀態碼與 Content-Type
 - 新聞列表網址：官方頁面未載明（主機 cib.npa.gov.tw 無法連線，首頁無法取得，無從找可見文字含「新聞」之連結）
 - 條目範例：官方頁面未載明（主機無法連線，列表頁未取得，無條目可記錄標題與日期）
 - 授權：官方頁面未載明（本次未取回任何頁面，無授權條款或資料開放宣告文字可記錄）
 - 更新頻率：官方頁面未載明（列表頁未取得，無條目日期可估計）
-- 實際抓取證據：https://cib.npa.gov.tw/robots.txt — 無法連線（DNS 解析失敗：A/AAAA 查詢皆無記錄，僅 MX 與 TXT；curl 錯誤「Could not resolve host」，系統 getaddrinfo 錯誤碼 11001）
-- 建議下一步：需 owner 決定：指定網址 cib.npa.gov.tw 無網站位址記錄、判定無法連線；DNS 另顯示 www.cib.npa.gov.tw 以 CNAME 指至 cib-npa.cdn.hinet.net（A 記錄 203.66.32.x，與警政署主站同一 HiNet CDN 段），刑事警察局官網實際主機名疑為 www.cib.npa.gov.tw，是否改用該主機名重新探測需 owner 決定；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
+- 實際抓取證據：https://cib.npa.gov.tw/robots.txt — 無法連線（DNS 解析失敗：curl exit 6「Could not resolve host」，無 HTTP 狀態碼與 Content-Type）
+- 建議下一步：需 owner 決定：指定網址 cib.npa.gov.tw 之主機名稱無法解析、判定無法連線，本次依規則停止探測；刑事警察局官網實際對外主機名需 owner 另行確認或改以其他已盤點網址重探；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
