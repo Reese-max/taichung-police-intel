@@ -6,17 +6,18 @@ const starter = label => CHAT_STARTER_QUESTIONS.find(i => i.label === label);
 const STATS = { label: "警政統計", question: starter("警政統計").question };
 const FRAUD = { label: "打詐成效", question: starter("打詐成效").question };
 const PRESS = { label: "警政署新聞稿", question: starter("警政署新聞稿").question };
+const DATASET = { label: "開放資料集", question: starter("開放資料集").question };
 
 test("chatEmptyRetrySuggestions suggests the other national datasets for national-only kinds without a keyword", () => {
-  assert.deepEqual(chatEmptyRetrySuggestions("問題", { filters: { kind: "stats_bulletin" }, records: [] }), [FRAUD, PRESS]);
-  assert.deepEqual(chatEmptyRetrySuggestions("問題", { filters: { kind: "fraud_statistic" }, records: [] }), [STATS, PRESS]);
-  assert.deepEqual(chatEmptyRetrySuggestions("問題", { filters: { kind: "police_press_release" }, records: [] }), [STATS, FRAUD]);
+  assert.deepEqual(chatEmptyRetrySuggestions("問題", { filters: { kind: "stats_bulletin" }, records: [] }), [FRAUD, PRESS, DATASET]);
+  assert.deepEqual(chatEmptyRetrySuggestions("問題", { filters: { kind: "fraud_statistic" }, records: [] }), [STATS, PRESS, DATASET]);
+  assert.deepEqual(chatEmptyRetrySuggestions("問題", { filters: { kind: "police_press_release" }, records: [] }), [STATS, FRAUD, DATASET]);
   assert.deepEqual(chatEmptyRetrySuggestions("問題", { filters: { kind: "dataset" }, records: [] }), [STATS, FRAUD, PRESS]);
 });
 
 test("chatEmptyRetrySuggestions treats a whitespace keyword as no keyword", () => {
   const data = { filters: { q: "   ", kind: "stats_bulletin" }, records: [] };
-  assert.deepEqual(chatEmptyRetrySuggestions("問題", data), [FRAUD, PRESS]);
+  assert.deepEqual(chatEmptyRetrySuggestions("問題", data), [FRAUD, PRESS, DATASET]);
 });
 
 test("chatEmptyRetrySuggestions drops national suggestions that were just asked", () => {
