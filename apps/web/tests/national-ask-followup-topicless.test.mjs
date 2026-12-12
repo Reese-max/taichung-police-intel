@@ -8,7 +8,12 @@ import { standaloneFromHistory } from "../../../workers/query-gateway/src/nation
 test("standaloneFromHistory keeps the previous topic for topic-less follow-ups", () => {
   assert.equal(standaloneFromHistory("本局怎麼答？", ["臺中市詐騙質詢"]), "臺中市詐騙質詢");
   assert.equal(standaloneFromHistory("警方如何回應？", ["臺中市詐騙質詢"]), "臺中市詐騙質詢");
+  // 答方詞觸發警政過濾（警察相關、警政議題…）仍是指稱答方，不是新主題
+  assert.equal(standaloneFromHistory("警察相關如何回應？", ["臺中市詐騙質詢"]), "臺中市詐騙質詢");
+  assert.equal(standaloneFromHistory("警政議題怎麼說？", ["臺中市詐騙質詢"]), "臺中市詐騙質詢");
+  assert.equal(standaloneFromHistory("高雄市本局怎麼答？", ["臺中市詐騙質詢"]), "高雄市詐騙質詢");
   assert.equal(standaloneFromHistory("那交通呢？", ["臺中市詐騙質詢"]), "臺中市交通質詢");
+  assert.equal(standaloneFromHistory("那治安呢？", ["臺中市詐騙質詢"]), "臺中市治安質詢");
   assert.equal(standaloneFromHistory("交通", ["臺中市詐騙質詢"]), "交通");
 });
 
@@ -47,6 +52,12 @@ test("national ask answers topic-less follow-ups from the previous turn's record
     assert.ok(replies, "expected a council Q&A sentence listing the police replies");
     assert.deepEqual([...replies.record_ids].sort(), [1, 2]);
     assert.ok(replies.text.includes("本局將加強宣導與查緝") && replies.text.includes("本局已成立專案小組"));
+
+    const answerer = await post({ question: "警察相關如何回應？", history: [{ question: "臺中市詐騙質詢" }] });
+    assert.equal(answerer.status, 200);
+    const answererBody = await answerer.json();
+    assert.equal(answererBody.filters.q, "詐騙");
+    assert.deepEqual(answererBody.records.map(record => record.id).sort(), [1, 2]);
 
     const newTopic = await post({ question: "那交通呢？", history: [{ question: "臺中市詐騙質詢" }] });
     assert.equal(newTopic.status, 200);
