@@ -309,10 +309,10 @@
 ## 刑事警察局官網新聞探測結果
 - 探測日期：2026-12-12
 - 請求次數：1（GET https://www.cib.gov.tw/robots.txt；主機名稱無法解析、無法連線，依規則停止，未再發第 2、3 次請求）
-- robots.txt：無法取得：主機名稱解析失敗，TCP/TLS 連線無從建立，curl 回「Could not resolve host: www.cib.gov.tw」（exit 6），無 HTTP 狀態碼與 Content-Type；另以 DNS 查詢（非 HTTP 請求、不計入次數）確認 www.cib.gov.tw 回 NXDOMAIN，同域 cib.gov.tw（apex）可解析至 210.69.153.2／210.69.153.27
+- robots.txt：無法取得：主機名稱解析失敗，TCP/TLS 連線無從建立，curl 回「Could not resolve host: www.cib.gov.tw」（exit 6），無 HTTP 狀態碼與 Content-Type
 - 新聞列表網址：官方頁面未載明（主機 www.cib.gov.tw 無法連線，首頁無法取得，無從找可見文字含「新聞」之連結）
 - 條目範例：官方頁面未載明（主機無法連線，列表頁未取得，無條目可記錄標題與日期）
 - 授權：官方頁面未載明（本次未取回任何頁面，無授權條款或資料開放宣告文字可記錄）
 - 更新頻率：官方頁面未載明（列表頁未取得，無條目日期可估計）
 - 實際抓取證據：https://www.cib.gov.tw/robots.txt — 無法連線（curl exit 6「Could not resolve host: www.cib.gov.tw」，無 HTTP 狀態碼與 Content-Type）
-- 建議下一步：需 owner 決定：指定網址 www.cib.gov.tw 之主機名稱無法解析、判定無法連線，本次依規則僅以 1 次匿名唯讀 HTTP GET 探測後停止；DNS 顯示同域 apex cib.gov.tw 可解析（未對其發 HTTP 請求），官網對外主機名稱需 owner 確認（可能為 cib.gov.tw 而非 www.cib.gov.tw）後另行指定網址重探；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
+- 建議下一步：需 owner 決定：指定網址 www.cib.gov.tw 之主機名稱無法解析、判定無法連線，本次依規則僅以 1 次匿名唯讀 HTTP GET 探測後停止；官網對外主機名稱需 owner 確認後另行指定網址重探；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
