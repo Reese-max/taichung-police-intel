@@ -9,8 +9,8 @@ const page = await readFile(new URL("../app/national/page.js", import.meta.url),
 const FRAUD_STATISTIC_QUESTION = /打詐儀[錶表]板|打詐(?:執行)?成效/;
 const PRESS_RELEASE_QUESTION = /新聞稿|新聞發布/;
 
-test("chat starters list nine questions", () => {
-  assert.equal(CHAT_STARTER_QUESTIONS.length, 9);
+test("chat starters list ten questions", () => {
+  assert.equal(CHAT_STARTER_QUESTIONS.length, 10);
 });
 
 test("chat starters end with the NPA fraud dashboard and press release questions", () => {
