@@ -203,11 +203,43 @@ function rulesFilters(question) {
   return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police && !bulletin && !press && !fraud && !dataset ? { topic: "police" } : {}), ...(/六都/.test(question) && !bulletin && !press && !fraud ? { region: "six" } : {}), ...(bulletin ? { kind: "stats_bulletin" } : press ? { kind: "police_press_release" } : fraud ? { kind: "fraud_statistic" } : dataset ? { kind: "dataset" } : {}) };
 }
 
-// 追問句以「那／還有／改查／換」等開頭或以「呢」結尾；能獨立成立就沿用，否則接續前一題的轄區與議案範圍
+const FOLLOWUP_MARK = /^(?:那麼|那|還有|改查|換成|換)/;
+// 指稱答方、前文或問題本身的詞（本局、警方、答復、回應、怎麼說…），本身不構成新的搜尋主題
+const FOLLOWUP_REFERENCE = /^(?:本|該|各|這|那|其|前|上)(?:局|署|府|方|處|所|隊|廳|院)$|^(?:局|署|府|方|處|所|隊|廳|院|本局|該局|各局|局方|警局|警察局|警方|警察|警政|警政署|警察機關|警政機關|警察單位|警政單位|市警局|縣警局|分局|大隊|中隊|市府|縣府|府方|官方|政府|機關|單位|局長|市長|縣長|首長|議會|議員|大會|市議會|縣議會|他們|其|它|上述|前文|前面|之前|剛才|剛剛|原先|原本|原來|答|答復|答覆|回覆|回應|回復|回答|回話|回|應|說|說明|說法|講|解釋|看法|立場|態度|答辯|辦|辦法|處理|作法|做法|表示|聲明|後續|追蹤|結論|結果|內容|重點|主題|議題|問題|事項|項目|案子|案件|資料|細節|詳情|情形|狀|狀況|經過|原委|怎麼|怎樣|如何|為何|為什麼|哪些|什麼|哪|幾|多少|是否|有沒有|有無|誰|哪位|何人|何時|何地|哪裡|哪裏|多久|多長)$|^(?:怎麼|怎樣|如何|為何|為什麼)[一-鿿]{0,4}$/;
+const FOLLOWUP_FILLER = /^(?:的|了|著|得|嗎|呢|吧|啊|嘛|喔|哦|欸|誒|嗯|跟|對|和|與|及|或|在|是|有|沒|沒有|個|下|們|次|些|方面|請|請問|想|想問|要|想要|知道|告訴|列|列出|整理|摘要|總結|詳細|簡單|大概|大約|再|又|也|都|才|就|還|仍|仍然|可以|能|可能|會|很|最|更|比較|繼續|接著|然後|以及|而且|不|不是|不用|別|別的|其它|其他|另外|被|把|給|讓|使|由|向|從|到|於|為|因|因為|所以|但是|但|如果|雖然|關於|有關|相關|一|一下|一點|一些|稍|稍微|時候|的話|這樣|那樣|這些|那些|每|某|任一|任何|全部|所有|整個|完整|應該|待|問|問了|問過|問起|再次|再一次|稍微)$/;
+const segmentWords = text => [...new Intl.Segmenter("zh-Hant", { granularity: "word" }).segment(typeof text === "string" ? text : "")]
+  .filter(item => item.isWordLike).map(item => item.segment);
+const followupRest = current => current.replace(FOLLOWUP_MARK, "").replace(/呢?[？?！!。\s]*$/, "").trim();
+
+// 追問只剩答方／前文指稱與疑問語、沒有新主題（例如「本局怎麼答」）→ 沿用前一題的關鍵字與範圍。
+// 先濾掉指稱與填充語，再對殘餘內容跑規則解析：如此答方詞（警方、警察相關…）觸發的警政過濾
+// 不會被當成新主題；topic: "police" 是答方領域旗標而非新主題，轄區由 inheritPreviousTopic 換算。
+function topiclessFollowup(text) {
+  const words = segmentWords(text);
+  if (words.length === 0 || !words.some(word => FOLLOWUP_REFERENCE.test(word))) return false;
+  const residue = words.filter(word => !FOLLOWUP_REFERENCE.test(word) && !FOLLOWUP_FILLER.test(word)).join("");
+  if (!residue) return true;
+  const parsed = rulesFilters(residue);
+  return parsed.q === undefined && parsed.kind === undefined && parsed.region === undefined;
+}
+
+// 沿用前一題主題；追問若另指轄區（「高雄市怎麼答」）則只換轄區、保留主題與範圍
+function inheritPreviousTopic(text, previous) {
+  const jurisdiction = rulesFilters(text).jurisdiction;
+  if (jurisdiction === undefined) return previous;
+  return JURISDICTION_TEXT.test(previous) ? previous.replace(JURISDICTION_TEXT, jurisdiction) : jurisdiction + previous;
+}
+
+// 追問句以「那／還有／改查／換」等開頭或以「呢」結尾；能獨立成立就沿用，否則接續前一題的轄區與議案範圍。
+// 只問答方反應、沒有新主題的追問（本局怎麼答、警方如何回應）直接沿用前一題。
 function resolve(current, previous) {
-  if (!/^(?:那麼|那|還有|改查|換成|換)/.test(current) && !/呢[？?！!。\s]*$/.test(current)) return current;
-  const rest = current.replace(/^(?:那麼|那|還有|改查|換成|換)/, "").replace(/呢?[？?！!。\s]*$/, "").trim();
+  if (!FOLLOWUP_MARK.test(current) && !/呢[？?！!。\s]*$/.test(current)) {
+    if (topiclessFollowup(current)) return inheritPreviousTopic(current, previous);
+    return current;
+  }
+  const rest = followupRest(current);
   if (!rest) return current;
+  if (topiclessFollowup(rest)) return inheritPreviousTopic(rest, previous);
   const jurisdiction = rulesFilters(rest).jurisdiction;
   if (jurisdiction) return JURISDICTION_TEXT.test(previous) ? previous.replace(JURISDICTION_TEXT, jurisdiction) : jurisdiction + previous;
   const prevJ = previous.match(JURISDICTION_TEXT)?.[0] ?? "";
@@ -469,17 +501,21 @@ export async function handleNationalAsk(request, env, responseJson) {
     historyQuestions = (body.history ?? []).map(item => parseResearchInput({ question: item.question.trim(), public_data_only: true }).question);
   } catch (error) { return reply({ error: error.code === "INPUT_RESTRICTED" ? "INPUT_RESTRICTED" : "INVALID_ARGUMENTS" }, 400); }
   const rawQuestion = question;
-  question = standaloneFromHistory(question, historyQuestions);
+  const resolvedQuestion = standaloneFromHistory(question, historyQuestions);
+  // 只指稱答方或前文、沒有新主題的追問（例如「本局怎麼答」）已由 resolvedQuestion 沿用前一題；
+  // 問題本文保留追問焦點，讓答復類句子對應題意，但搜尋只用沿用下來的條件，不再送模型產生不存在的關鍵字。
+  const followupWithoutTopic = historyQuestions.length > 0 && topiclessFollowup(followupRest(rawQuestion) || rawQuestion);
+  question = followupWithoutTopic ? `${resolvedQuestion}；${rawQuestion}` : resolvedQuestion;
   await recordVisitor(env, taipeiDay(), request.headers.get("CF-Connecting-IP") || "anonymous");
   const councilScope = /提案|質詢|議案|法案|修法/.test(question);
 
-  let filters = rulesFilters(question), parser = { kind: "rules" }, modelSnippet, fetchError, llmFilters;
+  let filters = rulesFilters(resolvedQuestion), parser = { kind: "rules" }, modelSnippet, fetchError, llmFilters;
   const llmRetry = { drop_date_range: false, split_keyword: false };
   const ruleTopic = filters.topic;
   const ruleJurisdiction = filters.jurisdiction;
   if (env.NATIONAL_ASK_ENABLED !== "true") parser.fallback_reason = "DISABLED";
   else if (typeof env.MINIMAX_API_KEY !== "string" || !env.MINIMAX_API_KEY.trim()) parser.fallback_reason = "KEY_MISSING";
-  else {
+  else if (!followupWithoutTopic) {
     const day = taipeiDay();
     let reserved;
     const ip = request.headers.get("CF-Connecting-IP") || "anonymous";
