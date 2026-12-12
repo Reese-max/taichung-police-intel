@@ -75,6 +75,24 @@ export function chatHistory(turns) {
     .slice(-3);
 }
 
+export const CHAT_LEAD_PREFIXES = ["質詢問答（", "答復中含會後追蹤承諾", "各轄區日期最新的一筆：", "日期最新的", "本頁紀錄都沒有標示日期"];
+
+export function chatLeadFirstAnswer(answer) {
+  if (!answer || typeof answer !== "object" || !Array.isArray(answer.sentences) || answer.sentences.length < 2) return answer;
+  if (answer.kind === "llm") return answer;
+  const first = answer.sentences[0]?.text;
+  if (typeof first !== "string" || (!first.startsWith("共找到 ") && !first.startsWith("本頁列出 "))) return answer;
+  for (const prefix of CHAT_LEAD_PREFIXES) {
+    const index = answer.sentences.findIndex((sentence, i) => i >= 1 && typeof sentence?.text === "string" && sentence.text.startsWith(prefix));
+    if (index === -1) continue;
+    const sentences = answer.sentences.slice();
+    sentences.splice(index, 1);
+    sentences.unshift(answer.sentences[index]);
+    return { ...answer, sentences };
+  }
+  return answer;
+}
+
 export function chatAnswerSources(answer, records) {
   const empty = { sentences: [], sources: [] };
   if (!answer || typeof answer !== "object" || !Array.isArray(answer.sentences) || answer.sentences.length === 0) return empty;
