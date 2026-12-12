@@ -288,6 +288,9 @@ export function editTarget(turns, id) {
 
 const COUNCIL_CITIES = JURISDICTIONS.filter(city => city !== "立法院" && city !== "全國");
 const COUNCIL_KINDS = new Set(["council_qa", "council_transcript", "council_written_interpellation", "bill", "bill_gov", "bill_other"]);
+const LY_KINDS = new Set(["ly_bill", "ly_interp"]);
+const PRESS_KINDS = new Set(["police_press_release"]);
+const PROCUREMENT_KINDS = new Set(["tender", "award"]);
 
 export function chatFollowUpSuggestions(question, data) {
   if (!data || typeof data !== "object" || !Array.isArray(data.records) || data.records.length === 0) return [];
@@ -317,10 +320,16 @@ export function chatFollowUpSuggestions(question, data) {
     ];
   } else if (keyword !== "") {
     candidates = [
-      { label: "議會質詢", question: jurisdiction ? `${jurisdiction}議會議員最近有哪些${keyword}相關的警察局質詢？` : `各縣市議會議員最近有哪些${keyword}相關的警察局質詢？` },
-      { label: "立法院議案", question: `立法院最近有哪些和${keyword}相關的議案？` },
-      { label: "警政署新聞稿", question: `警政署最近有哪些和${keyword}相關的新聞稿？` },
+      { label: "議會質詢", kinds: COUNCIL_KINDS, question: jurisdiction ? `${jurisdiction}議會議員最近有哪些${keyword}相關的警察局質詢？` : `各縣市議會議員最近有哪些${keyword}相關的警察局質詢？` },
+      { label: "立法院議案", kinds: LY_KINDS, question: `立法院最近有哪些和${keyword}相關的議案？` },
+      { label: "警政署新聞稿", kinds: PRESS_KINDS, question: `警政署最近有哪些和${keyword}相關的新聞稿？` },
+      { label: "政府採購", kinds: PROCUREMENT_KINDS, question: `警察局最近有哪些和${keyword}相關的採購案？` },
     ];
+    const kinds = new Set();
+    for (const record of data.records) {
+      if (record !== null && typeof record === "object" && typeof record.kind === "string") kinds.add(record.kind);
+    }
+    if (kinds.size > 0) candidates = candidates.filter(candidate => ![...kinds].every(kind => candidate.kinds.has(kind)));
   } else {
     return [];
   }
