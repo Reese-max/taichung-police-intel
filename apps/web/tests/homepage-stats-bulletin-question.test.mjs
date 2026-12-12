@@ -26,13 +26,16 @@ test("HOME_COMMON_QUESTIONS has exactly 9 entries", () => {
   assert.equal(count, 9, `expected 9 question entries, got ${count}`);
 });
 
-test("警政統計 is the last common question", () => {
+test("警政統計 comes before 打詐成效 and 警政署新聞稿", () => {
   const block = commonQuestionsBlock();
   const statsIndex = block.indexOf('label: "警政統計"');
-  const procurementIndex = block.indexOf('label: "政府採購"');
+  const fraudIndex = block.indexOf('label: "打詐成效"');
+  const bulletinIndex = block.indexOf('label: "警政署新聞稿"');
   assert.ok(statsIndex >= 0, "警政統計 entry found");
-  assert.ok(procurementIndex >= 0, "政府採購 entry found");
-  assert.ok(statsIndex > procurementIndex, "警政統計 appears after 政府採購");
+  assert.ok(fraudIndex >= 0, "打詐成效 entry found");
+  assert.ok(bulletinIndex >= 0, "警政署新聞稿 entry found");
+  assert.ok(statsIndex < fraudIndex, "警政統計 appears before 打詐成效");
+  assert.ok(fraudIndex < bulletinIndex, "打詐成效 appears before 警政署新聞稿");
 });
 
 test("homepage intro mentions 警政統計通報", () => {
