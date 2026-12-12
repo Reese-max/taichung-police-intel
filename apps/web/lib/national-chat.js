@@ -383,21 +383,27 @@ export function chatFollowUpSuggestions(question, data) {
 
 export function chatEmptyRetrySuggestions(question, data) {
   if (!data || typeof data !== "object" || !Array.isArray(data.records) || data.records.length !== 0) return [];
+  const kind = typeof data.filters?.kind === "string" ? data.filters.kind.trim() : "";
   const rawKeyword = typeof data.filters?.q === "string" ? data.filters.q.trim() : "";
   const keyword = rawKeyword.length >= 1 && rawKeyword.length <= 20 && !rawKeyword.includes("\0") ? rawKeyword : "";
-  if (keyword === "") return [];
-  const filtered = data.filters?.jurisdiction;
-  const jurisdiction = typeof filtered === "string" && filtered !== "" ? filtered : "";
-  const kind = typeof data.filters?.kind === "string" ? data.filters.kind.trim() : "";
   const candidates = [];
-  if (jurisdiction !== "" && jurisdiction !== "全國" && jurisdiction !== "立法院") {
-    candidates.push({ label: "改查各縣市", question: `各縣市議會議員有哪些${keyword}相關的警察局質詢？` });
-  }
-  if (kind !== "ly_bill" && kind !== "ly_interp") {
-    candidates.push({ label: "立法院議案", question: `立法院有哪些和${keyword}相關的議案？` });
-  }
-  if (kind !== "police_press_release") {
-    candidates.push({ label: "警政署新聞稿", question: `警政署有哪些和${keyword}相關的新聞稿？` });
+  if (keyword === "") {
+    if (!NATIONAL_ONLY_KINDS.has(kind)) return [];
+    for (const candidate of NATIONAL_FOLLOW_UP_CANDIDATES) {
+      if (!candidate.kinds.has(kind)) candidates.push(candidate);
+    }
+  } else {
+    const filtered = data.filters?.jurisdiction;
+    const jurisdiction = typeof filtered === "string" && filtered !== "" ? filtered : "";
+    if (jurisdiction !== "" && jurisdiction !== "全國" && jurisdiction !== "立法院") {
+      candidates.push({ label: "改查各縣市", question: `各縣市議會議員有哪些${keyword}相關的警察局質詢？` });
+    }
+    if (kind !== "ly_bill" && kind !== "ly_interp") {
+      candidates.push({ label: "立法院議案", question: `立法院有哪些和${keyword}相關的議案？` });
+    }
+    if (kind !== "police_press_release") {
+      candidates.push({ label: "警政署新聞稿", question: `警政署有哪些和${keyword}相關的新聞稿？` });
+    }
   }
   const asked = new Set();
   if (typeof question === "string") asked.add(question.trim());
