@@ -291,6 +291,12 @@ const COUNCIL_KINDS = new Set(["council_qa", "council_transcript", "council_writ
 const LY_KINDS = new Set(["ly_bill", "ly_interp"]);
 const PRESS_KINDS = new Set(["police_press_release"]);
 const PROCUREMENT_KINDS = new Set(["tender", "award"]);
+const NATIONAL_FOLLOW_UP_KINDS = new Set(["stats_bulletin", "fraud_statistic", "police_press_release", "dataset"]);
+const NATIONAL_FOLLOW_UP_CANDIDATES = [
+  { label: "警政統計", kinds: new Set(["stats_bulletin"]), question: CHAT_STARTER_QUESTIONS.find(item => item.label === "警政統計").question },
+  { label: "打詐成效", kinds: new Set(["fraud_statistic"]), question: CHAT_STARTER_QUESTIONS.find(item => item.label === "打詐成效").question },
+  { label: "警政署新聞稿", kinds: PRESS_KINDS, question: CHAT_STARTER_QUESTIONS.find(item => item.label === "警政署新聞稿").question },
+];
 
 export function chatFollowUpSuggestions(question, data) {
   if (!data || typeof data !== "object" || !Array.isArray(data.records) || data.records.length === 0) return [];
@@ -331,7 +337,12 @@ export function chatFollowUpSuggestions(question, data) {
     }
     if (kinds.size > 0) candidates = candidates.filter(candidate => ![...kinds].every(kind => candidate.kinds.has(kind)));
   } else {
-    return [];
+    const kinds = new Set();
+    for (const record of data.records) {
+      if (record !== null && typeof record === "object" && typeof record.kind === "string") kinds.add(record.kind);
+    }
+    if (![...kinds].some(kind => NATIONAL_FOLLOW_UP_KINDS.has(kind))) return [];
+    candidates = NATIONAL_FOLLOW_UP_CANDIDATES.filter(candidate => ![...kinds].every(kind => candidate.kinds.has(kind)));
   }
   const asked = new Set();
   if (typeof question === "string") asked.add(question.trim());
