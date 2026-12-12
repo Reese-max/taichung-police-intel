@@ -58,7 +58,7 @@ export const JURISDICTIONS = Object.freeze([
   "宜蘭縣", "花蓮縣", "臺東縣", "澎湖縣", "金門縣", "連江縣", "立法院", "全國",
 ]);
 
-const FIELDS = "id source_id kind jurisdiction external_id title case_number event_date authority official_url provider_url license rights_class fetched_at".split(" ");
+const FIELDS = "id source_id kind jurisdiction external_id title case_number event_date authority official_url provider_url license rights_class fetched_at proposer".split(" ");
 const validCursor = value => value === null || (typeof value === "string" && value.length >= 1
   && value.length <= 256 && !/[^A-Za-z0-9_-]/.test(value));
 const fail = code => { throw Object.assign(new Error(errorMessage(0, code)), { code }); };
