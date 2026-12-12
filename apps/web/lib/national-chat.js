@@ -9,6 +9,8 @@ export const CHAT_STARTER_QUESTIONS = [
   { label: "立法院議案", question: "立法院最近有哪些和警察職權相關的議案？" },
   { label: "政府採購", question: "警察局最近有哪些監視器採購案？" },
   { label: "警政統計", question: "警政署最近的警政統計通報公布了哪些統計？" },
+  { label: "打詐成效", question: "警政署打詐儀錶板最近公布了哪些執行成效？" },
+  { label: "警政署新聞稿", question: "警政署最近發布了哪些新聞稿？" },
 ];
 
 export const CHAT_QUESTION_LIMIT = 200;
