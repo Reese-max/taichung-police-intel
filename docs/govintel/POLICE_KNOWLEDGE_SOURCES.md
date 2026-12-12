@@ -259,3 +259,14 @@
 - 更新頻率：官方頁面未載明（列表頁未取得，無條目日期可估計）
 - 實際抓取證據：https://www.cy.gov.tw/robots.txt — HTTP 403，text/html; charset=UTF-8（Cloudflare 挑戰頁，非 robots.txt 內容）；https://www.cy.gov.tw/ — HTTP 403，text/html; charset=UTF-8（Cloudflare 挑戰頁）
 - 建議下一步：需 owner 決定：本次請求的 robots.txt 與首頁均回 HTTP 403 Cloudflare 挑戰頁（僅代表本次探測的兩個 URL），糾正案列表網址、條目與授權皆無法查證，需站方放行或其他可連線管道後重新探測；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
+
+## 165全民防騙網探測結果
+- 探測日期：2026-12-12
+- 請求次數：2（GET https://165.npa.gov.tw/robots.txt、GET https://165.npa.gov.tw/ 各 1 次，間隔 ≥1 秒；首頁為 Angular 單頁應用、HTML 內無公告連結可追蹤，依規則未發第 3 次請求）
+- robots.txt：允許：HTTP 200，Content-Type: text/plain，User-agent: * 之 Disallow 為空白（另列 Googlebot、googlebot-image、googlebot-mobile 亦皆空白 Disallow，附 Sitemap: https://165.npa.gov.tw/sitemap.xml），未 Disallow /，繼續後續請求
+- 公告列表網址：官方頁面未載明（https://165.npa.gov.tw/ 回 HTTP 200，惟回應為 Angular 單頁應用殼頁：<app-root> 僅含 loading 佔位圖，內容由 runtime/polyfills/main.*.js 動態渲染，整份 HTML 唯一連結為「跳到主要內容」錨點 #AC，無可見文字含「詐騙」「手法」或「新聞」「公告」之連結）
+- 條目範例：官方頁面未載明（公告列表頁未取得，無條目可記錄標題與日期）
+- 授權：官方頁面未載明（本次取得之首頁僅為 SPA 殼頁，無授權條款或資料開放宣告文字）
+- 更新頻率：官方頁面未載明（列表頁未取得，無條目日期可估計）
+- 實際抓取證據：https://165.npa.gov.tw/robots.txt — HTTP 200，text/plain（robots.txt 內容，User-agent: * Disallow 空白）；https://165.npa.gov.tw/ — HTTP 200，text/html（Angular SPA 殼頁，2574 bytes，無公告連結）
+- 建議下一步：需 owner 決定：robots.txt 允許全部抓取，惟首頁為 Angular SPA、HTML 無公告連結，本次唯讀 GET 不執行 JavaScript 故無法取得列表，亦不呼叫未記載之 API，需 owner 決定是否改用瀏覽器渲染、官方 sitemap 或其他可查證管道後重新探測；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
