@@ -22,7 +22,7 @@ export default function AboutPage() {
     <header className="about-hero">
       <p className="about-eyebrow">給評審與第一次使用者的三分鐘導覽</p>
       <h1 id="about-title">關於警察工作知識查詢</h1>
-      <p className="about-lede">警察工作知識查詢把警察工作常用的官方公開資料集中在一個地方查詢與追蹤：六都議會質詢與答復、立法院議案、政府採購與內政部警政署警政統計通報，不必分別打開每個機關網站。每一筆紀錄都連回官方原文，官方未提供日期者會註明。</p>
+      <p className="about-lede">警察工作知識查詢把警察工作常用的官方公開資料集中在一個地方查詢與追蹤：六都議會質詢與答復、立法院議案、政府採購、內政部警政署警政統計通報、警政署新聞稿、打詐執行成效與開放資料集，不必分別打開每個機關網站。每一筆紀錄都連回官方原文，官方未提供日期者會註明。</p>
       <div className="about-actions">
         <Link className="about-primary-action" href="/national/">從一句話開始試用</Link>
         <a className="about-secondary-action" href="#ai-disclosure">看 AI 使用說明</a>
@@ -35,7 +35,7 @@ export default function AboutPage() {
       <ol className="about-steps">
         <li>
           <Link href="/national/">用一句話問全國資料</Link>
-          <span>例如「台北市有沒有警察局的採購案」。</span>
+          <span>例如「台北市有沒有警察局的採購案」。也可以到 <Link href="/national/ask/">問一句</Link> 用對話方式連續追問。</span>
         </li>
         <li>
           <Link href="/tracking/">把條件加入「我的追蹤」</Link>
