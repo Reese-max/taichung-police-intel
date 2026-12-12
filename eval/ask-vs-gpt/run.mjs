@@ -10,6 +10,7 @@ import { checkAnswerSentences } from "./mechanical.mjs";
 export const DEFAULT_GATEWAY_URL = "https://govintel-query-gateway.irisx-tracker.workers.dev";
 export const DEFAULT_JUDGE_MODEL = "gemini-2.5-flash";
 export const MAX_SITE_ANSWER_SENTENCES = 12;
+export const DEFAULT_TIME_BUDGET_MS = 8400000;
 
 export function parseArgs(argv) {
   const args = { questions: undefined, out: undefined, gptCache: undefined, gatewayUrl: process.env.QUERY_GATEWAY_URL || DEFAULT_GATEWAY_URL, previewUrl: process.env.ASK_EVAL_PREVIEW_URL || undefined, judgeModel: process.env.ASK_EVAL_JUDGE_MODEL || undefined };
@@ -22,6 +23,15 @@ export function parseArgs(argv) {
   }
   if (!args.questions || !args.out || !args.gptCache) throw new Error(usage);
   return args;
+}
+
+export function resolveTimeBudgetMs(env) {
+  const value = env?.ASK_EVAL_TIME_BUDGET_S;
+  if (typeof value === "string" && /^\d+$/.test(value)) {
+    const seconds = Number.parseInt(value, 10);
+    if (seconds > 0) return seconds * 1000;
+  }
+  return DEFAULT_TIME_BUDGET_MS;
 }
 
 export function readQuestions(text) {
@@ -143,7 +153,7 @@ export function judgeAbortCategory(reason) {
   return null;
 }
 
-export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new Date(), log = console.error, runGpt = runCodex, judge = judgeQuestion, judgeModel = undefined, defaultJudgeModel = undefined, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), siteRetryDelayMs = 5000, gptRetryDelayMs = 5000, clock = () => Date.now() } = {}) {
+export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new Date(), log = console.error, runGpt = runCodex, judge = judgeQuestion, judgeModel = undefined, defaultJudgeModel = undefined, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), siteRetryDelayMs = 5000, gptRetryDelayMs = 5000, clock = () => Date.now(), timeBudgetMs = resolveTimeBudgetMs(process.env) } = {}) {
   let args, questions;
   try {
     args = parseArgs(argv);
@@ -224,7 +234,8 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
     const reasonKey = typeof row.reason === "string" && row.reason.length > 0
       ? String(row.reason).split(" ", 1)[0].replace(/:$/, "").slice(0, 60)
       : "none";
-    log(`ask-vs-gpt progress: ${index + 1}/${questions.length} id=${id} site=${siteStatus} gpt=${gptStatus} verdict=${row.verdict} reason=${reasonKey} elapsed_s=${Math.round((clock() - startedAt) / 1000)}`);
+    const elapsedMs = clock() - startedAt;
+    log(`ask-vs-gpt progress: ${index + 1}/${questions.length} id=${id} site=${siteStatus} gpt=${gptStatus} verdict=${row.verdict} reason=${reasonKey} elapsed_s=${Math.round(elapsedMs / 1000)}`);
     const streakCategory = judgeAbortCategory(row.reason);
     if (streakCategory !== null) {
       judgeStreak = streakCategory === judgeStreakCategory ? judgeStreak + 1 : 1;
@@ -249,6 +260,16 @@ export async function main(argv, { fetchImpl = globalThis.fetch, now = () => new
     rows.push(row);
     await writeGptCache(args.gptCache, cache);
     await writeReport(buildReport(rows, true));
+    if (elapsedMs >= timeBudgetMs && index + 1 < questions.length) {
+      const remaining = questions.slice(index + 1);
+      for (const skipped of remaining) {
+        const skippedRow = { id: skipped.id, category: skipped.category, question: skipped.question, ...(skipped.history === undefined ? {} : { history: skipped.history }), site: { ok: false, error: "SKIPPED_TIME_BUDGET" }, gpt: { ok: false, error: "SKIPPED_TIME_BUDGET" }, verdict: "invalid", reason: "time_budget", fabricated: false };
+        if (previewEnabled) skippedRow.preview = { site: { ok: false, error: "SKIPPED_TIME_BUDGET" }, verdict: "invalid", reason: "time_budget", fabricated: false };
+        rows.push(skippedRow);
+      }
+      log(`ask-vs-gpt time budget reached: skipped ${remaining.length} of ${questions.length} questions after elapsed_s=${Math.round(elapsedMs / 1000)}`);
+      break;
+    }
   }
   if (questions.length === 0) await writeGptCache(args.gptCache, cache);
   function buildReport(rows, partial) {
