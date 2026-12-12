@@ -237,3 +237,14 @@
 - 資料筆數與期間：26 筆；期間為民國 113 年 9 月至 115 年 10 月（依年度、月兩欄，年度為民國年）
 - 實際抓取證據：https://opdadm.moi.gov.tw/robots.txt — HTTP 200，text/html（SPA index.html，無 robots 指令行）；https://opdadm.moi.gov.tw/api/v1/no-auth/resource/api/dataset/7F7EEF1C-0946-4A09-87E5-EC34C14C3A80/resource/A5BEF027-71D5-4967-BC5E-2B3320A81C13/download — HTTP 200，text/csv;charset=UTF-8
 - 建議下一步：接進每日同步：robots.txt 未設限制、CSV 可匿名 GET 取得且為單一 UTF-8 CSV、data.gov.tw 詮釋資料載明每月更新與政府資料開放授權條款-第1版；接入時網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
+
+## 內政部全球資訊網資料開放宣告重新探測結果
+- 探測日期：2026-12-12
+- 請求次數：3（GET https://www.moi.gov.tw/robots.txt、https://www.moi.gov.tw/、https://www.moi.gov.tw/cp.aspx?n=10954 各 1 次，間隔 ≥1 秒，本次探測共 3 次連線）
+- robots.txt：無 robots.txt：HTTP 404，Content-Type: text/html; charset=utf-8（回應為「內政部全球資訊網」之 HTML 錯誤頁，無 User-agent/Disallow/Allow 行），依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 宣告頁網址：https://www.moi.gov.tw/cp.aspx?n=10954（首頁下方連結「政府網站資料開放宣告」，頁面標題「內政部全球資訊網-中文網-政府網站資料開放宣告」，頁面更新日期 113-07-16）
+- 授權：政府資料開放授權條款-第1版（宣告頁未明載條款名稱，惟「一、授權方式及範圍」起之條文結構與用語和該條款第 1 版一致：無償、非專屬、得再授權、授權不撤回、不限時間及地域重製改作編輯公開傳輸或以其他方式利用，使用時應註明出處）
+- 授權原文：「內政部全球資訊網站上刊載之所有資料與素材，其得受著作權保護之範圍，以無償、非專屬，得再授權之方式提供公眾使用」（使用時應註明出處）
+- 適用範圍：宣告明定適用「內政部全球資訊網站上刊載之所有資料與素材」，僅及於著作權保護範圍，不及專利、商標及機關標誌，經機關特別聲明須同意之影音圖像等除外；未提及 glrs.moi.gov.tw 或主管法規，glrs 警政清單是否涵蓋未載明
+- 實際抓取證據：https://www.moi.gov.tw/robots.txt — HTTP 404，text/html; charset=utf-8（HTML 錯誤頁，無 robots 指令行）；https://www.moi.gov.tw/ — HTTP 200，text/html; charset=utf-8；https://www.moi.gov.tw/cp.aspx?n=10954 — HTTP 200，text/html; charset=utf-8
+- 建議下一步：需 owner 決定：Incapsula WAF 阻擋已恢復，宣告確認主站資料採開放授權（無償、非專屬、得再授權，應註明出處），惟適用範圍僅稱「內政部全球資訊網站」，glrs.moi.gov.tw 為不同主機、宣告未明確涵蓋，glrs 警政 249 筆法規清單接進每日同步前仍需 owner 判定該宣告是否及於 glrs 或另向內政部確認；若接入，網站僅顯示標題、日期、法規類別及官方連結
