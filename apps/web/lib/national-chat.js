@@ -303,6 +303,7 @@ const NATIONAL_FOLLOW_UP_CANDIDATES = [
   { label: "警政統計", kinds: new Set(["stats_bulletin"]), question: CHAT_STARTER_QUESTIONS.find(item => item.label === "警政統計").question },
   { label: "打詐成效", kinds: new Set(["fraud_statistic"]), question: CHAT_STARTER_QUESTIONS.find(item => item.label === "打詐成效").question },
   { label: "警政署新聞稿", kinds: PRESS_KINDS, question: CHAT_STARTER_QUESTIONS.find(item => item.label === "警政署新聞稿").question },
+  { label: "開放資料集", kinds: new Set(["dataset"]), question: CHAT_STARTER_QUESTIONS.find(item => item.label === "開放資料集").question },
 ];
 
 export function chatFollowUpSuggestions(question, data) {
