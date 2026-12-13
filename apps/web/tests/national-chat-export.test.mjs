@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { CHAT_EXPORT_HEADER, CHAT_EXPORT_FOOTER, chatConversationCopyText } from "../lib/national-chat-export.js";
+import { CHAT_NO_ANSWER_FALLBACK } from "../lib/national-chat.js";
 
 function doneTurn(id, question, answer, records) {
   return { id, question, status: "done", data: { answer, records }, error: "" };
@@ -47,7 +48,7 @@ test("chatConversationCopyText skips error and loading turns and numbers only in
   assert.ok(!result.includes("【第 3 題】"));
   const q2 = result.indexOf("問題：查不到的問題");
   assert.ok(q2 > -1);
-  assert.ok(result.indexOf("查不到可直接回答的官方紀錄。") > q2);
+  assert.ok(result.indexOf(CHAT_NO_ANSWER_FALLBACK) > q2);
 });
 
 test("chatConversationCopyText returns empty text when nothing exportable", () => {

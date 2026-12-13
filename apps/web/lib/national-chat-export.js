@@ -1,4 +1,5 @@
 import { answerCopyText } from "./national-answer-copy.js";
+import { chatNoAnswerMessage } from "./national-chat.js";
 
 export const CHAT_EXPORT_HEADER = "警察工作知識查詢｜問一句對話紀錄";
 export const CHAT_EXPORT_FOOTER = "資料來源：警察工作知識查詢；請以官方原文為準。";
@@ -17,7 +18,7 @@ export function chatConversationCopyText(turns) {
       if (lines[lines.length - 1] === CHAT_EXPORT_FOOTER) lines.pop();
       blocks.push(lines);
     } else {
-      blocks.push([`問題：${turn.question.trim()}`, "查不到可直接回答的官方紀錄。"]);
+      blocks.push([`問題：${turn.question.trim()}`, chatNoAnswerMessage(turn.data)]);
     }
   }
   if (!hasAnswerBlock) return "";
