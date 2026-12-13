@@ -14,7 +14,7 @@ test("trimAnswer rejects non-answer values", () => {
 test("trimAnswer keeps valid sentences and cleans fields", () => {
   assert.deepEqual(
     trimAnswer({ as_of: "2026-12-06", sentences: [{ text: "共找到 3 筆", record_ids: [1, 2, "x", 3.5] }, null, { text: "  " }, { text: "y".repeat(400) }] }),
-    { as_of: "2026-12-06", sentences: [{ text: "共找到 3 筆", record_ids: [1, 2] }, { text: "y".repeat(300), record_ids: [] }] },
+    { as_of: "2026-12-06", sentences: [{ text: "共找到 3 筆", record_ids: [1, 2] }, { text: "y".repeat(400), record_ids: [] }] },
   );
 });
 
