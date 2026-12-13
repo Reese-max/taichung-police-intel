@@ -954,7 +954,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     }
   }
   const citedExtras = [];
-  const catalogCouncilors = councilCatalogSpeakerSentence(result.records);
+  const catalogCouncilors = councilCatalogSpeakerSentence(result.records, question);
   if (catalogCouncilors !== null) answer.sentences.splice(1, 0, catalogCouncilors);
   const reviewTarget = txgBillReviewSession(result.records);
   if (reviewTarget !== null) {
