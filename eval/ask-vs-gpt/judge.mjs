@@ -1,6 +1,7 @@
 import { extractGptLinks } from "./mechanical.mjs";
 
 const SAME_FAMILY_JUDGE_PATTERN = /gpt|openai|codex|minimax|(^|[^a-z])o[134](-|$|[^a-z0-9])/i;
+const OUTCOME_LIMIT = 120;
 
 export function isSameFamilyJudgeModel(model) {
   return typeof model === "string" && SAME_FAMILY_JUDGE_PATTERN.test(model);
@@ -27,7 +28,7 @@ export function siteRecordLines(records, { limit = 20 } = {}) {
       line += ` | 類型 ${Object.hasOwn(KIND_LABELS, r.kind) ? KIND_LABELS[r.kind] : r.kind.slice(0, 40)}`;
     }
     if (typeof r?.outcome === "string" && r.outcome.length > 0) {
-      line += ` | 結果 ${r.outcome.slice(0, 40)}`;
+      line += ` | 結果 ${Array.from(r.outcome).slice(0, OUTCOME_LIMIT).join("")}`;
     }
     return line;
   });

@@ -23,11 +23,11 @@ test("kind without outcome appends only the kind label", () => {
   assert.ok(!l.includes("結果"));
 });
 
-test("unknown kind falls back to raw value and outcome is truncated to 40 chars", () => {
-  const [l] = siteRecordLines([{ id: 10, kind: "foo", outcome: "x".repeat(60) }]);
+test("unknown kind falls back to raw value and outcome is truncated to 120 chars", () => {
+  const [l] = siteRecordLines([{ id: 10, kind: "foo", outcome: "x".repeat(130) }]);
   assert.ok(l.includes(" | 類型 foo"));
-  assert.ok(l.includes(` | 結果 ${"x".repeat(40)}`));
-  assert.ok(!l.includes("x".repeat(41)));
+  assert.ok(l.includes(` | 結果 ${"x".repeat(120)}`));
+  assert.ok(!l.includes("x".repeat(121)));
 });
 
 test("records without kind/outcome produce the unchanged line", () => {

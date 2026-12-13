@@ -10,6 +10,8 @@ import { checkAnswerSentences } from "./mechanical.mjs";
 export const DEFAULT_GATEWAY_URL = "https://govintel-query-gateway.irisx-tracker.workers.dev";
 export const DEFAULT_JUDGE_MODEL = "gemini-2.5-flash";
 export const MAX_SITE_ANSWER_SENTENCES = 12;
+export const SITE_SENTENCE_LIMIT = 1200;
+export const SITE_OUTCOME_LIMIT = 120;
 export const DEFAULT_TIME_BUDGET_MS = 8400000;
 
 export function parseArgs(argv) {
@@ -78,7 +80,7 @@ export function trimAnswer(value) {
     .filter(s => isPlainObject(s) && typeof s.text === "string" && s.text.trim().length > 0)
     .slice(0, MAX_SITE_ANSWER_SENTENCES)
     .map(s => ({
-      text: s.text.slice(0, 300),
+      text: Array.from(s.text).slice(0, SITE_SENTENCE_LIMIT).join(""),
       record_ids: Array.isArray(s.record_ids) ? s.record_ids.filter(Number.isSafeInteger).slice(0, 50) : [],
     }));
   return { as_of, sentences };
@@ -119,7 +121,7 @@ export async function askSite(question, { gatewayUrl, fetchImpl, history }) {
         external_id: typeof r.external_id === "string" ? r.external_id : null,
         case_number: typeof r.case_number === "string" ? r.case_number : null,
         ...(typeof r.kind === "string" && r.kind.trim() ? { kind: r.kind.trim() } : {}),
-        ...(typeof r.outcome === "string" && r.outcome.trim() ? { outcome: r.outcome.trim().slice(0, 40) } : {}),
+        ...(typeof r.outcome === "string" && r.outcome.trim() ? { outcome: Array.from(r.outcome.trim()).slice(0, SITE_OUTCOME_LIMIT).join("") } : {}),
       })),
     total: Number.isSafeInteger(body?.total) ? body.total : null,
     total_capped: typeof body?.total_capped === "boolean" ? body.total_capped : null,
