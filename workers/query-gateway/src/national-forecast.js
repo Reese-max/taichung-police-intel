@@ -962,9 +962,7 @@ export function prioritizeCouncilQaSentences(sentences) {
   return [sentences[0], ...matched.map(entry => entry.sentence), ...rest];
 }
 
-export function councilQaIntentPrefix(question) {
-  if (typeof question !== "string") return null;
-  const text = question.replace(/\s+/g, "");
+function intentPrefixOf(text) {
   if (/再追問|再問|又問/.test(text)) return REASK_PREFIX;
   if (/重複|連續|每次|多次|一再|屢次|反覆/.test(text)) return REPEAT_PREFIX;
   if (/議案/.test(text) && /研究辦理|送市府/.test(text)) return BILL_REFERRAL_PREFIX;
@@ -980,6 +978,19 @@ export function councilQaIntentPrefix(question) {
   if (/哪些議員|哪位議員|誰問|問過|質詢過/.test(text)) return "依本頁質詢問答，提問議員與質詢日期：";
   if (/怎麼答|如何答|怎麼說明|答復|回答|回應/.test(text)) return "質詢問答（依日期由新到舊）：";
   return null;
+}
+
+export function councilQaIntentPrefix(question) {
+  if (typeof question !== "string") return null;
+  const text = question.replace(/\s+/g, "");
+  const segments = text.split("；");
+  for (let i = segments.length - 1; i >= 0; i--) {
+    const segment = segments[i];
+    if (segment === "") continue;
+    const prefix = intentPrefixOf(segment);
+    if (prefix !== null) return prefix;
+  }
+  return intentPrefixOf(text);
 }
 
 export function promoteCouncilQaIntentSentence(sentences, question) {
