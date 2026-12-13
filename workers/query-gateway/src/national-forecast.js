@@ -359,6 +359,7 @@ export function councilQaRepeatSentence(records, options = {}) {
     && typeof record.proposer === "string" && record.proposer.trim() !== ""
     && typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date));
   const meetingType = typeof options?.meetingType === "string" ? options.meetingType.trim() : "";
+  const councilor = typeof options?.councilor === "string" ? options.councilor.trim() : "";
   const rankRepeats = pool => {
     const groups = new Map();
     pool.forEach((record, index) => {
@@ -384,15 +385,26 @@ export function councilQaRepeatSentence(records, options = {}) {
         || a.termIndex - b.termIndex
         || a.firstIndex - b.firstIndex);
   };
-  let pool = qa, ranked = rankRepeats(qa), scopeNote = "";
+  let base = qa, scopedByCouncilor = false, scopeNote = "";
+  if (councilor !== "") {
+    const own = qa.filter(record => record.proposer.includes(councilor));
+    if (rankRepeats(own).length > 0) {
+      base = own;
+      scopedByCouncilor = true;
+      scopeNote = `（只計${councilor}議員的 ${own.length} 筆）`;
+    }
+  }
+  let pool = base, ranked = rankRepeats(base);
   if (meetingType !== "") {
-    const typed = qa.filter(record =>
+    const typed = base.filter(record =>
       typeof record.case_number === "string" && record.case_number.includes(meetingType));
     const typedRanked = rankRepeats(typed);
     if (typedRanked.length > 0) {
       pool = typed;
       ranked = typedRanked;
-      scopeNote = `（只計案號含「${meetingType}」的 ${typed.length} 筆）`;
+      scopeNote = scopedByCouncilor
+        ? `（只計${councilor}議員、案號含「${meetingType}」的 ${typed.length} 筆）`
+        : `（只計案號含「${meetingType}」的 ${typed.length} 筆）`;
     }
   }
   if (ranked.length === 0) return null;
