@@ -106,10 +106,10 @@ test("national ask cleans model keywords and retries empty model searches with r
     assert.deepEqual(result.filters, { jurisdiction: "臺中市", q: "監視器" });
     assert.deepEqual(result.records.map(row => row.id), [1]);
     assert.ok(logs.at(-1).includes("MODEL_NO_RESULTS"));
-    filters = { q: "不存在的資料" };
+    filters = { q: "不存在的監視器路燈" };
     result = await request("不存在的資料");
     assert.deepEqual(result.parser, { kind: "rules", fallback_reason: "MODEL_NO_RESULTS",
-      llm_filters: { q: "不存在資料" }, llm_retry: { drop_date_range: false, split_keyword: true } });
+      llm_filters: { q: "不存在監視器路燈" }, llm_retry: { drop_date_range: false, split_keyword: true } });
     assert.deepEqual(result.records, []);
   } finally { globalThis.fetch = originalFetch; console.error = originalError; sqlite.close(); }
 });
