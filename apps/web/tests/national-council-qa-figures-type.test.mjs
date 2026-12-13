@@ -28,5 +28,5 @@ test("councilQaAnswerFiguresSentence falls back to all records without a matchin
 
 test("national-ask passes the asked meeting type to the figures sentence", () => {
   const source = fs.readFileSync(new URL("../../../workers/query-gateway/src/national-ask.js", import.meta.url), "utf8");
-  assert.ok(source.includes("councilQaAnswerFiguresSentence(result.records, { meetingType: meetingTypeFromQuestion(question) })"));
+  assert.ok(source.includes("councilQaAnswerFiguresSentence(result.records, { meetingType: meetingTypeFromQuestion(question), councilor: councilorName })"));
 });
