@@ -23,7 +23,7 @@
 | 導覽項目 | 網址 | 備註 |
 | --- | --- | --- |
 | 查詢 | https://reese-max.github.io/taichung-police-intel/national/ | 本站 |
-| 問一句 | https://reese-max.github.io/taichung-police-intel/national/#national-question | 本站 |
+| 問一句 | https://reese-max.github.io/taichung-police-intel/national/ask/ | 本站對話頁 |
 | 議會備詢 | https://reese-max.github.io/taichung-police-intel/national/?kind=council_qa | 本站 |
 | 新聞 | https://taiwan-intel-dashboard.pages.dev/ | 新聞站 |
 | 地圖 | https://taiwan-intel-dashboard.pages.dev/ | 新聞站迴圈若有自己的地圖路由，以該路由取代此網址 |
@@ -74,9 +74,11 @@
 | --- | --- | --- |
 | 關鍵字搜尋 | `https://reese-max.github.io/taichung-police-intel/national/?q=<關鍵字>` | 關鍵字以 `encodeURIComponent` 編碼，最長 1000 字；進站即自動執行關鍵字搜尋，結果顯示在「官方資料｜新聞」分頁下。新聞站的「同時查官方資料」使用此連結。 |
 | 一句話問答 | `https://reese-max.github.io/taichung-police-intel/national/?ask=<問題>` | 問題以 `encodeURIComponent` 編碼，最長 200 字；進站即自動帶入「用一句話問」輸入框並作答。 |
+| 對話問答 | `https://reese-max.github.io/taichung-police-intel/national/ask/?q=<問題>` | 問題以 `encodeURIComponent` 編碼，最長 200 字；進入對話頁即自動送出該題。這是唯一的問答入口，新聞站的「問 AI」使用此連結。 |
 | 回連新聞站 | `https://taiwan-intel-dashboard.pages.dev/#scope=domestic&q=<關鍵字>` | 本站相關新聞區塊回連新聞站國內範圍的對應關鍵字，關鍵字同樣以 `encodeURIComponent` 編碼。 |
 
-- 新聞站的「問 AI」必須使用 `?ask=` 而不是 `?q=`：`?q=` 是關鍵字搜尋，把整句問題當關鍵字送進去通常查不到結果。
+- 新聞站的「問 AI」必須導向對話頁 `/national/ask/?q=<問題>`，不要用查詢頁的 `/national/?q=`（那是關鍵字搜尋，把整句問題當關鍵字送進去通常查不到結果）；舊的 `/national/?ask=` 仍可用，但新連結不要再用。
+- 在統一網址 https://police-knowledge.pages.dev 下，改用相對路徑 `/taichung-police-intel/national/ask/?q=<問題>`。
 - 超過長度上限或格式無效的參數值會被忽略，頁面以空白狀態開啟、不顯示錯誤。
 
 ## 分工
