@@ -1,5 +1,6 @@
 """Tests for the code-defined N-NPA-STATS source in the daily national sync."""
 import contextlib
+from datetime import date
 import importlib.util
 import io
 from pathlib import Path
@@ -81,7 +82,8 @@ class NationalSyncNpaStatsTests(unittest.TestCase):
         self.assertEqual(code, 0)
         constructor.assert_called_once()
         self.assertEqual(constructor.call_args.args[0]["national_source_id"], "N-NPA-STATS")
-        self.assertEqual(constructor.call_args.kwargs, {})
+        self.assertEqual(set(constructor.call_args.kwargs), {"today"})
+        self.assertIs(type(constructor.call_args.kwargs["today"]), date)
         load_call.assert_called_once()
 
     def test_full_dry_run_includes_npa_stats(self):
