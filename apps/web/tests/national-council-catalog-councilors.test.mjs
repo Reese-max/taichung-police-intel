@@ -46,5 +46,5 @@ test("catalog speaker sentence is null without eligible records", () => {
 
 test("national-ask includes the catalog councilor sentence", () => {
   const source = fs.readFileSync(new URL("../../../workers/query-gateway/src/national-ask.js", import.meta.url), "utf8");
-  assert.ok(source.includes("councilCatalogSpeakerSentence(result.records)"));
+  assert.ok(source.includes("councilCatalogSpeakerSentence(result.records, question)"));
 });

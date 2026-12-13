@@ -1010,7 +1010,13 @@ export function promoteCouncilQaIntentSentence(sentences, question) {
   return [sentences[0], sentences[index], ...sentences.slice(1, index), ...sentences.slice(index + 1)];
 }
 
-export function councilCatalogSpeakerSentence(records) {
+export function asksLatestMeeting(question) {
+  if (typeof question !== "string") return false;
+  const text = question.replace(/\s+/g, "");
+  return /最近一次|最近一場|最新一次|最新一場|最後一次|上一次|上次/.test(text);
+}
+
+export function councilCatalogSpeakerSentence(records, question) {
   if (!Array.isArray(records)) return null;
   const eligible = [];
   for (const record of records) {
@@ -1089,11 +1095,27 @@ export function councilCatalogSpeakerSentence(records) {
     const firstTitle = clip40(typeof first.title === "string" && first.title.trim() !== "" ? first.title.trim() : "（無標題）");
     latestPart = `日期最新的是 ${latestDay} 共 ${sameDay.length} 筆紀錄（「${firstTitle}」等），當天列名議員：${dayNames.slice(0, 10).join("、")}${dayNames.length > 10 ? `等 ${dayNames.length} 位` : ""}。`;
   }
-  const text = `依本頁議會目錄紀錄（共 ${eligible.length} 筆），列名議員與日期：` + items.join("、")
-    + (ranked.length > 5 ? `等 ${ranked.length} 位議員` : "") + "。" + latestPart + CATALOG_COUNCILOR_NOTE;
+  const leadLatest = asksLatestMeeting(question) && latestPart !== "";
+  const text = leadLatest
+    ? `依本頁議會目錄紀錄（共 ${eligible.length} 筆），` + latestPart + `全部列名議員與日期：` + items.join("、")
+      + (ranked.length > 5 ? `等 ${ranked.length} 位議員` : "") + "。" + CATALOG_COUNCILOR_NOTE
+    : `依本頁議會目錄紀錄（共 ${eligible.length} 筆），列名議員與日期：` + items.join("、")
+      + (ranked.length > 5 ? `等 ${ranked.length} 位議員` : "") + "。" + latestPart + CATALOG_COUNCILOR_NOTE;
   const shownNames = new Set(shown.map(group => group.name));
   const seen = new Set();
   const record_ids = [];
+  if (leadLatest) {
+    if (sameDay.length >= 2) {
+      for (const entry of sameDay) {
+        if (seen.has(entry.record.id)) continue;
+        seen.add(entry.record.id);
+        record_ids.push(entry.record.id);
+      }
+    } else {
+      seen.add(latestEntry.record.id);
+      record_ids.push(latestEntry.record.id);
+    }
+  }
   for (const { record, names } of eligible) {
     if (seen.has(record.id) || !names.some(name => shownNames.has(name))) continue;
     seen.add(record.id);
