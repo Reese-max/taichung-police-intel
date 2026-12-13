@@ -238,8 +238,13 @@ export default function NationalAskPage() {
     setSaveFailed(!saved);
   }
 
+  function focusAfterAnswer() {
+    if (focusAfterRef.current === null && stopButtonRef.current !== null && document.activeElement === stopButtonRef.current) focusAfterRef.current = "stop";
+  }
+
   async function ask(text, baseTurns = turns) {
     if (!GATEWAY || !text.trim() || baseTurns.some(turn => turn.status === "loading")) return;
+    if (focusAfterRef.current === null && typeof HTMLButtonElement === "function" && document.activeElement instanceof HTMLButtonElement) focusAfterRef.current = "stop";
     const history = chatHistory(baseTurns);
     const id = Date.now();
     const controller = new AbortController();
@@ -258,10 +263,12 @@ export default function NationalAskPage() {
       catch { throw Object.assign(new Error(), { status: response.status, code: "INVALID_RESPONSE" }); }
       if (!response.ok) throw Object.assign(new Error(), { status: response.status, code: json?.error });
       const data = validateAskResponse(json);
+      focusAfterAnswer();
       setTurns(previous => previous.map(turn => turn.id === id ? { ...turn, status: "done", data } : turn));
       setArrivalNotice(chatArrivalAnnouncement(data));
     } catch (reason) {
       const message = chatErrorMessage(reason);
+      focusAfterAnswer();
       setTurns(previous => previous.map(turn => turn.id === id ? { ...turn, status: "error", error: message } : turn));
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
