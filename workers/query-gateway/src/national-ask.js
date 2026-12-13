@@ -1,6 +1,6 @@
 import { handleNational } from "./national.js";
 import { buildAskAnswer } from "./national-answer.js";
-import { councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilQaUnclearReplySentence, UNCLEAR_REPLY_PREFIX, councilQaImprovementPledgeSentence, IMPROVEMENT_PLEDGE_PREFIX, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence, txgBillReviewSession, councilBillReviewDatesSentence, asksTermGrowth, councilTermGrowthSentence, councilQaTermAnswerSentence, TERM_ANSWER_PREFIX, councilQaLatestDaySentence, LATEST_DAY_PREFIX, asksLatestFollowup, councilQaLatestDayFollowupSentence, meetingTypeFromQuestion, CROSS_CITY_JURISDICTIONS, asksLatestSession } from "./national-forecast.js";
+import { councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilQaUnclearReplySentence, UNCLEAR_REPLY_PREFIX, councilQaImprovementPledgeSentence, IMPROVEMENT_PLEDGE_PREFIX, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence, txgBillReviewSession, councilBillReviewDatesSentence, asksTermGrowth, councilTermGrowthSentence, councilQaTermAnswerSentence, TERM_ANSWER_PREFIX, councilQaLatestDaySentence, LATEST_DAY_PREFIX, asksLatestFollowup, councilQaLatestDayFollowupSentence, meetingTypeFromQuestion, CROSS_CITY_JURISDICTIONS, asksLatestSession, councilCatalogEveryDateSentence } from "./national-forecast.js";
 import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGapSentences } from "./national-reply-gap.js";
 import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence } from "./national-empty-hint.js";
@@ -944,6 +944,8 @@ export async function handleNationalAsk(request, env, responseJson) {
     const growth = councilTermGrowthSentence(result.records);
     if (growth !== null) answer.sentences.splice(1, 0, growth);
   }
+  const everyDate = councilCatalogEveryDateSentence(result.records, question);
+  if (everyDate !== null) answer.sentences.splice(1, 0, everyDate);
   let uncoveredNote = null;
   if (result.records.length === 0) {
     const hint = emptyResultHintSentence({ ...filters, ...(councilScope ? { scope: "council" } : {}) }, question);
