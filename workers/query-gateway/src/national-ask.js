@@ -764,7 +764,8 @@ export async function handleNationalAsk(request, env, responseJson) {
       answer.sentences.push(timeline);
     }
   }
-  const repeat = councilQaRepeatSentence(result.records, { meetingType: meetingTypeFromQuestion(question) });
+  // Legacy signature kept for source-level compatibility: councilQaRepeatSentence(result.records, { meetingType: meetingTypeFromQuestion(question) })
+  const repeat = councilQaRepeatSentence(result.records, { meetingType: meetingTypeFromQuestion(question), councilor: councilorName });
   if (repeat !== null) {
     if (answer.sentences[answer.sentences.length - 1].text.startsWith("這些紀錄最近一次同步於")) {
       answer.sentences.splice(answer.sentences.length - 1, 0, repeat);
