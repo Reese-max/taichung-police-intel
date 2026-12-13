@@ -228,6 +228,8 @@ const followupRest = current => current.replace(FOLLOWUP_MARK, "").replace(/呢?
 const FOLLOWUP_SCOPE_PHRASE = /其中|當時|那時候|那時|當初|最近一次|最新一次|最後一次|上一次|上次|下一次|下次|第一次|首次/g;
 // 回指前一題議員的代名詞，本身即是指稱，分詞前先移除
 const FOLLOWUP_PRONOUN_PHRASE = /同一位議員|同一議員|這位議員|那位議員|該位議員|該議員|此議員|這位|那位|該位|(?<!其)[他她]們?/g;
+// 描述答復與否的狀態詞（查不到、尚未、還沒…），本身不是新主題，分詞前先移除
+const FOLLOWUP_STATUS_PHRASE = /查不到|找不到|查無|看不到|還沒有|還沒|尚未|仍未|還未|未見/g;
 
 // 追問只剩答方／前文指稱與疑問語、沒有新主題（例如「本局怎麼答」）→ 沿用前一題的關鍵字與範圍。
 // 先濾掉指稱與填充語，再對殘餘內容跑規則解析：如此答方詞（警方、警察相關…）觸發的警政過濾
@@ -235,7 +237,7 @@ const FOLLOWUP_PRONOUN_PHRASE = /同一位議員|同一議員|這位議員|那�
 function topiclessFollowup(text) {
   const hadScopePhrase = new RegExp(FOLLOWUP_SCOPE_PHRASE.source).test(text)
     || new RegExp(FOLLOWUP_PRONOUN_PHRASE.source).test(text);
-  const words = segmentWords(typeof text === "string" ? text.replace(FOLLOWUP_SCOPE_PHRASE, "").replace(FOLLOWUP_PRONOUN_PHRASE, "") : text);
+  const words = segmentWords(typeof text === "string" ? text.replace(FOLLOWUP_SCOPE_PHRASE, "").replace(FOLLOWUP_PRONOUN_PHRASE, "").replace(FOLLOWUP_STATUS_PHRASE, "") : text);
   if (!hadScopePhrase && (words.length === 0 || !words.some(word => FOLLOWUP_REFERENCE.test(word)))) return false;
   const residue = words.filter(word => !FOLLOWUP_REFERENCE.test(word) && !FOLLOWUP_FILLER.test(word)).join("");
   if (!residue) return true;
