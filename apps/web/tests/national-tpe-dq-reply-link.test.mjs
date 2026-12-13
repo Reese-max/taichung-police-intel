@@ -39,5 +39,5 @@ test("sentence is null when the question is not about replies, records are ineli
 
 test("national-ask includes the Taipei reply link sentence", () => {
   const source = fs.readFileSync(new URL("../../../workers/query-gateway/src/national-ask.js", import.meta.url), "utf8");
-  assert.ok(source.includes("tpeDqReplyLinkSentence(result.records, question)"));
+  assert.ok(source.includes("tpeDqReplyLinkSentence(result.records, question, { councilor: councilorName })"));
 });
