@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 
 NPA_BASE = "https://www.npa.gov.tw"
 BULLETIN_LIST_URL = NPA_BASE + "/ch/app/data/list?module=wg057&id=2218"
+LIST_PAGE_SIZE = 15
 EXCERPT_MAX = 120
 
 DETAIL_NO_RE = re.compile(r"^[0-9]{1,30}$")
@@ -142,3 +143,34 @@ def list_bulletin_docs(page_html):
         seen.add(detail_no)
         results.append(url)
     return results
+
+
+def bulletin_list_page_url(page):
+    """Return the wg057 bulletin list URL for a 0-based page >= 1.
+
+    Page 0 is BULLETIN_LIST_URL itself; backfill only uses pages >= 1,
+    which append the site's 0-based paging parameters &page=N&pageSize=15.
+    """
+    if isinstance(page, bool) or not isinstance(page, int) or page < 1:
+        raise ValueError("page must be an int >= 1")
+    return (BULLETIN_LIST_URL + "&page=" + str(page)
+            + "&pageSize=" + str(LIST_PAGE_SIZE))
+
+
+def list_page_count(page_html):
+    """Return the total number of bulletin list pages, or None.
+
+    Reads the 「頁數 1/N」 page marker first; when it is absent (or < 1)
+    falls back to 「共有 N 筆」 divided by LIST_PAGE_SIZE. Returns None
+    when the page shows neither.
+    """
+    if not isinstance(page_html, str):
+        raise ValueError("page_html must be a str")
+    text = html.unescape(re.sub(r"<[^>]+>", " ", page_html))
+    match = re.search(r"頁數\s*\d+\s*/\s*(\d+)", text)
+    if match is not None and int(match.group(1)) >= 1:
+        return int(match.group(1))
+    match = re.search(r"共有\s*(\d+)\s*筆", text)
+    if match is not None and int(match.group(1)) >= 1:
+        return (int(match.group(1)) + LIST_PAGE_SIZE - 1) // LIST_PAGE_SIZE
+    return None
