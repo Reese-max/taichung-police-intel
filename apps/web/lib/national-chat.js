@@ -201,7 +201,9 @@ export function chatArrivalAnnouncement(data) {
   if (data && typeof data === "object" && data.answer && typeof data.answer === "object" && Array.isArray(data.answer.sentences) && data.answer.sentences.length > 0) {
     return `回答已產生，共 ${data.answer.sentences.length} 句。`;
   }
-  return "查不到可直接回答的官方紀錄。";
+  const message = chatNoAnswerMessage(data);
+  if (message === CHAT_NO_ANSWER_FALLBACK) return "查不到可直接回答的官方紀錄。";
+  return message;
 }
 
 const NATIONAL_ONLY_KINDS = new Set(["stats_bulletin", "fraud_statistic", "police_press_release", "dataset"]);
