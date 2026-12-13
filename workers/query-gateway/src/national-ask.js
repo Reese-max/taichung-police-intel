@@ -210,13 +210,16 @@ const FOLLOWUP_FILLER = /^(?:的|了|著|得|嗎|呢|吧|啊|嘛|喔|哦|欸|誒
 const segmentWords = text => [...new Intl.Segmenter("zh-Hant", { granularity: "word" }).segment(typeof text === "string" ? text : "")]
   .filter(item => item.isWordLike).map(item => item.segment);
 const followupRest = current => current.replace(FOLLOWUP_MARK, "").replace(/呢?[？?！!。\s]*$/, "").trim();
+// 回指前一題範圍或時點的詞（其中、當時、上次…），本身即是指稱，分詞前先移除以免殘留成新主題
+const FOLLOWUP_SCOPE_PHRASE = /其中|當時|那時候|那時|當初|最近一次|最新一次|最後一次|上一次|上次|下一次|下次|第一次|首次/g;
 
 // 追問只剩答方／前文指稱與疑問語、沒有新主題（例如「本局怎麼答」）→ 沿用前一題的關鍵字與範圍。
 // 先濾掉指稱與填充語，再對殘餘內容跑規則解析：如此答方詞（警方、警察相關…）觸發的警政過濾
 // 不會被當成新主題；topic: "police" 是答方領域旗標而非新主題，轄區由 inheritPreviousTopic 換算。
 function topiclessFollowup(text) {
-  const words = segmentWords(text);
-  if (words.length === 0 || !words.some(word => FOLLOWUP_REFERENCE.test(word))) return false;
+  const hadScopePhrase = new RegExp(FOLLOWUP_SCOPE_PHRASE.source).test(text);
+  const words = segmentWords(typeof text === "string" ? text.replace(FOLLOWUP_SCOPE_PHRASE, "") : text);
+  if (!hadScopePhrase && (words.length === 0 || !words.some(word => FOLLOWUP_REFERENCE.test(word)))) return false;
   const residue = words.filter(word => !FOLLOWUP_REFERENCE.test(word) && !FOLLOWUP_FILLER.test(word)).join("");
   if (!residue) return true;
   const parsed = rulesFilters(residue);
