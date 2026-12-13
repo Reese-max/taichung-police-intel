@@ -13,6 +13,22 @@ export function conversationListItems(conversations, activeId) {
     }));
 }
 
+function normalizeFilterText(value) {
+  return String(value).trim().replace(/\s+/g, " ").toLowerCase().replace(/台/g, "臺");
+}
+
+export function filterConversations(conversations, query) {
+  if (!Array.isArray(conversations)) return [];
+  const entries = conversations.filter(entry => entry !== null && typeof entry === "object");
+  const needle = typeof query === "string" ? normalizeFilterText(query) : "";
+  if (needle === "") return entries;
+  return entries.filter(entry => {
+    if (typeof entry.title === "string" && normalizeFilterText(entry.title).includes(needle)) return true;
+    if (!Array.isArray(entry.turns)) return false;
+    return entry.turns.some(turn => turn !== null && typeof turn === "object" && typeof turn.question === "string" && normalizeFilterText(turn.question).includes(needle));
+  });
+}
+
 export function conversationDateLabel(updatedAt) {
   if (typeof updatedAt !== "number" || !Number.isFinite(updatedAt)) return "";
   const d = new Date(updatedAt + 8 * 60 * 60 * 1000);
