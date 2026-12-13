@@ -13,10 +13,10 @@ test("impliedDateRange applies N-year windows", () => {
   assert.deepEqual(impliedDateRange("最近3年高雄市議會毒品提案", day), { from: "2023-12-08", to: "2026-12-07" });
 });
 
-test("impliedDateRange keeps earlier rules and leaves 近十年 unmatched", () => {
+test("impliedDateRange keeps earlier rules and parses 近十年", () => {
   assert.deepEqual(impliedDateRange("臺中市議會今年詐騙提案", day), { from: "2026-01-01", to: "2026-12-07" });
   assert.deepEqual(impliedDateRange("臺中市議會近一個月詐騙提案", day), { from: "2026-11-07", to: "2026-12-07" });
-  assert.deepEqual(impliedDateRange("臺中市議會近十年詐騙提案", day), {});
+  assert.deepEqual(impliedDateRange("臺中市議會近十年詐騙提案", day), { from: "2016-12-09", to: "2026-12-07" });
 });
 
 test("questionDateWindow applies N-year windows", () => {
