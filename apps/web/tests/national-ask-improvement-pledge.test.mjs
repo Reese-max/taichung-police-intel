@@ -27,7 +27,7 @@ test("councilQaImprovementPledgeSentence shows only the first 3 of 4 dated recor
     { id: 4, kind: "council_qa", outcome: "會加強巡邏", event_date: "2026-04-01" },
   ]);
   assert.ok(result.text.includes("4 筆（依日期由新到舊列前 3 筆"));
-  assert.deepEqual(result.record_ids, [4, 3, 2, 1]);
+  assert.deepEqual(result.record_ids, [4, 3, 2]);
 });
 
 test("councilQaImprovementPledgeSentence returns null when there is nothing to show", () => {

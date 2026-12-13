@@ -35,7 +35,7 @@ test("councilQaImprovementPledgeSentence keeps every record without a matching c
   for (const options of [undefined, {}, { councilor: "" }, { councilor: null }, { councilor: "陳一二" }]) {
     const result = councilQaImprovementPledgeSentence(records, options);
     assert.ok(result.text.startsWith(IMPROVEMENT_PLEDGE_PREFIX + "的質詢問答 4 筆（依日期由新到舊"));
-    assert.deepEqual(result.record_ids, [4, 3, 2, 1]);
+    assert.deepEqual(result.record_ids, [4, 3, 2]);
   }
 });
 

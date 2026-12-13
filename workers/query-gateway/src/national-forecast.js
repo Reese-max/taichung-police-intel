@@ -622,7 +622,7 @@ export function councilQaImprovementPledgeSentence(records, options = {}) {
     return `${day ?? "日期未標示"} ${asker}${who}答「${clip40(record.outcome.trim())}」（承諾用語：${phrases.join("、")}）`;
   });
   const text = `${IMPROVEMENT_PLEDGE_PREFIX}的質詢問答 ${scoped.length} 筆（${scopeText}依日期由新到舊列前 ${shown.length} 筆，未標示日期者排在後面）：${items.join("；")}。${IMPROVEMENT_PLEDGE_NOTE}`;
-  return { text, record_ids: ranked.map(entry => entry.record.id) };
+  return { text, record_ids: shown.map(entry => entry.record.id) };
 }
 
 export const LATEST_DAY_PREFIX = "最近一次質詢日的質詢問答";
