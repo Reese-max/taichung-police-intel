@@ -36,8 +36,9 @@ export function councilCatalogReplyGapSentence(records, question) {
   };
 }
 
-export function tpeDqReplyLinkSentence(records, question) {
+export function tpeDqReplyLinkSentence(records, question, options = {}) {
   if (!asksAboutReply(question) || !Array.isArray(records)) return null;
+  const councilor = typeof options?.councilor === "string" ? options.councilor.trim() : "";
   const qaByUrl = new Map();
   for (const record of records) {
     if (record === null || typeof record !== "object") continue;
@@ -47,7 +48,7 @@ export function tpeDqReplyLinkSentence(records, question) {
     qaByUrl.set(record.official_url, record.id);
   }
   const seen = new Set();
-  const eligible = [];
+  let eligible = [];
   for (const record of records) {
     if (record === null || typeof record !== "object") continue;
     if (!Number.isSafeInteger(record.id) || record.kind !== "council_written_interpellation"
@@ -57,6 +58,14 @@ export function tpeDqReplyLinkSentence(records, question) {
     eligible.push(record);
   }
   if (eligible.length === 0) return null;
+  let scopeText = "";
+  if (councilor !== "") {
+    const own = eligible.filter(record => typeof record?.proposer === "string" && record.proposer.includes(councilor));
+    if (own.length > 0) {
+      eligible = own;
+      scopeText = `只計${councilor}議員，`;
+    }
+  }
   const dated = [], undated = [];
   let withLink = 0, withExcerpt = 0;
   const excerptIds = [];
@@ -91,7 +100,7 @@ export function tpeDqReplyLinkSentence(records, question) {
     if (!recordIds.includes(qaId)) recordIds.push(qaId);
   }
   return {
-    text: TPE_REPLY_LINK_PREFIX + `本頁 ${eligible.length} 筆中，`
+    text: TPE_REPLY_LINK_PREFIX + scopeText + `本頁 ${eligible.length} 筆中，`
       + (withExcerpt > 0 ? `${withExcerpt} 筆本站已收錄警察局答復摘錄（見對應的質詢問答紀錄）、` : "")
       + `${withLink} 筆官方頁面已附答復連結（本站未收錄答復內容）、${noLink} 筆同步時官方頁面未見答復連結`
       + (noLink > 0 ? `，依日期由新到舊列前 ${items.length} 筆：` + items.join("；") : "") + "。" + TPE_REPLY_LINK_NOTE,

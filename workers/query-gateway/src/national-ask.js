@@ -924,7 +924,7 @@ export async function handleNationalAsk(request, env, responseJson) {
   }
   const replyGap = councilCatalogReplyGapSentence(result.records, question);
   if (replyGap !== null) answer.sentences.splice(catalogCouncilors !== null ? 2 : 1, 0, replyGap);
-  const tpeReplyLinks = tpeDqReplyLinkSentence(result.records, question);
+  const tpeReplyLinks = tpeDqReplyLinkSentence(result.records, question, { councilor: councilorName });
   if (tpeReplyLinks !== null) answer.sentences.splice((catalogCouncilors !== null ? 2 : 1) + (replyGap !== null ? 1 : 0), 0, tpeReplyLinks);
   answer.sentences = prioritizeCouncilQaSentences(answer.sentences);
   answer.sentences = promoteCouncilQaIntentSentence(answer.sentences, question);
