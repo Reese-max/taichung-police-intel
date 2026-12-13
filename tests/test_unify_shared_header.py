@@ -8,7 +8,7 @@ REQUIRED_STRINGS = [
     "給警察同仁的官方公開資料查詢",
     "查詢｜問一句｜議會備詢｜新聞｜地圖",
     "https://reese-max.github.io/taichung-police-intel/national/",
-    "https://reese-max.github.io/taichung-police-intel/national/#national-question",
+    "https://reese-max.github.io/taichung-police-intel/national/ask/",
     "https://reese-max.github.io/taichung-police-intel/national/?kind=council_qa",
     "https://taiwan-intel-dashboard.pages.dev/",
     "警察工作知識查詢｜新聞",
