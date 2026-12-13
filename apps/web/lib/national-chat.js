@@ -123,6 +123,16 @@ export function chatLeadFirstAnswer(answer) {
   return answer;
 }
 
+export function chatAggregateSentence(text) {
+  if (typeof text !== "string") return false;
+  const rest = text.replace(/^在 [^：]*以下改列不限日期的結果：/, "");
+  return rest.startsWith("共找到 ")
+    || rest.startsWith("本頁列出 ")
+    || text.includes("本頁紀錄的轄區分布：")
+    || text.includes("全部命中的轄區分布：")
+    || text.startsWith("這些紀錄最近一次同步於 ");
+}
+
 export function chatAnswerSources(answer, records) {
   const empty = { sentences: [], sources: [] };
   if (!answer || typeof answer !== "object" || !Array.isArray(answer.sentences) || answer.sentences.length === 0) return empty;
@@ -131,6 +141,7 @@ export function chatAnswerSources(answer, records) {
   const sources = [];
   const sentences = answer.sentences.map(sentence => {
     const text = typeof sentence?.text === "string" ? sentence.text : "";
+    if (answer.kind !== "llm" && chatAggregateSentence(text)) return { text, refs: [] };
     const refs = [];
     for (const id of (Array.isArray(sentence?.record_ids) ? sentence.record_ids : [])) {
       const record = list.find(row => row && row.id === id);
