@@ -4,6 +4,7 @@ import { councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTime
 import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGapSentences } from "./national-reply-gap.js";
 import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence } from "./national-empty-hint.js";
+import { leadIntentSentence } from "./national-lead.js";
 
 export const MODEL = "MiniMax-M2.7";
 export const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
@@ -998,6 +999,7 @@ export async function handleNationalAsk(request, env, responseJson) {
   }
   const everyDate = councilCatalogEveryDateSentence(result.records, question);
   if (everyDate !== null) answer.sentences.splice(1, 0, everyDate);
+  answer.sentences = leadIntentSentence(answer.sentences);
   let uncoveredNote = null;
   if (result.records.length === 0) {
     const hint = emptyResultHintSentence({ ...filters, ...(councilScope ? { scope: "council" } : {}) }, question);
