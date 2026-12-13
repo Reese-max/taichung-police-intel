@@ -429,6 +429,15 @@ export function chatEmptyRetrySuggestions(question, data) {
   } else {
     const filtered = data.filters?.jurisdiction;
     const jurisdiction = typeof filtered === "string" && filtered !== "" ? filtered : "";
+    const from = typeof data.filters?.from === "string" ? data.filters.from.trim() : "";
+    const to = typeof data.filters?.to === "string" ? data.filters.to.trim() : "";
+    if ((from !== "" || to !== "") && (kind === "" || COUNCIL_KINDS.has(kind))) {
+      if (COUNCIL_CITIES.includes(jurisdiction)) {
+        candidates.push({ label: "不限日期", question: `${jurisdiction}議會議員有哪些${keyword}相關的警察局質詢？` });
+      } else if (jurisdiction === "") {
+        candidates.push({ label: "不限日期", question: `各縣市議會議員有哪些${keyword}相關的警察局質詢？` });
+      }
+    }
     if (jurisdiction !== "" && jurisdiction !== "全國" && jurisdiction !== "立法院") {
       candidates.push({ label: "改查各縣市", question: `各縣市議會議員有哪些${keyword}相關的警察局質詢？` });
     }
