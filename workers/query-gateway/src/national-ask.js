@@ -120,12 +120,26 @@ export function impliedDateRange(question, day, jurisdiction) {
   if (/上一?個?(?:週|周|星期|禮拜)(?!末)/.test(question)) return { from: back(offset + 7), to: back(offset + 1) };
   if (/(?:本|這一?|這個)(?:週|周|星期|禮拜)(?!末)/.test(question)) return { from: back(offset), to: day };
   if (/近半年|過去半年/.test(question)) return { from: back(183), to: day };
-  const match = question.match(/(?:最近|近期|近|過去)([一二兩三六123６])個?月/);
-  if (match) return { from: back(({ 一: 1, 二: 2, 兩: 2, 三: 3, 六: 6, "1": 1, "2": 2, "3": 3, "６": 6 })[match[1]] * 30), to: day };
-  const weeks = question.match(/(?:最近|近期|近|過去)([一二兩三123])個?(?:週|周|星期|禮拜)/);
-  if (weeks) return { from: back(({ 一: 1, 二: 2, 兩: 2, 三: 3, "1": 1, "2": 2, "3": 3 })[weeks[1]] * 7), to: day };
-  const years = question.match(/(?:最近|近期|近|過去)([一二兩三四五12345])年/);
-  if (years) return { from: back(({ 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, "1": 1, "2": 2, "3": 3, "4": 4, "5": 5 })[years[1]] * 365), to: day };
+  const spanNumber = value => {
+    if (/^[0-9]+$/.test(value)) return Number(value);
+    if (/^[０-９]+$/.test(value)) return Number([...value].map(char => char.charCodeAt(0) - 0xFF10).join(""));
+    return termNumber(value.replace(/兩/g, "二"));
+  };
+  const match = question.match(/(?:最近|近期|近|過去)([0-9]{1,2}|[０-９]{1,2}|[一二兩三四五六七八九十]{1,3})個?月/);
+  if (match) {
+    const n = spanNumber(match[1]);
+    if (Number.isInteger(n) && n >= 1 && n <= 24) return { from: back(n * 30), to: day };
+  }
+  const weeks = question.match(/(?:最近|近期|近|過去)([0-9]{1,2}|[０-９]{1,2}|[一二兩三四五六七八九十]{1,3})個?(?:週|周|星期|禮拜)/);
+  if (weeks) {
+    const n = spanNumber(weeks[1]);
+    if (Number.isInteger(n) && n >= 1 && n <= 12) return { from: back(n * 7), to: day };
+  }
+  const years = question.match(/(?:最近|近期|近|過去)([0-9]{1,2}|[０-９]{1,2}|[一二兩三四五六七八九十]{1,3})個?年/);
+  if (years) {
+    const n = spanNumber(years[1]);
+    if (Number.isInteger(n) && n >= 1 && n <= 10) return { from: back(n * 365), to: day };
+  }
   if (/最近|近期/.test(question)) return { from: back(365), to: day };
   return {};
 }

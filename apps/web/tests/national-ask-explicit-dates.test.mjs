@@ -30,7 +30,7 @@ test("impliedDateRange rejects an invalid month", () => {
 
 test("impliedDateRange keeps earlier rules unchanged", () => {
   assert.deepEqual(impliedDateRange("最近3年高雄市議會毒品提案", day), { from: "2023-12-08", to: "2026-12-07" });
-  assert.deepEqual(impliedDateRange("臺中市議會近十年詐騙提案", day), {});
+  assert.deepEqual(impliedDateRange("臺中市議會近十年詐騙提案", day), { from: "2016-12-09", to: "2026-12-07" });
   assert.deepEqual(impliedDateRange("臺中市議會今年詐騙提案", day), { from: "2026-01-01", to: "2026-12-07" });
   assert.deepEqual(impliedDateRange("第 4 屆以來詐騙", day), {});
 });
