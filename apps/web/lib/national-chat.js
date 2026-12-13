@@ -419,3 +419,12 @@ export function chatEmptyRetrySuggestions(question, data) {
   }
   return suggestions;
 }
+
+export function chatShowsSuggestions(turns, index) {
+  if (!Array.isArray(turns)) return false;
+  if (!Number.isInteger(index) || index < 0 || index >= turns.length) return false;
+  if (index !== turns.length - 1) return false;
+  const turn = turns[index];
+  if (turn === null || typeof turn !== "object" || turn.status !== "done") return false;
+  return true;
+}
