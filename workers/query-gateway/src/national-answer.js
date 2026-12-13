@@ -88,6 +88,7 @@ export function councilTermStart(jurisdiction, caseNumber) {
 
 export function buildAskAnswer(records, options = {}) {
   const { total, total_capped, has_more, dropped_range, filters, jurisdiction_counts, outside_range_counts, asks_interpellation, source_synced, term_sorted, meeting_type } = options ?? {};
+  const councilor = typeof options?.councilor === "string" ? options.councilor.trim() : "";
   const conditions = describeFilters(filters);
   const proto = typeof filters === "object" && filters !== null ? Object.getPrototypeOf(filters) : undefined;
   const lyOnly = (proto === Object.prototype || proto === null) && filters.jurisdiction === "立法院";
@@ -284,12 +285,19 @@ export function buildAskAnswer(records, options = {}) {
     .filter(record => record.kind === "council_qa" && typeof record.outcome === "string" && record.outcome.trim());
   let councilQaScope = councilQaPool;
   let councilQaScopeNote = "";
+  const own = councilor === "" ? [] : councilQaPool.filter(record => typeof record.proposer === "string" && record.proposer.includes(councilor));
+  if (own.length > 0) {
+    councilQaScope = own;
+    councilQaScopeNote = `只計${councilor}議員的 ${own.length} 筆；`;
+  }
   if (typeof meeting_type === "string" && meeting_type.trim() !== "") {
     const type = meeting_type.trim();
-    const typed = councilQaPool.filter(record => typeof record.case_number === "string" && record.case_number.includes(type));
+    const typed = councilQaScope.filter(record => typeof record.case_number === "string" && record.case_number.includes(type));
     if (typed.length > 0) {
       councilQaScope = typed;
-      councilQaScopeNote = `只計案號含「${type}」的 ${typed.length} 筆；`;
+      councilQaScopeNote = own.length > 0
+        ? `只計${councilor}議員、案號含「${type}」的 ${typed.length} 筆；`
+        : `只計案號含「${type}」的 ${typed.length} 筆；`;
     }
   }
   const councilQa = councilQaScope
