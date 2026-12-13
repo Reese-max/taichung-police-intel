@@ -107,3 +107,28 @@ export function tpeDqReplyLinkSentence(records, question, options = {}) {
     record_ids: recordIds,
   };
 }
+
+export function asksPendingReply(question) {
+  if (typeof question !== "string") return false;
+  const text = question.replace(/\s+/g, "");
+  return asksAboutReply(question) && /查不到|找不到|沒有|尚未|還沒|未見|未答|未回/.test(text);
+}
+
+export function promoteReplyGapSentences(sentences, question) {
+  if (!Array.isArray(sentences) || sentences.length <= 1 || !asksPendingReply(question)) return sentences;
+  let linkIndex = -1, gapIndex = -1;
+  for (let i = 1; i < sentences.length; i++) {
+    const sentence = sentences[i];
+    if (sentence === null || typeof sentence !== "object" || typeof sentence.text !== "string") continue;
+    if (linkIndex === -1 && sentence.text.startsWith(TPE_REPLY_LINK_PREFIX)) linkIndex = i;
+    else if (gapIndex === -1 && sentence.text.startsWith(REPLY_GAP_PREFIX)) gapIndex = i;
+  }
+  if (linkIndex === -1 && gapIndex === -1) return sentences;
+  const out = [sentences[0]];
+  if (linkIndex !== -1) out.push(sentences[linkIndex]);
+  if (gapIndex !== -1) out.push(sentences[gapIndex]);
+  for (let i = 1; i < sentences.length; i++) {
+    if (i !== linkIndex && i !== gapIndex) out.push(sentences[i]);
+  }
+  return out;
+}
