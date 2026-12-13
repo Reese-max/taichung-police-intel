@@ -27,7 +27,7 @@ test("councilQaImprovementPledgeSentence shows only the first 3 of 4 dated recor
     { id: 4, kind: "council_qa", outcome: "會加強巡邏", event_date: "2026-04-01" },
   ]);
   assert.ok(result.text.includes("4 筆（依日期由新到舊列前 3 筆"));
-  assert.deepEqual(result.record_ids, [4, 3, 2]);
+  assert.deepEqual(result.record_ids, [4, 3, 2, 1]);
 });
 
 test("councilQaImprovementPledgeSentence returns null when there is nothing to show", () => {
@@ -61,5 +61,5 @@ test("promoteCouncilQaIntentSentence promotes the pledge sentence for improvemen
 
 test("national-ask appends the improvement pledge sentence", () => {
   const source = fs.readFileSync(new URL("../../../workers/query-gateway/src/national-ask.js", import.meta.url), "utf8");
-  assert.ok(source.includes("councilQaImprovementPledgeSentence(result.records, { meetingType: meetingTypeFromQuestion(question) })"));
+  assert.ok(source.includes("councilQaImprovementPledgeSentence(result.records, { meetingType: meetingTypeFromQuestion(question), councilor: councilorName })"));
 });

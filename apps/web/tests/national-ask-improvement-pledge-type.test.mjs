@@ -27,5 +27,5 @@ test("councilQaImprovementPledgeSentence keeps every record when the meeting typ
 
 test("national-ask scopes the improvement pledge sentence by the asked meeting type", () => {
   const source = fs.readFileSync(new URL("../../../workers/query-gateway/src/national-ask.js", import.meta.url), "utf8");
-  assert.ok(source.includes("councilQaImprovementPledgeSentence(result.records, { meetingType: meetingTypeFromQuestion(question) })"));
+  assert.ok(source.includes("councilQaImprovementPledgeSentence(result.records, { meetingType: meetingTypeFromQuestion(question), councilor: councilorName })"));
 });
