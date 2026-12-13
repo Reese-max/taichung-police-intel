@@ -45,5 +45,5 @@ test("typed pool covering fewer than two days falls back to the full pool", () =
 
 test("ask handler passes the asked meeting type to the timeline sentence", () => {
   const source = readFileSync(new URL("../../../workers/query-gateway/src/national-ask.js", import.meta.url), "utf8");
-  assert.ok(source.includes("councilQaAnswerTimelineSentence(result.records, { meetingType: meetingTypeFromQuestion(question) })"));
+  assert.ok(source.includes("councilQaAnswerTimelineSentence(result.records, { meetingType: meetingTypeFromQuestion(question), councilor: councilorName })"));
 });
