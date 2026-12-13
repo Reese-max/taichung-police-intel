@@ -338,6 +338,7 @@ const LY_KINDS = new Set(["ly_bill", "ly_interp"]);
 const PRESS_KINDS = new Set(["police_press_release"]);
 const PROCUREMENT_KINDS = new Set(["tender", "award"]);
 const NATIONAL_FOLLOW_UP_KINDS = new Set(["stats_bulletin", "fraud_statistic", "police_press_release", "dataset"]);
+const COUNCIL_RETRY_KINDS = new Set(["stats_bulletin", "fraud_statistic", "dataset"]);
 const NATIONAL_FOLLOW_UP_CANDIDATES = [
   { label: "警政統計", kinds: new Set(["stats_bulletin"]), question: CHAT_STARTER_QUESTIONS.find(item => item.label === "警政統計").question },
   { label: "打詐成效", kinds: new Set(["fraud_statistic"]), question: CHAT_STARTER_QUESTIONS.find(item => item.label === "打詐成效").question },
@@ -451,6 +452,9 @@ export function chatEmptyRetrySuggestions(question, data) {
       } else if (jurisdiction === "") {
         candidates.push({ label: "不限日期", question: `各縣市議會議員有哪些${keyword}相關的警察局質詢？` });
       }
+    }
+    if (COUNCIL_RETRY_KINDS.has(kind)) {
+      candidates.push({ label: "改查議會質詢", question: `各縣市議會議員有哪些${keyword}相關的警察局質詢？` });
     }
     if (jurisdiction !== "" && jurisdiction !== "全國" && jurisdiction !== "立法院") {
       candidates.push({ label: "改查各縣市", question: `各縣市議會議員有哪些${keyword}相關的警察局質詢？` });
