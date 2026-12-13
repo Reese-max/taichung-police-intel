@@ -29,7 +29,7 @@ test("conversationFocusAfterDelete skips non-entry items and does not mutate the
 
 test("ask page marks conversation buttons and moves focus inside the history list after delete", () => {
   for (const marker of [
-    "conversationFocusAfterDelete(conversations, id)",
+    "conversationFocusAfterDelete(visibleConversations, id)",
     "data-conversation-id={item.id}",
     "dataset.conversationId === focusId",
   ]) {

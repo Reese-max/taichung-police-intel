@@ -8,7 +8,7 @@ import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatConversationCopyText } from "../../../lib/national-chat-export.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
 import { chatQueryAdjustments } from "../../../lib/national-chat-adjustments.js";
-import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, clearConversations, conversationTitle, conversationListItems, conversationDateLabel, isChatStorageEvent, conversationFocusAfterDelete } from "../../../lib/national-chat-store.js";
+import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, clearConversations, conversationTitle, conversationListItems, conversationDateLabel, isChatStorageEvent, conversationFocusAfterDelete, filterConversations } from "../../../lib/national-chat-store.js";
 import { fetchPoliceNewsFeed } from "../../../lib/police-news-feed.js";
 import { chatRelatedNews } from "../../../lib/national-chat-news.js";
 import "../national.css";
@@ -77,6 +77,7 @@ export default function NationalAskPage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [turns, setTurns] = useState([]);
   const [conversations, setConversations] = useState([]);
+  const [historyQuery, setHistoryQuery] = useState("");
   const [draft, setDraft] = useState("");
   const [conversationId, setConversationId] = useState(String(Date.now()));
   const [saveFailed, setSaveFailed] = useState(false);
@@ -173,6 +174,8 @@ export default function NationalAskPage() {
     return () => clearInterval(timer);
   }, [pending]);
 
+  const visibleConversations = filterConversations(conversations, historyQuery);
+
   function closeHistory() {
     setHistoryOpen(false);
     historyToggleRef.current?.focus();
@@ -186,7 +189,7 @@ export default function NationalAskPage() {
       if (event.key === "Tab") {
         const drawer = document.getElementById("national-chat-history");
         if (drawer) {
-          const focusables = Array.from(drawer.querySelectorAll("button:not([disabled]), a[href]"));
+          const focusables = Array.from(drawer.querySelectorAll("button:not([disabled]), a[href], input:not([disabled])"));
           const target = chatDrawerTabTarget({ key: event.key, shiftKey: event.shiftKey }, focusables.indexOf(document.activeElement), focusables.length);
           if (target !== null) {
             event.preventDefault();
@@ -231,7 +234,7 @@ export default function NationalAskPage() {
   function deleteConversation(id) {
     if (turns.some(turn => turn.status === "loading")) return;
     if (!window.confirm("刪除這段對話紀錄？刪除後無法復原。")) return;
-    const focusId = conversationFocusAfterDelete(conversations, id);
+    const focusId = conversationFocusAfterDelete(visibleConversations, id);
     const storage = getChatStorage(window);
     const next = removeConversation(loadConversations(storage), id);
     const saved = saveConversations(storage, next);
@@ -253,6 +256,7 @@ export default function NationalAskPage() {
     const cleared = clearConversations(getChatStorage(window));
     if (!cleared) { setClearFailed(true); return; }
     setClearFailed(false);
+    setHistoryQuery("");
     setConversations([]);
     setHistoryOpen(false);
     startNewConversation();
@@ -370,8 +374,12 @@ export default function NationalAskPage() {
       <button type="button" className="national-chat-history-close" ref={historyCloseRef} onClick={closeHistory}>關閉對話紀錄</button>
       <h2>對話紀錄</h2>
       <p>只存在這個瀏覽器</p>
-      {conversations.length === 0 ? <p>還沒有對話紀錄。</p> : <ul>
-        {conversationListItems(conversations, conversationId).map(item => <li key={item.id}>
+      {conversations.length > 0 && <>
+        <label htmlFor='national-chat-history-search'>搜尋對話紀錄</label>
+        <input id='national-chat-history-search' type='search' value={historyQuery} onChange={e => setHistoryQuery(e.target.value)} />
+      </>}
+      {conversations.length === 0 ? <p>還沒有對話紀錄。</p> : visibleConversations.length === 0 ? <p role='status'>沒有符合的對話。</p> : <ul>
+        {conversationListItems(visibleConversations, conversationId).map(item => <li key={item.id}>
           <button type="button" aria-current={item.active ? "true" : undefined} data-conversation-id={item.id}
             onClick={() => selectConversation(item.id)} disabled={turns.some(turn => turn.status === "loading")}>{item.title}
             {conversationDateLabel(item.updatedAt) && <span className="national-chat-history-date">{conversationDateLabel(item.updatedAt)}</span>}</button>
