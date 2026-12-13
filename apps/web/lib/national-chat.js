@@ -25,6 +25,12 @@ export function chatDraftCount(value, limit = CHAT_QUESTION_LIMIT) {
   return `${n} / ${size} 字`;
 }
 
+export function chatDraftAfterSend(draft, sent) {
+  if (typeof draft !== "string") return "";
+  if (typeof sent !== "string") return draft;
+  return draft.trim() === sent.trim() ? "" : draft;
+}
+
 export function shouldSubmitOnKey(event) {
   if (!event || typeof event !== "object") return false;
   return event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229;
