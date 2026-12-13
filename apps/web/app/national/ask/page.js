@@ -353,7 +353,7 @@ export default function NationalAskPage() {
       </ul>}
     </nav>
     {historyOpen && <div className="national-chat-history-backdrop" aria-hidden="true" onClick={closeHistory} />}
-    <ol className="national-chat-thread">
+    <ol className="national-chat-thread" aria-label="對話內容">
       {turns.map((turn, index) => {
         const suggestible = chatShowsSuggestions(turns, index);
         const followUps = suggestible ? chatFollowUpSuggestions(turn.question, turn.data) : [];
@@ -364,9 +364,10 @@ export default function NationalAskPage() {
         const otherRecords = turn.status === "done" ? chatOtherRecords(turn.data?.answer, turn.data?.records) : { items: [], total: 0 };
         const timeLabel = chatTurnTimeLabel(turn);
         return <li key={turn.id} id={`chat-turn-${turn.id}`}>
-        <p className="national-chat-question">{turn.question}</p>
+        <p className="national-chat-question"><span className="national-visually-hidden">你問：</span>{turn.question}</p>
         {timeLabel !== "" && <p className="national-chat-question-time">{timeLabel}</p>}
         <div className="national-chat-answer">
+          <h2 className="national-visually-hidden">{`第 ${index + 1} 題的回答`}</h2>
           {turn.status === "loading" && <p aria-hidden="true">{chatPendingStatus(now - turn.id)}</p>}
           {turn.status === "loading" && <p role="status" className="national-visually-hidden">{chatPendingAnnouncement(now - turn.id)}</p>}
           {turn.status === "loading" && <button type="button" ref={stopButtonRef} className="national-chat-action" onClick={stopAsking}>停止</button>}
