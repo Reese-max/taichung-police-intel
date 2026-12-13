@@ -866,7 +866,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     }
   }
   if (councilQaIntentPrefix(question) === LATEST_DAY_PREFIX) {
-    const latestDay = councilQaLatestDaySentence(result.records, { meetingType: meetingTypeFromQuestion(question) });
+    const latestDay = councilQaLatestDaySentence(result.records, { meetingType: meetingTypeFromQuestion(question), councilor: councilorName });
     if (latestDay !== null) {
       if (answer.sentences[answer.sentences.length - 1].text.startsWith("這些紀錄最近一次同步於")) {
         answer.sentences.splice(answer.sentences.length - 1, 0, latestDay);
