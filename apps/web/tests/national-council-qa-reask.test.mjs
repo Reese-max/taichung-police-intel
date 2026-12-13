@@ -45,5 +45,5 @@ test("councilQaIntentPrefix maps re-ask questions to the reask sentence", () => 
 
 test("national-ask includes the reask sentence", () => {
   const source = fs.readFileSync(new URL("../../../workers/query-gateway/src/national-ask.js", import.meta.url), "utf8");
-  assert.ok(source.includes("councilQaFollowupReaskSentence(result.records)"));
+  assert.ok(source.includes("councilQaFollowupReaskSentence(result.records, { councilor: councilorName })"));
 });

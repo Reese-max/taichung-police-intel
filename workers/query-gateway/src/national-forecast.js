@@ -379,14 +379,15 @@ export function councilQaRepeatSentence(records, options = {}) {
   return { text, record_ids };
 }
 
-export function councilQaFollowupReaskSentence(records) {
+export function councilQaFollowupReaskSentence(records, options = {}) {
   if (!Array.isArray(records)) return null;
+  const councilor = typeof options?.councilor === "string" ? options.councilor.trim() : "";
   const qa = records.filter(record =>
     record !== null && typeof record === "object"
     && Number.isSafeInteger(record.id) && record.kind === "council_qa"
     && typeof record.proposer === "string" && record.proposer.trim() !== ""
     && typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date));
-  const commitments = qa
+  let commitments = qa
     .map(record => {
       const compact = typeof record.outcome === "string" ? record.outcome.replace(/\s+/g, "") : "";
       const phrases = FOLLOWUP_PHRASES.filter(phrase => compact.includes(phrase));
@@ -403,6 +404,14 @@ export function councilQaFollowupReaskSentence(records) {
     .filter(entry => entry !== null)
     .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
   if (commitments.length === 0) return null;
+  let scopeText = "";
+  if (councilor !== "") {
+    const own = commitments.filter(c => c.name.includes(councilor));
+    if (own.length > 0) {
+      commitments = own;
+      scopeText = `只計${councilor}議員，`;
+    }
+  }
   const pairs = commitments.map(commitment => {
     const later = qa.filter(candidate =>
       candidate.proposer.trim() === commitment.name
@@ -417,14 +426,14 @@ export function councilQaFollowupReaskSentence(records) {
   }).filter(pair => pair.later.length > 0);
   if (pairs.length === 0) {
     return {
-      text: REASK_PREFIX + `本頁 ${commitments.length} 筆含承諾用語的答復，查不到同一議員之後再問同一警政詞的紀錄。` + REASK_NOTE,
+      text: REASK_PREFIX + scopeText + `本頁 ${commitments.length} 筆含承諾用語的答復，查不到同一議員之後再問同一警政詞的紀錄。` + REASK_NOTE,
       record_ids: commitments.slice(0, 3).map(commitment => commitment.record.id),
     };
   }
   const shown = pairs.slice(0, 3);
   const items = shown.map(({ commitment, laterDates, shared }) =>
     `${commitment.name}議員 ${commitment.day} 獲答「${clip40(commitment.record.outcome.trim())}」（承諾用語：${commitment.phrases.join("、")}），之後 ${laterDates.slice(0, 3).join("、")}${laterDates.length > 3 ? `等 ${laterDates.length} 個日期` : ""} 再問「${shared.join("、")}」`);
-  const text = REASK_PREFIX + items.join("；") + (pairs.length > 3 ? `等 ${pairs.length} 筆承諾` : "") + "。" + REASK_NOTE;
+  const text = REASK_PREFIX + scopeText + items.join("；") + (pairs.length > 3 ? `等 ${pairs.length} 筆承諾` : "") + "。" + REASK_NOTE;
   const seen = new Set();
   const record_ids = [];
   for (const { commitment, later } of shown) {

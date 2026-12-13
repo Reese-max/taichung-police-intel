@@ -772,7 +772,7 @@ export async function handleNationalAsk(request, env, responseJson) {
       answer.sentences.push(repeat);
     }
   }
-  const reask = councilQaFollowupReaskSentence(result.records);
+  const reask = councilQaFollowupReaskSentence(result.records, { councilor: councilorName });
   if (reask !== null) {
     if (answer.sentences[answer.sentences.length - 1].text.startsWith("這些紀錄最近一次同步於")) {
       answer.sentences.splice(answer.sentences.length - 1, 0, reask);
