@@ -1107,6 +1107,73 @@ export function councilCatalogSpeakerSentence(records) {
   return { text, record_ids };
 }
 
+export const CATALOG_EVERY_DATE_PREFIX = "依本頁議會目錄紀錄的日期，";
+
+export function asksEveryMeeting(question) {
+  if (typeof question !== "string") return false;
+  return /每一?次|每一?場|場場|次次|都(?:會|有)?(?:發言|質詢|出席)/.test(question.replace(/\s+/g, ""));
+}
+
+export function councilCatalogEveryDateSentence(records, question) {
+  if (!asksEveryMeeting(question) || !Array.isArray(records)) return null;
+  const eligible = [];
+  for (const record of records) {
+    if (record === null || typeof record !== "object" || !Number.isSafeInteger(record.id)) continue;
+    if (record.kind !== "council_transcript" && record.kind !== "council_written_interpellation") continue;
+    if (typeof record.proposer !== "string" || record.proposer.trim() === "") continue;
+    if (typeof record.event_date !== "string" || !DATE_PREFIX.test(record.event_date)) continue;
+    const seen = new Set();
+    const names = [];
+    for (const part of record.proposer.trim().split(/[、，,]/)) {
+      const name = part.trim();
+      if (name === "" || seen.has(name)) continue;
+      seen.add(name);
+      names.push(name);
+    }
+    if (names.length === 0) continue;
+    eligible.push({ record, names, day: record.event_date.slice(0, 10) });
+  }
+  const days = [...new Set(eligible.map(entry => entry.day))].sort();
+  const n = days.length;
+  if (n < 2) return null;
+  const groups = new Map();
+  let order = 0;
+  for (const { names, day } of eligible) {
+    for (const name of names) {
+      let group = groups.get(name);
+      if (!group) {
+        group = { name, days: new Set(), order: order++ };
+        groups.set(name, group);
+      }
+      group.days.add(day);
+    }
+  }
+  const range = `${days[0]} 至 ${days[n - 1]}`;
+  const every = [...groups.values()].filter(group => group.days.size === n).sort((a, b) => a.order - b.order);
+  let shown;
+  let text;
+  if (every.length > 0) {
+    shown = every.slice(0, 10).map(group => group.name);
+    text = `${CATALOG_EVERY_DATE_PREFIX}共 ${n} 個日期（${range}），每個日期都列名的議員：${shown.join("、")}${every.length > 10 ? `等 ${every.length} 位` : ""}。` + CATALOG_COUNCILOR_NOTE;
+  } else {
+    const top = [...groups.values()]
+      .map(group => ({ name: group.name, days: group.days.size, newest: [...group.days].sort().reverse()[0], order: group.order }))
+      .sort((a, b) => b.days - a.days || (a.newest < b.newest ? 1 : a.newest > b.newest ? -1 : 0) || a.order - b.order)
+      .slice(0, 3);
+    shown = top.map(group => group.name);
+    text = `${CATALOG_EVERY_DATE_PREFIX}共 ${n} 個日期（${range}），沒有議員在每個日期都列名；列名日期最多的是：${top.map(group => `${group.name}（${group.days} 個日期）`).join("、")}。` + CATALOG_COUNCILOR_NOTE;
+  }
+  const shownNames = new Set(shown);
+  const seenIds = new Set();
+  const record_ids = [];
+  for (const { record, names } of eligible) {
+    if (seenIds.has(record.id) || !names.some(name => shownNames.has(name))) continue;
+    seenIds.add(record.id);
+    record_ids.push(record.id);
+  }
+  return { text, record_ids };
+}
+
 export const BILL_REFERRAL_PREFIX = "決議送市府研究辦理的議案";
 export const BILL_REFERRAL_NOTE = "以上只比對議案審議結果中的「研究辦理」「送市府」用語；市府後續辦理情形與管考列管不在本站公開資料內，查不到是否已辦結；請以各紀錄官方連結查證原文。";
 export const BILL_REFERRAL_KINDS = Object.freeze(["bill", "bill_gov", "bill_other"]);
