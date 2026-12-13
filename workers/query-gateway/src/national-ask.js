@@ -479,7 +479,11 @@ export function llmAnswerRecordLines(records) {
   return (Array.isArray(records) ? records : [])
     .filter(record => record !== null && typeof record === "object" && Number.isSafeInteger(record.id))
     .slice(0, 12)
-    .map(record => `[${record.id}] ${typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date) ? record.event_date.slice(0, 10) : "未標示日期"}｜${jurisdiction(record)}｜${clip(field(record.title), 60)}｜${clip(field(record.outcome), 120)}｜${field(record.case_number)}`)
+    .map(record => {
+      const line = `[${record.id}] ${typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date) ? record.event_date.slice(0, 10) : "未標示日期"}｜${jurisdiction(record)}｜${clip(field(record.title), 60)}｜${clip(field(record.outcome), 120)}｜${field(record.case_number)}`;
+      const proposer = clip(field(record.proposer), 60);
+      return proposer === "" ? line : `${line}｜議員或提案人 ${proposer}`;
+    })
     .join("\n");
 }
 
