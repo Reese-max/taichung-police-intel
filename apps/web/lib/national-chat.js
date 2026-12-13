@@ -366,6 +366,9 @@ export function chatCopyButtonLabel(question, index) {
 
 const COUNCIL_CITIES = JURISDICTIONS.filter(city => city !== "立法院" && city !== "全國");
 const COUNCIL_KINDS = new Set(["council_qa", "council_transcript", "council_written_interpellation", "bill", "bill_gov", "bill_other"]);
+const CHAT_ANSWER_INTENT = /怎麼答|如何答|怎麼回|答復|答覆|回答|回應|答詢/;
+const CHAT_FOLLOWUP_INTENT = /追蹤|承諾|會後|列管|結案|辦結|研究辦理|研議/;
+const CHAT_FORECAST_INTENT = /常問|可能被問|會被問|可能會問|預測|下次|下一?個?會期/;
 const LY_KINDS = new Set(["ly_bill", "ly_interp"]);
 const PRESS_KINDS = new Set(["police_press_release"]);
 const PROCUREMENT_KINDS = new Set(["tender", "award"]);
@@ -400,10 +403,14 @@ export function chatFollowUpSuggestions(question, data) {
   let candidates;
   if (jurisdiction !== "" && data.records.some(record => COUNCIL_KINDS.has(record?.kind))) {
     candidates = [
-      { label: "本局怎麼答", question: keyword ? `${jurisdiction}政府警察局怎麼答復議員有關${keyword}的質詢？` : `${jurisdiction}政府警察局最近怎麼答復議員質詢？` },
-      { label: "待追蹤事項", question: keyword ? `${jurisdiction}議會質詢中，警察局答應研議或會後提供的${keyword}相關事項有哪些？` : `${jurisdiction}議會質詢中，警察局答應研議或會後提供的事項有哪些？` },
-      { label: "可能被問什麼", question: keyword ? `${jurisdiction}議會議員最常問警察局哪些和${keyword}有關的主題？` : `${jurisdiction}議會議員最常問警察局哪些主題？` },
+      { label: "本局怎麼答", intent: CHAT_ANSWER_INTENT, question: keyword ? `${jurisdiction}政府警察局怎麼答復議員有關${keyword}的質詢？` : `${jurisdiction}政府警察局最近怎麼答復議員質詢？` },
+      { label: "待追蹤事項", intent: CHAT_FOLLOWUP_INTENT, question: keyword ? `${jurisdiction}議會質詢中，警察局答應研議或會後提供的${keyword}相關事項有哪些？` : `${jurisdiction}議會質詢中，警察局答應研議或會後提供的事項有哪些？` },
+      { label: "可能被問什麼", intent: CHAT_FORECAST_INTENT, question: keyword ? `${jurisdiction}議會議員最常問警察局哪些和${keyword}有關的主題？` : `${jurisdiction}議會議員最常問警察局哪些主題？` },
     ];
+    const askedTexts = [];
+    if (typeof question === "string") askedTexts.push(question.replace(/\s+/g, ""));
+    if (typeof data.standalone_question === "string") askedTexts.push(data.standalone_question.replace(/\s+/g, ""));
+    candidates = candidates.filter(candidate => !candidate.intent || !askedTexts.some(text => candidate.intent.test(text)));
     const proposers = new Map();
     for (const record of data.records) {
       if (!COUNCIL_KINDS.has(record?.kind) || record.jurisdiction !== jurisdiction || typeof record.proposer !== "string") continue;
