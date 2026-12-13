@@ -226,6 +226,8 @@ const segmentWords = text => [...new Intl.Segmenter("zh-Hant", { granularity: "w
 const followupRest = current => current.replace(FOLLOWUP_MARK, "").replace(/呢?[？?！!。\s]*$/, "").trim();
 // 回指前一題範圍或時點的詞（其中、當時、上次…），本身即是指稱，分詞前先移除以免殘留成新主題
 const FOLLOWUP_SCOPE_PHRASE = /其中|當時|那時候|那時|當初|最近一次|最新一次|最後一次|上一次|上次|下一次|下次|第一次|首次/g;
+// 只換時間範圍的追問詞（去年、2025 年、上個月、近半年…）
+const FOLLOWUP_TIME_PHRASE = /(?<![0-9])(?:20\d{2}|1[01]\d)\s*年(?:度)?(?:\s*(?:1[0-2]|0?[1-9])\s*月)?(?:\s*[上下]半年)?|(?:今年|本年|去年|前年)(?:度)?(?:\s*[上下]半年)?|[上下]半年|上個?月|本月|這個月|(?:最近|近期|近|過去)(?:[0-9０-９]{1,3}|[一二兩三四五六七八九十半]{1,3})個?(?:天|月|週|周|星期|禮拜|年)/g;
 // 回指前一題議員的代名詞，本身即是指稱，分詞前先移除
 const FOLLOWUP_PRONOUN_PHRASE = /同一位議員|同一議員|這位議員|那位議員|該位議員|該議員|此議員|這位|那位|該位|(?<!其)[他她]們?/g;
 // 描述答復與否的狀態詞（查不到、尚未、還沒…），本身不是新主題，分詞前先移除
@@ -245,6 +247,22 @@ function topiclessFollowup(text) {
   return parsed.q === undefined && parsed.kind === undefined && parsed.region === undefined;
 }
 
+// 追問只剩時間範圍與填充語（那去年呢、去年有嗎）→ 沿用前一題主題、只換時間。
+// FOLLOWUP_TIME_PHRASE 是全域 regex，只用 match/replace，不可用 test（lastIndex 狀態）。
+function timeOnlyFollowup(text) {
+  if (typeof text !== "string") return null;
+  const found = text.match(FOLLOWUP_TIME_PHRASE);
+  if (found === null) return null;
+  const words = segmentWords(text.replace(FOLLOWUP_TIME_PHRASE, ""));
+  if (words.some(word => !FOLLOWUP_REFERENCE.test(word) && !FOLLOWUP_FILLER.test(word))) return null;
+  return found.map(s => s.trim()).join("");
+}
+
+// 前一題自帶的時間詞先移除，再把新時間範圍接在前面
+function withTimeSpan(previous, time) {
+  return time + previous.replace(FOLLOWUP_TIME_PHRASE, "").trim();
+}
+
 // 沿用前一題主題；追問若另指轄區（「高雄市怎麼答」）則只換轄區、保留主題與範圍
 function inheritPreviousTopic(text, previous) {
   const jurisdiction = rulesFilters(text).jurisdiction;
@@ -256,11 +274,15 @@ function inheritPreviousTopic(text, previous) {
 // 只問答方反應、沒有新主題的追問（本局怎麼答、警方如何回應）直接沿用前一題。
 function resolve(current, previous) {
   if (!FOLLOWUP_MARK.test(current) && !/呢[？?！!。\s]*$/.test(current)) {
+    const time = timeOnlyFollowup(current);
+    if (time !== null) return withTimeSpan(previous, time);
     if (topiclessFollowup(current)) return inheritPreviousTopic(current, previous);
     return current;
   }
   const rest = followupRest(current);
   if (!rest) return current;
+  const time = timeOnlyFollowup(rest);
+  if (time !== null) return withTimeSpan(previous, time);
   if (topiclessFollowup(rest)) return inheritPreviousTopic(rest, previous);
   const jurisdiction = rulesFilters(rest).jurisdiction;
   if (jurisdiction) return JURISDICTION_TEXT.test(previous) ? previous.replace(JURISDICTION_TEXT, jurisdiction) : jurisdiction + previous;
