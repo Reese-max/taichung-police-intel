@@ -929,7 +929,7 @@ export async function handleNationalAsk(request, env, responseJson) {
   answer.sentences = prioritizeCouncilQaSentences(answer.sentences);
   answer.sentences = promoteCouncilQaIntentSentence(answer.sentences, question);
   if (asksLatestFollowup(question)) {
-    const latestFollowup = councilQaLatestDayFollowupSentence(result.records, { meetingType: meetingTypeFromQuestion(question) });
+    const latestFollowup = councilQaLatestDayFollowupSentence(result.records, { meetingType: meetingTypeFromQuestion(question), councilor: councilorName });
     if (latestFollowup !== null) answer.sentences.splice(1, 0, latestFollowup);
   }
   if (asksTermGrowth(question)) {
