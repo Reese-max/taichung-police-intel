@@ -228,7 +228,7 @@ def main():
                            if adapter_name in ("pcc_web", "txg_qa", "tpe_dq", "ntp_qa", "tnn_qa", "tao_qa", "tpe_qa") else {})
                 if adapter_name in ("ntp_qa", "tnn_qa", "khh_cat", "tpe_qa") and not args.backfill:
                     options["today"] = datetime.now(timezone.utc).date()
-                if adapter_name == "npa_stats":
+                if adapter_name in ("npa_stats", "npa_news"):
                     options["today"] = datetime.now(timezone.utc).date()
                 if adapter_name == "tao_qa" and not args.backfill:
                     options["older_pages"] = True

@@ -2,14 +2,19 @@
 
 Each run reads up to the first 3 list pages (15 entries each) and stops
 early on a short page or a page with no new entries; entry view pages
-are still never opened.
+are still never opened. With `today` set, each run also reads one older
+list page chosen by today.toordinal() so press releases that have aged
+off the first pages are backfilled over days.
 """
+from datetime import date
+
 import requests
 
 from national.npa_news import (
     NEWS_LIST_URL, NEWS_PAGE_SIZE, list_news_items, news_list_page_url,
     news_record,
 )
+from national.npa_stats import list_page_count
 from .http import HttpAdapter
 
 NEWS_SOURCE_ID = "N-NPA-NEWS"
@@ -22,12 +27,21 @@ class NpaNewsAdapter(HttpAdapter):
     entries each, stopping early on a short page or a page with no new
     entries; entry view pages are never opened. Each listed entry
     becomes a police_press_release record holding the title, the update
-    date and the official link.
+    date and the official link. With `today` set, each run also reads
+    one older list page — index NEWS_MAX_PAGES + today.toordinal() mod
+    the number of unlisted pages — so daily syncs step through every
+    older page and backfill aged-off press releases over days.
     """
 
     REQUEST_PATHS = {"/ch/app/news/list"}
     PAGE_MAX_BYTES = 4 * 1024 * 1024
     NEWS_MAX_PAGES = 3
+
+    def __init__(self, source, *, session=None, today=None):
+        super().__init__(source, session=session)
+        if today is not None and type(today) is not date:
+            raise ValueError("today must be a date")
+        self.today = today
 
     def fetch(self, source, cursor):
         if cursor is not None:
@@ -35,6 +49,8 @@ class NpaNewsAdapter(HttpAdapter):
         self.warnings = []
         seen = set()
         records = []
+        first_html = None
+        first_has_items = False
         for page in range(self.NEWS_MAX_PAGES):
             url = news_list_page_url(page)
             if page == 0:
@@ -52,6 +68,9 @@ class NpaNewsAdapter(HttpAdapter):
             finally:
                 response.close()
             items = list_news_items(page_html)
+            if page == 0:
+                first_html = page_html
+                first_has_items = bool(items)
             if not items:
                 if page == 0:
                     self.warnings.append(
@@ -67,6 +86,39 @@ class NpaNewsAdapter(HttpAdapter):
                 added += 1
             if added == 0 or len(items) < NEWS_PAGE_SIZE:
                 break
+        if self.today is not None and first_has_items:
+            count = list_page_count(first_html)
+            if count is not None and count > self.NEWS_MAX_PAGES:
+                older = count - self.NEWS_MAX_PAGES
+                page = self.NEWS_MAX_PAGES + self.today.toordinal() % older
+                url = news_list_page_url(page)
+                try:
+                    response = self.response(url, max_bytes=self.PAGE_MAX_BYTES)
+                    try:
+                        backfill_html = response.content.decode("utf-8-sig")
+                    finally:
+                        response.close()
+                    backfill_items = list_news_items(backfill_html)
+                except (requests.RequestException, ValueError) as error:
+                    self.warnings.append(
+                        "NPA news backfill list page failed: " + url
+                        + " (" + type(error).__name__ + ")")
+                    backfill_items = None
+                if backfill_items is not None:
+                    if not backfill_items:
+                        self.warnings.append(
+                            "NPA news backfill list page listed no press "
+                            "releases: " + url)
+                    else:
+                        for item in backfill_items:
+                            record = news_record(item)
+                            if (record is not None
+                                    and record["external_id"] not in seen):
+                                seen.add(record["external_id"])
+                                records.append(record)
+                        self.warnings.append(
+                            f"NPA news backfill: list page {page + 1} of "
+                            f"{count}")
         return records, None
 
 
