@@ -281,6 +281,19 @@ function resolve(current, previous) {
   }
   const rest = followupRest(current);
   if (!rest) return current;
+  const name = councilorNameFromQuestion(rest);
+  if (name !== null) {
+    const nameStripped = rest.replace(name, "").replace(/[市縣]?議員/g, "");
+    const remaining = nameStripped.replace(/[的呢？?！!。，,\s]/g, "");
+    if (remaining === "" || topiclessFollowup(nameStripped)) {
+      const previousName = councilorNameFromQuestion(previous);
+      if (previousName !== null) return previous.replace(previousName, name);
+      const councilorPattern = /哪幾位議員|哪些議員|哪位議員|哪個議員|議員們|議員/;
+      if (councilorPattern.test(previous)) return previous.replace(councilorPattern, `${name}議員`);
+      if (JURISDICTION_TEXT.test(previous)) return previous.replace(JURISDICTION_TEXT, matched => matched + `${name}議員`);
+      return `${name}議員` + previous;
+    }
+  }
   const time = timeOnlyFollowup(rest);
   if (time !== null) return withTimeSpan(previous, time);
   if (topiclessFollowup(rest)) return inheritPreviousTopic(rest, previous);
