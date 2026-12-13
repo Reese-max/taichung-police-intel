@@ -316,3 +316,13 @@
 - 更新頻率：官方頁面未載明（列表頁未取得，無條目日期可估計）
 - 實際抓取證據：https://www.cib.gov.tw/robots.txt — 無法連線（curl exit 6「Could not resolve host: www.cib.gov.tw」，無 HTTP 狀態碼與 Content-Type）
 - 建議下一步：需 owner 決定：指定網址 www.cib.gov.tw 之主機名稱無法解析、判定無法連線，本次依規則僅以 1 次匿名唯讀 HTTP GET 探測後停止；官網對外主機名稱需 owner 確認後另行指定網址重探；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結
+## 公共政策網路參與平臺法規預告探測結果
+- 探測日期：2026-12-13
+- 請求次數：1（GET https://join.gov.tw/robots.txt）
+- robots.txt：禁止：HTTP 200，Content-Type: text/plain; charset=UTF-8（User-agent: * 群組含 Disallow: /，依探測規則視為禁止，停止後續請求）
+- 法規預告列表網址：https://join.gov.tw/policies/（因 robots.txt 之 User-agent: * 群組含 Disallow: /，依探測規則停止，未實際請求此頁）
+- 警政相關條目：官方頁面未載明（依 robots.txt 規則停止，未請求列表頁，故未見條目）
+- 授權：官方頁面未載明
+- 更新頻率：官方頁面未載明
+- 實際抓取證據：https://join.gov.tw/robots.txt — HTTP 200，Content-Type: text/plain; charset=UTF-8
+- 建議下一步：暫不接入：join.gov.tw 之 robots.txt 於 User-agent: * 群組含 Disallow: /，雖另列 Allow: /policies 等路徑，依本任務規則仍視為禁止，故停止且未抓取列表；若 owner 認為應以 Allow 例外解讀並核准，再評估接入，接入時僅顯示標題、日期、摘要、引言 ≤120 字與官方連結
