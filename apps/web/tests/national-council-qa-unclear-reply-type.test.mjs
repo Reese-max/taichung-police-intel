@@ -35,5 +35,5 @@ test("councilQaUnclearReplySentence returns null for empty records with a meetin
 
 test("national-ask passes the asked meeting type to the unclear reply sentence", () => {
   const source = fs.readFileSync(new URL("../../../workers/query-gateway/src/national-ask.js", import.meta.url), "utf8");
-  assert.ok(source.includes("councilQaUnclearReplySentence(result.records, { meetingType: meetingTypeFromQuestion(question) })"));
+  assert.ok(source.includes("councilQaUnclearReplySentence(result.records, { meetingType: meetingTypeFromQuestion(question), councilor: councilorName })"));
 });

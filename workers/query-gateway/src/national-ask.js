@@ -855,7 +855,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     }
   }
   if (councilQaIntentPrefix(question) === UNCLEAR_REPLY_PREFIX) {
-    const unclear = councilQaUnclearReplySentence(result.records, { meetingType: meetingTypeFromQuestion(question) });
+    const unclear = councilQaUnclearReplySentence(result.records, { meetingType: meetingTypeFromQuestion(question), councilor: councilorName });
     if (unclear !== null) {
       if (answer.sentences[answer.sentences.length - 1].text.startsWith("這些紀錄最近一次同步於")) {
         answer.sentences.splice(answer.sentences.length - 1, 0, unclear);

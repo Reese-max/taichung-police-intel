@@ -541,17 +541,28 @@ export function councilQaUnclearReplySentence(records, options = {}) {
       ? record.event_date.slice(0, 10) : null;
     eligible.push({ record, phrases, day });
   }
+  const councilor = typeof options?.councilor === "string" ? options.councilor.trim() : "";
   const meetingType = typeof options?.meetingType === "string" ? options.meetingType.trim() : "";
-  let scoped = eligible, scopeText = "";
-  if (meetingType !== "") {
-    const typed = eligible.filter(entry => typeof entry.record.case_number === "string" && entry.record.case_number.includes(meetingType));
-    if (typed.length > 0) {
-      scoped = typed;
-      scopeText = `只計案號含「${meetingType}」的紀錄，`;
+  let pool = eligible;
+  let scopeText = "";
+  let byCouncilor = false;
+  if (councilor !== "") {
+    const own = eligible.filter(entry => typeof entry.record.proposer === "string" && entry.record.proposer.includes(councilor));
+    if (own.length > 0) {
+      pool = own;
+      byCouncilor = true;
+      scopeText = `只計${councilor}議員的紀錄，`;
     }
   }
-  if (scoped.length === 0) return null;
-  const ranked = [...scoped].sort((a, b) => {
+  if (meetingType !== "") {
+    const typed = pool.filter(entry => typeof entry.record.case_number === "string" && entry.record.case_number.includes(meetingType));
+    if (typed.length > 0) {
+      pool = typed;
+      scopeText = byCouncilor ? `只計${councilor}議員、案號含「${meetingType}」的紀錄，` : `只計案號含「${meetingType}」的紀錄，`;
+    }
+  }
+  if (pool.length === 0) return null;
+  const ranked = [...pool].sort((a, b) => {
     if (a.day === null && b.day === null) return 0;
     if (a.day === null) return 1;
     if (b.day === null) return -1;
@@ -566,7 +577,7 @@ export function councilQaUnclearReplySentence(records, options = {}) {
       ? record.authority.trim() : "警察局";
     return `${day ?? "日期未標示"} ${asker}問「${question}」，${who}答「${clip40(record.outcome.trim())}」（用語：${phrases.join("、")}）`;
   });
-  const text = `${UNCLEAR_REPLY_PREFIX}的質詢問答 ${scoped.length} 筆（${scopeText}依日期由新到舊列前 ${shown.length} 筆，未標示日期者排在後面）：${items.join("；")}。${UNCLEAR_REPLY_NOTE}`;
+  const text = `${UNCLEAR_REPLY_PREFIX}的質詢問答 ${pool.length} 筆（${scopeText}依日期由新到舊列前 ${shown.length} 筆，未標示日期者排在後面）：${items.join("；")}。${UNCLEAR_REPLY_NOTE}`;
   return { text, record_ids: shown.map(entry => entry.record.id) };
 }
 
