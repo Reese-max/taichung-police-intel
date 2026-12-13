@@ -428,9 +428,17 @@ export function chatEmptyRetrySuggestions(question, data) {
   const keyword = rawKeyword.length >= 1 && rawKeyword.length <= 20 && !rawKeyword.includes("\0") ? rawKeyword : "";
   const candidates = [];
   if (keyword === "") {
-    if (!NATIONAL_ONLY_KINDS.has(kind)) return [];
-    for (const candidate of NATIONAL_FOLLOW_UP_CANDIDATES) {
-      if (!candidate.kinds.has(kind)) candidates.push({ label: candidate.label, question: candidate.question });
+    const jurisdiction = typeof data.filters?.jurisdiction === "string" ? data.filters.jurisdiction.trim() : "";
+    const from = typeof data.filters?.from === "string" ? data.filters.from.trim() : "";
+    const to = typeof data.filters?.to === "string" ? data.filters.to.trim() : "";
+    if ((from !== "" || to !== "") && COUNCIL_CITIES.includes(jurisdiction) && (kind === "" || COUNCIL_KINDS.has(kind))) {
+      candidates.push({ label: "不限日期", question: `${jurisdiction}議會議員質詢過警察局哪些議題？` });
+    } else if (NATIONAL_ONLY_KINDS.has(kind)) {
+      for (const candidate of NATIONAL_FOLLOW_UP_CANDIDATES) {
+        if (!candidate.kinds.has(kind)) candidates.push({ label: candidate.label, question: candidate.question });
+      }
+    } else {
+      return [];
     }
   } else {
     const filtered = data.filters?.jurisdiction;
