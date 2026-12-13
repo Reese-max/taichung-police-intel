@@ -12,6 +12,16 @@ export function toWslPath(winPath) {
   return "/mnt/" + winPath[0].toLowerCase() + "/" + rest;
 }
 
+function cleanupJudgeDir(dir) {
+  if (!dir) return;
+  try {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
+  } catch {
+    // Windows may still hold a handle inside the temp dir (EPERM/EBUSY/ENOTEMPTY);
+    // leave the dir behind rather than crash the eval run.
+  }
+}
+
 export function runJudgeCli(prompt, { model, cli = process.env.ASK_EVAL_JUDGE_CLI || "gemini", command = cli === "codex" ? "codex" : cli === "agy" ? "agy" : "gemini", tmpRoot = undefined, spawnImpl = spawn, platform = process.platform, timeoutMs = 300000 } = {}) {
   return new Promise((resolve, reject) => {
     assertCrossFamilyJudge(model);
@@ -34,7 +44,7 @@ export function runJudgeCli(prompt, { model, cli = process.env.ASK_EVAL_JUDGE_CL
           windows ? ["-d", "Ubuntu", "-u", "root", "--", command === "agy" ? "/usr/local/bin/agy" : command, ...agyArgs] : agyArgs,
           { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
       } catch (error) {
-        if (dir) fs.rmSync(dir, { recursive: true, force: true });
+        cleanupJudgeDir(dir);
         throw error;
       }
     } else if (cli === "codex") {
@@ -47,7 +57,7 @@ export function runJudgeCli(prompt, { model, cli = process.env.ASK_EVAL_JUDGE_CL
         if (windows) options.shell = true;
         child = spawnImpl(command, args, options);
       } catch (error) {
-        if (dir) fs.rmSync(dir, { recursive: true, force: true });
+        cleanupJudgeDir(dir);
         throw error;
       }
     } else if (cli === "gemini") {
@@ -65,7 +75,7 @@ export function runJudgeCli(prompt, { model, cli = process.env.ASK_EVAL_JUDGE_CL
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      if (dir) fs.rmSync(dir, { recursive: true, force: true });
+      cleanupJudgeDir(dir);
       callback(value);
     };
     const timer = setTimeout(() => finish(() => {
