@@ -139,6 +139,28 @@ export function chatSourceDetails(source, records) {
   return { kindLabel, linkLabel: `開啟官方原文（另開視窗）：${title}` };
 }
 
+export function chatOtherRecords(answer, records) {
+  if (!Array.isArray(records)) return { items: [], total: 0 };
+  const cited = new Set(chatAnswerSources(chatLeadFirstAnswer(answer), records).sources.map(source => source.id));
+  const seen = new Set();
+  const kept = [];
+  const trimmed = value => typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+  for (const record of records) {
+    if (record === null || typeof record !== "object") continue;
+    if (record.id === undefined || record.id === null || cited.has(record.id) || seen.has(record.id)) continue;
+    seen.add(record.id);
+    kept.push({
+      id: record.id,
+      kindLabel: typeof record.kind === "string" && Object.hasOwn(KIND_LABELS, record.kind) ? KIND_LABELS[record.kind] : "",
+      title: trimmed(record.title) ?? "標題未提供",
+      authority: trimmed(record.authority) ?? trimmed(record.jurisdiction) ?? "機關未提供",
+      dateLabel: trimmed(record.event_date) ?? "官方未提供日期",
+      url: typeof record.official_url === "string" && record.official_url !== "" ? record.official_url : null,
+    });
+  }
+  return { items: kept.slice(0, 20), total: kept.length };
+}
+
 export function chatSentenceRefs(refs, limit = 3) {
   if (!Array.isArray(refs)) return { shown: [], hiddenCount: 0 };
   const size = Number.isSafeInteger(limit) && limit > 0 ? limit : 3;
