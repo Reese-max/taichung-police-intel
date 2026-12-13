@@ -166,6 +166,8 @@ export function buildNewsDashboardUrl(keyword, hostname = globalThis.location?.h
   return `${newsDashboardBase(hostname)}#scope=domestic&q=${encodeURIComponent(value)}`;
 }
 
+export const ASK_ANSWER_SENTENCE_LIMIT = 1200;
+
 export function validateAskAnswer(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const prototype = Object.getPrototypeOf(value);
@@ -173,12 +175,18 @@ export function validateAskAnswer(value) {
   const sentences = value.sentences
     .filter(sentence => sentence && typeof sentence === "object" && !Array.isArray(sentence)
       && typeof sentence.text === "string" && sentence.text.trim().length > 0)
-    .map(sentence => ({
-      text: sentence.text.trim().slice(0, 300),
-      record_ids: Array.isArray(sentence.record_ids)
-        ? sentence.record_ids.filter(id => Number.isSafeInteger(id) && id > 0).slice(0, 50)
-        : [],
-    }))
+    .map(sentence => {
+      const trimmed = sentence.text.trim();
+      const points = Array.from(trimmed);
+      return {
+        text: points.length > ASK_ANSWER_SENTENCE_LIMIT
+          ? points.slice(0, ASK_ANSWER_SENTENCE_LIMIT).join("") + "…"
+          : trimmed,
+        record_ids: Array.isArray(sentence.record_ids)
+          ? sentence.record_ids.filter(id => Number.isSafeInteger(id) && id > 0).slice(0, 50)
+          : [],
+      };
+    })
     .slice(0, 12);
   if (sentences.length === 0) return null;
   const as_of = typeof value.as_of === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.as_of) ? value.as_of : null;
