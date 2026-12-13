@@ -73,6 +73,11 @@ export function loadConversations(storage) {
   return conversations.slice(0, MAX_CONVERSATIONS);
 }
 
+export function clearConversations(storage) {
+  if (!storage) return false;
+  try { storage.removeItem(CHAT_STORAGE_KEY); return true; } catch { return false; }
+}
+
 export function removeConversation(conversations, id) {
   if (!Array.isArray(conversations)) return [];
   return conversations.filter(entry => entry !== null && typeof entry === "object" && entry.id !== id);
