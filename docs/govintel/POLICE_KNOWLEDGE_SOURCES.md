@@ -326,3 +326,15 @@
 - 更新頻率：官方頁面未載明
 - 實際抓取證據：https://join.gov.tw/robots.txt — HTTP 200，Content-Type: text/plain; charset=UTF-8
 - 建議下一步：暫不接入：join.gov.tw 之 robots.txt 於 User-agent: * 群組含 Disallow: /，雖另列 Allow: /policies 等路徑，依本任務規則仍視為禁止，故停止且未抓取列表；若 owner 認為應以 Allow 例外解讀並核准，再評估接入，接入時僅顯示標題、日期、摘要、引言 ≤120 字與官方連結
+
+## 警政統計通報列表 GET 分頁探測結果
+- 探測日期：2026-12-13
+- 請求次數：3（GET https://www.npa.gov.tw/robots.txt、GET https://www.npa.gov.tw/ch/app/data/list?module=wg057&id=2218、GET https://www.npa.gov.tw/ch/app/data/list?module=wg057&id=2218&page=1&pageSize=15 各 1 次，間隔 ≥2 秒）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html; charset=UTF-8，回應為 HTML 錯誤頁（標題「錯誤訊息頁面」）、無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 第 1 頁前三筆：1. 115年第50週(115年1月至10月65歲以上失蹤人口以「失智症走失」占4成最多)（115-12-09）；2. 115年第48週(115年前3季查獲外籍嫌疑犯8,705人，涉公共危險及詐欺案合計逾5成)（115-11-25）；3. 115年第46週(115年1月至9月交通違規舉發案件中，違規停車較上年同期減少25萬8,735件)（115-11-11）；分頁顯示「頁數 1/4 共有51筆」
+- 帶參數網址：https://www.npa.gov.tw/ch/app/data/list?module=wg057&id=2218&page=1&pageSize=15
+- 帶參數前三筆：1. 115年第20週(民眾對住家附近、居住縣市整體治安滿意度連續5年均維持9成及8成以上)（115-05-13）；2. 115年第18週(114年12-17歲及18-23歲嫌疑犯涉案類型均以詐欺案最多，分別占2成6及4成1)（115-04-29）；3. 115年第16週(114年酒駕肇事死亡人數計143人，較110年減少168人減幅逾5成4)（115-04-15）；分頁顯示「頁數 2/4 共有51筆」
+- GET 分頁結果：有效：帶 page=1&pageSize=15 的 GET 請求回傳與第 1 頁不同之 15 筆條目，分頁文字由「頁數 1/4」變為「頁數 2/4」，顯示伺服器接受 page 查詢參數（以 0 起計頁）
+- 總頁數與總筆數：4 頁、51 筆（列表分頁顯示「頁數 1/4 共有51筆」）
+- 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.npa.gov.tw/ch/app/data/list?module=wg057&id=2218 — HTTP 200，text/html; charset=UTF-8；https://www.npa.gov.tw/ch/app/data/list?module=wg057&id=2218&page=1&pageSize=15 — HTTP 200，text/html; charset=UTF-8
+- 建議下一步：需 owner 決定：GET 分頁確認有效（page 以 0 起計、pageSize 接受 15），全量回補共 4 頁 51 筆，扣除每日已抓的第 1 頁，尚需 3 次唯讀 GET 即可補齊歷史通報；是否回補需 owner 決定；若接入，僅顯示標題、日期、120 字以內摘錄及官方連結，永不儲存 PDF 內文
