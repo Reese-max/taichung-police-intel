@@ -467,15 +467,26 @@ export function councilQaAnswerFiguresSentence(records, options = {}) {
       ? record.event_date.slice(0, 10) : null;
     entries.push({ record, figures, day });
   }
+  const councilor = typeof options?.councilor === "string" ? options.councilor.trim() : "";
   const meetingType = typeof options?.meetingType === "string" ? options.meetingType.trim() : "";
   let pool = entries;
   let scopeText = "";
+  let byCouncilor = false;
+  if (councilor !== "") {
+    const own = entries.filter(entry =>
+      typeof entry.record.proposer === "string" && entry.record.proposer.includes(councilor));
+    if (own.length > 0) {
+      pool = own;
+      byCouncilor = true;
+      scopeText = `只計${councilor}議員的紀錄，`;
+    }
+  }
   if (meetingType !== "") {
-    const typed = entries.filter(entry =>
+    const typed = pool.filter(entry =>
       typeof entry.record.case_number === "string" && entry.record.case_number.includes(meetingType));
     if (typed.length > 0) {
       pool = typed;
-      scopeText = `只計案號含「${meetingType}」的紀錄，`;
+      scopeText = byCouncilor ? `只計${councilor}議員、案號含「${meetingType}」的紀錄，` : `只計案號含「${meetingType}」的紀錄，`;
     }
   }
   if (pool.length === 0) return null;
