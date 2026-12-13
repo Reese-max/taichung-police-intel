@@ -8,7 +8,7 @@ import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatConversationCopyText } from "../../../lib/national-chat-export.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
 import { chatQueryAdjustments } from "../../../lib/national-chat-adjustments.js";
-import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, conversationTitle, conversationListItems, conversationDateLabel, isChatStorageEvent } from "../../../lib/national-chat-store.js";
+import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, clearConversations, conversationTitle, conversationListItems, conversationDateLabel, isChatStorageEvent } from "../../../lib/national-chat-store.js";
 import { fetchPoliceNewsFeed } from "../../../lib/police-news-feed.js";
 import { chatRelatedNews } from "../../../lib/national-chat-news.js";
 import "../national.css";
@@ -80,6 +80,7 @@ export default function NationalAskPage() {
   const [draft, setDraft] = useState("");
   const [conversationId, setConversationId] = useState(String(Date.now()));
   const [saveFailed, setSaveFailed] = useState(false);
+  const [clearFailed, setClearFailed] = useState(false);
   const [copyNotice, setCopyNotice] = useState({ id: null, text: "" });
   const [now, setNow] = useState(() => Date.now());
   const [arrivalNotice, setArrivalNotice] = useState("");
@@ -238,6 +239,17 @@ export default function NationalAskPage() {
     setSaveFailed(!saved);
   }
 
+  function clearAllConversations() {
+    if (turns.some(turn => turn.status === "loading")) return;
+    if (!window.confirm("清除這個瀏覽器裡的全部對話紀錄？清除後無法復原。")) return;
+    const cleared = clearConversations(getChatStorage(window));
+    if (!cleared) { setClearFailed(true); return; }
+    setClearFailed(false);
+    setConversations([]);
+    setHistoryOpen(false);
+    startNewConversation();
+  }
+
   function focusAfterAnswer() {
     if (focusAfterRef.current === null && stopButtonRef.current !== null && document.activeElement === stopButtonRef.current) focusAfterRef.current = "stop";
   }
@@ -358,6 +370,8 @@ export default function NationalAskPage() {
           <button type="button" className="national-chat-history-delete" aria-label={`刪除對話「${item.title}」`} onClick={() => deleteConversation(item.id)} disabled={turns.some(turn => turn.status === "loading")}>刪除</button>
         </li>)}
       </ul>}
+      {conversations.length > 0 && <button type="button" className="national-chat-history-clear" onClick={clearAllConversations} disabled={turns.some(turn => turn.status === "loading")}>清除全部對話紀錄</button>}
+      {clearFailed && <p role="status">無法清除對話紀錄，請改用瀏覽器設定清除網站資料。</p>}
     </nav>
     {historyOpen && <div className="national-chat-history-backdrop" aria-hidden="true" onClick={closeHistory} />}
     <ol className="national-chat-thread" aria-label="對話內容">
