@@ -669,11 +669,20 @@ export function asksLatestFollowup(question) {
 
 export function councilQaLatestDayFollowupSentence(records, options = {}) {
   if (!Array.isArray(records)) return null;
+  const councilor = typeof options?.councilor === "string" ? options.councilor.trim() : "";
   let eligible = records.filter(record =>
     record !== null && typeof record === "object"
     && Number.isSafeInteger(record.id) && record.kind === "council_qa"
     && typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date));
   if (eligible.length === 0) return null;
+  let scoped = false;
+  if (councilor !== "") {
+    const own = eligible.filter(record => typeof record.proposer === "string" && record.proposer.includes(councilor));
+    if (own.length > 0) {
+      eligible = own;
+      scoped = true;
+    }
+  }
   eligible = latestDayPool(eligible, options?.meetingType);
   const latestDay = eligible.reduce((max, record) => {
     const day = record.event_date.slice(0, 10);
@@ -696,10 +705,10 @@ export function councilQaLatestDayFollowupSentence(records, options = {}) {
         ? record.authority.trim() : "警察局";
       return `${asker}問「${clip40(questionOf(record)) || "（無標題）"}」，${who}答「${clip40(record.outcome.trim())}」（承諾用語：${phrases.join("、")}）`;
     });
-    const text = `${LATEST_FOLLOWUP_PREFIX}${latestDay}${latestDayMeetingLabel(sameDay) || " "}共 ${sameDay.length} 筆質詢問答，其中 ${pledged.length} 筆答復含承諾用語${pledged.length > 3 ? "（列前 3 筆）" : ""}：${items.join("；")}。${LATEST_FOLLOWUP_NOTE}`;
+    const text = `${LATEST_FOLLOWUP_PREFIX}${scoped ? `只計${councilor}議員，` : ""}${latestDay}${latestDayMeetingLabel(sameDay) || " "}共 ${sameDay.length} 筆質詢問答，其中 ${pledged.length} 筆答復含承諾用語${pledged.length > 3 ? "（列前 3 筆）" : ""}：${items.join("；")}。${LATEST_FOLLOWUP_NOTE}`;
     return { text, record_ids: shown.map(entry => entry.record.id) };
   }
-  const text = `${LATEST_FOLLOWUP_PREFIX}${latestDay}${latestDayMeetingLabel(sameDay) || " "}共 ${sameDay.length} 筆質詢問答，答復都沒有會後提供、書面資料等承諾用語。${LATEST_FOLLOWUP_NOTE}`;
+  const text = `${LATEST_FOLLOWUP_PREFIX}${scoped ? `只計${councilor}議員，` : ""}${latestDay}${latestDayMeetingLabel(sameDay) || " "}共 ${sameDay.length} 筆質詢問答，答復都沒有會後提供、書面資料等承諾用語。${LATEST_FOLLOWUP_NOTE}`;
   return { text, record_ids: sameDay.slice(0, 3).map(record => record.id) };
 }
 
