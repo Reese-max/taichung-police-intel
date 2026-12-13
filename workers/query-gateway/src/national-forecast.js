@@ -219,10 +219,20 @@ export function councilQaAnswerTimelineSentence(records, options = {}) {
     && typeof record.outcome === "string" && record.outcome.trim() !== ""
     && typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date));
   const meetingType = typeof options?.meetingType === "string" ? options.meetingType.trim() : "";
+  const councilor = typeof options?.councilor === "string" ? options.councilor.trim() : "";
   let pool = qa;
+  let byCouncilor = false;
+  if (councilor !== "") {
+    const own = qa.filter(record =>
+      typeof record.proposer === "string" && record.proposer.includes(councilor));
+    if (new Set(own.map(record => record.event_date.slice(0, 10))).size >= 2) {
+      pool = own;
+      byCouncilor = true;
+    }
+  }
   let scoped = false;
   if (meetingType !== "") {
-    const typed = qa.filter(record =>
+    const typed = pool.filter(record =>
       typeof record.case_number === "string" && record.case_number.includes(meetingType));
     if (new Set(typed.map(record => record.event_date.slice(0, 10))).size >= 2) {
       pool = typed;
@@ -243,9 +253,13 @@ export function councilQaAnswerTimelineSentence(records, options = {}) {
     return `${record.event_date.slice(0, 10)} ${asker}${who}答「${clip40(record.outcome.trim())}」`;
   };
   const shown = n <= 4 ? sorted : [...sorted.slice(0, 2), ...sorted.slice(-2)];
-  const text = (scoped
-    ? `警察局答復時間軸（依日期由舊到新，只計案號含「${meetingType}」的 ${n} 筆）：`
-    : `警察局答復時間軸（依日期由舊到新，共 ${n} 筆）：`)
+  const text = (byCouncilor
+    ? (scoped
+      ? `警察局答復時間軸（依日期由舊到新，只計${councilor}議員、案號含「${meetingType}」的 ${n} 筆）：`
+      : `警察局答復時間軸（依日期由舊到新，只計${councilor}議員的 ${n} 筆）：`)
+    : (scoped
+      ? `警察局答復時間軸（依日期由舊到新，只計案號含「${meetingType}」的 ${n} 筆）：`
+      : `警察局答復時間軸（依日期由舊到新，共 ${n} 筆）：`))
     + (n <= 4 ? shown.map(item).join("；")
       : sorted.slice(0, 2).map(item).join("；") + `；…中間另有 ${n - 4} 筆…；` + sorted.slice(-2).map(item).join("；"))
     + "。" + TIMELINE_NOTE;
