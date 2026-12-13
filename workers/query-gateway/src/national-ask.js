@@ -278,7 +278,8 @@ export function splitKeyword(q) {
   if (typeof q !== "string" || /\s/.test(q) || [...q].length < 4) return null;
   const words = [...new Intl.Segmenter("zh-Hant", { granularity: "word" }).segment(q)]
     .filter(item => item.isWordLike && [...item.segment].length >= 2)
-    .map(item => item.segment);
+    .map(item => item.segment)
+    .filter(word => !FOLLOWUP_REFERENCE.test(word) && !FOLLOWUP_FILLER.test(word));
   const unique = [...new Set(words)].slice(0, 5);
   return unique.length < 2 ? null : unique.join(" ");
 }
