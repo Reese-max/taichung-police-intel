@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { buildSearchUrl, buildAskUrl, buildAskBody, standaloneQuestionNote, buildFeedUrl, buildNewsDashboardUrl, newsDashboardHome, validateNationalResponse, validateAskResponse, answerCitations, answerKindLabel, uncoveredSourceLinks, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery, wantsQuestionFocus, askShareSearch, filtersShareSearch, emptyResultHint, buildChatPath } from "../../lib/national-search.js";
-import { CHAT_ASK_TIMEOUT_MS } from "../../lib/national-chat.js";
+import { CHAT_ASK_TIMEOUT_MS, chatLeadFirstAnswer } from "../../lib/national-chat.js";
 import { addNationalWatch, loadNationalWatches, saveNationalWatches } from "../../lib/national-watches.js";
 import { fetchPoliceNewsFeed, selectPoliceNews } from "../../lib/police-news-feed.js";
 import { answerCopyText } from "../../lib/national-answer-copy.js";
@@ -220,6 +220,7 @@ export default function NationalPage() {
   const newsUrl = results && state !== "loading" ? buildNewsDashboardUrl(results.filters.q) : "";
   const newsItems = newsUrl && newsFeed ? selectPoliceNews(newsFeed, results.filters.q) : [];
   const officialLinks = results?.answer ? uncoveredSourceLinks(results.answer.sentences) : [];
+  const leadAnswer = results?.answer ? chatLeadFirstAnswer(results.answer) : null;
   const chatPath = results?.answer ? buildChatPath(results.standalone_question || results.question) : "";
 
   return <main className="national-page" aria-labelledby="national-title">
@@ -336,7 +337,7 @@ export default function NationalPage() {
         <h3>一句話答案</h3>
         {answerKindLabel(results.answer.kind) && <p className="national-answer-kind">{answerKindLabel(results.answer.kind)}</p>}
         <ul>
-          {results.answer.sentences.map((sentence, index) => <li key={index}>
+          {leadAnswer.sentences.map((sentence, index) => <li key={index}>
             {sentence.text}
             {sentence.record_ids.length > 0 && <>
               {" 依據："}
@@ -400,7 +401,7 @@ export default function NationalPage() {
   </main>;
 
   async function copyAnswer() {
-    const text = answerCopyText(results?.question, results?.answer, results?.records);
+    const text = answerCopyText(results?.question, leadAnswer, results?.records);
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
