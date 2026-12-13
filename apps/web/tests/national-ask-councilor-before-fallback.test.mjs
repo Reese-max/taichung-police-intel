@@ -16,7 +16,7 @@ test("national ask retries by councilor name before falling back to rules", asyn
   }); return { ...wrap([]), bind: (...values) => wrap(values) }; } };
   const env = { NATIONAL_DB: db, NATIONAL_ASK_ENABLED: "true", MINIMAX_API_KEY: "secret", NATIONAL_ASK_DAILY_CALLS: "100", NATIONAL_ASK_IP_DAILY_CALLS: "100" };
   const originalFetch = globalThis.fetch, originalError = console.error;
-  let content = '{"q":"警察局問題","jurisdiction":"臺中市"}';
+  let content = '{"q":"警察局監視器詐騙","jurisdiction":"臺中市"}';
   globalThis.fetch = async () => Response.json({ choices: [{ message: { content } }] });
   console.error = () => {};
   const request = async question => (await worker.fetch(new Request("https://gateway.example/national/ask", {
@@ -32,13 +32,13 @@ test("national ask retries by councilor name before falling back to rules", asyn
     const ids = new Set(result.records.map(row => row.id));
     for (const sentence of result.answer.sentences)
       for (const id of sentence.record_ids) assert.ok(ids.has(id));
-    content = '{"q":"警察局問題","jurisdiction":"臺中市","from":"2026-01-01","to":"2026-12-31"}';
+    content = '{"q":"警察局監視器詐騙","jurisdiction":"臺中市","from":"2026-01-01","to":"2026-12-31"}';
     result = await request("臺中市議會吳佩芸議員問過警察局什麼？");
     assert.deepEqual(result.parser, { kind: "rules", fallback_reason: "MODEL_NO_RESULTS",
-      llm_filters: { q: "警察局問題", jurisdiction: "臺中市", from: "2026-01-01", to: "2026-12-31" },
+      llm_filters: { q: "警察局監視器詐騙", jurisdiction: "臺中市", from: "2026-01-01", to: "2026-12-31" },
       llm_retry: { drop_date_range: true, split_keyword: true } });
     assert.deepEqual(result.records.map(row => row.id), [1]);
-    content = '{"q":"警察局問題","jurisdiction":"臺中市"}';
+    content = '{"q":"警察局監視器詐騙","jurisdiction":"臺中市"}';
     result = await request("臺中市議會警察局問題");
     assert.equal(result.parser.fallback_reason, "MODEL_NO_RESULTS");
   } finally { globalThis.fetch = originalFetch; console.error = originalError; sqlite.close(); }
