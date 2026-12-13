@@ -617,11 +617,20 @@ const latestDayPool = (eligible, meetingType) => {
 
 export function councilQaLatestDaySentence(records, options = {}) {
   if (!Array.isArray(records)) return null;
+  const councilor = typeof options?.councilor === "string" ? options.councilor.trim() : "";
   let eligible = records.filter(record =>
     record !== null && typeof record === "object"
     && Number.isSafeInteger(record.id) && record.kind === "council_qa"
     && typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date));
   if (eligible.length === 0) return null;
+  let scoped = false;
+  if (councilor !== "") {
+    const own = eligible.filter(record => typeof record.proposer === "string" && record.proposer.includes(councilor));
+    if (own.length > 0) {
+      eligible = own;
+      scoped = true;
+    }
+  }
   eligible = latestDayPool(eligible, options?.meetingType);
   const latestDay = eligible.reduce((max, record) => {
     const day = record.event_date.slice(0, 10);
@@ -644,7 +653,7 @@ export function councilQaLatestDaySentence(records, options = {}) {
     if (phrases.length > 0) item += `（承諾用語：${phrases.join("、")}）`;
     return item;
   });
-  const text = `${LATEST_DAY_PREFIX}：${latestDay}${latestDayMeetingLabel(sameDay) || " "}共 ${sameDay.length} 筆${sameDay.length > 3 ? "（列前 3 筆）" : ""}：${items.join("；")}。${LATEST_DAY_NOTE}`;
+  const text = `${LATEST_DAY_PREFIX}${scoped ? `（只計${councilor}議員）` : ""}：${latestDay}${latestDayMeetingLabel(sameDay) || " "}共 ${sameDay.length} 筆${sameDay.length > 3 ? "（列前 3 筆）" : ""}：${items.join("；")}。${LATEST_DAY_NOTE}`;
   return { text, record_ids: shown.map(record => record.id) };
 }
 
