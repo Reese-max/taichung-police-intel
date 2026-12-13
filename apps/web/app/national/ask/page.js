@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, CHAT_QUESTION_LIMIT, chatDraftCount, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatLeadFirstAnswer, chatSourceDetails, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, editTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget, chatTurnTimeLabel, chatNoAnswerMessage, chatShowsSuggestions, chatCopyButtonLabel } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, CHAT_QUESTION_LIMIT, chatDraftCount, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatLeadFirstAnswer, chatSourceDetails, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, editTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget, chatTurnTimeLabel, chatNoAnswerMessage, chatShowsSuggestions, chatCopyButtonLabel, chatOtherRecords } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatConversationCopyText } from "../../../lib/national-chat-export.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
@@ -361,6 +361,7 @@ export default function NationalAskPage() {
         const notes = turn.status === "done" ? chatAnswerNotes(turn.question, turn.data) : { understood: "", kindLabel: "" };
         const adjustments = turn.status === "done" ? chatQueryAdjustments(turn.data?.notice) : [];
         const searchPath = turn.status === "done" ? chatSearchPagePath(turn.data) : "";
+        const otherRecords = turn.status === "done" ? chatOtherRecords(turn.data?.answer, turn.data?.records) : { items: [], total: 0 };
         const timeLabel = chatTurnTimeLabel(turn);
         return <li key={turn.id} id={`chat-turn-${turn.id}`}>
         <p className="national-chat-question">{turn.question}</p>
@@ -380,6 +381,14 @@ export default function NationalAskPage() {
               {notes.kindLabel && <p className="national-chat-kind">{notes.kindLabel}</p>}
             </>
             : <p>{chatNoAnswerMessage(turn.data)}</p>)}
+          {turn.status === "done" && otherRecords.total > 0 && <details className="national-chat-more national-chat-records"><summary>其他查到的紀錄（{otherRecords.total} 筆，回答未引用）</summary><ul>
+            {otherRecords.items.map(item => <li key={item.id}>
+              {item.kindLabel !== "" && `${item.kindLabel}｜`}{item.title}｜{item.authority}｜{item.dateLabel}{" "}
+              {item.url === null ? "官方連結無法驗證" : <a href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`開啟官方原文（另開視窗）：${item.title}`}>官方原文</a>}
+            </li>)}
+          </ul>
+          {otherRecords.total > otherRecords.items.length && <p>只列出前 {otherRecords.items.length} 筆。</p>}
+          </details>}
           {searchPath !== "" && <p className="national-chat-search-link"><Link href={searchPath}>到查詢頁看相同條件的所有紀錄</Link></p>}
           {turn.status === "done" && turn.data?.answer
             && <button type="button" aria-label={chatCopyButtonLabel(turn.question, index)} className="national-chat-action" onClick={() => copyTurn(turn)}>複製</button>}
