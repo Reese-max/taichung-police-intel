@@ -264,14 +264,33 @@ export function splitKeyword(q) {
 }
 
 export const COMPOUND_SURNAMES = Object.freeze(["張簡", "張廖", "簡廖", "范姜", "歐陽", "司馬", "諸葛", "上官", "司徒", "皇甫", "東方", "公孫"]);
+export const COMMON_SURNAMES = "陳林黃張李王吳劉蔡楊許鄭謝郭洪曾邱廖賴周徐蘇葉莊呂江何蕭羅高潘簡朱鍾游彭詹胡施沈余盧梁趙顏柯翁魏孫戴范方宋鄧杜傅侯溫薛丁馬蔣唐卓藍馮姚石董紀歐程連古汪湯姜田康鄒白涂尤巫韓龔嚴袁黎金阮陸倪夏童邵柳錢";
+
+const NAME_BLOCKED_CHARS = "議會市縣哪些幾位的各與和及跟或等問對答復覆名個多少有是被這那該此每";
+const NAME_BLOCKED_CITIES = Object.freeze(["臺北", "台北", "新北", "桃園", "臺中", "台中", "臺南", "台南", "高雄"]);
+
+function councilorNameCandidate(name) {
+  if (!COMMON_SURNAMES.includes(name[0])) return null;
+  if ([...name].some(char => NAME_BLOCKED_CHARS.includes(char))) return null;
+  if (NAME_BLOCKED_CITIES.some(city => name.includes(city))) return null;
+  return name;
+}
 
 export function councilorNameFromQuestion(question) {
   if (typeof question !== "string") return null;
   const compact = question.replace(/\s+/g, "");
   for (const match of compact.matchAll(/([一-鿿]{3})議員/g)) {
-    if ([...match[1]].some(char => "議會市縣哪些幾位的各與和及跟或等問對答復覆名個多少有是被這那該此每".includes(char))) continue;
+    if ([...match[1]].some(char => NAME_BLOCKED_CHARS.includes(char))) continue;
     const prev = match.index > 0 ? compact[match.index - 1] : "";
     return COMPOUND_SURNAMES.includes(prev + match[1][0]) ? prev + match[1] : match[1];
+  }
+  for (const match of compact.matchAll(/([一-鿿]{3})[市縣]議員/g)) {
+    const name = councilorNameCandidate(match[1]);
+    if (name) return name;
+  }
+  for (const match of compact.matchAll(/議員([一-鿿]{3})/g)) {
+    const name = councilorNameCandidate(match[1]);
+    if (name) return name;
   }
   return null;
 }
