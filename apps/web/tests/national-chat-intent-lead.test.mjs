@@ -79,5 +79,5 @@ test("non-string text at index 1 falls back to the existing loop", () => {
 test("CHAT_INTENT_LEAD_PREFIXES is a frozen copy of the gateway prefixes", () => {
   assert.equal(Object.isFrozen(CHAT_INTENT_LEAD_PREFIXES), true);
   assert.ok(CHAT_INTENT_LEAD_PREFIXES.includes("答復中含會後追蹤承諾"));
-  assert.equal(CHAT_INTENT_LEAD_PREFIXES.length, 14);
+  assert.equal(CHAT_INTENT_LEAD_PREFIXES.length, 17);
 });
