@@ -596,13 +596,25 @@ export function councilQaImprovementPledgeSentence(records, options = {}) {
     kept.push({ record, phrases, day });
   }
   const meetingType = typeof options?.meetingType === "string" ? options.meetingType.trim() : "";
-  let scoped = kept;
-  let scopeText = "";
+  const councilor = typeof options?.councilor === "string" ? options.councilor.trim() : "";
+  let base = kept;
+  let scopedCouncilor = false;
+  if (councilor !== "") {
+    const own = kept.filter(entry => typeof entry.record.proposer === "string" && entry.record.proposer.includes(councilor));
+    if (own.length > 0) {
+      base = own;
+      scopedCouncilor = true;
+    }
+  }
+  let scoped = base;
+  let scopeText = scopedCouncilor ? `只計${councilor}議員，` : "";
   if (meetingType !== "") {
-    const typed = kept.filter(entry => typeof entry.record.case_number === "string" && entry.record.case_number.includes(meetingType));
+    const typed = base.filter(entry => typeof entry.record.case_number === "string" && entry.record.case_number.includes(meetingType));
     if (typed.length > 0) {
       scoped = typed;
-      scopeText = `只計案號含「${meetingType}」的紀錄，`;
+      scopeText = scopedCouncilor
+        ? `只計${councilor}議員、案號含「${meetingType}」的紀錄，`
+        : `只計案號含「${meetingType}」的紀錄，`;
     }
   }
   if (scoped.length === 0) return null;
