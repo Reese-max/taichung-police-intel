@@ -277,6 +277,7 @@ export function councilQaTermAnswerSentence(records, options = {}) {
     && typeof record.outcome === "string" && record.outcome.trim() !== ""
     && typeof record.case_number === "string");
   const meetingType = typeof options?.meetingType === "string" ? options.meetingType.trim() : "";
+  const councilor = typeof options?.councilor === "string" ? options.councilor.trim() : "";
   const groupByTerm = list => {
     const map = new Map();
     for (const record of list) {
@@ -288,15 +289,32 @@ export function councilQaTermAnswerSentence(records, options = {}) {
     }
     return map;
   };
-  let groups = groupByTerm(eligible);
+  let pool = eligible;
+  let byCouncilor = false;
   let scopeNote = "";
+  if (councilor !== "") {
+    const own = pool.filter(record =>
+      typeof record.proposer === "string" && record.proposer.includes(councilor));
+    if (groupByTerm(own).size >= 1) {
+      pool = own;
+      byCouncilor = true;
+    }
+  }
+  let groups = groupByTerm(pool);
+  if (byCouncilor) {
+    let n = 0;
+    for (const list of groups.values()) n += list.length;
+    scopeNote = `（只計${councilor}議員的 ${n} 筆）`;
+  }
   if (meetingType !== "") {
-    const typedGroups = groupByTerm(eligible.filter(record => record.case_number.includes(meetingType)));
+    const typedGroups = groupByTerm(pool.filter(record => record.case_number.includes(meetingType)));
     if (typedGroups.size >= 2) {
       let n = 0;
       for (const list of typedGroups.values()) n += list.length;
       groups = typedGroups;
-      scopeNote = `（只計案號含「${meetingType}」的 ${n} 筆）`;
+      scopeNote = byCouncilor
+        ? `（只計${councilor}議員、案號含「${meetingType}」的 ${n} 筆）`
+        : `（只計案號含「${meetingType}」的 ${n} 筆）`;
     }
   }
   if (groups.size === 0) return null;
@@ -324,7 +342,11 @@ export function councilQaTermAnswerSentence(records, options = {}) {
     record_ids.push(latest.id);
   }
   const text = TERM_ANSWER_PREFIX + scopeNote + items.join("；") + "。"
-    + (terms.length === 1 ? `本頁質詢問答只涵蓋第${terms[0]}屆，查不到其他屆的答復可比較。` : "")
+    + (terms.length === 1
+      ? (byCouncilor
+        ? `本頁${councilor}議員的質詢問答只涵蓋第${terms[0]}屆，查不到其他屆的答復可比較。`
+        : `本頁質詢問答只涵蓋第${terms[0]}屆，查不到其他屆的答復可比較。`)
+      : "")
     + TERM_ANSWER_NOTE;
   return { text, record_ids };
 }

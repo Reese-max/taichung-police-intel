@@ -41,5 +41,5 @@ test("councilQaTermAnswerSentence returns null for empty records with a meeting 
 
 test("national-ask passes the meeting type to the term answer sentence", () => {
   const source = fs.readFileSync(new URL("../../../workers/query-gateway/src/national-ask.js", import.meta.url), "utf8");
-  assert.ok(source.includes("councilQaTermAnswerSentence(result.records, { meetingType: meetingTypeFromQuestion(question) })"));
+  assert.ok(source.includes("councilQaTermAnswerSentence(result.records, { meetingType: meetingTypeFromQuestion(question), councilor: councilorName })"));
 });
