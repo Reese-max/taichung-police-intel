@@ -282,7 +282,7 @@ export default function NationalAskPage() {
   }
 
   async function copyTurn(turn) {
-    const text = answerCopyText(turn.question, turn.data?.answer, turn.data?.records);
+    const text = answerCopyText(turn.question, chatLeadFirstAnswer(turn.data?.answer), turn.data?.records);
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
