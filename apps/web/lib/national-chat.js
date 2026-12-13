@@ -293,6 +293,15 @@ export function editTarget(turns, id) {
   return { question: last.question.trim(), turns: turns.slice(0, -1) };
 }
 
+export function chatCopyButtonLabel(question, index) {
+  if (!Number.isInteger(index) || index < 0) return "複製回答與出處";
+  const n = index + 1;
+  const q = typeof question === "string" ? question.trim().replace(/\s+/g, " ") : "";
+  if (q === "") return `複製第 ${n} 題的回答與出處`;
+  const clipped = Array.from(q).length > 20 ? Array.from(q).slice(0, 20).join("") + "…" : q;
+  return `複製第 ${n} 題「${clipped}」的回答與出處`;
+}
+
 const COUNCIL_CITIES = JURISDICTIONS.filter(city => city !== "立法院" && city !== "全國");
 const COUNCIL_KINDS = new Set(["council_qa", "council_transcript", "council_written_interpellation", "bill", "bill_gov", "bill_other"]);
 const LY_KINDS = new Set(["ly_bill", "ly_interp"]);
