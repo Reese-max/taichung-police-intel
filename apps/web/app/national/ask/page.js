@@ -8,7 +8,7 @@ import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatConversationCopyText } from "../../../lib/national-chat-export.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
 import { chatQueryAdjustments } from "../../../lib/national-chat-adjustments.js";
-import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, clearConversations, conversationTitle, conversationListItems, conversationDateLabel, isChatStorageEvent } from "../../../lib/national-chat-store.js";
+import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, clearConversations, conversationTitle, conversationListItems, conversationDateLabel, isChatStorageEvent, conversationFocusAfterDelete } from "../../../lib/national-chat-store.js";
 import { fetchPoliceNewsFeed } from "../../../lib/police-news-feed.js";
 import { chatRelatedNews } from "../../../lib/national-chat-news.js";
 import "../national.css";
@@ -231,12 +231,20 @@ export default function NationalAskPage() {
   function deleteConversation(id) {
     if (turns.some(turn => turn.status === "loading")) return;
     if (!window.confirm("刪除這段對話紀錄？刪除後無法復原。")) return;
+    const focusId = conversationFocusAfterDelete(conversations, id);
     const storage = getChatStorage(window);
     const next = removeConversation(loadConversations(storage), id);
     const saved = saveConversations(storage, next);
-    if (id === conversationId) startNewConversation(); else inputRef.current?.focus();
+    if (id === conversationId) startNewConversation();
     setConversations(next);
     setSaveFailed(!saved);
+    if (focusId !== null) {
+      Array.from(document.getElementById("national-chat-history")?.querySelectorAll("button[data-conversation-id]") ?? []).find(button => button.dataset.conversationId === focusId)?.focus();
+    } else if (historyOpen) {
+      historyCloseRef.current?.focus();
+    } else {
+      inputRef.current?.focus();
+    }
   }
 
   function clearAllConversations() {
@@ -364,7 +372,7 @@ export default function NationalAskPage() {
       <p>只存在這個瀏覽器</p>
       {conversations.length === 0 ? <p>還沒有對話紀錄。</p> : <ul>
         {conversationListItems(conversations, conversationId).map(item => <li key={item.id}>
-          <button type="button" aria-current={item.active ? "true" : undefined}
+          <button type="button" aria-current={item.active ? "true" : undefined} data-conversation-id={item.id}
             onClick={() => selectConversation(item.id)} disabled={turns.some(turn => turn.status === "loading")}>{item.title}
             {conversationDateLabel(item.updatedAt) && <span className="national-chat-history-date">{conversationDateLabel(item.updatedAt)}</span>}</button>
           <button type="button" className="national-chat-history-delete" aria-label={`刪除對話「${item.title}」`} onClick={() => deleteConversation(item.id)} disabled={turns.some(turn => turn.status === "loading")}>刪除</button>

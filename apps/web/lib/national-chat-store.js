@@ -83,6 +83,15 @@ export function removeConversation(conversations, id) {
   return conversations.filter(entry => entry !== null && typeof entry === "object" && entry.id !== id);
 }
 
+export function conversationFocusAfterDelete(conversations, deletedId) {
+  if (!Array.isArray(conversations)) return null;
+  const items = conversations.filter(entry => entry && typeof entry === "object" && typeof entry.id === "string");
+  const index = items.findIndex(entry => entry.id === deletedId);
+  if (index === -1) return null;
+  const target = items[index + 1] ?? items[index - 1];
+  return target ? target.id : null;
+}
+
 export function upsertConversation(conversations, conversation) {
   const list = Array.isArray(conversations) ? [...conversations] : [];
   const source = conversation && typeof conversation === "object" ? conversation : {};
