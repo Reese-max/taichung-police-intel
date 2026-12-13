@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { conversationListItems } from "../lib/national-chat-store.js";
+import { conversationListItems, filterConversations } from "../lib/national-chat-store.js";
 import { chatFocusTarget, chatDraftCount } from "../lib/national-chat.js";
 import { chatScrollTarget, chatScrollBehavior } from "../lib/national-chat-scroll.js";
 
@@ -24,7 +24,7 @@ test("conversation list items filter invalid entries without changing their orde
 test("ask page exposes conversation history and its styles", async () => {
   const page = await readFile(new URL("../app/national/ask/page.js", import.meta.url), "utf8");
   const css = await readFile(new URL("../app/national/national.css", import.meta.url), "utf8");
-  for (const needle of ["conversationListItems(conversations, conversationId)", 'aria-label="對話紀錄"', "aria-current", "selectConversation(", "skipSaveRef", "setConversations(", "還沒有對話紀錄"]) {
+  for (const needle of ["conversationListItems(visibleConversations, conversationId)", 'aria-label="對話紀錄"', "aria-current", "selectConversation(", "skipSaveRef", "setConversations(", "還沒有對話紀錄"]) {
     assert.ok(page.includes(needle), `ask page is missing ${needle}`);
   }
   assert.ok(!page.includes("dangerouslySetInnerHTML"));
@@ -59,7 +59,7 @@ function chatHarness(page, saved, strict = false) {
   };
   const render = new Function('useState', 'useRef', 'useEffect', 'getChatStorage', 'loadConversations',
     'saveConversations', 'upsertConversation', 'conversationTitle', 'chatQuestionFromQuery', 'chatFocusTarget',
-    'chatScrollTarget', 'chatScrollBehavior', 'document', 'window', 'GATEWAY', 'chatDraftCount',
+    'chatScrollTarget', 'chatScrollBehavior', 'document', 'window', 'GATEWAY', 'chatDraftCount', 'filterConversations',
     `${body}\nreturn { selectConversation, setTurns, getTurns: () => turns };`);
   function flush() {
     let first = true;
@@ -69,7 +69,7 @@ function chatHarness(page, saved, strict = false) {
         (_, next) => { writes.push(next); return true; },
         (list, item) => [item, ...list.filter(entry => entry.id !== item.id)],
         () => 'title', () => '', chatFocusTarget, chatScrollTarget, chatScrollBehavior,
-        { getElementById: () => null }, { location: { search: '' } }, '', chatDraftCount);
+        { getElementById: () => null }, { location: { search: '' } }, '', chatDraftCount, filterConversations);
       const callbacks = effects;
       callbacks.forEach(effect => effect());
       if (first && strict && !mounted) callbacks.forEach(effect => effect());
