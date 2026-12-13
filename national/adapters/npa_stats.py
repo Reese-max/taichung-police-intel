@@ -4,8 +4,9 @@ from datetime import date
 
 import requests
 
-from national.npa_stats import (BULLETIN_LIST_URL, bulletin_record,
-                                list_bulletin_docs, parse_bulletin_cover)
+from national.npa_stats import (BULLETIN_LIST_URL, bulletin_list_page_url,
+                                bulletin_record, list_bulletin_docs,
+                                list_page_count, parse_bulletin_cover)
 from .http import HttpAdapter
 
 STATS_SOURCE_ID = "N-NPA-STATS"
@@ -36,7 +37,10 @@ class NpaStatsAdapter(HttpAdapter):
     link; PDF text is never stored. With `today` set, each run also
     downloads one rotating window of ROTATION_DOCS older list-page
     bulletins chosen by today.toordinal(), so daily syncs step through
-    every bulletin on the list page. A failed PDF download is skipped
+    every bulletin on the list page. Each dated run also fetches one
+    older paginated list page and downloads a rotating ROTATION_DOCS
+    window of its bulletins, so bulletins that have aged off the first
+    list page are backfilled over days. A failed PDF download is skipped
     with a warning so the other PDFs' records are still returned.
     """
 
@@ -83,6 +87,42 @@ class NpaStatsAdapter(HttpAdapter):
                     self.warnings.append(
                         f"NPA stats bulletin cap reached: kept {len(urls)} of "
                         f"{total} (rotation window {index + 1} of {windows})")
+        if self.today is not None:
+            count = list_page_count(page)
+            if count is not None and count > 1:
+                older_pages = count - 1
+                d = self.today.toordinal()
+                page_no = 1 + d % older_pages
+                backfill_url = bulletin_list_page_url(page_no)
+                try:
+                    response = self.response(backfill_url,
+                                             max_bytes=self.PAGE_MAX_BYTES)
+                    try:
+                        backfill_page = response.content.decode("utf-8-sig")
+                    finally:
+                        response.close()
+                    older_urls = list_bulletin_docs(backfill_page)
+                except (requests.RequestException, ValueError) as error:
+                    self.warnings.append(
+                        "NPA stats backfill list page failed: " + backfill_url
+                        + " (" + type(error).__name__ + ")")
+                    older_urls = None
+                if older_urls is not None:
+                    if not older_urls:
+                        self.warnings.append(
+                            "NPA stats backfill list page listed no bulletin "
+                            "documents: " + backfill_url)
+                    else:
+                        windows = -(-len(older_urls) // self.ROTATION_DOCS)
+                        index = (d // older_pages) % windows
+                        urls = urls + [
+                            url for url
+                            in older_urls[index * self.ROTATION_DOCS:
+                                          (index + 1) * self.ROTATION_DOCS]
+                            if url not in urls]
+                        self.warnings.append(
+                            f"NPA stats backfill: list page {page_no + 1} of "
+                            f"{count} (window {index + 1} of {windows})")
         records = []
         for url in urls:
             try:
