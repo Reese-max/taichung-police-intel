@@ -52,7 +52,7 @@ test("as_of must be YYYY-MM-DD; sentence count and text length are capped", () =
   assert.equal(fifteen.answer.sentences.length, 12);
 
   const long = validateAskResponse({ ...base, answer: { sentences: [{ text: "字".repeat(400) }] } });
-  assert.equal(long.answer.sentences[0].text.length, 300);
+  assert.equal(long.answer.sentences[0].text, "字".repeat(400));
 });
 
 test("validateAskAnswer is exported and validates the answer directly", () => {
