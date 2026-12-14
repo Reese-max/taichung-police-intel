@@ -742,7 +742,7 @@ export function councilQaLatestDaySentence(records, options = {}) {
     if (typeof record.outcome === "string" && record.outcome.trim() !== "") {
       const who = typeof record.authority === "string" && record.authority.trim() !== ""
         ? record.authority.trim() : "警察局";
-      item += `，${who}答「${clip40(record.outcome.trim())}」`;
+      item += `，${who}答「${clip120(record.outcome.trim())}」`;
     }
     const compact = typeof record.outcome === "string" ? record.outcome.replace(/\s+/g, "") : "";
     const phrases = FOLLOWUP_PHRASES.filter(phrase => compact.includes(phrase));
@@ -799,7 +799,7 @@ export function councilQaLatestDayFollowupSentence(records, options = {}) {
         ? `${record.proposer.trim()}議員` : "議員";
       const who = typeof record.authority === "string" && record.authority.trim() !== ""
         ? record.authority.trim() : "警察局";
-      return `${asker}問「${clip40(questionOf(record)) || "（無標題）"}」，${who}答「${clip40(record.outcome.trim())}」（承諾用語：${phrases.join("、")}）`;
+      return `${asker}問「${clip40(questionOf(record)) || "（無標題）"}」，${who}答「${clip120(record.outcome.trim())}」（承諾用語：${phrases.join("、")}）`;
     });
     const text = `${LATEST_FOLLOWUP_PREFIX}${scoped ? `只計${councilor}議員，` : ""}${latestDay}${latestDayMeetingLabel(sameDay) || " "}共 ${sameDay.length} 筆質詢問答，其中 ${pledged.length} 筆答復含承諾用語${pledged.length > 3 ? "（列前 3 筆）" : ""}：${items.join("；")}。${LATEST_FOLLOWUP_NOTE}`;
     return { text, record_ids: shown.map(entry => entry.record.id) };
