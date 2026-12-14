@@ -62,11 +62,14 @@ export const STATS_BULLETIN_KIND_SUGGESTION = "不限警政統計通報，改查
 export const FRAUD_STATISTIC_KIND_SUGGESTION = "不限打詐執行成效，改查議會質詢、立法院與採購等全部紀錄";
 export const DATASET_KIND_SUGGESTION = "不限開放資料集，改查議會質詢、立法院與採購等全部紀錄";
 
-export function emptyResultHintSentence(filters, question) {
+export function emptyResultHintSentence(filters, question, councilor) {
   if (typeof filters !== "object" || filters === null) return null;
   const proto = Object.getPrototypeOf(filters);
   if (proto !== Object.prototype && proto !== null) return null;
   const suggestions = [];
+  if (typeof councilor === "string" && /^[\p{Script=Han}]{2,5}$/u.test(councilor.trim())) {
+    suggestions.push(`確認議員姓名「${councilor.trim()}」與所屬議會是否正確，或拿掉議員姓名改用議題關鍵字（例如酒駕、詐騙）`);
+  }
   if (typeof filters.q === "string" && filters.q.trim()) {
     const q = filters.q.trim();
     suggestions.push(`換較短的關鍵字或同義詞（原關鍵字「${q.length > 50 ? q.slice(0, 50) : q}」）`);
