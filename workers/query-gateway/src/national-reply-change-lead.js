@@ -1,7 +1,7 @@
 import { asksAboutReply } from "./national-reply-gap.js";
 
 const cut = (value, limit) => {
-  const chars = Array.from(value.trim().split(/[「」\r\n]/, 1)[0]);
+  const chars = Array.from(value.trim().split(/[，,\r\n]/, 1)[0]);
   return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : chars.join("");
 };
 
