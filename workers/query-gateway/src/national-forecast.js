@@ -22,6 +22,58 @@ export const IMPROVEMENT_PLEDGE_PHRASES = Object.freeze(["會加強", "將加強
 
 const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 
+export const WRITTEN_TOPIC_PREFIX = "依本頁書面質詢標題排序，議員較常問的警政詞：";
+export const WRITTEN_TOPIC_NOTE = "只比對本頁書面質詢標題中的警政詞，一筆可能涉及多個詞；排序只依出現次數，不代表一定會被問；請以各紀錄官方連結查證原文。";
+
+export function councilWrittenTopicSentence(records, options = {}) {
+  if (!Array.isArray(records)) return null;
+  let pool = records.filter(record => record !== null && typeof record === "object"
+    && Number.isSafeInteger(record.id) && record.kind === "council_written_interpellation"
+    && typeof record.title === "string" && record.title.trim() !== "");
+  const councilor = typeof options?.councilor === "string" ? options.councilor.trim() : "";
+  let scopeNote = "";
+  if (councilor !== "") {
+    const own = pool.filter(record => typeof record.proposer === "string" && record.proposer.includes(councilor));
+    if (own.length > 0) {
+      pool = own;
+      scopeNote = `（只計${councilor}議員的 ${own.length} 筆）`;
+    }
+  }
+  const ranked = POLICE_SUBTOPIC_TERMS
+    .map((term, index) => ({ term, index, matches: pool.filter(record => record.title.trim().includes(term)) }))
+    .filter(entry => !["警察", "警政", "警局"].includes(entry.term) && entry.matches.length > 0)
+    .sort((a, b) => b.matches.length - a.matches.length || a.index - b.index);
+  if (ranked.length === 0) return null;
+  const dayOf = record => typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date)
+    ? record.event_date.slice(0, 10) : null;
+  const shown = ranked.slice(0, 3);
+  const items = shown.map(({ term, matches }) => {
+    const latest = matches.reduce((max, record) => {
+      const day = dayOf(record);
+      return day !== null && (max === null || day > max) ? day : max;
+    }, null);
+    return `${term} ${matches.length} 筆${latest === null ? "" : `（最近 ${latest}）`}`;
+  });
+  const top = shown[0];
+  let basis = top.matches[0], basisDay = dayOf(basis);
+  for (const record of top.matches.slice(1)) {
+    const day = dayOf(record);
+    if (day !== null && (basisDay === null || day > basisDay)) {
+      basis = record;
+      basisDay = day;
+    }
+  }
+  const title = clip40(basis.title.trim());
+  const basisText = basisDay === null
+    ? `最常見的「${top.term}」依據：「${title}」（日期未標示）。`
+    : `最常見的「${top.term}」最近一筆依據：${basisDay}「${title}」。`;
+  const text = WRITTEN_TOPIC_PREFIX + scopeNote + items.join("、")
+    + (ranked.length > 3 ? `等 ${ranked.length} 個詞` : "") + "。" + basisText + WRITTEN_TOPIC_NOTE;
+  const record_ids = [...new Set(pool.filter(record => shown.some(entry => record.title.trim().includes(entry.term)))
+    .map(record => record.id))];
+  return { text, record_ids };
+}
+
 export const BILL_REVIEW_DATES_PREFIX = "臺中市議案官方資料未附日期，";
 export const BILL_REVIEW_DATES_NOTE = "日期取自本站收錄、含警察局問答的同會期審查議案議事錄，不是逐案審查日；請以各紀錄官方連結確認。";
 export const BILL_SESSION_DATES_NOTE = "日期取自本站收錄、含警察局問答的同會期其他議事錄（市政總質詢、業務質詢等），只代表會期內的開會日，不是議案審查日；請以各紀錄官方連結確認。";
