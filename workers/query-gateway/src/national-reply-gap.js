@@ -108,6 +108,20 @@ export function tpeDqReplyLinkSentence(records, question, options = {}) {
   };
 }
 
+export function replyStatusLabel(record) {
+  if (record === null || typeof record !== "object" || Array.isArray(record)) return "";
+  if (record.kind === "council_written_interpellation" && record.jurisdiction === "臺北市"
+    && typeof record.official_url === "string" && record.official_url.startsWith(TPE_REPLY_URL)) {
+    return "官方頁面已附答復連結（本站未收錄答復內容）";
+  }
+  if (record.kind === "council_written_interpellation" && record.jurisdiction === "臺北市"
+    && typeof record.official_url === "string" && record.official_url.startsWith(TPE_GAZETTE_URL)) {
+    return "同步時官方頁面未見答復連結（不代表市府未答復）";
+  }
+  if (REPLY_GAP_KINDS.includes(record.kind)) return "本站未收錄答復內容";
+  return "";
+}
+
 export function asksPendingReply(question) {
   if (typeof question !== "string") return false;
   const text = question.replace(/\s+/g, "");
