@@ -2,7 +2,7 @@ import { handleNational } from "./national.js";
 import { buildAskAnswer } from "./national-answer.js";
 import { councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilQaUnclearReplySentence, UNCLEAR_REPLY_PREFIX, councilQaImprovementPledgeSentence, IMPROVEMENT_PLEDGE_PREFIX, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence, txgBillReviewSession, councilBillReviewDatesSentence, asksTermGrowth, councilTermGrowthSentence, councilQaTermAnswerSentence, TERM_ANSWER_PREFIX, councilQaLatestDaySentence, LATEST_DAY_PREFIX, asksLatestFollowup, councilQaLatestDayFollowupSentence, meetingTypeFromQuestion, CROSS_CITY_JURISDICTIONS, asksLatestSession, councilCatalogEveryDateSentence } from "./national-forecast.js";
 import { parseResearchInput, readBoundedJson } from "./research.js";
-import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGapSentences } from "./national-reply-gap.js";
+import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGapSentences, replyStatusLabel } from "./national-reply-gap.js";
 import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence } from "./national-empty-hint.js";
 import { leadIntentSentence } from "./national-lead.js";
 
@@ -482,7 +482,9 @@ export function llmAnswerRecordLines(records) {
     .map(record => {
       const line = `[${record.id}] ${typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date) ? record.event_date.slice(0, 10) : "未標示日期"}｜${jurisdiction(record)}｜${clip(field(record.title), 60)}｜${clip(field(record.outcome), 120)}｜${field(record.case_number)}`;
       const proposer = clip(field(record.proposer), 60);
-      return proposer === "" ? line : `${line}｜議員或提案人 ${proposer}`;
+      const head = proposer === "" ? line : `${line}｜議員或提案人 ${proposer}`;
+      const status = replyStatusLabel(record);
+      return status === "" ? head : `${head}｜答復狀態 ${status}`;
     })
     .join("\n");
 }
