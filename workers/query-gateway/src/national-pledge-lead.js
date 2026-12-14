@@ -56,7 +56,7 @@ export function pledgeLeadSentence(records, question) {
   const date = typeof record.event_date === "string" ? record.event_date.slice(0, 10) : "日期未標示";
 
   const proposer = typeof record.proposer === "string" ? record.proposer.trim() : "";
-  const name = proposer !== "" ? proposer.replace(/議員$/, "") : "";
+  const name = proposer !== "" ? cut(proposer.replace(/議員$/, ""), 20) : "";
 
   const sentence = (titleLimit, quoteLimit) => {
     const quote = cut(record.outcome, quoteLimit);
