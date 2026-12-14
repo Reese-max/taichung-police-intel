@@ -79,6 +79,14 @@ test("keyword retries use the effective term and preserve exact matches", async 
     }), env);
     const longResult = await longQuestion.json();
     assert.ok(!longResult.filters.q || longResult.filters.q.length <= 6);
+    // 非問句的長短語也要收成六個字以內（年度＋單一主題詞的情況）
+    const cappedQuestion = await worker.fetch(new Request("https://gateway.example/national/ask", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: "桃園市114年度預算執行情形" }),
+    }), env);
+    const cappedResult = await cappedQuestion.json();
+    assert.equal(cappedResult.filters.q, "預算");
+    assert.ok(cappedResult.filters.q.length <= 6);
     const noTopic = await worker.fetch(new Request("https://gateway.example/national/ask", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question: "桃園市政府警察局怎麼答復問題？" }),

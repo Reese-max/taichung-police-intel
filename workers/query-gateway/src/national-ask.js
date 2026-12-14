@@ -218,17 +218,13 @@ function rulesFilters(question, modelKeyword = false) {
   q = q.replace(/^[\s，。！？、,.!?：:]+|[\s，。！？、,.!?：:]+$/g, "").trim();
   if (!modelKeyword) {
     const stripped = q.replace(/政府警察局|市政總質詢|市政總|質詢|書面|答應|提供|會後|追蹤|事項|研議|最常|怎麼|如何|答復|答覆|回覆|回應|問題|議題|主題|哪些|有沒有|政府/g, "");
-    const hadQuestionWords = stripped !== q;
     const terms = segmentWords(stripped).filter(word => word !== "中" && !FOLLOWUP_FILLER.test(word));
     q = terms.join("");
+    // 關鍵字一律收成六個字以內，不論原句是不是問句；優先留最長的主題詞，沒有才留最長的一般詞。
     if (q.length > 6) {
       const topical = terms.filter(word => word.length <= 6 && !FOLLOWUP_REFERENCE.test(word) && !/^[0-9０-９]+$/.test(word) && !/^年度?$/.test(word));
-      // 問句型輸入（拆掉了怎麼/答復/問題等）或殘留多個主題詞時才收成單一詞；
-      // 「114年度預算」這種年度＋單一主題的短語仍是有效關鍵字，整段保留。
-      if (hadQuestionWords || topical.length >= 2) {
-        const pool = topical.length > 0 ? topical : terms.filter(word => word.length <= 6);
-        q = pool.sort((a, b) => b.length - a.length)[0] || "";
-      }
+      const pool = topical.length > 0 ? topical : terms.filter(word => word.length <= 6);
+      q = pool.sort((a, b) => b.length - a.length)[0] || "";
     }
   }
   return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police && !bulletin && !press && !fraud && !dataset ? { topic: "police" } : {}), ...(/六都/.test(question) && !bulletin && !press && !fraud ? { region: "six" } : {}), ...(bulletin ? { kind: "stats_bulletin" } : press ? { kind: "police_press_release" } : fraud ? { kind: "fraud_statistic" } : dataset ? { kind: "dataset" } : {}) };
@@ -701,7 +697,10 @@ export async function handleNationalAsk(request, env, responseJson) {
       }
     }
   }
-  if (parser.kind === "llm" && result.records.length === 0) {
+  // 指名議員且帶日期範圍時，單一詞重試挪到捨棄日期範圍的分支內、排在議員姓名重試之後；
+  // 不然關鍵字若命中他人的紀錄，不限日期的議員姓名查詢就沒有機會執行。
+  const deferSingleTerm = councilorName !== null && (filters.from !== undefined || filters.to !== undefined);
+  if (parser.kind === "llm" && result.records.length === 0 && !deferSingleTerm) {
     const split = splitKeyword(filters.q);
     if (split !== null) {
       const single = await retrySingleTerms(filters, split);

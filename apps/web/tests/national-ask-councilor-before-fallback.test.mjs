@@ -10,6 +10,7 @@ test("national ask retries by councilor name before falling back to rules", asyn
   sqlite.exec("INSERT INTO sources VALUES ('s','p','a',NULL,'r','METADATA_ONLY','l','r','h','t')");
   const insert = sqlite.prepare("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class,proposer) VALUES (?, 's', 'council_qa', '臺中市', ?, ?, ?, ?, 't', 'h', 'METADATA_ONLY', ?)");
   insert.run(1, "1", "吳佩芸議員問警察局：詐騙案件增加", "2025-05-01", "https://example.org/1", "吳佩芸");
+  insert.run(2, "2", "交通違規取締", "2026-06-01", "https://example.org/2", "陳大文");
   const db = { prepare(sql) { const statement = sqlite.prepare(sql); const wrap = values => ({
     run: async () => statement.run(...values), first: async () => statement.get(...values) ?? null,
     all: async () => ({ success: true, results: statement.all(...values) }),
@@ -45,5 +46,20 @@ test("national ask retries by councilor name before falling back to rules", asyn
     assert.equal(result.parser.kind, "llm");
     assert.deepEqual(result.filters, { q: "詐騙", jurisdiction: "臺中市" });
     assert.deepEqual(result.records.map(row => row.id), [1]);
+    // 沒有日期範圍：單一詞「取締」本可命中他人紀錄，但指名議員時仍先依議員姓名查詢
+    content = '{"q":"酒駕取締","jurisdiction":"臺中市"}';
+    result = await request("臺中市議會吳佩芸議員問過警察局什麼？");
+    assert.equal(result.parser.kind, "llm");
+    assert.equal(result.filters.proposer, "吳佩芸");
+    assert.deepEqual(result.records.map(row => row.id), [1]);
+    assert.ok(result.notice.includes("已改依議員姓名查詢"));
+    // 有日期範圍：單一詞「取締」在範圍內命中他人紀錄，仍不得搶先於不限日期的議員姓名重試
+    content = '{"q":"酒駕取締","jurisdiction":"臺中市","from":"2026-01-01","to":"2026-12-31"}';
+    result = await request("臺中市議會吳佩芸議員問過警察局什麼？");
+    assert.equal(result.parser.kind, "llm");
+    assert.equal(result.filters.proposer, "吳佩芸");
+    assert.deepEqual(result.records.map(row => row.id), [1]);
+    assert.ok(result.notice.includes("已改依議員姓名查詢"));
+    assert.ok(result.notice.includes("捨棄日期範圍"));
   } finally { globalThis.fetch = originalFetch; console.error = originalError; sqlite.close(); }
 });
