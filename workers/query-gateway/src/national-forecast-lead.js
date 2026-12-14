@@ -1,4 +1,4 @@
-import { councilQaIntentPrefix, BILL_REFERRAL_KINDS, LATEST_DAY_PREFIX, REPEAT_PREFIX, meetingTypeFromQuestion } from "./national-forecast.js";
+import { councilQaIntentPrefix, BILL_REFERRAL_KINDS, LATEST_DAY_PREFIX, REPEAT_PREFIX, meetingTypeFromQuestion, asksLatestMeeting } from "./national-forecast.js";
 import { asksHowPoliceAnswered } from "./national-lead.js";
 import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 
@@ -239,6 +239,56 @@ export function latestMeetingLeadSentence(records, question) {
 export function applyLatestMeetingLead(sentences, records, question) {
   if (!Array.isArray(sentences)) return sentences;
   const lead = latestMeetingLeadSentence(records, question);
+  if (lead === null) return sentences;
+  const first = sentences[0]?.text;
+  if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) {
+    return [lead, ...sentences.slice(1)];
+  }
+  return [lead, ...sentences];
+}
+
+// Councils whose site only stores catalog records (kind "council_transcript",
+// no per-question titles) get a lead with the latest date, meeting label and
+// listed councilors — never record titles, per the Kaohsiung catalog rule.
+export function catalogLatestMeetingLeadSentence(records, question) {
+  if (typeof question !== "string" || !asksLatestMeeting(question) || !Array.isArray(records)) return null;
+  const compact = question.replace(/\s+/g, "");
+  if (compact.includes("議案")) return null;
+  if (records.some(record => record !== null && typeof record === "object" && record.kind === "council_qa")) return null;
+  const eligible = [];
+  for (const record of records) {
+    if (record === null || typeof record !== "object" || !Number.isSafeInteger(record.id)
+      || record.kind !== "council_transcript"
+      || typeof record.event_date !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(record.event_date)
+      || typeof record.proposer !== "string") continue;
+    const names = [...new Set(record.proposer.split(/[、，,；;\s]+/)
+      .map(name => name.replace(/議員$/, ""))
+      .filter(name => /^[\p{Script=Han}]{2,5}$/u.test(name)))];
+    if (names.length === 0) continue;
+    eligible.push({ id: record.id, day: record.event_date.slice(0, 10), case_number: record.case_number, names });
+  }
+  if (eligible.length === 0) return null;
+  const keywords = ["警消衛環", "總質詢"].filter(keyword => compact.includes(keyword));
+  let pool = eligible;
+  if (keywords.length > 0) {
+    const typed = eligible.filter(record => typeof record.case_number === "string"
+      && keywords.some(keyword => record.case_number.includes(keyword)));
+    if (typed.length > 0) pool = typed;
+  }
+  const day = pool.reduce((latest, record) => record.day > latest ? record.day : latest, "");
+  const sameDay = pool.filter(record => record.day === day);
+  const labels = [...new Set(sameDay.map(record => typeof record.case_number === "string" ? record.case_number.trim() : "")
+    .filter(label => label !== ""))];
+  const label = labels.length <= 2 ? labels.join("、") : `${labels.slice(0, 2).join("、")}等 ${labels.length} 種場次`;
+  const names = [...new Set(sameDay.flatMap(record => record.names))];
+  const text = `最近一次是 ${day}${label ? `，場次：${label}` : ""}，列名議員：${names.slice(0, 10).join("、")}${names.length > 10 ? `等 ${names.length} 位` : ""}；本站只收目錄資料，發言與答復內容請開官方原文查閱。`;
+  const record_ids = [...new Set(sameDay.map(record => record.id))];
+  return { text, record_ids };
+}
+
+export function applyCatalogLatestMeetingLead(sentences, records, question) {
+  if (!Array.isArray(sentences)) return sentences;
+  const lead = catalogLatestMeetingLeadSentence(records, question);
   if (lead === null) return sentences;
   const first = sentences[0]?.text;
   if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) {
