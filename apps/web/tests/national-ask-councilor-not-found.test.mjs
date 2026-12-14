@@ -42,14 +42,15 @@ async function ask(question, rows) {
   } finally { console.error = originalError; sqlite.close(); }
 }
 
-test("ask opens with the not-found note when the named councilor has no record", async () => {
+test("ask retains the not-found note after the cited lead when the named councilor has no record", async () => {
   const json = await ask("臺中市王小明議員監視器", [
     { title: "王小明監視器設置案", proposer: "李大華" },
     { title: "王小明監視器設置案", proposer: "李大華" },
   ]);
   assert.ok(json.records.length > 0);
-  assert.ok(json.answer.sentences[0].text.startsWith("查不到列名「王小明」議員的紀錄"));
-  assert.deepEqual(json.answer.sentences[0].record_ids, []);
+  assert.ok(json.answer.sentences[0].record_ids.length > 0);
+  const note = json.answer.sentences.find(sentence => sentence.text.startsWith("查不到列名「王小明」議員的紀錄"));
+  assert.deepEqual(note?.record_ids, []);
 });
 
 test("ask adds no not-found note when the named councilor proposed the records", async () => {
