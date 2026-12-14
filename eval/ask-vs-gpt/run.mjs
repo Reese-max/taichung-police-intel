@@ -79,10 +79,13 @@ export function trimAnswer(value) {
   const sentences = value.sentences
     .filter(s => isPlainObject(s) && typeof s.text === "string" && s.text.trim().length > 0)
     .slice(0, MAX_SITE_ANSWER_SENTENCES)
-    .map(s => ({
-      text: Array.from(s.text).slice(0, SITE_SENTENCE_LIMIT).join(""),
-      record_ids: Array.isArray(s.record_ids) ? s.record_ids.filter(Number.isSafeInteger).slice(0, 50) : [],
-    }));
+    .map(s => {
+      const full = typeof s.source_text === "string" && s.source_text.trim().length > 0 ? s.source_text : s.text;
+      return {
+        text: Array.from(full).slice(0, SITE_SENTENCE_LIMIT).join(""),
+        record_ids: Array.isArray(s.record_ids) ? s.record_ids.filter(Number.isSafeInteger).slice(0, 50) : [],
+      };
+    });
   return { as_of, sentences };
 }
 
