@@ -658,14 +658,17 @@ export async function handleNationalAsk(request, env, responseJson) {
   let result = await search.json();
   let splitFrom;
   const retrySingleTerms = async (base, split, sort) => {
+    // Keep the most specific term (fewest hits): generic words such as 市政 also match meeting-title-only directory rows.
+    let best = {};
     for (const term of split.split(" ").filter(word => !/^(?:警察局|政府|問題|議題)$/.test(word)).sort((a, b) => b.length - a.length)) {
       const candidate = { ...base, q: term };
       const retry = await searchWith(candidate, sort);
       if (!retry.ok) return { error: retry };
       const found = await retry.json();
-      if (found.records.length > 0) return { filters: candidate, result: found };
+      const hits = found.total ?? found.records.length;
+      if (found.records.length > 0 && !(best.hits <= hits)) best = { filters: candidate, result: found, hits };
     }
-    return {};
+    return best;
   };
   if (result.records.length === 0) {
     const split = splitKeyword(filters.q);
