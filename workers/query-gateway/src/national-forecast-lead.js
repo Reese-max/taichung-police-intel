@@ -1,4 +1,4 @@
-import { councilQaIntentPrefix, BILL_REFERRAL_KINDS, LATEST_DAY_PREFIX, meetingTypeFromQuestion } from "./national-forecast.js";
+import { councilQaIntentPrefix, BILL_REFERRAL_KINDS, LATEST_DAY_PREFIX, REPEAT_PREFIX, meetingTypeFromQuestion } from "./national-forecast.js";
 import { asksHowPoliceAnswered } from "./national-lead.js";
 import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 
@@ -239,6 +239,92 @@ export function latestMeetingLeadSentence(records, question) {
 export function applyLatestMeetingLead(sentences, records, question) {
   if (!Array.isArray(sentences)) return sentences;
   const lead = latestMeetingLeadSentence(records, question);
+  if (lead === null) return sentences;
+  const first = sentences[0]?.text;
+  if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) {
+    return [lead, ...sentences.slice(1)];
+  }
+  return [lead, ...sentences];
+}
+
+// Repeat-question intents get a direct first sentence: the councilor-topic
+// pairs asked on the most different dates in this page's council Q&A records.
+export function repeatAskerLeadSentence(records, question) {
+  if (typeof question !== "string") return null;
+  if (councilQaIntentPrefix(question) !== REPEAT_PREFIX) return null;
+  if (asksHowPoliceAnswered(question)) return null;
+  if (!Array.isArray(records)) return null;
+  const eligible = [];
+  for (const record of records) {
+    if (record === null || typeof record !== "object" || !Number.isSafeInteger(record.id)
+      || record.kind !== "council_qa"
+      || typeof record.title !== "string" || record.title.trim() === ""
+      || typeof record.proposer !== "string"
+      || typeof record.event_date !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(record.event_date)) continue;
+    const names = [...new Set(record.proposer.split(/[、，,；;\s]+/)
+      .map(name => name.replace(/議員$/, ""))
+      .filter(name => /^[\p{Script=Han}]{2,5}$/u.test(name)))];
+    if (names.length === 0) continue;
+    eligible.push({ id: record.id, title: record.title, names, day: record.event_date.slice(0, 10) });
+  }
+  if (eligible.length === 0) return null;
+  const compact = question.replace(/\s+/g, "");
+  let councilor = null;
+  for (const record of eligible) {
+    const found = record.names.find(name => compact.includes(name));
+    if (found !== undefined) {
+      councilor = found;
+      break;
+    }
+  }
+  const rank = pool => {
+    const groups = new Map();
+    pool.forEach((record, index) => {
+      for (const name of record.names) {
+        for (const { term, index: termIndex } of TERMS) {
+          if (!record.title.includes(term)) continue;
+          const key = JSON.stringify([name, term]);
+          let group = groups.get(key);
+          if (group === undefined) {
+            group = { name, term, index: termIndex, days: new Set(), first: index };
+            groups.set(key, group);
+          }
+          group.days.add(record.day);
+        }
+      }
+    });
+    return [...groups.values()]
+      .filter(group => group.days.size >= 2)
+      .map(group => ({ ...group, count: group.days.size, latest: [...group.days].sort().at(-1) }))
+      .sort((a, b) => b.count - a.count
+        || b.latest.localeCompare(a.latest)
+        || a.index - b.index
+        || a.first - b.first);
+  };
+  let pool = eligible;
+  if (councilor !== null) {
+    const own = eligible.filter(record => record.names.includes(councilor));
+    if (rank(own).length > 0) pool = own;
+  }
+  const ranked = rank(pool);
+  if (ranked.length === 0) return null;
+  const shown = ranked.slice(0, 3);
+  const items = shown.map(group => `${group.name}議員問「${group.term}」${group.count} 次（最近 ${group.latest}）`).join("、");
+  const text = `在不同日期重複問同一警政議題最多的是${items}。`;
+  const seen = new Set();
+  const record_ids = [];
+  for (const record of pool) {
+    if (seen.has(record.id)
+      || !shown.some(group => record.names.includes(group.name) && record.title.includes(group.term))) continue;
+    seen.add(record.id);
+    record_ids.push(record.id);
+  }
+  return { text, record_ids };
+}
+
+export function applyRepeatAskerLead(sentences, records, question) {
+  if (!Array.isArray(sentences)) return sentences;
+  const lead = repeatAskerLeadSentence(records, question);
   if (lead === null) return sentences;
   const first = sentences[0]?.text;
   if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) {
