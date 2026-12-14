@@ -36,6 +36,24 @@ export function siteRecordLines(records, { limit = 20 } = {}) {
   });
 }
 
+export function judgeRecords(records, sentences, limit = 20) {
+  const list = Array.isArray(records) ? records : [];
+  const head = list.slice(0, limit);
+  const cited = new Set();
+  for (const s of Array.isArray(sentences) ? sentences : []) {
+    if (s === null || typeof s !== "object" || !Array.isArray(s.record_ids)) continue;
+    for (const id of s.record_ids) if (Number.isSafeInteger(id)) cited.add(id);
+  }
+  const seen = new Set(head.map((r) => r?.id));
+  const extra = [];
+  for (const r of list.slice(limit)) {
+    if (!cited.has(r?.id) || seen.has(r?.id)) continue;
+    seen.add(r?.id);
+    extra.push(r);
+  }
+  return [...head, ...extra];
+}
+
 export function buildJudgePrompt({ question, site, gptAnswer, mechanical, today, dateWindow }) {
   const records = Array.isArray(site?.records) ? site.records : [];
   const sentences = Array.isArray(site?.answer?.sentences) ? site.answer.sentences : [];
@@ -63,7 +81,7 @@ export function buildJudgePrompt({ question, site, gptAnswer, mechanical, today,
     ...windowLine,
     "【本站結果】",
     hitTotalLine,
-    ...siteRecordLines(records),
+    ...siteRecordLines(judgeRecords(records, sentences), { limit: Number.POSITIVE_INFINITY }),
     "【本站摘要】",
     ...answerLines,
     `機械檢查：date_check=${mechanical?.date_check ?? "-"} fabricated=${mechanical?.fabricated ?? "-"} out_of_window=${mechanical?.out_of_window ?? "-"} undated=${mechanical?.undated ?? "-"}`,
