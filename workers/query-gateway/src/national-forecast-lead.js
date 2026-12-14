@@ -72,3 +72,69 @@ export function applyForecastLead(sentences, records, question) {
   }
   return [lead, ...sentences];
 }
+
+const COUNCILOR_RANK_PREFIX = "依本頁質詢問答，提問議員與質詢日期：";
+const COUNCILOR_RANK_KINDS = new Set(["council_qa", "council_written_interpellation"]);
+const COUNCILOR_RANK_QUESTION = /哪(?:些|位|一位|幾位|幾個|個)(?:市|縣)?議員|誰問|誰質詢/;
+
+// Which-councilor questions get a direct first sentence: the councilors who
+// asked the most records on this page, each with their latest question date.
+export function councilorRankLeadSentence(records, question) {
+  if (typeof question !== "string") return null;
+  if (councilQaIntentPrefix(question) !== COUNCILOR_RANK_PREFIX) return null;
+  if (!COUNCILOR_RANK_QUESTION.test(question.replace(/\s+/g, ""))) return null;
+  if (asksHowPoliceAnswered(question)) return null;
+  if (!Array.isArray(records)) return null;
+  const eligible = [];
+  for (const record of records) {
+    if (record === null || typeof record !== "object" || !Number.isSafeInteger(record.id)
+      || !COUNCILOR_RANK_KINDS.has(record.kind) || typeof record.proposer !== "string") continue;
+    const names = [...new Set(record.proposer.split(/[、，,；;\s]+/)
+      .map(name => name.replace(/議員$/, ""))
+      .filter(name => /^[\p{Script=Han}]{2,5}$/u.test(name)))];
+    if (names.length === 0) continue;
+    const date = typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)
+      ? record.event_date.slice(0, 10) : "";
+    eligible.push({ id: record.id, names, date });
+  }
+  if (eligible.length === 0) return null;
+  const stats = new Map();
+  eligible.forEach((entry, index) => {
+    for (const name of entry.names) {
+      let stat = stats.get(name);
+      if (stat === undefined) {
+        stat = { name, count: 0, date: "", first: index };
+        stats.set(name, stat);
+      }
+      stat.count += 1;
+      if (entry.date !== "" && entry.date > stat.date) stat.date = entry.date;
+    }
+  });
+  const ranked = [...stats.values()].sort((a, b) => b.count - a.count
+    || (a.date === "" ? (b.date === "" ? 0 : 1) : b.date === "" ? -1 : b.date.localeCompare(a.date))
+    || a.first - b.first);
+  const shown = ranked.slice(0, 5);
+  const items = shown.map(({ name, count, date }) =>
+    date === "" ? `${name}（${count} 筆）` : `${name}（${count} 筆，最近 ${date}）`).join("、");
+  const text = `依本頁 ${eligible.length} 筆質詢紀錄，共 ${stats.size} 位議員提問，筆數最多的是${items}。`;
+  const shownNames = new Set(shown.map(entry => entry.name));
+  const seen = new Set();
+  const record_ids = [];
+  for (const entry of eligible) {
+    if (seen.has(entry.id) || !entry.names.some(name => shownNames.has(name))) continue;
+    seen.add(entry.id);
+    record_ids.push(entry.id);
+  }
+  return { text, record_ids };
+}
+
+export function applyCouncilorRankLead(sentences, records, question) {
+  if (!Array.isArray(sentences)) return sentences;
+  const lead = councilorRankLeadSentence(records, question);
+  if (lead === null) return sentences;
+  const first = sentences[0]?.text;
+  if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) {
+    return [lead, ...sentences.slice(1)];
+  }
+  return [lead, ...sentences];
+}
