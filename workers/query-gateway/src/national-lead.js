@@ -70,12 +70,16 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
       };
       const who = typeof record.authority === "string" && record.authority.trim() || "警察局";
       const date = dateOf(record) || "日期未標示";
-      const quote = cut(record.outcome, 40);
-      const title = cut(typeof record.title === "string" ? record.title : "", 20);
       const name = cut(typeof record.proposer === "string" ? record.proposer.trim().replace(/議員$/, "") : "", 20);
-      text = title ? `${who}最近一次答復在 ${date}，${name ? `${name}議員問` : "被問到"}「${title}」時答「${quote}」。`
-        : `${who}最近一次答復在 ${date}，答「${quote}」。`;
-      lead = { text, record_ids: [record.id] };
+      const sentence = (titleLimit, quoteLimit) => {
+        const quote = cut(record.outcome, quoteLimit);
+        const title = cut(typeof record.title === "string" ? record.title : "", titleLimit);
+        return title ? `${who}最近一次答復在 ${date}，${name ? `${name}議員問` : "被問到"}「${title}」時答「${quote}」。`
+          : `${who}最近一次答復在 ${date}，答「${quote}」。`;
+      };
+      text = sentence(20, 40);
+      const full = sentence(60, 120);
+      lead = full === text ? { text, record_ids: [record.id] } : { text, source_text: full, record_ids: [record.id] };
     }
   }
   const content = sentences.findIndex(sentence => !caveats.includes(sentence) && sentence.record_ids?.length > 0
