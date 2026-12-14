@@ -1284,7 +1284,7 @@ export function councilBillReferralSentence(records, options = {}) {
   const itemOf = record => {
     const jurisdiction = typeof record.jurisdiction === "string" ? record.jurisdiction.trim() : "";
     const title = typeof record.title === "string" && record.title.trim() !== ""
-      ? clip40(record.title.trim()) : "（無標題）";
+      ? clip120(record.title.trim()) : "（無標題）";
     const parts = [];
     if (isDated(record)) parts.push(record.event_date.slice(0, 10));
     if (typeof record.case_number === "string" && record.case_number.trim() !== "") {
@@ -1295,7 +1295,7 @@ export function councilBillReferralSentence(records, options = {}) {
       const chars = Array.from(proposer);
       parts.push(`提案人 ${chars.length > 20 ? chars.slice(0, 20).join("") + "…" : proposer}`);
     }
-    parts.push(`結果 ${clip40(record.outcome.trim())}`);
+    parts.push(`結果 ${clip120(record.outcome.trim())}`);
     return `${jurisdiction}「${title}」（${parts.join("，")}）`;
   };
   if (options?.latestSession === true) {
