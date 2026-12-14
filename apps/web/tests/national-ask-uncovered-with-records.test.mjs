@@ -40,12 +40,12 @@ async function ask(question, titles) {
   } finally { console.error = originalError; sqlite.close(); }
 }
 
-test("ask opens with the uncovered-records note when a law question still finds records", async () => {
+test("ask retains the uncovered-records note after the cited lead when a law question still finds records", async () => {
   const json = await ask("臺中市議會監視器法規", ["監視器法規修正草案", "監視器法規修正草案"]);
   assert.ok(json.records.length > 0);
-  assert.equal(json.answer.sentences[0].text, UNCOVERED_LAW_NOTE + UNCOVERED_RECORDS_NOTE);
-  assert.deepEqual(json.answer.sentences[0].record_ids, []);
-  assert.ok(!json.answer.sentences.slice(1).some(sentence => sentence.text.includes(UNCOVERED_RECORDS_NOTE)));
+  assert.ok(json.answer.sentences[0].record_ids.length > 0);
+  const notes = json.answer.sentences.filter(sentence => sentence.text.includes(UNCOVERED_RECORDS_NOTE));
+  assert.deepEqual(notes, [{ text: UNCOVERED_LAW_NOTE + UNCOVERED_RECORDS_NOTE, record_ids: [] }]);
 });
 
 test("ask adds no uncovered-records note when the question is not about law or statistics", async () => {

@@ -5,6 +5,7 @@ import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGapSentences, replyStatusLabel } from "./national-reply-gap.js";
 import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence } from "./national-empty-hint.js";
 import { leadIntentSentence } from "./national-lead.js";
+import { leadTemplateAnswer } from "./national-lead.js";
 
 export const MODEL = "MiniMax-M2.7";
 export const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
@@ -1007,6 +1008,7 @@ export async function handleNationalAsk(request, env, responseJson) {
   if (everyDate !== null) answer.sentences.splice(1, 0, everyDate);
   answer.sentences = leadIntentSentence(answer.sentences);
   let uncoveredNote = null;
+  let missingCouncilor = null;
   if (result.records.length === 0) {
     const hint = emptyResultHintSentence({ ...filters, ...(councilScope ? { scope: "council" } : {}) }, question);
     if (hint !== null) answer.sentences.push(hint);
@@ -1014,7 +1016,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     const uncovered = uncoveredSourceSentence(question, result.records);
     uncoveredNote = uncovered;
     if (uncovered !== null) answer.sentences.unshift(uncovered);
-    const missingCouncilor = councilorNotFoundSentence(councilorName, result.records);
+    missingCouncilor = councilorNotFoundSentence(councilorName, result.records);
     if (missingCouncilor !== null) answer.sentences.unshift(missingCouncilor);
   }
   const uncoveredCouncil = uncoveredCouncilSentence(question);
@@ -1081,6 +1083,7 @@ export async function handleNationalAsk(request, env, responseJson) {
       }
     }
   }
+  if (answer.kind === "template" && result.records.length > 0) answer.sentences = leadTemplateAnswer(answer.sentences, result.records, [missingCouncilor, uncoveredNote, uncoveredCouncil], filters);
   return reply({ parser, filters, standalone_question: question, records: [...result.records, ...crossCityExtras, ...citedExtras], next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
 }
 

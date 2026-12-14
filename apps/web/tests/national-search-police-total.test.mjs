@@ -111,6 +111,6 @@ test("ask forwards the topic total into the one-sentence answer", async () => {
     const json = await response.json();
     assert.deepEqual(json.filters, { jurisdiction: "臺中市", topic: "police" });
     assert.equal(json.total, 3);
-    assert.ok(json.answer.sentences[0].text.startsWith("共找到 3 筆符合條件的紀錄"));
+    assert.ok(json.answer.sentences.some(sentence => sentence.text.startsWith("共找到 3 筆符合條件的紀錄")));
   } finally { console.error = originalError; sqlite.close(); }
 });

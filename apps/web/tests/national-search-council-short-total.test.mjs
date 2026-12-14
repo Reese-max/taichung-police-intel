@@ -98,6 +98,6 @@ test("ask forwards the council scope total and jurisdiction counts into the answ
       { jurisdiction: "臺中市", count: 2 },
       { jurisdiction: "臺北市", count: 1 },
     ]);
-    assert.ok(json.answer.sentences[1].text.includes("全部命中的轄區分布：臺中市 2 筆、臺北市 1 筆"));
+    assert.ok(json.answer.sentences.some(sentence => sentence.text.includes("全部命中的轄區分布：臺中市 2 筆、臺北市 1 筆")));
   } finally { console.error = originalError; sqlite.close(); }
 });

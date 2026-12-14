@@ -185,6 +185,7 @@ export function validateAskAnswer(value) {
         record_ids: Array.isArray(sentence.record_ids)
           ? sentence.record_ids.filter(id => Number.isSafeInteger(id) && id > 0).slice(0, 50)
           : [],
+        ...(typeof sentence.source_text === "string" && sentence.source_text.trim() ? { source_text: sentence.source_text } : {}),
       };
     })
     .slice(0, 12);
@@ -215,6 +216,11 @@ export function validateAskResponse(json) {
     total_capped: json.total_capped,
   });
   const { records, next_cursor, ...total } = data;
+  for (let i = 0; i < records.length; i++) {
+    if (records[i].kind === "council_qa" && typeof json.records[i].outcome === "string") {
+      records[i].outcome = json.records[i].outcome;
+    }
+  }
   const result = { parser: json.parser, filters: json.filters, records, notice: json.notice, next_cursor, ...total, answer: validateAskAnswer(json.answer),
     paging: { ...(json.scope === "council" ? { scope: "council" } : {}), ...(json.filters.region === "six" ? { region: "six" } : {}) } };
   if (typeof json.standalone_question === "string") {

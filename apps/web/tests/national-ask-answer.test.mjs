@@ -82,7 +82,7 @@ test("national ask response includes a deterministic answer bound to records", a
     }), env);
     assert.equal(response.status, 200);
     const json = await response.json();
-    assert.equal(json.answer.sentences[0].text, "共找到 25 筆符合條件的紀錄，本頁列出 20 筆。");
+    assert.ok(json.answer.sentences.some(sentence => sentence.text === "共找到 25 筆符合條件的紀錄，本頁列出 20 筆。"));
     const ids = new Set(json.records.map(record => record.id));
     for (const sentence of json.answer.sentences) {
       for (const id of sentence.record_ids) assert.ok(ids.has(id));

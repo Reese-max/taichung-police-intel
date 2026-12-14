@@ -64,6 +64,6 @@ test("national ask answer states the searched conditions", async () => {
     }), env);
     assert.equal(response.status, 200);
     const json = await response.json();
-    assert.ok(json.answer.sentences[1].text.startsWith("查詢條件：關鍵字「交通改善」、轄區 臺中市；本頁紀錄的轄區分布："));
+    assert.ok(json.answer.sentences.some(sentence => sentence.text.startsWith("查詢條件：關鍵字「交通改善」、轄區 臺中市；本頁紀錄的轄區分布：")));
   } finally { console.error = originalError; sqlite.close(); }
 });

@@ -29,3 +29,39 @@ export function leadIntentSentence(sentences) {
   }
   return sentences;
 }
+
+// Lead with an actual record; totals and query adjustments are supporting context.
+export function leadTemplateAnswer(sentences, records, caveats = [], filters = {}) {
+  const list = records.filter(row => Number.isSafeInteger(row?.id));
+  if (!list.length) return sentences;
+  const qa = list.filter(row => row.kind === "council_qa");
+  const bills = list.filter(row => ["bill", "bill_gov", "bill_other", "ly_bill"].includes(row.kind));
+  const names = [...new Set(qa.flatMap(row => typeof row.proposer === "string" ? row.proposer.split(/[、，,；;\s]+/) : [])
+    .map(name => name.replace(/議員$/, "")).filter(name => /^[\p{Script=Han}]{2,5}$/u.test(name)))];
+  const short = (value, limit) => {
+    const chars = Array.from((typeof value === "string" ? value : "").replace(/[「」\r\n。！？]/g, " ").replace(/\s+/g, " ").trim());
+    return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : chars.join("");
+  };
+  const dates = qa.map(row => typeof row.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(row.event_date) ? row.event_date.slice(0, 10) : "").filter(Boolean).sort();
+  const keyword = typeof filters?.q === "string" ? filters.q.trim() : "";
+  const topic = keyword && Array.from(keyword).length <= 10 && !/[「」。！？\r\n]/.test(keyword) && qa.every(row => typeof row.title === "string" && row.title.includes(keyword)) ? `「${keyword}」` : "";
+  const qaText = qa.length ? `本頁有 ${qa.length} 筆議會${topic}質詢問答${names.length ? `，至少 ${names.length} 位提問議員包括${names.slice(0, 3).join("、")}` : ""}${dates.length ? `，所列有日期紀錄最近為 ${dates.at(-1)}` : ""}` : "";
+  const titles = [...new Set(bills.map(row => short(row.title, 24)).filter(Boolean))];
+  const billText = bills.length ? `本頁有 ${bills.length} 筆議案${titles.length ? `，包括「${titles.slice(0, 2).join("」、「")}」` : ""}` : "";
+  const firstTitle = short(list.find(row => typeof row.title === "string" && row.title.trim())?.title, 39);
+  let text = qaText && billText ? `${qaText}；另有 ${bills.length} 筆議案` : qaText || billText || (firstTitle ? `相關紀錄包括「${firstTitle}」` : "相關紀錄未標示標題");
+  if (Array.from(text).length > 79) text = qaText && billText ? `本頁有 ${qa.length} 筆議會質詢問答及 ${bills.length} 筆議案${titles.length ? `，包括「${titles[0]}」` : ""}` : (qaText ? `本頁有 ${qa.length} 筆議會質詢問答${names.length ? `，至少 ${names.length} 位提問議員包括${names.slice(0, 3).join("、")}` : ""}` : `本頁有 ${bills.length} 筆議案${titles.length ? `，包括「${titles[0]}」` : ""}`);
+  const lead = { text: text + "。", record_ids: list.map(row => row.id) };
+  const content = sentences.findIndex(sentence => !caveats.includes(sentence) && sentence.record_ids?.length > 0
+    && !/^(共找到 |本頁列出 |在 .*期間查不到|在 .*之後查不到|在 .*之前查不到|查詢條件：)/.test(sentence.text));
+  sentences = sentences.map((sentence, index) => {
+    if (index !== content && !sentence.text?.startsWith("質詢問答（")) return sentence;
+    const text = sentence.text.replace(/「([^」]*)」/g, (quote, text) => {
+        const chars = Array.from(text);
+        return chars.length > 40 ? `「${chars.slice(0, 39).join("")}…」` : quote;
+      });
+    return text === sentence.text ? sentence : { ...sentence, text, source_text: sentence.text };
+  });
+  if (content < 0) return [lead, ...sentences];
+  return [lead, sentences[content], ...sentences.slice(0, content), ...sentences.slice(content + 1)];
+}

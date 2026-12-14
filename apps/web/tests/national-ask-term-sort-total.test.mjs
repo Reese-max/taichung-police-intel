@@ -40,7 +40,7 @@ test("a single-council ask re-sorted by term reuses the first search's total", a
     assert.ok(json.records[0].case_number.startsWith("第4屆"));
     assert.equal(json.total, 25);
     assert.equal(json.total_capped, false);
-    assert.ok(json.answer.sentences[0].text.startsWith("共找到 25 筆"));
+    assert.ok(json.answer.sentences.some(sentence => sentence.text.startsWith("共找到 25 筆")));
     assert.equal(prepared.filter(sql => sql.includes("AS total")).length, 1);
   } finally { console.error = originalError; sqlite.close(); }
 });

@@ -159,12 +159,17 @@ export function chatAnswerSources(answer, records) {
           number,
           id,
           title: trimmed(record.title) ?? "標題未提供",
+          ...(record.kind === "council_qa" && trimmed(record.outcome) ? { outcome: trimmed(record.outcome) } : {}),
           authority: trimmed(record.authority) ?? trimmed(record.jurisdiction) ?? "機關未提供",
           dateLabel: trimmed(record.event_date) ?? "官方未提供日期",
           url: typeof record.official_url === "string" && record.official_url !== "" ? record.official_url : null,
         });
       }
       if (!refs.includes(number)) refs.push(number);
+    }
+    if (refs.length && typeof sentence?.source_text === "string" && sentence.source_text !== text) {
+      const source = sources[refs[0] - 1];
+      (source.excerpts ??= []).push({ text: sentence.source_text, refs });
     }
     return { text, refs };
   });
