@@ -184,7 +184,7 @@ async function reserve(env, day, ip) {
   return Boolean(row);
 }
 
-function rulesFilters(question) {
+function rulesFilters(question, modelKeyword = false) {
   const police = /(?:警政|警察|治安)(?:相關|有關|議題|方面)/.test(question);
   const bulletin = STATS_BULLETIN_QUESTION.test(question);
   const press = !bulletin && PRESS_RELEASE_QUESTION.test(question);
@@ -216,9 +216,9 @@ function rulesFilters(question) {
     q = stripped;
   }
   q = q.replace(/^[\s，。！？、,.!?：:]+|[\s，。！？、,.!?：:]+$/g, "").trim();
-  {
-    q = q.replace(/政府警察局|警察局|市政總質詢|市政總|質詢|書面|答應|提供|會後|追蹤|事項|研議|最常|怎麼|如何|答復|問題|議題|哪些|有沒有|政府/g, "");
-    const terms = segmentWords(q).filter(word => word !== "中" && !FOLLOWUP_REFERENCE.test(word) && !FOLLOWUP_FILLER.test(word));
+  if (!modelKeyword) {
+    q = q.replace(/政府警察局|市政總質詢|市政總|質詢|書面|答應|提供|會後|追蹤|事項|研議|最常|怎麼|如何|答復|問題|議題|主題|哪些|有沒有|政府/g, "");
+    const terms = segmentWords(q).filter(word => word !== "中" && !FOLLOWUP_FILLER.test(word));
     q = terms.join("");
     if (q.length > 6) q = terms.filter(word => word.length <= 6).sort((a, b) => b.length - a.length)[0] || "";
   }
@@ -410,7 +410,7 @@ function validateFilters(content) {
     || typeof data.q !== "string" || !data.q.trim() || data.q.trim().length > 50 || data.q.includes("\0")
     || (data.from !== undefined && !validDate(data.from)) || (data.to !== undefined && !validDate(data.to))
     || (data.from && data.to && data.from > data.to)) throw new Error("invalid output");
-  const parsed = rulesFilters(data.q);
+  const parsed = rulesFilters(data.q, true);
   if (!parsed.q && parsed.topic !== "police" && parsed.kind !== "stats_bulletin" && parsed.kind !== "police_press_release" && parsed.kind !== "fraud_statistic" && parsed.kind !== "dataset") throw new Error("invalid output");
   const jurisdiction = typeof data.jurisdiction === "string" ? data.jurisdiction.trim().replace(/^台/, "臺") : data.jurisdiction;
   return { ...(parsed.q ? { q: parsed.q } : {}), ...(JURISDICTIONS.has(jurisdiction) ? { jurisdiction } : {}),
@@ -652,7 +652,6 @@ export async function handleNationalAsk(request, env, responseJson) {
   if (!search.ok) return search;
   let result = await search.json();
   let splitFrom;
-  let singleFrom;
   const retrySingleTerms = async (base, split, sort) => {
     for (const term of split.split(" ").filter(word => !/^(?:警察局|政府|問題|議題)$/.test(word)).sort((a, b) => b.length - a.length)) {
       const candidate = { ...base, q: term };
@@ -675,20 +674,11 @@ export async function handleNationalAsk(request, env, responseJson) {
         splitFrom = filters.q;
         filters = splitFilters;
         result = retryResult;
-      } else if (parser.kind === "llm") {
-        const single = await retrySingleTerms(filters, split);
-        if (single.error) return single.error;
-        if (single.result) {
-          singleFrom = filters.q;
-          filters = single.filters;
-          result = single.result;
-        }
       }
     }
   }
   let notice = "篩選條件可能由 AI（MiniMax-M2.7）解析；每筆紀錄均為官方來源資料，請透過官方連結查證。";
   if (splitFrom !== undefined) notice += ` 原關鍵字「${splitFrom}」查無結果，已改為同時比對「${filters.q}」的各個詞。`;
-  if (singleFrom !== undefined) notice += ` 原關鍵字「${singleFrom}」查無結果，已改為比對單一詞「${filters.q}」。`;
   const councilorName = councilorNameFromQuestion(question);
   if (parser.kind === "llm" && result.records.length === 0 && councilorName !== null) {
     const byName = { ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.from !== undefined ? { from: filters.from } : {}), ...(filters.to !== undefined ? { to: filters.to } : {}), proposer: councilorName };
@@ -699,6 +689,19 @@ export async function handleNationalAsk(request, env, responseJson) {
         filters = byName;
         result = retryResult;
         notice += ` 原條件查不到列名「${councilorName}」議員的紀錄，已改依議員姓名查詢。`;
+      }
+    }
+  }
+  if (parser.kind === "llm" && result.records.length === 0) {
+    const split = splitKeyword(filters.q);
+    if (split !== null) {
+      const single = await retrySingleTerms(filters, split);
+      if (single.error) return single.error;
+      if (single.result) {
+        const singleFrom = filters.q;
+        filters = single.filters;
+        result = single.result;
+        notice += ` 原關鍵字「${singleFrom}」查無結果，已改為比對單一詞「${filters.q}」。`;
       }
     }
   }

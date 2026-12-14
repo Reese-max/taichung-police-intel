@@ -11,11 +11,16 @@ test("every starter finds records in a national database", async () => {
   sqlite.exec("INSERT INTO sources VALUES ('s','p','a',NULL,'r','METADATA_ONLY','l','r','h','t')");
   const insert = sqlite.prepare("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,official_url,fetched_at,content_sha256,rights_class) VALUES (?, 's', ?, ?, ?, ?, ?, 't', 'h', 'METADATA_ONLY')");
   const rows = [
-    ['council_qa', '臺中市', '交通執法'], ['council_qa', '桃園市', '詐騙'],
-    ['council_qa', '臺北市', '治安'], ['council_qa', '新北市', '交通'],
-    ['ly_bill', '立法院', '警察職權'], ['tender', '全國', '監視器'],
+    ['council_qa', '臺中市', '警察局交通執法'], ['council_qa', '桃園市', '警察局詐騙'],
+    ['council_qa', '臺北市', '警察局治安'], ['council_qa', '新北市', '警察局交通'],
+    ['ly_bill', '立法院', '警察職權'], ['tender', '全國', '警察局監視器'],
     ['stats_bulletin', '全國', '警政統計'], ['fraud_statistic', '全國', '詐騙統計'],
     ['police_press_release', '全國', '治安新聞'], ['dataset', '全國', '交通資料'],
+    ['council_qa', '臺中市', '警察局治安'], ['council_qa', '桃園市', '警察局交通'],
+    ['council_qa', '臺北市', '警察局詐騙'], ['council_qa', '新北市', '警察局監視器'],
+    ['ly_bill', '立法院', '警察職權修法'], ['tender', '全國', '警察局監視器維護'],
+    ['stats_bulletin', '全國', '交通統計'], ['fraud_statistic', '全國', '詐騙案件統計'],
+    ['police_press_release', '全國', '交通執法'], ['dataset', '全國', '治安資料'],
   ];
   rows.forEach(([kind, jurisdiction, title], i) => insert.run(i + 1, kind, jurisdiction, String(i + 1), title, `https://example.org/${i + 1}`));
   const db = { prepare(sql) { const statement = sqlite.prepare(sql); const wrap = values => ({
