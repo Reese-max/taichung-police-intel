@@ -8,7 +8,7 @@ const TPE_REPLY_URL = TPE_GAZETTE_URL + "pdf/docReply.html?rid=";
 
 export function asksAboutReply(question) {
   if (typeof question !== "string") return false;
-  return /答復|答覆|回覆|回復|回應|回答|怎麼答|如何答|怎麼回(?!事)|如何回|(?:沒有?|未)[答回](?![來去家頭])/.test(question.replace(/\s+/g, ""));
+  return /答復|答覆|回覆|回復|回應|回答|怎麼答|如何答|怎麼回(?!事)|如何回|(?:沒有?|未)[答回](?![來去家頭])|答詢|(?:怎麼|如何)說(?:明)?(?!服)/.test(question.replace(/\s+/g, ""));
 }
 
 export function isTpeGazetteWrittenInterpellation(record) {
