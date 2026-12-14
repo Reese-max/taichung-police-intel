@@ -515,6 +515,7 @@ export function verifyLlmAnswerSentences(sentences, records) {
     .replace(/(?:民國)?(\d{2,3})年(\d{1,2})月(\d{1,2})日/g,
       (_match, year, month, day) => { dates.add(`${Number(year) + 1911}-${pad(month)}-${pad(day)}`); return " "; });
   const digitRuns = text => (ascii(text).match(/\d+/g) ?? []).map(run => run.replace(/^0+/, "") || "0");
+  const squash = value => value.replace(/\s+/g, "");
   const kept = [];
   for (const item of sentences) {
     if (item === null || typeof item !== "object" || Array.isArray(item) || typeof item.text !== "string") continue;
@@ -538,9 +539,9 @@ export function verifyLlmAnswerSentences(sentences, records) {
     let badQuote = false;
     for (const match of text.matchAll(/「([^」]*)」/g)) {
       const quote = match[1];
-      if (quote === "" || Array.from(quote).length > 120
-        || !cited.some(record => (typeof record.title === "string" && record.title.includes(quote))
-          || (typeof record.outcome === "string" && record.outcome.includes(quote)))) { badQuote = true; break; }
+      if (quote === "" || squash(quote) === "" || Array.from(quote).length > 120
+        || !cited.some(record => (typeof record.title === "string" && squash(record.title).includes(squash(quote)))
+          || (typeof record.outcome === "string" && squash(record.outcome).includes(squash(quote))))) { badQuote = true; break; }
     }
     if (badQuote) continue;
     kept.push({ text, record_ids: [...item.record_ids] });
