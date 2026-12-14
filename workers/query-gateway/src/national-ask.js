@@ -528,8 +528,12 @@ export function verifyLlmAnswerSentences(sentences, records) {
       for (const key of ["title", "outcome", "case_number"]) if (typeof record[key] === "string") extractDates(ascii(record[key]), allowedDates);
       for (const key of ["title", "outcome", "case_number", "jurisdiction", "event_date"]) if (typeof record[key] === "string") for (const run of digitRuns(record[key])) allowedNumbers.add(run);
     }
-    const checking = extractDates(ascii(text), dates);
+    const allowedRocYears = new Set();
+    for (const date of allowedDates) allowedRocYears.add(String(Number(date.slice(0, 4)) - 1911));
+    let checking = extractDates(ascii(text), dates);
     if ([...dates].some(date => !allowedDates.has(date))) continue;
+    checking = checking.replace(/(?:民國\s*)?(\d{2,3})\s*年(?:度)?/g,
+      (match, year) => (allowedRocYears.has(String(Number(year))) ? " " : match));
     if (digitRuns(checking).some(run => !allowedNumbers.has(run))) continue;
     let badQuote = false;
     for (const match of text.matchAll(/「([^」]*)」/g)) {
