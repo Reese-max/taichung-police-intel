@@ -9,10 +9,11 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const script = path.join(root, "scripts", "live-canary.mjs");
-const pagePaths = new Set(["/", "/national/", "/tracking/", "/about/", "/sources/"]);
+const pagePaths = new Set(["/", "/national/", "/national/ask/", "/tracking/", "/about/", "/sources/"]);
 const checkNames = [
   "page:/",
   "page:/national/",
+  "page:/national/ask/",
   "page:/tracking/",
   "page:/about/",
   "page:/sources/",
