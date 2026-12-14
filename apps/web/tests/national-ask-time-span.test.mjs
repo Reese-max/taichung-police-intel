@@ -43,7 +43,7 @@ test("rules drop relative time spans and 議員 from keywords", async () => {
       ["近1年臺北市監視器", { jurisdiction: "臺北市", q: "監視器" }],
       ["臺中市議員質詢詐騙", { jurisdiction: "臺中市", q: "詐騙" }],
       ["台中議員有關監視器的提案", { jurisdiction: "臺中市", q: "監視器" }],
-      ["臺北市114年度預算", { jurisdiction: "臺北市", q: "114年度預算" }],
+      ["臺北市114年度預算", { jurisdiction: "臺北市", q: "預算" }],
     ]) {
       const result = await ask({ NATIONAL_DB: db }, question);
       assert.deepEqual(result.filters, filters);

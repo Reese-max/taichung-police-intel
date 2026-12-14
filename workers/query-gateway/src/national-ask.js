@@ -184,7 +184,7 @@ async function reserve(env, day, ip) {
   return Boolean(row);
 }
 
-function rulesFilters(question) {
+function rulesFilters(question, modelKeyword = false) {
   const police = /(?:警政|警察|治安)(?:相關|有關|議題|方面)/.test(question);
   const bulletin = STATS_BULLETIN_QUESTION.test(question);
   const press = !bulletin && PRESS_RELEASE_QUESTION.test(question);
@@ -216,6 +216,17 @@ function rulesFilters(question) {
     q = stripped;
   }
   q = q.replace(/^[\s，。！？、,.!?：:]+|[\s，。！？、,.!?：:]+$/g, "").trim();
+  if (!modelKeyword) {
+    const stripped = q.replace(/政府警察局|市政總質詢|市政總|質詢|書面|答應|提供|會後|追蹤|事項|研議|最常|怎麼|如何|答復|答覆|回覆|回應|問題|議題|主題|哪些|有沒有|政府/g, "");
+    const terms = segmentWords(stripped).filter(word => word !== "中" && !FOLLOWUP_FILLER.test(word));
+    q = terms.join("");
+    // 關鍵字一律收成六個字以內，不論原句是不是問句；優先留最長的主題詞，沒有才留最長的一般詞。
+    if (q.length > 6) {
+      const topical = terms.filter(word => word.length <= 6 && !FOLLOWUP_REFERENCE.test(word) && !/^[0-9０-９]+$/.test(word) && !/^年度?$/.test(word));
+      const pool = topical.length > 0 ? topical : terms.filter(word => word.length <= 6);
+      q = pool.sort((a, b) => b.length - a.length)[0] || "";
+    }
+  }
   return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police && !bulletin && !press && !fraud && !dataset ? { topic: "police" } : {}), ...(/六都/.test(question) && !bulletin && !press && !fraud ? { region: "six" } : {}), ...(bulletin ? { kind: "stats_bulletin" } : press ? { kind: "police_press_release" } : fraud ? { kind: "fraud_statistic" } : dataset ? { kind: "dataset" } : {}) };
 }
 
@@ -404,7 +415,7 @@ function validateFilters(content) {
     || typeof data.q !== "string" || !data.q.trim() || data.q.trim().length > 50 || data.q.includes("\0")
     || (data.from !== undefined && !validDate(data.from)) || (data.to !== undefined && !validDate(data.to))
     || (data.from && data.to && data.from > data.to)) throw new Error("invalid output");
-  const parsed = rulesFilters(data.q);
+  const parsed = rulesFilters(data.q, true);
   if (!parsed.q && parsed.topic !== "police" && parsed.kind !== "stats_bulletin" && parsed.kind !== "police_press_release" && parsed.kind !== "fraud_statistic" && parsed.kind !== "dataset") throw new Error("invalid output");
   const jurisdiction = typeof data.jurisdiction === "string" ? data.jurisdiction.trim().replace(/^台/, "臺") : data.jurisdiction;
   return { ...(parsed.q ? { q: parsed.q } : {}), ...(JURISDICTIONS.has(jurisdiction) ? { jurisdiction } : {}),
@@ -646,6 +657,16 @@ export async function handleNationalAsk(request, env, responseJson) {
   if (!search.ok) return search;
   let result = await search.json();
   let splitFrom;
+  const retrySingleTerms = async (base, split, sort) => {
+    for (const term of split.split(" ").filter(word => !/^(?:警察局|政府|問題|議題)$/.test(word)).sort((a, b) => b.length - a.length)) {
+      const candidate = { ...base, q: term };
+      const retry = await searchWith(candidate, sort);
+      if (!retry.ok) return { error: retry };
+      const found = await retry.json();
+      if (found.records.length > 0) return { filters: candidate, result: found };
+    }
+    return {};
+  };
   if (result.records.length === 0) {
     const split = splitKeyword(filters.q);
     if (split !== null) {
@@ -676,6 +697,22 @@ export async function handleNationalAsk(request, env, responseJson) {
       }
     }
   }
+  // 指名議員且帶日期範圍時，單一詞重試挪到捨棄日期範圍的分支內、排在議員姓名重試之後；
+  // 不然關鍵字若命中他人的紀錄，不限日期的議員姓名查詢就沒有機會執行。
+  const deferSingleTerm = councilorName !== null && (filters.from !== undefined || filters.to !== undefined);
+  if (parser.kind === "llm" && result.records.length === 0 && !deferSingleTerm) {
+    const split = splitKeyword(filters.q);
+    if (split !== null) {
+      const single = await retrySingleTerms(filters, split);
+      if (single.error) return single.error;
+      if (single.result) {
+        const singleFrom = filters.q;
+        filters = single.filters;
+        result = single.result;
+        notice += ` 原關鍵字「${singleFrom}」查無結果，已改為比對單一詞「${filters.q}」。`;
+      }
+    }
+  }
   let droppedRange;
   let termSorted = false;
   if (parser.kind === "llm" && result.records.length === 0 && (filters.from !== undefined || filters.to !== undefined)) {
@@ -697,6 +734,27 @@ export async function handleNationalAsk(request, env, responseJson) {
           notice += ` 原關鍵字「${retryFilters.q}」查無結果，已改為同時比對「${split}」的各個詞。`;
           retryFilters = { ...retryFilters, q: split };
           result = retryResult;
+        }
+      }
+      if (result.records.length === 0 && councilorName !== null) {
+        const byName = { ...(retryFilters.jurisdiction ? { jurisdiction: retryFilters.jurisdiction } : {}), proposer: councilorName };
+        const retry = await searchWith(byName, termSort);
+        if (retry.ok) {
+          const retryResult = await retry.json();
+          if (Array.isArray(retryResult.records) && retryResult.records.length > 0) {
+            notice += ` 原條件查不到列名「${councilorName}」議員的紀錄，已改依議員姓名查詢。`;
+            retryFilters = byName;
+            result = retryResult;
+          }
+        }
+      }
+      if (result.records.length === 0 && split !== null) {
+        const single = await retrySingleTerms(retryFilters, split, termSort);
+        if (single.error) return single.error;
+        if (single.result) {
+          notice += ` 原關鍵字「${retryFilters.q}」查無結果，已改為比對單一詞「${single.filters.q}」。`;
+          retryFilters = single.filters;
+          result = single.result;
         }
       }
     }
