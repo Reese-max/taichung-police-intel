@@ -351,3 +351,16 @@
 - 更新頻率：官方頁面未載明；（估計）依列表日期，47 筆分佈於 113-09-05 至 115-09-03，約每月 1–2 筆但不定期，最新一筆距今逾 3 個月
 - 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.npa.gov.tw/ch/app/folder/622 — HTTP 200，text/html; charset=UTF-8；https://www.npa.gov.tw/ch/app/data/list?module=wg076&id=2305 — HTTP 200，text/html; charset=UTF-8
 - 建議下一步：需 owner 決定：草案預告子區可匿名 GET 取得、47 筆分 4 頁、條目為法規命令／行政規則草案且主站採政府資料開放授權條款-第1版，惟草案非現行法規，「法規命令發布」（id=2306）與 ou3 查詢系統仍未探測，接進每日同步前需先探測現行法規來源；若接入，網站僅顯示標題、日期、分類及官方連結
+
+## 警政署法規命令發布探測結果
+- 探測日期：2026-12-15
+- 請求次數：3（GET https://www.npa.gov.tw/robots.txt、GET https://www.npa.gov.tw/ch/app/data/list?module=wg076&id=2306、GET https://www.npa.gov.tw/ch/app/data/view?module=wg076&id=2306&serno=fad4f09d-a5b9-48f5-b0d7-8a649747fddf 各 1 次，間隔 ≥1 秒）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html; charset=UTF-8，回應為 HTML 錯誤頁（標題「錯誤訊息頁面」）、無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 列表網址：https://www.npa.gov.tw/ch/app/data/list?module=wg076&id=2306（實際取得，頁面標題「法規命令發布-內政部警政署全球資訊網」，列表標示「法規命令發布列表」，條目連結為 /ch/app/data/view?module=wg076&id=2306&serno={UUID}）
+- 最新三筆：1. 修正「警察人員陞遷辦法」部分條文及第5條附件1、附件3、附件4、第6條附件7、附件8（115-12-11）；2. 訂定「交通事故血液檢體採樣及酒精濃度測試檢定辦法」（115-12-09）；3. 修正「擬參選人候選人被罷免人或罷免案提議人之領銜人申請鑑識深度偽造聲音影像辦法」第7條、第9條（115-11-26）
+- 總筆數：頁數 1/7 共有98筆
+- 條目內容：條目頁顯示更新日期、發布單位（警政署法制室）、標題及修正目的／修正意旨說明文字（總說明），附「相關附件：修正總說明及對照表」下載連結（/ch/app/data/doc?module=wg076&detailNo=…&type=s，未下載）與「相關連結：行政院公報刊登網頁」外部連結；無發文字號欄位、頁面本身不含法規條文全文
+- 授權：官方頁面未載明（本頁無授權條款文字，頁尾有「政府網站資料開放宣告」連結；主站宣告採政府資料開放授權條款-第1版，見「## 警政署資料開放宣告與 OPEN DATA 清單探測結果」）
+- 更新頻率：官方頁面未載明；（估計）依列表日期，首頁 15 筆分佈於 113-12-25 至 115-12-11，約每月 1–2 筆但不定期，近一個月內已有 3 筆
+- 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.npa.gov.tw/ch/app/data/list?module=wg076&id=2306 — HTTP 200，text/html; charset=UTF-8；https://www.npa.gov.tw/ch/app/data/view?module=wg076&id=2306&serno=fad4f09d-a5b9-48f5-b0d7-8a649747fddf — HTTP 200，text/html; charset=UTF-8
+- 建議下一步：需 owner 決定：法規命令發布列表可匿名 GET 取得、98 筆分 7 頁、條目為現行法規命令之訂定／修正／廢止發布（發布單位警政署法制室），惟法規全文需另經附件下載或全國法規資料庫取得，是否接進每日同步需 owner 決定；若接入，網站僅顯示標題、日期、分類及官方連結，無全文
