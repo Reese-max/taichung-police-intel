@@ -11,6 +11,12 @@ export function asksAboutReply(question) {
   return /答復|答覆|回覆|回復|回應|回答|怎麼答|如何答|怎麼回(?!事)|如何回|(?:沒有?|未)[答回](?![來去家頭])/.test(question.replace(/\s+/g, ""));
 }
 
+export function isTpeGazetteWrittenInterpellation(record) {
+  if (record === null || typeof record !== "object") return false;
+  return record.kind === "council_written_interpellation" && record.jurisdiction === "臺北市"
+    && typeof record.official_url === "string" && record.official_url.startsWith(TPE_GAZETTE_URL);
+}
+
 export function councilCatalogReplyGapSentence(records, question) {
   if (!asksAboutReply(question) || !Array.isArray(records)) return null;
   const seen = new Set();
@@ -18,6 +24,7 @@ export function councilCatalogReplyGapSentence(records, question) {
   for (const record of records) {
     if (record === null || typeof record !== "object") continue;
     if (!Number.isSafeInteger(record.id) || !REPLY_GAP_KINDS.includes(record.kind) || seen.has(record.id)) continue;
+    if (isTpeGazetteWrittenInterpellation(record)) continue;
     seen.add(record.id);
     eligible.push(record);
   }
