@@ -1,4 +1,5 @@
 import { asksAboutReply } from "./national-reply-gap.js";
+import { replyChangeLeadSentence } from "./national-reply-change-lead.js";
 
 // Mirrors CHAT_INTENT_LEAD_PREFIXES in apps/web/lib/national-chat.js, in the same order.
 export const INTENT_LEAD_PREFIXES = Object.freeze([
@@ -82,6 +83,8 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
       lead = full === text ? { text, record_ids: [record.id] } : { text, source_text: full, record_ids: [record.id] };
     }
   }
+  const change = replyChangeLeadSentence(list, question);
+  if (change !== null) lead = change;
   const content = sentences.findIndex(sentence => !caveats.includes(sentence) && sentence.record_ids?.length > 0
     && !/^(共找到 |本頁列出 |在 .*期間查不到|在 .*之後查不到|在 .*之前查不到|查詢條件：)/.test(sentence.text));
   sentences = sentences.map((sentence, index) => {
