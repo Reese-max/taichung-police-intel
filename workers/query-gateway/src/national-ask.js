@@ -217,10 +217,14 @@ function rulesFilters(question, modelKeyword = false) {
   }
   q = q.replace(/^[\s，。！？、,.!?：:]+|[\s，。！？、,.!?：:]+$/g, "").trim();
   if (!modelKeyword) {
-    q = q.replace(/政府警察局|市政總質詢|市政總|質詢|書面|答應|提供|會後|追蹤|事項|研議|最常|怎麼|如何|答復|問題|議題|主題|哪些|有沒有|政府/g, "");
+    q = q.replace(/政府警察局|市政總質詢|市政總|質詢|書面|答應|提供|會後|追蹤|事項|研議|最常|怎麼|如何|答復|答覆|回覆|回應|問題|議題|主題|哪些|有沒有|政府/g, "");
     const terms = segmentWords(q).filter(word => word !== "中" && !FOLLOWUP_FILLER.test(word));
     q = terms.join("");
-    if (q.length > 6) q = terms.filter(word => word.length <= 6).sort((a, b) => b.length - a.length)[0] || "";
+    if (q.length > 6) {
+      const topical = terms.filter(word => word.length <= 6 && !FOLLOWUP_REFERENCE.test(word) && !/^[0-9０-９]+$/.test(word) && !/^年度?$/.test(word));
+      const pool = topical.length > 0 ? topical : terms.filter(word => word.length <= 6);
+      q = pool.sort((a, b) => b.length - a.length)[0] || "";
+    }
   }
   return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police && !bulletin && !press && !fraud && !dataset ? { topic: "police" } : {}), ...(/六都/.test(question) && !bulletin && !press && !fraud ? { region: "six" } : {}), ...(bulletin ? { kind: "stats_bulletin" } : press ? { kind: "police_press_release" } : fraud ? { kind: "fraud_statistic" } : dataset ? { kind: "dataset" } : {}) };
 }
