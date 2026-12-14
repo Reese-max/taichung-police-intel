@@ -338,3 +338,16 @@
 - 總頁數與總筆數：4 頁、51 筆（列表分頁顯示「頁數 1/4 共有51筆」）
 - 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.npa.gov.tw/ch/app/data/list?module=wg057&id=2218 — HTTP 200，text/html; charset=UTF-8；https://www.npa.gov.tw/ch/app/data/list?module=wg057&id=2218&page=1&pageSize=15 — HTTP 200，text/html; charset=UTF-8
 - 建議下一步：需 owner 決定：GET 分頁確認有效（page 以 0 起計、pageSize 接受 15），全量回補共 4 頁 51 筆，扣除每日已抓的第 1 頁，尚需 3 次唯讀 GET 即可補齊歷史通報；是否回補需 owner 決定；若接入，僅顯示標題、日期、120 字以內摘錄及官方連結，永不儲存 PDF 內文
+
+## 警政署法規專區子區探測結果
+- 探測日期：2026-12-14
+- 請求次數：3（GET https://www.npa.gov.tw/robots.txt、https://www.npa.gov.tw/ch/app/folder/622、https://www.npa.gov.tw/ch/app/data/list?module=wg076&id=2305 各 1 次，間隔 ≥1 秒）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html; charset=UTF-8，回應為 HTML 錯誤頁（標題「錯誤訊息頁面」）、無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 法規專區網址：https://www.npa.gov.tw/ch/app/folder/622（實際取得，頁面標題「全國警察法規-內政部警政署全球資訊網」）
+- 子區網址：https://www.npa.gov.tw/ch/app/data/list?module=wg076&id=2305（主內容區 page_menu 第一個 www.npa.gov.tw 連結「草案預告」；同區另有「法規命令發布」id=2306 與 ou3.npa.gov.tw/law 查詢連結；實際取得，頁面標題「草案預告-內政部警政署全球資訊網」）
+- 子區前三筆：1. 預告「警察人員陞遷辦法」部分條文及第5條附件1、附件3、附件4、第6條附件7、附件8修正草案（115-09-03）；2. 預告「警察人員獎懲標準」第9條修正草案（115-07-17）；3. 預告訂定「少年事件使用約束工具辦法」草案（115-07-15）
+- 條目類型：法規命令與行政規則之草案預告（辦法、標準等之訂定或修正草案，發布單位均為警政署法制室）；列表標示「草案預告列表」，分頁顯示「頁數 1/4 共有47筆」，條目連結為 /ch/app/data/view?module=wg076&id=2305&serno={UUID}
+- 授權：官方頁面未載明（本頁無授權條款文字，頁尾有「政府網站資料開放宣告」連結；主站宣告採政府資料開放授權條款-第1版，見「## 警政署資料開放宣告與 OPEN DATA 清單探測結果」）
+- 更新頻率：官方頁面未載明；（估計）依列表日期，47 筆分佈於 113-09-05 至 115-09-03，約每月 1–2 筆但不定期，最新一筆距今逾 3 個月
+- 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.npa.gov.tw/ch/app/folder/622 — HTTP 200，text/html; charset=UTF-8；https://www.npa.gov.tw/ch/app/data/list?module=wg076&id=2305 — HTTP 200，text/html; charset=UTF-8
+- 建議下一步：需 owner 決定：草案預告子區可匿名 GET 取得、47 筆分 4 頁、條目為法規命令／行政規則草案且主站採政府資料開放授權條款-第1版，惟草案非現行法規，「法規命令發布」（id=2306）與 ou3 查詢系統仍未探測，接進每日同步前需先探測現行法規來源；若接入，網站僅顯示標題、日期、分類及官方連結
