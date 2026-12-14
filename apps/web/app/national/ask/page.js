@@ -366,8 +366,8 @@ export default function NationalAskPage() {
       {CHAT_STARTER_QUESTIONS.map(item => <button key={item.label} type="button" className="national-chat-starter" onClick={() => ask(item.question)}><span className="national-chat-starter-label">{item.label}</span><span className="national-chat-starter-question">{item.question}</span></button>)}
     </div>}
 
-    <button type="button" onClick={startNewConversation} disabled={turns.some(turn => turn.status === "loading")}>新對話</button>
-    <button type="button" onClick={copyConversation} disabled={turns.some(turn => turn.status === "loading") || chatConversationCopyText(turns) === ""}>複製整段對話</button>
+    <button type="button" className="national-chat-tool" onClick={startNewConversation} disabled={turns.some(turn => turn.status === "loading")}>新對話</button>
+    <button type="button" className="national-chat-tool" onClick={copyConversation} disabled={turns.some(turn => turn.status === "loading") || chatConversationCopyText(turns) === ""}>複製整段對話</button>
     {copyNotice.id === "conversation" && <p role="status">{copyNotice.text}</p>}
     <button type="button" className="national-chat-history-toggle" ref={historyToggleRef} aria-expanded={historyOpen} aria-controls="national-chat-history" onClick={() => setHistoryOpen(true)}>對話紀錄</button>
     <nav id="national-chat-history" className={historyOpen ? "national-chat-history is-open" : "national-chat-history"} aria-label="對話紀錄">
@@ -450,7 +450,7 @@ export default function NationalAskPage() {
 
     <form className="national-chat-composer" onSubmit={e => { e.preventDefault(); ask(draft); }}>
       <label htmlFor="national-chat-input">輸入問題</label>
-      <textarea id="national-chat-input" ref={inputRef} rows={1} maxLength={CHAT_QUESTION_LIMIT} value={draft} aria-describedby={draftCount !== "" ? "national-chat-count" : undefined}
+      <textarea id="national-chat-input" ref={inputRef} placeholder="輸入問題，Enter 送出" rows={1} maxLength={CHAT_QUESTION_LIMIT} value={draft} aria-describedby={draftCount !== "" ? "national-chat-count" : undefined}
         onChange={e => setDraft(e.target.value)}
         onKeyDown={e => { if (shouldSubmitOnKey({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing, keyCode: e.keyCode })) { e.preventDefault(); ask(draft); } }} />
       {draftCount !== "" && <span id="national-chat-count" className="national-chat-count">{draftCount}</span>}

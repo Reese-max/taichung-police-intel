@@ -279,6 +279,7 @@
   .national-chat-history-toggle, .national-chat-history-close, .national-chat-history-backdrop { display: none; }
   .national-chat-history { position: fixed; top: 96px; left: 16px; width: 220px; max-height: calc(100vh - 220px); overflow-y: auto; }
   .national-chat { margin-left: max(252px, calc((100vw - 760px) / 2)); }
+  .national-chat-composer { padding-left: calc(max(252px, calc((100vw - 760px) / 2)) + 16px); padding-right: max(16px, calc(100% - max(252px, calc((100vw - 760px) / 2)) - 744px)); }
 }
 .national-chat-thread {
   list-style: none;
@@ -320,7 +321,7 @@
 .national-chat-understood, .national-chat-kind, .national-chat-as-of, .national-chat-official-links, .national-chat-search-link { margin: 0.5rem 0 0; color: var(--text-muted); font-size: .84rem; }
 .national-chat-official-links a, .national-chat-search-link a { color: var(--text); text-underline-offset: 3px; }
 .national-chat-followups > p { flex-basis: 100%; margin: 0; color: var(--text-muted); }
-.national-chat-action {
+.national-chat-tool, .national-chat-action {
   min-height: 44px;
   margin: 0.5rem 8px 0 0;
   padding: 0 12px;
@@ -331,8 +332,8 @@
   font: inherit;
   cursor: pointer;
 }
-.national-chat-action:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
-.national-chat-action:disabled { cursor: not-allowed; opacity: .65; }
+.national-chat-tool:focus-visible, .national-chat-action:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+.national-chat-tool:disabled, .national-chat-action:disabled { cursor: not-allowed; opacity: .65; }
 .national-chat-composer {
   position: fixed;
   left: 0;
@@ -366,7 +367,9 @@
   color: var(--text);
   background: var(--bg);
 }
-.national-chat-composer button { min-height: 44px; }
+.national-chat-composer button { flex: 0 0 auto; width: auto; min-height: 44px; }
+/* Line the input up with the conversation column; the shared mobile .pq-btn-primary width:100% must not squeeze the textarea. */
+.national-chat-composer { padding-inline: max(16px, calc((100% - 728px) / 2)); }
 .national-chat-composer :focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 
 .national-chat-count { align-self: center; flex-shrink: 0; font-size: .78rem; color: var(--text-muted); white-space: nowrap; }
