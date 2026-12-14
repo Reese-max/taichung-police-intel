@@ -545,6 +545,17 @@ export function verifyLlmAnswerSentences(sentences, records) {
 }
 
 export async function writeLlmAnswer(question, records, env) {
+  const toId = value => {
+    if (Number.isSafeInteger(value)) return value;
+    if (typeof value === "string") {
+      const match = value.match(/^\s*\[?\s*(\d{1,15})\s*\]?\s*$/);
+      if (match) {
+        const id = Number(match[1]);
+        if (Number.isSafeInteger(id)) return id;
+      }
+    }
+    return null;
+  };
   const controller = new AbortController();
   let timer;
   const timeout = new Promise((_, reject) => { timer = setTimeout(() => { controller.abort(); reject(new Error("MODEL_TIMEOUT")); }, 10000); });
@@ -575,8 +586,8 @@ export async function writeLlmAnswer(question, records, env) {
         || data.sentences.some(item => item === null || typeof item !== "object" || Array.isArray(item)
           || typeof item.text !== "string" || item.text.trim() === ""
           || !Array.isArray(item.ids) || item.ids.length === 0
-          || item.ids.some(id => !Number.isSafeInteger(id)))) throw new Error("MODEL_OUTPUT_INVALID");
-      return data.sentences.map(item => ({ text: item.text.trim(), record_ids: [...new Set(item.ids)] }));
+          || item.ids.some(id => toId(id) === null))) throw new Error("MODEL_OUTPUT_INVALID");
+      return data.sentences.map(item => ({ text: item.text.trim(), record_ids: [...new Set(item.ids.map(toId))] }));
     })(), timeout]);
   } finally { clearTimeout(timer); }
 }
