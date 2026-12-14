@@ -153,3 +153,54 @@ export function promoteReplyGapSentences(sentences, question) {
   }
   return out;
 }
+
+export function pendingReplyLeadSentence(records, question) {
+  if (!asksPendingReply(question) || !Array.isArray(records)) return null;
+  const seen = new Set();
+  const eligible = [];
+  for (const record of records) {
+    if (!isTpeGazetteWrittenInterpellation(record) || !Number.isSafeInteger(record.id) || seen.has(record.id)) continue;
+    seen.add(record.id);
+    eligible.push(record);
+  }
+  if (eligible.length === 0) return null;
+  const pending = eligible.filter(record => !record.official_url.startsWith(TPE_REPLY_URL));
+  if (pending.length === 0) {
+    return {
+      text: `本頁 ${eligible.length} 筆臺北市書面質詢都已在官方頁面附答復連結（本站未收錄答復內容）。`,
+      record_ids: eligible.map(record => record.id),
+    };
+  }
+  const date = record => typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)
+    ? record.event_date.slice(0, 10) : "";
+  const shown = [...pending].sort((a, b) => date(b).localeCompare(date(a))).slice(0, 3);
+  const cut = (value, limit) => {
+    const chars = Array.from(value.trim().split(/[「」\r\n]/, 1)[0]);
+    return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : chars.join("");
+  };
+  const who = record => {
+    const raw = typeof record.proposer === "string" ? record.proposer.trim() : "";
+    const name = raw.endsWith("議員") ? raw.slice(0, -2) : raw;
+    return name === "" ? "" : ` ${Array.from(name).slice(0, 20).join("")}議員`;
+  };
+  const item = (record, limit) => {
+    const title = cut(typeof record.title === "string" ? record.title : "", limit);
+    return `${date(record) || "日期未標示"}${who(record)}「${title === "" ? "（無標題）" : title}」`;
+  };
+  const build = limit => `本頁 ${eligible.length} 筆臺北市書面質詢中，有 ${pending.length} 筆同步時官方頁面未見答復連結，最新的是：${shown.map(record => item(record, limit)).join("；")}。`;
+  const text = build(30);
+  const full = build(120);
+  const record_ids = shown.map(record => record.id);
+  return full === text ? { text, record_ids } : { text, source_text: full, record_ids };
+}
+
+export function applyPendingReplyLead(sentences, records, question) {
+  if (!Array.isArray(sentences)) return sentences;
+  const lead = pendingReplyLeadSentence(records, question);
+  if (lead === null) return sentences;
+  const first = sentences[0]?.text;
+  if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) {
+    return [lead, ...sentences.slice(1)];
+  }
+  return [lead, ...sentences];
+}
