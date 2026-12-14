@@ -99,7 +99,7 @@ export function tpeDqReplyLinkSentence(records, question, options = {}) {
     const proposer = typeof record.proposer === "string" && record.proposer.trim() ? ` ${record.proposer.trim()}議員` : "";
     const title = typeof record.title === "string" ? record.title.trim() : "";
     const chars = Array.from(title);
-    const label = title === "" ? "（無標題）" : chars.length > 40 ? chars.slice(0, 40).join("") + "…" : title;
+    const label = title === "" ? "（無標題）" : chars.length > 120 ? chars.slice(0, 120).join("") + "…" : title;
     return `${date}${proposer}「${label}」`;
   });
   const recordIds = eligible.map(record => record.id);
