@@ -186,7 +186,11 @@ export function checkAnswerSentences(answer, records) {
     const dates = [];
     const withoutDates = extractDates(text, dates);
     for (const date of dates) if (!allowedDates.includes(date)) unsupported_tokens++;
-    for (const number of numbers(withoutDates)) if (!allowedNumbers.has(number)) unsupported_tokens++;
+    const allowedRocYears = new Set();
+    for (const date of allowedDates) allowedRocYears.add(String(Number(date.slice(0, 4)) - 1911));
+    const withoutRocYears = withoutDates.replace(/(?:民國\s*)?(\d{2,3})\s*年(?:度)?/g,
+      (match, year) => (allowedRocYears.has(String(Number(year))) ? " " : match));
+    for (const number of numbers(withoutRocYears)) if (!allowedNumbers.has(number)) unsupported_tokens++;
     for (const [, quote] of text.matchAll(/「([^」]*)」/g)) {
       if (!quote || squash(quote) === "" || Array.from(quote).length > 120 || !cited.some(record =>
         (typeof record.title === "string" && squash(record.title).includes(squash(quote))) || (typeof record.outcome === "string" && squash(record.outcome).includes(squash(quote))))) unsupported_tokens++;
