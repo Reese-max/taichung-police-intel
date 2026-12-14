@@ -136,6 +136,33 @@ export function chatAggregateSentence(text) {
     || text.startsWith("這些紀錄最近一次同步於 ");
 }
 
+export function chatPlainText(text) {
+  if (typeof text !== "string") return "";
+  const segments = [];
+  let index = 0;
+  while (index < text.length) {
+    const open = text.indexOf("「", index);
+    if (open === -1) {
+      segments.push({ quoted: false, value: text.slice(index) });
+      break;
+    }
+    if (open > index) segments.push({ quoted: false, value: text.slice(index, open) });
+    const close = text.indexOf("」", open + 1);
+    if (close === -1) {
+      segments.push({ quoted: true, value: text.slice(open) });
+      break;
+    }
+    segments.push({ quoted: true, value: text.slice(open, close + 1) });
+    index = close + 1;
+  }
+  const plain = value => value
+    .replaceAll("本頁有 ", "這次查到 ")
+    .replaceAll("本頁含 ", "這次查到 ")
+    .replaceAll("本頁列出 ", "這次列出 ")
+    .replaceAll("本頁", "這次查到的");
+  return segments.map(segment => segment.quoted ? segment.value : plain(segment.value)).join("");
+}
+
 export function chatAnswerSources(answer, records) {
   const empty = { sentences: [], sources: [] };
   if (!answer || typeof answer !== "object" || !Array.isArray(answer.sentences) || answer.sentences.length === 0) return empty;
