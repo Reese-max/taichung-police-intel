@@ -32,7 +32,7 @@ test("national ask retries the split keyword after dropping the date range", asy
     assert.equal(result.filters.to, undefined);
     assert.ok(result.notice.includes("原關鍵字「監視器路燈」查無結果"));
     assert.ok(result.notice.includes("已捨棄日期範圍重試"));
-    assert.ok(result.answer.sentences[0].text.startsWith("在 "));
+    assert.ok(result.answer.sentences.slice(2).some(sentence => sentence.text.startsWith("在 ")));
     const ids = new Set(result.records.map(row => row.id));
     for (const sentence of result.answer.sentences)
       for (const id of sentence.record_ids) assert.ok(ids.has(id));

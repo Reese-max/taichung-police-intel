@@ -48,6 +48,6 @@ test("national ask answer reports the capped total for a short keyword filtered 
     assert.equal(json.total_capped, false);
     assert.equal(typeof json.next_cursor, "string");
     assert.equal(json.records.length, 20);
-    assert.equal(json.answer.sentences[0].text, "共找到 25 筆符合條件的紀錄，本頁列出 20 筆。");
+    assert.ok(json.answer.sentences.some(sentence => sentence.text === "共找到 25 筆符合條件的紀錄，本頁列出 20 筆。"));
   } finally { console.error = originalError; sqlite.close(); }
 });

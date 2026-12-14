@@ -74,9 +74,9 @@ test("national ask returns jurisdiction_counts only for questions without a juri
       { jurisdiction: "臺中市", count: 2 },
       { jurisdiction: "高雄市", count: 1 },
     ]);
-    assert.ok(result.answer.sentences[1].text.includes("全部命中的轄區分布：臺中市 2 筆、高雄市 1 筆"));
+    assert.ok(result.answer.sentences.some(sentence => sentence.text.includes("全部命中的轄區分布：臺中市 2 筆、高雄市 1 筆")));
     result = await request("臺中市議會監視器");
     assert.ok(!("jurisdiction_counts" in result));
-    assert.ok(result.answer.sentences[1].text.includes("本頁紀錄的轄區分布"));
+    assert.ok(result.answer.sentences.some(sentence => sentence.text.includes("本頁紀錄的轄區分布")));
   } finally { console.error = originalError; sqlite.close(); }
 });

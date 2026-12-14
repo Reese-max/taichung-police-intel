@@ -59,7 +59,7 @@ function ChatAnswer({ turn }) {
       {sources.map(source => {
         const details = chatSourceDetails(source, turn.data.records);
         return <li key={source.number} id={`chat-source-${turn.id}-${source.number}`}>
-          [{source.number}] {details.kindLabel !== "" && `${details.kindLabel}｜`}{source.title}｜{source.authority}｜{source.dateLabel}{" "}
+          [{source.number}] {details.kindLabel !== "" && `${details.kindLabel}｜`}{source.title}｜{source.authority}｜{source.dateLabel}{source.outcome && `｜${source.outcome}`}{" "}
           {source.url === null ? "官方連結無法驗證" : <a href={source.url} target="_blank" rel="noopener noreferrer" aria-label={details.linkLabel}>官方原文</a>}
         </li>;
       })}
@@ -411,14 +411,14 @@ export default function NationalAskPage() {
           {turn.status === "error" && <p role="alert">{turn.error}</p>}
           {turn.status === "error" && index === turns.length - 1 && !turns.some(t => t.status === "loading")
             && <button type="button" ref={retryButtonRef} className="national-chat-action" onClick={() => retry(turn.id)}>重試</button>}
-          {notes.understood && <p className="national-chat-understood">{notes.understood}</p>}
-          {adjustments.length > 0 && <p className="national-chat-adjustments">查詢調整：{adjustments.join(" ")}</p>}
           {turn.status === "done" && (turn.data?.answer
             ? <>
               <ChatAnswer turn={turn} />
               {notes.kindLabel && <p className="national-chat-kind">{notes.kindLabel}</p>}
             </>
             : <p>{chatNoAnswerMessage(turn.data)}</p>)}
+          {notes.understood && <p className="national-chat-understood">{notes.understood}</p>}
+          {adjustments.length > 0 && <p className="national-chat-adjustments">查詢調整：{adjustments.join(" ")}</p>}
           {turn.status === "done" && otherRecords.total > 0 && <details className="national-chat-more national-chat-records"><summary>其他查到的紀錄（{otherRecords.total} 筆，回答未引用）</summary><ul>
             {otherRecords.items.map(item => <li key={item.id}>
               {item.kindLabel !== "" && `${item.kindLabel}｜`}{item.title}｜{item.authority}｜{item.dateLabel}{" "}

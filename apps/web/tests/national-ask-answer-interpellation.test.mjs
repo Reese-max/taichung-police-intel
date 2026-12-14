@@ -60,11 +60,11 @@ test("national ask answer notes missing council interpellations only for 質詢 
     const interp = await ask("臺中市交通改善質詢");
     assert.equal(interp.status, 200);
     const interpJson = await interp.json();
-    assert.ok(interpJson.answer.sentences[0].text.endsWith(COUNCIL_INTERPELLATION_NOTE));
+    assert.ok(interpJson.answer.sentences.some(sentence => sentence.text.endsWith(COUNCIL_INTERPELLATION_NOTE)));
 
     const bill = await ask("臺中市交通改善提案");
     assert.equal(bill.status, 200);
     const billJson = await bill.json();
-    assert.ok(!billJson.answer.sentences[0].text.includes(COUNCIL_INTERPELLATION_NOTE));
+    assert.ok(!billJson.answer.sentences.some(sentence => sentence.text.includes(COUNCIL_INTERPELLATION_NOTE)));
   } finally { console.error = originalError; sqlite.close(); }
 });

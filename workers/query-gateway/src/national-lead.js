@@ -29,3 +29,28 @@ export function leadIntentSentence(sentences) {
   }
   return sentences;
 }
+
+// Lead with an actual record; totals and query adjustments are supporting context.
+export function leadTemplateAnswer(sentences, records) {
+  const record = records.find(row => Number.isSafeInteger(row?.id) && typeof row.title === "string" && row.title.trim())
+    ?? records.find(row => Number.isSafeInteger(row?.id));
+  if (!record) return sentences;
+  const title = Array.from((typeof record.title === "string" ? record.title.trim() || "標題未提供" : "標題未提供").replace(/[「」\r\n。！？]/g, " ").replace(/\s+/g, " "));
+  const excerpt = title.length > 39 ? title.slice(0, 39).join("") + "…" : title.join("");
+  const label = record.kind === "council_qa" ? "質詢紀錄" : record.kind === "bill" ? "議案" : "相關紀錄";
+  const proposer = typeof record.proposer === "string" ? record.proposer.trim() : "";
+  const date = typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date) ? record.event_date.slice(0, 10) : "";
+  const qaLead = record.kind === "council_qa" && proposer && Array.from(proposer).length <= 25 && !/[。！？\r\n]/.test(proposer)
+    ? `質詢紀錄包括${proposer}${date ? `於 ${date}` : ""}的質詢。` : "";
+  const lead = { text: qaLead || (title.join("") === "標題未提供" ? `這筆${label}未標示標題。` : `${label}包括「${excerpt}」。`), record_ids: [record.id] };
+  sentences = sentences.map(sentence => sentence.text?.startsWith("質詢問答（")
+    ? { ...sentence, text: sentence.text.replace(/「([^」]*)」/g, (quote, text) => {
+        const chars = Array.from(text);
+        return chars.length > 40 ? `「${chars.slice(0, 39).join("")}…」` : quote;
+      }) }
+    : sentence);
+  const content = sentences.findIndex(sentence => sentence.record_ids?.length > 0
+    && !/^(共找到 |本頁列出 |在 .*期間查不到|在 .*之後查不到|在 .*之前查不到|查詢條件：)/.test(sentence.text));
+  if (content < 0) return [lead, ...sentences];
+  return [lead, sentences[content], ...sentences.slice(0, content), ...sentences.slice(content + 1)];
+}
