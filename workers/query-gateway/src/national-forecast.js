@@ -211,6 +211,11 @@ const clip40 = value => {
   return chars.length > 40 ? chars.slice(0, 40).join("") + "…" : value;
 };
 
+const clip120 = value => {
+  const chars = Array.from(value);
+  return chars.length > 120 ? chars.slice(0, 120).join("") + "…" : value;
+};
+
 export function councilQaAnswerTimelineSentence(records, options = {}) {
   if (!Array.isArray(records)) return null;
   const qa = records.filter(record =>
@@ -250,7 +255,7 @@ export function councilQaAnswerTimelineSentence(records, options = {}) {
       ? `${record.proposer.trim()}議員問，` : "";
     const who = typeof record.authority === "string" && record.authority.trim() !== ""
       ? record.authority.trim() : "警察局";
-    return `${record.event_date.slice(0, 10)} ${asker}${who}答「${clip40(record.outcome.trim())}」`;
+    return `${record.event_date.slice(0, 10)} ${asker}${who}答「${clip120(record.outcome.trim())}」`;
   };
   const shown = n <= 4 ? sorted : [...sorted.slice(0, 2), ...sorted.slice(-2)];
   const text = (byCouncilor
@@ -338,7 +343,7 @@ export function councilQaTermAnswerSentence(records, options = {}) {
       ? `${latest.proposer.trim()}議員問，` : "";
     const who = typeof latest.authority === "string" && latest.authority.trim() !== ""
       ? latest.authority.trim() : "警察局";
-    items.push(`第${term}屆 ${group.length} 筆，最新一筆 ${latestDay ?? "日期未標示"} ${asker}${who}答「${clip40(latest.outcome.trim())}」`);
+    items.push(`第${term}屆 ${group.length} 筆，最新一筆 ${latestDay ?? "日期未標示"} ${asker}${who}答「${clip120(latest.outcome.trim())}」`);
     record_ids.push(latest.id);
   }
   const text = TERM_ANSWER_PREFIX + scopeNote + items.join("；") + "。"

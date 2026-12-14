@@ -29,13 +29,13 @@ test("timeline sentence collapses the middle when more than four records", () =>
   assert.deepEqual(result.record_ids, [1, 2, 5, 6]);
 });
 
-test("timeline sentence clips long answers to forty characters", () => {
+test("timeline sentence clips long answers to 120 characters", () => {
   const records = [
-    { id: 1, kind: "council_qa", outcome: "字".repeat(45), event_date: "2026-01-01" },
+    { id: 1, kind: "council_qa", outcome: "字".repeat(130), event_date: "2026-01-01" },
     { id: 2, kind: "council_qa", outcome: "簡短答復", event_date: "2026-02-01" },
   ];
   const result = councilQaAnswerTimelineSentence(records);
-  assert.match(result.text, new RegExp(`「${"字".repeat(40)}…」`));
+  assert.match(result.text, new RegExp(`「${"字".repeat(120)}…」`));
 });
 
 test("timeline sentence is null without two distinct dates", () => {
