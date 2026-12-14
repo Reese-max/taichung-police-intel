@@ -6,7 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright-core";
 
 const DEFAULT_BASE_URL = "https://reese-max.github.io/taichung-police-intel/";
-const PAGE_PATHS = ["/", "/national/", "/tracking/", "/about/", "/sources/"];
+const PAGE_PATHS = ["/", "/national/", "/national/ask/", "/tracking/", "/about/", "/sources/"];
 const REQUEST_TIMEOUT_MS = 20000;
 const RETRY_WAIT_MS = 500;
 const LATENCY_SAMPLES = 5;

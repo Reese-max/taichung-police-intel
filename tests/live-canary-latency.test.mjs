@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const script = path.join(root, "scripts", "live-canary.mjs");
-const pagePaths = new Set(["/", "/national/", "/tracking/", "/about/", "/sources/"]);
+const pagePaths = new Set(["/", "/national/", "/national/ask/", "/tracking/", "/about/", "/sources/"]);
 
 function send(response, status, type, body) {
   response.writeHead(status, { "content-type": type, connection: "close" });
@@ -122,7 +122,7 @@ test("healthy latency is measured", async t => {
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
   const report = readReport(reportFile);
   assert.equal(report.ok, true);
-  assert.equal(report.checks.length, 8);
+  assert.equal(report.checks.length, 9);
   assert.equal(search20Requests.length, 5);
   assert.ok(search20Requests.every(entry => entry.q === "警察"));
 
@@ -136,7 +136,7 @@ test("healthy latency is measured", async t => {
   assert.equal(latency.within_target, true);
   assert.equal(latency.failures, 0);
   assert.deepEqual(Object.keys(report), ["ok", "checked_at", "base_url", "gateway_url", "search_latency", "checks"]);
-  assert.equal(result.stdout.split("\n").filter(line => line.trim().length > 0).length, 8);
+  assert.equal(result.stdout.split("\n").filter(line => line.trim().length > 0).length, 9);
 });
 
 test("slow search is reported but does not fail the canary", async t => {

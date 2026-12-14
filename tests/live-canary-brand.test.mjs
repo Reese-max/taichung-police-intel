@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const script = path.join(root, "scripts", "live-canary.mjs");
-const pagePaths = new Set(["/", "/national/", "/tracking/", "/about/", "/sources/"]);
+const pagePaths = new Set(["/", "/national/", "/national/ask/", "/tracking/", "/about/", "/sources/"]);
 const newBrandHtml = "<!doctype html><html><title>警察工作知識查詢</title><body>警察工作知識查詢</body></html>";
 
 function send(response, status, type, body) {
