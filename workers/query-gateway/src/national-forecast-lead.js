@@ -1,4 +1,4 @@
-import { councilQaIntentPrefix, BILL_REFERRAL_KINDS } from "./national-forecast.js";
+import { councilQaIntentPrefix, BILL_REFERRAL_KINDS, LATEST_DAY_PREFIX, meetingTypeFromQuestion } from "./national-forecast.js";
 import { asksHowPoliceAnswered } from "./national-lead.js";
 import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 
@@ -172,6 +172,73 @@ export function billResultLeadSentence(records, question) {
 export function applyBillResultLead(sentences, records, question) {
   if (!Array.isArray(sentences)) return sentences;
   const lead = billResultLeadSentence(records, question);
+  if (lead === null) return sentences;
+  const first = sentences[0]?.text;
+  if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) {
+    return [lead, ...sentences.slice(1)];
+  }
+  return [lead, ...sentences];
+}
+
+export function latestMeetingLeadSentence(records, question) {
+  if (typeof question !== "string" || councilQaIntentPrefix(question) !== LATEST_DAY_PREFIX
+    || asksHowPoliceAnswered(question) || question.replace(/\s+/g, "").includes("議案")
+    || !Array.isArray(records)) return null;
+  const eligible = records.filter(record => record !== null && typeof record === "object"
+    && Number.isSafeInteger(record.id) && record.kind === "council_qa"
+    && typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)
+    && typeof record.title === "string" && record.title.trim() !== "");
+  if (eligible.length === 0) return null;
+  const compact = question.replace(/\s+/g, "");
+  let councilor = null;
+  for (const record of eligible) {
+    if (typeof record.proposer !== "string") continue;
+    const found = record.proposer.split(/[、，,；;\s]+/)
+      .map(name => name.replace(/議員$/, ""))
+      .filter(name => /^[\p{Script=Han}]{2,5}$/u.test(name))
+      .find(name => compact.includes(name));
+    if (found !== undefined) {
+      councilor = found;
+      break;
+    }
+  }
+  let pool = councilor === null ? eligible : eligible.filter(record =>
+    typeof record.proposer === "string" && record.proposer.includes(councilor));
+  if (pool.length === 0) {
+    councilor = null;
+    pool = eligible;
+  }
+  const type = meetingTypeFromQuestion(question);
+  if (typeof type === "string" && type !== "") {
+    const typed = pool.filter(record => typeof record.case_number === "string" && record.case_number.includes(type));
+    if (typed.length > 0) pool = typed;
+  }
+  const day = pool.reduce((latest, record) => record.event_date.slice(0, 10) > latest ? record.event_date.slice(0, 10) : latest, "");
+  const sameDay = pool.filter(record => record.event_date.slice(0, 10) === day);
+  const label = sameDay.find(record => typeof record.case_number === "string" && record.case_number.trim() !== "")?.case_number.trim() ?? "";
+  const cut = (value, limit) => {
+    const chars = Array.from(value.trim().split(/[「」\r\n]/, 1)[0]);
+    return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : chars.join("");
+  };
+  const shown = [];
+  const seen = new Set();
+  for (const record of sameDay) {
+    const title = record.title.trim();
+    if (seen.has(title)) continue;
+    seen.add(title);
+    if (shown.length < 3) shown.push({ title, id: record.id });
+  }
+  const who = councilor ? `${councilor}議員` : "";
+  const build = limit => `${who}最近一次質詢警察局是 ${day}${label ? `（${cut(label, limit)}）` : ""}，${councilor ? "" : "議員"}問了${shown.map(entry => `「${cut(entry.title, limit)}」`).join("、")}${sameDay.length > shown.length ? `等 ${sameDay.length} 筆` : ""}。`;
+  const text = build(30);
+  const full = build(120);
+  const record_ids = shown.map(entry => entry.id);
+  return full === text ? { text, record_ids } : { text, source_text: full, record_ids };
+}
+
+export function applyLatestMeetingLead(sentences, records, question) {
+  if (!Array.isArray(sentences)) return sentences;
+  const lead = latestMeetingLeadSentence(records, question);
   if (lead === null) return sentences;
   const first = sentences[0]?.text;
   if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) {
