@@ -6,7 +6,7 @@ import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGap
 import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence } from "./national-empty-hint.js";
 import { leadIntentSentence } from "./national-lead.js";
 import { leadTemplateAnswer } from "./national-lead.js";
-import { applyForecastLead, applyCouncilorRankLead, applyBillResultLead, applyLatestMeetingLead, applyRepeatAskerLead, applyCouncilorHistoryLead } from "./national-forecast-lead.js";
+import { applyForecastLead, applyCouncilorRankLead, applyBillResultLead, applyLatestMeetingLead, applyCatalogLatestMeetingLead, applyRepeatAskerLead, applyCouncilorHistoryLead } from "./national-forecast-lead.js";
 import { applyUnclearReplyLead } from "./national-unclear-reply-lead.js";
 import { applyCrossCityLead } from "./national-cross-city-lead.js";
 
@@ -1174,6 +1174,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     answer.sentences = applyBillResultLead(answer.sentences, result.records, question);
     answer.sentences = applyPendingReplyLead(answer.sentences, result.records, question);
     answer.sentences = applyLatestMeetingLead(answer.sentences, result.records, question);
+    answer.sentences = applyCatalogLatestMeetingLead(answer.sentences, result.records, question);
     answer.sentences = applyRepeatAskerLead(answer.sentences, result.records, question);
     answer.sentences = applyCouncilorHistoryLead(answer.sentences, result.records, question);
     answer.sentences = applyUnclearReplyLead(answer.sentences, result.records, question);
