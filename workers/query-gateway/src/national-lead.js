@@ -1,3 +1,5 @@
+import { asksAboutReply } from "./national-reply-gap.js";
+
 // Mirrors CHAT_INTENT_LEAD_PREFIXES in apps/web/lib/national-chat.js, in the same order.
 export const INTENT_LEAD_PREFIXES = Object.freeze([
   "承諾後同一議員再追問：",
@@ -30,8 +32,13 @@ export function leadIntentSentence(sentences) {
   return sentences;
 }
 
+export function asksHowPoliceAnswered(question) {
+  return typeof question === "string" && asksAboutReply(question)
+    && !/查不到|還沒|尚未|沒有?[答回]|未[答回]|不明確|沒有明確/.test(question.replace(/\s+/g, ""));
+}
+
 // Lead with an actual record; totals and query adjustments are supporting context.
-export function leadTemplateAnswer(sentences, records, caveats = [], filters = {}) {
+export function leadTemplateAnswer(sentences, records, caveats = [], filters = {}, question = "") {
   const list = records.filter(row => Number.isSafeInteger(row?.id));
   if (!list.length) return sentences;
   const qa = list.filter(row => row.kind === "council_qa");
@@ -51,7 +58,26 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
   const firstTitle = short(list.find(row => typeof row.title === "string" && row.title.trim())?.title, 39);
   let text = qaText && billText ? `${qaText}；另有 ${bills.length} 筆議案` : qaText || billText || (firstTitle ? `相關紀錄包括「${firstTitle}」` : "相關紀錄未標示標題");
   if (Array.from(text).length > 79) text = qaText && billText ? `本頁有 ${qa.length} 筆議會質詢問答及 ${bills.length} 筆議案${titles.length ? `，包括「${titles[0]}」` : ""}` : (qaText ? `本頁有 ${qa.length} 筆議會質詢問答${names.length ? `，至少 ${names.length} 位提問議員包括${names.slice(0, 3).join("、")}` : ""}` : `本頁有 ${bills.length} 筆議案${titles.length ? `，包括「${titles[0]}」` : ""}`);
-  const lead = { text: text + "。", record_ids: list.map(row => row.id) };
+  let lead = { text: text + "。", record_ids: list.map(row => row.id) };
+  if (asksHowPoliceAnswered(question)) {
+    const dateOf = row => typeof row.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(row.event_date) ? row.event_date.slice(0, 10) : "";
+    const record = qa.filter(row => typeof row.outcome === "string" && row.outcome.trim())
+      .sort((a, b) => dateOf(b).localeCompare(dateOf(a)))[0];
+    if (record) {
+      const cut = (value, limit) => {
+        const chars = Array.from(value.trim().split(/[「」\r\n]/, 1)[0]);
+        return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : chars.join("");
+      };
+      const who = typeof record.authority === "string" && record.authority.trim() || "警察局";
+      const date = dateOf(record) || "日期未標示";
+      const quote = cut(record.outcome, 40);
+      const title = cut(typeof record.title === "string" ? record.title : "", 20);
+      const name = cut(typeof record.proposer === "string" ? record.proposer.trim().replace(/議員$/, "") : "", 20);
+      text = title ? `${who}最近一次答復在 ${date}，${name ? `${name}議員問` : "被問到"}「${title}」時答「${quote}」。`
+        : `${who}最近一次答復在 ${date}，答「${quote}」。`;
+      lead = { text, record_ids: [record.id] };
+    }
+  }
   const content = sentences.findIndex(sentence => !caveats.includes(sentence) && sentence.record_ids?.length > 0
     && !/^(共找到 |本頁列出 |在 .*期間查不到|在 .*之後查不到|在 .*之前查不到|查詢條件：)/.test(sentence.text));
   sentences = sentences.map((sentence, index) => {

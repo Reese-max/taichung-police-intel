@@ -1164,7 +1164,7 @@ export async function handleNationalAsk(request, env, responseJson) {
       }
     }
   }
-  if (answer.kind === "template" && result.records.length > 0) answer.sentences = leadTemplateAnswer(answer.sentences, result.records, [missingCouncilor, uncoveredNote, uncoveredCouncil], filters);
+  if (answer.kind === "template" && result.records.length > 0) answer.sentences = leadTemplateAnswer(answer.sentences, result.records, [missingCouncilor, uncoveredNote, uncoveredCouncil], filters, question);
   return reply({ parser, filters, standalone_question: question, records: [...result.records, ...crossCityExtras, ...citedExtras], next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
 }
 
