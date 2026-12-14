@@ -167,6 +167,10 @@ export function chatAnswerSources(answer, records) {
       }
       if (!refs.includes(number)) refs.push(number);
     }
+    if (refs.length && typeof sentence?.source_text === "string" && sentence.source_text !== text) {
+      const source = sources[refs[0] - 1];
+      (source.excerpts ??= []).push({ text: sentence.source_text, refs });
+    }
     return { text, refs };
   });
   return { sentences, sources };

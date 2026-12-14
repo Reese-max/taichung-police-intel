@@ -61,6 +61,7 @@ function ChatAnswer({ turn }) {
         return <li key={source.number} id={`chat-source-${turn.id}-${source.number}`}>
           [{source.number}] {details.kindLabel !== "" && `${details.kindLabel}｜`}{source.title}｜{source.authority}｜{source.dateLabel}{source.outcome && `｜${source.outcome}`}{" "}
           {source.url === null ? "官方連結無法驗證" : <a href={source.url} target="_blank" rel="noopener noreferrer" aria-label={details.linkLabel}>官方原文</a>}
+          {source.excerpts?.map((excerpt, index) => <p key={index}>完整摘錄（來源 {excerpt.refs.map(n => `[${n}]`).join("、")}）：{excerpt.text}</p>)}
         </li>;
       })}
     </ol>}

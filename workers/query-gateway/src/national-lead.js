@@ -35,7 +35,7 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
   const list = records.filter(row => Number.isSafeInteger(row?.id));
   if (!list.length) return sentences;
   const qa = list.filter(row => row.kind === "council_qa");
-  const bills = list.filter(row => row.kind === "bill");
+  const bills = list.filter(row => ["bill", "bill_gov", "bill_other", "ly_bill"].includes(row.kind));
   const names = [...new Set(qa.flatMap(row => typeof row.proposer === "string" ? row.proposer.split(/[、，,；;\s]+/) : [])
     .map(name => name.replace(/議員$/, "")).filter(name => /^[\p{Script=Han}]{2,5}$/u.test(name)))];
   const short = (value, limit) => {
@@ -54,12 +54,14 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
   const lead = { text: text + "。", record_ids: list.map(row => row.id) };
   const content = sentences.findIndex(sentence => !caveats.includes(sentence) && sentence.record_ids?.length > 0
     && !/^(共找到 |本頁列出 |在 .*期間查不到|在 .*之後查不到|在 .*之前查不到|查詢條件：)/.test(sentence.text));
-  sentences = sentences.map((sentence, index) => index === content || sentence.text?.startsWith("質詢問答（")
-    ? { ...sentence, text: sentence.text.replace(/「([^」]*)」/g, (quote, text) => {
+  sentences = sentences.map((sentence, index) => {
+    if (index !== content && !sentence.text?.startsWith("質詢問答（")) return sentence;
+    const text = sentence.text.replace(/「([^」]*)」/g, (quote, text) => {
         const chars = Array.from(text);
         return chars.length > 40 ? `「${chars.slice(0, 39).join("")}…」` : quote;
-      }) }
-    : sentence);
+      });
+    return text === sentence.text ? sentence : { ...sentence, text, source_text: sentence.text };
+  });
   if (content < 0) return [lead, ...sentences];
   return [lead, sentences[content], ...sentences.slice(0, content), ...sentences.slice(content + 1)];
 }
