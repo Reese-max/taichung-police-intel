@@ -45,6 +45,7 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
   if (!list.length) return sentences;
   const qa = list.filter(row => row.kind === "council_qa");
   const bills = list.filter(row => ["bill", "bill_gov", "bill_other", "ly_bill"].includes(row.kind));
+  const written = list.filter(row => row.kind === "council_written_interpellation");
   const names = [...new Set(qa.flatMap(row => typeof row.proposer === "string" ? row.proposer.split(/[、，,；;\s]+/) : [])
     .map(name => name.replace(/議員$/, "")).filter(name => /^[\p{Script=Han}]{2,5}$/u.test(name)))];
   const short = (value, limit) => {
@@ -57,9 +58,16 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
   const qaText = qa.length ? `本頁有 ${qa.length} 筆議會${topic}質詢問答${names.length ? `，至少 ${names.length} 位提問議員包括${names.slice(0, 3).join("、")}` : ""}${dates.length ? `，所列有日期紀錄最近為 ${dates.at(-1)}` : ""}` : "";
   const titles = [...new Set(bills.map(row => short(row.title, 24)).filter(Boolean))];
   const billText = bills.length ? `本頁有 ${bills.length} 筆議案${titles.length ? `，包括「${titles.slice(0, 2).join("」、「")}」` : ""}` : "";
+  const writtenDate = row => typeof row.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(row.event_date) ? row.event_date.slice(0, 10) : "";
+  const writtenNewest = [...written].sort((a, b) => writtenDate(b).localeCompare(writtenDate(a)))[0];
+  const writtenFirst = typeof writtenNewest?.proposer === "string" ? (writtenNewest.proposer.split(/[、，,；;\s]+/)[0] || "").replace(/議員$/, "") : "";
+  const writtenName = /^[\p{Script=Han}]{2,5}$/u.test(writtenFirst) ? writtenFirst : "";
+  const writtenTitle = writtenNewest ? short(writtenNewest.title, 24) : "";
+  const writtenText = !qa.length && !bills.length && written.length
+    ? `本頁有 ${written.length} 筆議員書面質詢，最近一筆是 ${writtenDate(writtenNewest) || "日期未標示"}${writtenName ? ` ${writtenName}議員` : ""}${writtenTitle ? `「${writtenTitle}」` : ""}` : "";
   const firstTitle = short(list.find(row => typeof row.title === "string" && row.title.trim())?.title, 39);
-  let text = qaText && billText ? `${qaText}；另有 ${bills.length} 筆議案` : qaText || billText || (firstTitle ? `相關紀錄包括「${firstTitle}」` : "相關紀錄未標示標題");
-  if (Array.from(text).length > 79) text = qaText && billText ? `本頁有 ${qa.length} 筆議會質詢問答及 ${bills.length} 筆議案${titles.length ? `，包括「${titles[0]}」` : ""}` : (qaText ? `本頁有 ${qa.length} 筆議會質詢問答${names.length ? `，至少 ${names.length} 位提問議員包括${names.slice(0, 3).join("、")}` : ""}` : `本頁有 ${bills.length} 筆議案${titles.length ? `，包括「${titles[0]}」` : ""}`);
+  let text = qaText && billText ? `${qaText}；另有 ${bills.length} 筆議案` : qaText || billText || writtenText || (firstTitle ? `相關紀錄包括「${firstTitle}」` : "相關紀錄未標示標題");
+  if ((qaText || billText) && Array.from(text).length > 79) text = qaText && billText ? `本頁有 ${qa.length} 筆議會質詢問答及 ${bills.length} 筆議案${titles.length ? `，包括「${titles[0]}」` : ""}` : (qaText ? `本頁有 ${qa.length} 筆議會質詢問答${names.length ? `，至少 ${names.length} 位提問議員包括${names.slice(0, 3).join("、")}` : ""}` : `本頁有 ${bills.length} 筆議案${titles.length ? `，包括「${titles[0]}」` : ""}`);
   let lead = { text: text + "。", record_ids: list.map(row => row.id) };
   if (asksHowPoliceAnswered(question)) {
     const dateOf = row => typeof row.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(row.event_date) ? row.event_date.slice(0, 10) : "";
