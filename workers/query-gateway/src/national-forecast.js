@@ -63,7 +63,7 @@ export function councilWrittenTopicSentence(records, options = {}) {
       basisDay = day;
     }
   }
-  const title = clip40(basis.title.trim());
+  const title = clip120(basis.title.trim());
   const basisText = basisDay === null
     ? `最常見的「${top.term}」依據：「${title}」（日期未標示）。`
     : `最常見的「${top.term}」最近一筆依據：${basisDay}「${title}」。`;
@@ -179,10 +179,14 @@ export function councilQaTopicSentence(records, options = {}) {
     }
   }
   if (basis === null) basis = top.matches[0];
-  const basisTitle = clip40(basis.title.trim());
+  const basisTitle = clip120(basis.title.trim());
+  const hasOutcome = typeof basis.outcome === "string" && basis.outcome.trim() !== "";
+  const who = typeof basis.authority === "string" && basis.authority.trim() !== ""
+    ? basis.authority.trim() : "警察局";
+  const reply = hasOutcome ? clip120(basis.outcome.trim()) : "";
   const basisText = basisDay === null
-    ? `最常見的「${top.term}」依據：「${basisTitle}」（日期未標示）。`
-    : `最常見的「${top.term}」最近一筆依據：${basisDay}「${basisTitle}」。`;
+    ? `最常見的「${top.term}」依據：「${basisTitle}」（日期未標示）${hasOutcome ? `，${who}答「${reply}」` : ""}。`
+    : `最常見的「${top.term}」最近一筆依據：${basisDay}「${basisTitle}」${hasOutcome ? `，${who}答「${reply}」` : ""}。`;
   const text = "依本頁質詢問答排序，議員較常問警察局的警政詞：" + scopeNote + items.join("、")
     + (ranked.length > 3 ? `等 ${ranked.length} 個詞` : "") + "。" + basisText + FORECAST_NOTE;
   const shownTerms = shown.map(entry => entry.term);
