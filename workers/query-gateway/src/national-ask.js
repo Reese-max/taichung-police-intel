@@ -8,6 +8,7 @@ import { leadIntentSentence } from "./national-lead.js";
 import { leadTemplateAnswer } from "./national-lead.js";
 import { applyForecastLead, applyCouncilorRankLead, applyBillResultLead, applyLatestMeetingLead, applyRepeatAskerLead } from "./national-forecast-lead.js";
 import { applyUnclearReplyLead } from "./national-unclear-reply-lead.js";
+import { applyCrossCityLead } from "./national-cross-city-lead.js";
 
 export const MODEL = "MiniMax-M2.7";
 export const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
@@ -1175,6 +1176,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     answer.sentences = applyLatestMeetingLead(answer.sentences, result.records, question);
     answer.sentences = applyRepeatAskerLead(answer.sentences, result.records, question);
     answer.sentences = applyUnclearReplyLead(answer.sentences, result.records, question);
+    answer.sentences = applyCrossCityLead(answer.sentences, result.records, question);
   }
   return reply({ parser, filters, standalone_question: question, records: [...result.records, ...crossCityExtras, ...citedExtras], next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
 }
