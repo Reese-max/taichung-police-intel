@@ -980,7 +980,9 @@ function intentPrefixOf(text) {
   if (/(?:兩|各|歷|跨)屆|屆別/.test(text) || (/變化|改變/.test(text) && /答/.test(text))) return TERM_ANSWER_PREFIX;
   if (/一致|前後|改口/.test(text)) return "警察局答復時間軸";
   if (/數字|時程|進度/.test(text)) return COUNCIL_QA_FIGURES_PREFIX;
-  if (/哪些議員|哪位議員|誰問|問過|質詢過/.test(text)) return "依本頁質詢問答，提問議員與質詢日期：";
+  if (/哪些議員|哪位議員|哪幾位議員|誰問|誰質詢/.test(text)) return "依本頁質詢問答，提問議員與質詢日期：";
+  if (/問過|質詢過/.test(text) && /什麼|哪些|哪幾|哪方面/.test(text)) return "質詢問答（依日期由新到舊）：";
+  if (/問過|質詢過/.test(text)) return "依本頁質詢問答，提問議員與質詢日期：";
   if (/怎麼答|如何答|怎麼說明|答復|回答|回應/.test(text)) return "質詢問答（依日期由新到舊）：";
   return null;
 }
