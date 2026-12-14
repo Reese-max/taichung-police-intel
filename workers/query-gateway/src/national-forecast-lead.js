@@ -247,6 +247,64 @@ export function applyLatestMeetingLead(sentences, records, question) {
   return [lead, ...sentences];
 }
 
+export function councilorHistoryLeadSentence(records, question) {
+  if (typeof question !== "string" || !Array.isArray(records)) return null;
+  const compact = question.replace(/\s+/g, "");
+  if (!/問過|提過|質詢過|問了/.test(compact) || !/什麼|哪些|哪幾|哪方面/.test(compact)
+    || asksHowPoliceAnswered(question)) return null;
+  const prefix = councilQaIntentPrefix(question);
+  if (prefix !== null && prefix !== "質詢問答（依日期由新到舊）：") return null;
+  const eligible = records.filter(record => record !== null && typeof record === "object"
+    && Number.isSafeInteger(record.id) && COUNCILOR_RANK_KINDS.has(record.kind)
+    && typeof record.title === "string" && record.title.trim() !== ""
+    && typeof record.proposer === "string")
+    .map(record => ({ ...record, names: [...new Set(record.proposer.split(/[、，,；;\s]+/)
+      .map(name => name.replace(/議員$/, ""))
+      .filter(name => /^[\p{Script=Han}]{2,5}$/u.test(name)))] }));
+  const councilor = eligible.flatMap(record => record.names).find(name => compact.includes(name));
+  if (councilor === undefined) return null;
+  const pool = eligible.filter(record => record.names.includes(councilor));
+  const date = record => typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)
+    ? record.event_date.slice(0, 10) : "";
+  const sorted = [...pool].sort((a, b) => date(b).localeCompare(date(a)));
+  const seen = new Set();
+  const shown = sorted.filter(record => {
+    const title = record.title.trim();
+    if (seen.has(title)) return false;
+    seen.add(title);
+    return true;
+  }).slice(0, 3);
+  const dates = pool.map(date).filter(Boolean).sort();
+  const earliest = dates[0];
+  const latest = dates.at(-1);
+  const range = dates.length === 0 ? "" : earliest === latest ? `（${latest}）` : `（${earliest} 至 ${latest}）`;
+  const cut = (value, limit) => {
+    const chars = Array.from(value.trim().split(/[「」\r\n]/, 1)[0]);
+    return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : chars.join("");
+  };
+  const item = (record, limit) => `${date(record) || "日期未標示"}「${cut(record.title, limit)}」`;
+  const build = limit => `${councilor}議員在本頁有 ${pool.length} 筆質詢紀錄${range}，最近問的是：${shown.map(record => item(record, limit)).join("、")}。`;
+  const text = build(30);
+  const full = build(120);
+  const record_ids = shown.map(record => record.id);
+  if (dates.length > 0) {
+    const earliestId = pool.find(record => date(record) === earliest).id;
+    if (!record_ids.includes(earliestId)) record_ids.push(earliestId);
+  }
+  return full === text ? { text, record_ids } : { text, source_text: full, record_ids };
+}
+
+export function applyCouncilorHistoryLead(sentences, records, question) {
+  if (!Array.isArray(sentences)) return sentences;
+  const lead = councilorHistoryLeadSentence(records, question);
+  if (lead === null) return sentences;
+  const first = sentences[0]?.text;
+  if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) {
+    return [lead, ...sentences.slice(1)];
+  }
+  return [lead, ...sentences];
+}
+
 // Repeat-question intents get a direct first sentence: the councilor-topic
 // pairs asked on the most different dates in this page's council Q&A records.
 export function repeatAskerLeadSentence(records, question) {
