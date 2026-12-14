@@ -31,10 +31,10 @@ test("council_qa topic sentence breaks basis date ties by input order", () => {
   assert.equal(result.text.includes("最常見的「詐騙」最近一筆依據：2026-03-01「甲議員問警察局：詐騙一」。"), true);
 });
 
-test("council_qa topic sentence clips a long basis title at 40 chars", () => {
-  const title = "丙議員問警察局：" + "詐".repeat(40) + "詐騙";
+test("council_qa topic sentence clips a long basis title at 120 chars", () => {
+  const title = "丙議員問警察局：" + "詐".repeat(120) + "詐騙";
   const result = councilQaTopicSentence([
     { id: 1, kind: "council_qa", title, event_date: "2026-01-01" },
   ]);
-  assert.equal(result.text.includes(`「${title.slice(0, 40)}…」`), true);
+  assert.equal(result.text.includes(`「${title.slice(0, 120)}…」`), true);
 });
