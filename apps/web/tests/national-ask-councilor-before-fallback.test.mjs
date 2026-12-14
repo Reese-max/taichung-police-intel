@@ -35,9 +35,10 @@ test("national ask retries by councilor name before falling back to rules", asyn
     content = '{"q":"警察局監視器詐騙","jurisdiction":"臺中市","from":"2026-01-01","to":"2026-12-31"}';
     result = await request("臺中市議會吳佩芸議員問過警察局什麼？");
     assert.equal(result.parser.kind, "llm");
-    assert.deepEqual(result.filters, { q: "詐騙", jurisdiction: "臺中市" });
+    assert.equal(result.filters.proposer, "吳佩芸");
+    assert.equal(result.filters.jurisdiction, "臺中市");
     assert.deepEqual(result.records.map(row => row.id), [1]);
-    assert.ok(result.notice.includes("單一詞「詐騙」"));
+    assert.ok(result.notice.includes("已改依議員姓名查詢"));
     assert.ok(result.notice.includes("捨棄日期範圍"));
     content = '{"q":"警察局監視器詐騙","jurisdiction":"臺中市"}';
     result = await request("臺中市議會警察局問題");
