@@ -1094,7 +1094,7 @@ export async function handleNationalAsk(request, env, responseJson) {
   let uncoveredNote = null;
   let missingCouncilor = null;
   if (result.records.length === 0) {
-    const hint = emptyResultHintSentence({ ...filters, ...(councilScope ? { scope: "council" } : {}) }, question);
+    const hint = emptyResultHintSentence({ ...filters, ...(councilScope ? { scope: "council" } : {}) }, question, councilorName);
     if (hint !== null) answer.sentences.push(hint);
   } else {
     const uncovered = uncoveredSourceSentence(question, result.records);
