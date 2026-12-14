@@ -41,7 +41,7 @@ export function pledgeLeadSentence(records, question) {
 
   const cut = (value, limit) => {
     const trimmed = typeof value === "string" ? value.trim() : "";
-    const before = trimmed.split(/[「」\r\n]/, 1)[0];
+    const before = trimmed.split(/[,\r\n]/, 1)[0];
     const chars = Array.from(before);
     if (chars.length > limit) {
       return chars.slice(0, limit - 1).join("") + "…";
