@@ -216,6 +216,12 @@ function rulesFilters(question) {
     q = stripped;
   }
   q = q.replace(/^[\s，。！？、,.!?：:]+|[\s，。！？、,.!?：:]+$/g, "").trim();
+  if (/(?:怎麼|如何|答復|問題)/.test(question) || q.length > 6 && /(?:哪些|有沒有)/.test(question)) {
+    q = q.replace(/政府警察局|警察局|市政總質詢|市政總|質詢|怎麼|如何|答復|問題|議題|哪些|有沒有|政府/g, "");
+    const terms = segmentWords(q).filter(word => word.length >= 2 && !FOLLOWUP_REFERENCE.test(word) && !FOLLOWUP_FILLER.test(word));
+    q = terms.join("");
+    if (q.length > 6) q = terms.filter(word => word.length <= 6).sort((a, b) => b.length - a.length)[0] || "";
+  }
   return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police && !bulletin && !press && !fraud && !dataset ? { topic: "police" } : {}), ...(/六都/.test(question) && !bulletin && !press && !fraud ? { region: "six" } : {}), ...(bulletin ? { kind: "stats_bulletin" } : press ? { kind: "police_press_release" } : fraud ? { kind: "fraud_statistic" } : dataset ? { kind: "dataset" } : {}) };
 }
 
@@ -646,6 +652,17 @@ export async function handleNationalAsk(request, env, responseJson) {
   if (!search.ok) return search;
   let result = await search.json();
   let splitFrom;
+  let singleFrom;
+  const retrySingleTerms = async (base, split, sort) => {
+    for (const term of split.split(" ").filter(word => !/^(?:警察局|政府|問題|議題)$/.test(word)).sort((a, b) => b.length - a.length)) {
+      const candidate = { ...base, q: term };
+      const retry = await searchWith(candidate, sort);
+      if (!retry.ok) return { error: retry };
+      const found = await retry.json();
+      if (found.records.length > 0) return { filters: candidate, result: found };
+    }
+    return {};
+  };
   if (result.records.length === 0) {
     const split = splitKeyword(filters.q);
     if (split !== null) {
@@ -658,11 +675,20 @@ export async function handleNationalAsk(request, env, responseJson) {
         splitFrom = filters.q;
         filters = splitFilters;
         result = retryResult;
+      } else if (parser.kind === "llm") {
+        const single = await retrySingleTerms(filters, split);
+        if (single.error) return single.error;
+        if (single.result) {
+          singleFrom = filters.q;
+          filters = single.filters;
+          result = single.result;
+        }
       }
     }
   }
   let notice = "篩選條件可能由 AI（MiniMax-M2.7）解析；每筆紀錄均為官方來源資料，請透過官方連結查證。";
   if (splitFrom !== undefined) notice += ` 原關鍵字「${splitFrom}」查無結果，已改為同時比對「${filters.q}」的各個詞。`;
+  if (singleFrom !== undefined) notice += ` 原關鍵字「${singleFrom}」查無結果，已改為比對單一詞「${filters.q}」。`;
   const councilorName = councilorNameFromQuestion(question);
   if (parser.kind === "llm" && result.records.length === 0 && councilorName !== null) {
     const byName = { ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.from !== undefined ? { from: filters.from } : {}), ...(filters.to !== undefined ? { to: filters.to } : {}), proposer: councilorName };
@@ -697,6 +723,14 @@ export async function handleNationalAsk(request, env, responseJson) {
           notice += ` 原關鍵字「${retryFilters.q}」查無結果，已改為同時比對「${split}」的各個詞。`;
           retryFilters = { ...retryFilters, q: split };
           result = retryResult;
+        } else {
+          const single = await retrySingleTerms(retryFilters, split, termSort);
+          if (single.error) return single.error;
+          if (single.result) {
+            notice += ` 原關鍵字「${retryFilters.q}」查無結果，已改為比對單一詞「${single.filters.q}」。`;
+            retryFilters = single.filters;
+            result = single.result;
+          }
         }
       }
     }
