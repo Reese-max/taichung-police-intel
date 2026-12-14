@@ -485,7 +485,7 @@ export function councilQaFollowupReaskSentence(records, options = {}) {
   }
   const shown = pairs.slice(0, 3);
   const items = shown.map(({ commitment, laterDates, shared }) =>
-    `${commitment.name}議員 ${commitment.day} 獲答「${clip40(commitment.record.outcome.trim())}」（承諾用語：${commitment.phrases.join("、")}），之後 ${laterDates.slice(0, 3).join("、")}${laterDates.length > 3 ? `等 ${laterDates.length} 個日期` : ""} 再問「${shared.join("、")}」`);
+    `${commitment.name}議員 ${commitment.day} 獲答「${clip120(commitment.record.outcome.trim())}」（承諾用語：${commitment.phrases.join("、")}），之後 ${laterDates.slice(0, 3).join("、")}${laterDates.length > 3 ? `等 ${laterDates.length} 個日期` : ""} 再問「${shared.join("、")}」`);
   const text = REASK_PREFIX + scopeText + items.join("；") + (pairs.length > 3 ? `等 ${pairs.length} 筆承諾` : "") + "。" + REASK_NOTE;
   const seen = new Set();
   const record_ids = [];
@@ -614,7 +614,7 @@ export function councilQaUnclearReplySentence(records, options = {}) {
     const question = clip40(questionOf(record)) || "（無標題）";
     const who = typeof record.authority === "string" && record.authority.trim() !== ""
       ? record.authority.trim() : "警察局";
-    return `${day ?? "日期未標示"} ${asker}問「${question}」，${who}答「${clip40(record.outcome.trim())}」（用語：${phrases.join("、")}）`;
+    return `${day ?? "日期未標示"} ${asker}問「${question}」，${who}答「${clip120(record.outcome.trim())}」（用語：${phrases.join("、")}）`;
   });
   const text = `${UNCLEAR_REPLY_PREFIX}的質詢問答 ${pool.length} 筆（${scopeText}依日期由新到舊列前 ${shown.length} 筆，未標示日期者排在後面）：${items.join("；")}。${UNCLEAR_REPLY_NOTE}`;
   return { text, record_ids: shown.map(entry => entry.record.id) };
@@ -669,7 +669,7 @@ export function councilQaImprovementPledgeSentence(records, options = {}) {
       ? `${record.proposer.trim()}議員問，` : "";
     const who = typeof record.authority === "string" && record.authority.trim() !== ""
       ? record.authority.trim() : "警察局";
-    return `${day ?? "日期未標示"} ${asker}${who}答「${clip40(record.outcome.trim())}」（承諾用語：${phrases.join("、")}）`;
+    return `${day ?? "日期未標示"} ${asker}${who}答「${clip120(record.outcome.trim())}」（承諾用語：${phrases.join("、")}）`;
   });
   const text = `${IMPROVEMENT_PLEDGE_PREFIX}的質詢問答 ${scoped.length} 筆（${scopeText}依日期由新到舊列前 ${shown.length} 筆，未標示日期者排在後面）：${items.join("；")}。${IMPROVEMENT_PLEDGE_NOTE}`;
   return { text, record_ids: shown.map(entry => entry.record.id) };
