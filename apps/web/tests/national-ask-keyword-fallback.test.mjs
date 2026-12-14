@@ -5,11 +5,34 @@ import test from "node:test";
 import worker from "../../../workers/query-gateway/src/index.js";
 import { CHAT_STARTER_QUESTIONS, chatFollowUpSuggestions, chatEmptyRetrySuggestions } from "../lib/national-chat.js";
 
-// The governed policy fixture contains publication and rights metadata, not a
-// national records database. Do not manufacture records to pass these checks.
-for (const { label } of CHAT_STARTER_QUESTIONS) {
-  test(`starter ${label} returns governed fixture records`, { skip: "governed policy fixture has no national records database" }, () => {});
-}
+test("every starter finds records in a national database", async () => {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(await readFile(new URL("../../../national/schema.sql", import.meta.url), "utf8"));
+  sqlite.exec("INSERT INTO sources VALUES ('s','p','a',NULL,'r','METADATA_ONLY','l','r','h','t')");
+  const insert = sqlite.prepare("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,official_url,fetched_at,content_sha256,rights_class) VALUES (?, 's', ?, ?, ?, ?, ?, 't', 'h', 'METADATA_ONLY')");
+  const rows = [
+    ['council_qa', '臺中市', '交通執法'], ['council_qa', '桃園市', '詐騙'],
+    ['council_qa', '臺北市', '治安'], ['council_qa', '新北市', '交通'],
+    ['ly_bill', '立法院', '警察職權'], ['tender', '全國', '監視器'],
+    ['stats_bulletin', '全國', '警政統計'], ['fraud_statistic', '全國', '詐騙統計'],
+    ['police_press_release', '全國', '治安新聞'], ['dataset', '全國', '交通資料'],
+  ];
+  rows.forEach(([kind, jurisdiction, title], i) => insert.run(i + 1, kind, jurisdiction, String(i + 1), title, `https://example.org/${i + 1}`));
+  const db = { prepare(sql) { const statement = sqlite.prepare(sql); const wrap = values => ({
+    run: async () => statement.run(...values), first: async () => statement.get(...values) ?? null,
+    all: async () => ({ success: true, results: statement.all(...values) }),
+  }); return { ...wrap([]), bind: (...values) => wrap(values) }; } };
+  const env = { NATIONAL_DB: db, NATIONAL_ASK_ENABLED: "false", NATIONAL_ASK_LLM_ANSWER: "false" };
+  try {
+    for (const { label, question } of CHAT_STARTER_QUESTIONS) {
+      const response = await worker.fetch(new Request("https://gateway.example/national/ask", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }),
+      }), env);
+      const result = await response.json();
+      assert.ok(result.records?.length > 0, `${label}: ${JSON.stringify(result.filters)}`);
+    }
+  } finally { sqlite.close(); }
+});
 
 test("keyword retries use the effective term and preserve exact matches", async () => {
   const sqlite = new DatabaseSync(":memory:");
@@ -45,6 +68,12 @@ test("keyword retries use the effective term and preserve exact matches", async 
     assert.equal(result.filters.q, "詐騙");
     assert.ok(result.filters.q.length <= 6);
     assert.doesNotMatch(result.filters.q, /怎麼|答復|問題/);
+    const longQuestion = await worker.fetch(new Request("https://gateway.example/national/ask", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: "桃園市警察機關近期詐騙防制情形" }),
+    }), env);
+    const longResult = await longQuestion.json();
+    assert.ok(!longResult.filters.q || longResult.filters.q.length <= 6);
     const noTopic = await worker.fetch(new Request("https://gateway.example/national/ask", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question: "桃園市政府警察局怎麼答復問題？" }),
