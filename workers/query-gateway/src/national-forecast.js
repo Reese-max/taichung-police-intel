@@ -971,19 +971,19 @@ function intentPrefixOf(text) {
   if (/再追問|再問|又問/.test(text)) return REASK_PREFIX;
   if (/重複|連續|每次|多次|一再|屢次|反覆/.test(text)) return REPEAT_PREFIX;
   if (/議案/.test(text) && /研究辦理|送市府/.test(text)) return BILL_REFERRAL_PREFIX;
-  if (/明確|具體|含糊|模糊|籠統/.test(text) && /答|回應|說明/.test(text)) return UNCLEAR_REPLY_PREFIX;
+  if (/明確|具體|含糊|模糊|籠統/.test(text) && /答|回應|回覆|回復|說明/.test(text)) return UNCLEAR_REPLY_PREFIX;
   if (/改善|加強|改進/.test(text)) return IMPROVEMENT_PLEDGE_PREFIX;
   if (/追蹤|承諾|會後|列管|結案|辦結|研究辦理/.test(text)) return "答復中含會後追蹤承諾";
-  if (/最近一次|最近一場|上一次|上次/.test(text)) return LATEST_DAY_PREFIX;
+  if (/最近一次|最近一場|最新一次|最新一場|最後一次|上一次|上次/.test(text)) return LATEST_DAY_PREFIX;
   if (/六都|各市|跨市|同時都/.test(text)) return CROSS_CITY_PREFIX;
   if (/可能被問|會被問|可能會問|預測|下次|下一?個?會期|可能會?被/.test(text)) return "依本頁質詢問答排序，議員較常問警察局的警政詞：";
   if (/(?:兩|各|歷|跨)屆|屆別/.test(text) || (/變化|改變/.test(text) && /答/.test(text))) return TERM_ANSWER_PREFIX;
   if (/一致|前後|改口/.test(text)) return "警察局答復時間軸";
   if (/數字|時程|進度/.test(text)) return COUNCIL_QA_FIGURES_PREFIX;
-  if (/哪些議員|哪位議員|哪幾位議員|誰問|誰質詢/.test(text)) return "依本頁質詢問答，提問議員與質詢日期：";
+  if (/哪(?:些|位|一位|幾位|幾個|個)(?:市|縣)?議員|誰問|誰質詢/.test(text)) return "依本頁質詢問答，提問議員與質詢日期：";
   if (/問過|質詢過/.test(text) && /什麼|哪些|哪幾|哪方面/.test(text)) return "質詢問答（依日期由新到舊）：";
   if (/問過|質詢過/.test(text)) return "依本頁質詢問答，提問議員與質詢日期：";
-  if (/怎麼答|如何答|怎麼說明|答復|回答|回應/.test(text)) return "質詢問答（依日期由新到舊）：";
+  if (/怎麼答|如何答|怎麼說明|如何說明|答復|答覆|回答|回應|回覆|回復|怎麼回(?!事)|如何回/.test(text)) return "質詢問答（依日期由新到舊）：";
   return null;
 }
 
