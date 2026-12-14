@@ -164,6 +164,7 @@ export function checkAnswerSentences(answer, records) {
     .replace(/(?:民國)?(\d{2,3})年(\d{1,2})月(\d{1,2})日/g,
       (_match, year, month, day) => { dates.push(`${Number(year) + 1911}-${pad(month)}-${pad(day)}`); return " "; });
   const numbers = text => (ascii(text).match(/\d+/g) ?? []).map(run => run.replace(/^0+/, "") || "0");
+  const squash = value => value.replace(/\s+/g, "");
   let uncited_sentences = 0, unsupported_tokens = 0;
   for (const item of answer.sentences) {
     if (item === null || typeof item !== "object" || typeof item.text !== "string"
@@ -187,8 +188,8 @@ export function checkAnswerSentences(answer, records) {
     for (const date of dates) if (!allowedDates.includes(date)) unsupported_tokens++;
     for (const number of numbers(withoutDates)) if (!allowedNumbers.has(number)) unsupported_tokens++;
     for (const [, quote] of text.matchAll(/「([^」]*)」/g)) {
-      if (!quote || Array.from(quote).length > 120 || !cited.some(record =>
-        (typeof record.title === "string" && record.title.includes(quote)) || (typeof record.outcome === "string" && record.outcome.includes(quote)))) unsupported_tokens++;
+      if (!quote || squash(quote) === "" || Array.from(quote).length > 120 || !cited.some(record =>
+        (typeof record.title === "string" && squash(record.title).includes(squash(quote))) || (typeof record.outcome === "string" && squash(record.outcome).includes(squash(quote))))) unsupported_tokens++;
     }
   }
   return { uncited_sentences, unsupported_tokens };
