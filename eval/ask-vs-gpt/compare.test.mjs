@@ -55,6 +55,14 @@ test("after_reason is cut to 120 characters and after_answer_kind comes from sit
   assert.equal(q02.after_answer_kind, "");
 });
 
+test("verdicts colliding with inherited Object property names stay unranked and classify as other", () => {
+  const before = { questions: [row("Q01", "win"), row("Q02", "win"), row("Q03", "win")] };
+  const after = { questions: [row("Q01", "constructor"), row("Q02", "__proto__"), row("Q03", "hasOwnProperty")] };
+  const result = compareRuns(before, after);
+  assert.deepEqual(result.counts, { regressed: 0, improved: 0, other: 3, unchanged: 0 });
+  assert.ok(result.changed.every((change) => change.kind === "other"));
+});
+
 test("category falls back to the before row when the after row lacks one", () => {
   const before = { questions: [row("Q01", "win", { category: "from_before" })] };
   const after = { questions: [{ ...row("Q01", "loss"), category: null }] };

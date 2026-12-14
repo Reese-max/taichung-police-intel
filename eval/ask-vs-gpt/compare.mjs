@@ -46,8 +46,8 @@ export function compareRuns(before, after) {
       counts.unchanged++;
       continue;
     }
-    const beforeRank = VERDICT_RANK[beforeVerdict];
-    const afterRank = VERDICT_RANK[afterVerdict];
+    const beforeRank = Object.hasOwn(VERDICT_RANK, beforeVerdict) ? VERDICT_RANK[beforeVerdict] : undefined;
+    const afterRank = Object.hasOwn(VERDICT_RANK, afterVerdict) ? VERDICT_RANK[afterVerdict] : undefined;
     let kind = "other";
     if (beforeRank !== undefined && afterRank !== undefined) kind = afterRank < beforeRank ? "regressed" : "improved";
     counts[kind]++;
