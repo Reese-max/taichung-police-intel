@@ -1,4 +1,4 @@
-import { councilQaIntentPrefix } from "./national-forecast.js";
+import { councilQaIntentPrefix, BILL_REFERRAL_KINDS } from "./national-forecast.js";
 import { asksHowPoliceAnswered } from "./national-lead.js";
 import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 
@@ -131,6 +131,47 @@ export function councilorRankLeadSentence(records, question) {
 export function applyCouncilorRankLead(sentences, records, question) {
   if (!Array.isArray(sentences)) return sentences;
   const lead = councilorRankLeadSentence(records, question);
+  if (lead === null) return sentences;
+  const first = sentences[0]?.text;
+  if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) {
+    return [lead, ...sentences.slice(1)];
+  }
+  return [lead, ...sentences];
+}
+
+export function billResultLeadSentence(records, question) {
+  if (typeof question !== "string") return null;
+  const compact = question.replace(/\s+/g, "");
+  if (!compact.includes("議案") || !/結果|決議|審查|通過/.test(compact)) return null;
+  if (asksHowPoliceAnswered(question) || !Array.isArray(records)) return null;
+  const referral = compact.includes("研究辦理") || compact.includes("送市府");
+  const eligible = records.filter(record => record !== null && typeof record === "object"
+    && Number.isSafeInteger(record.id) && BILL_REFERRAL_KINDS.includes(record.kind)
+    && typeof record.outcome === "string" && record.outcome.trim() !== ""
+    && (!referral || /研究辦理|送市府/.test(record.outcome.replace(/\s+/g, ""))));
+  if (eligible.length === 0) return null;
+  const date = record => typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)
+    ? record.event_date.slice(0, 10) : "";
+  const shown = [...eligible].sort((a, b) => date(b).localeCompare(date(a))).slice(0, 3);
+  const cut = (value, limit) => {
+    const chars = Array.from(value.trim().split(/[「」\r\n]/, 1)[0]);
+    return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : chars.join("");
+  };
+  const item = (record, limit) => {
+    const title = cut(typeof record.title === "string" ? record.title : "", limit);
+    return `${date(record)}${title ? `「${title}」` : "（無標題）"}結果「${cut(record.outcome, limit)}」`;
+  };
+  const label = referral ? "決議送市府研究辦理的議案" : "有審查結果的議案";
+  const build = limit => `依本頁 ${eligible.length} 筆${label}，最近的是：${shown.map(record => item(record, limit)).join("；")}。`;
+  const text = build(30);
+  const full = build(120);
+  const record_ids = shown.map(record => record.id);
+  return full === text ? { text, record_ids } : { text, source_text: full, record_ids };
+}
+
+export function applyBillResultLead(sentences, records, question) {
+  if (!Array.isArray(sentences)) return sentences;
+  const lead = billResultLeadSentence(records, question);
   if (lead === null) return sentences;
   const first = sentences[0]?.text;
   if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) {
