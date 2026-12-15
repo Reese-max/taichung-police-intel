@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import worker from "../../../workers/query-gateway/src/index.js";
-import { emptyResultHintSentence, uncoveredSourceNotes, EMPTY_COVERAGE_NOTE, UNCOVERED_LAW_NOTE, UNCOVERED_STATS_NOTE } from "../../../workers/query-gateway/src/national-empty-hint.js";
+import { emptyResultHintSentence, uncoveredSourceNotes, EMPTY_COVERAGE_NOTE, LAW_ORDER_SUGGESTION, UNCOVERED_LAW_NOTE, UNCOVERED_STATS_NOTE } from "../../../workers/query-gateway/src/national-empty-hint.js";
 
 test("uncoveredSourceNotes flags law questions", () => {
   assert.equal(uncoveredSourceNotes("酒駕罰則是什麼"), UNCOVERED_LAW_NOTE);
@@ -28,7 +28,7 @@ test("uncoveredSourceNotes stays silent for other or non-string input", () => {
 
 test("emptyResultHintSentence appends the uncovered-source note for law questions", () => {
   const hint = emptyResultHintSentence({}, "酒駕罰則是什麼");
-  assert.equal(hint.text, "可以改這樣問：寫出轄區（例如臺中市）、議員姓名或具體主題（例如酒駕、詐騙）。" + UNCOVERED_LAW_NOTE + EMPTY_COVERAGE_NOTE);
+  assert.equal(hint.text, "可以改這樣問：寫出轄區（例如臺中市）、議員姓名或具體主題（例如酒駕、詐騙）；" + LAW_ORDER_SUGGESTION + "。" + UNCOVERED_LAW_NOTE + EMPTY_COVERAGE_NOTE);
   assert.deepEqual(hint.record_ids, []);
 });
 
