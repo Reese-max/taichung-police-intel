@@ -467,7 +467,18 @@ export function chatFollowUpSuggestions(question, data) {
       if (count > top) { top = count; councilor = name; }
     }
     const mentionsCouncilor = value => typeof value === "string" && value.trim().includes(councilor);
-    if (councilor !== "" && !mentionsCouncilor(question) && !mentionsCouncilor(data.standalone_question)) {
+    const named = councilor !== "" && (mentionsCouncilor(question) || mentionsCouncilor(data.standalone_question));
+    if (named) {
+      candidates = candidates.map(candidate => {
+        if (candidate.label === "本局怎麼答") {
+          return { ...candidate, question: keyword ? `${jurisdiction}政府警察局怎麼答復${councilor}議員有關${keyword}的質詢？` : `${jurisdiction}政府警察局怎麼答復${councilor}議員的質詢？` };
+        }
+        if (candidate.label === "可能被問什麼") {
+          return { ...candidate, label: "這位議員可能問什麼", question: `${jurisdiction}議會${councilor}議員下次可能會問警察局什麼？` };
+        }
+        return candidate;
+      });
+    } else if (councilor !== "") {
       candidates.unshift({ label: "同一議員的其他質詢", question: `${jurisdiction}議會${councilor}議員問過警察局哪些問題？` });
     }
   } else if (keyword !== "") {
