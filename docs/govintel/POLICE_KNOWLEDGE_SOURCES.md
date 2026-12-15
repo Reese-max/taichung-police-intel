@@ -364,3 +364,14 @@
 - 更新頻率：官方頁面未載明；（估計）依列表日期，首頁 15 筆分佈於 113-12-25 至 115-12-11，約每月 1–2 筆但不定期，近一個月內已有 3 筆
 - 實際抓取證據：https://www.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.npa.gov.tw/ch/app/data/list?module=wg076&id=2306 — HTTP 200，text/html; charset=UTF-8；https://www.npa.gov.tw/ch/app/data/view?module=wg076&id=2306&serno=fad4f09d-a5b9-48f5-b0d7-8a649747fddf — HTTP 200，text/html; charset=UTF-8
 - 建議下一步：需 owner 決定：法規命令發布列表可匿名 GET 取得、98 筆分 7 頁、條目為現行法規命令之訂定／修正／廢止發布（發布單位警政署法制室），惟法規全文需另經附件下載或全國法規資料庫取得，是否接進每日同步需 owner 決定；若接入，網站僅顯示標題、日期、分類及官方連結，無全文
+
+## 刑事警察局（www.cib.npa.gov.tw）新聞探測結果
+- 探測日期：2026-12-16
+- 請求次數：3（GET https://www.cib.npa.gov.tw/robots.txt、GET https://www.cib.npa.gov.tw/ch/index、GET https://www.cib.npa.gov.tw/ch/app/news/list?module=news&id=1886 各 1 次，間隔 ≥1 秒）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html; charset=UTF-8，回應為 HTML 錯誤頁（標題「錯誤訊息頁面」），無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 新聞列表網址：https://www.cib.npa.gov.tw/ch/app/news/list?module=news&id=1886（/ch/index 中第一個可見文字含「新聞」的連結「即時新聞澄清」；實際取得，頁面標題「即時新聞澄清-內政部警政署刑事警察局全球資訊網」，分頁顯示「頁數 1/3 共有38筆」；同站另有破案快訊 id=1885、公告事項 id=1887、重要訊息 id=18866 等列表，未請求）
+- 條目範例：1. 警政署澄清：媒宣預算非形象宣傳 主要投入識詐、反毒宣導 有其必要性且攸關民生安全（發布日期 115-09-03）；2. 防毒駕 警署再出重手 修法強化事前嚇阻機制！ 溯源緝毒 路檢強查 修法嚴罰 鐵拳連發 打擊毒駕！（發布日期 115-05-24，更新日期 115-05-25）；3. 警政署啟動專案聯合稽查401處 強化查緝與場域安全管理 特殊影像設備規範將配合相關機關研議（發布日期 115-05-18）
+- 授權：官方頁面未載明（取得之列表頁無授權條款文字，頁尾有「政府網站資料開放宣告」連結 /ch/app/artwebsite/view?module=artwebsite&id=1448&serno=4a4f6936-a1ab-45d2-afe5-c5018f726b10，宣告全文未請求）
+- 更新頻率：官方頁面未載明；（估計）列表最新一筆發布日期為 115-09-03、距今逾 3 個月，38 筆分 3 頁屬不定期澄清稿，約每月 0–1 筆
+- 實際抓取證據：https://www.cib.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.cib.npa.gov.tw/ch/index — HTTP 200，text/html; charset=UTF-8；https://www.cib.npa.gov.tw/ch/app/news/list?module=news&id=1886 — HTTP 200，text/html; charset=UTF-8
+- 建議下一步：需 owner 決定：列表可匿名 GET 取得，列表頁另附 XML/JSON openData 輸出連結（/ch/app/openData/news/list?module=news&mserno=…&type=xml|json，未請求）；惟「即時新聞澄清」屬澄清稿、更新不頻繁，且刑事局新聞稿多已由已同步之警政署「各警察機關新聞發布」列表收錄、可能部分重疊，是否另接破案快訊（id=1885）等列表需 owner 決定；若接入，網站僅顯示標題、日期及官方連結
