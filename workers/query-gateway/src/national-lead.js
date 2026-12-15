@@ -71,8 +71,18 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
   let lead = { text: text + "。", record_ids: list.map(row => row.id) };
   if (asksHowPoliceAnswered(question)) {
     const dateOf = row => typeof row.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(row.event_date) ? row.event_date.slice(0, 10) : "";
-    const record = qa.filter(row => typeof row.outcome === "string" && row.outcome.trim())
-      .sort((a, b) => dateOf(b).localeCompare(dateOf(a)))[0];
+    const replied = qa.filter(row => typeof row.outcome === "string" && row.outcome.trim());
+    const namesOf = row => typeof row.proposer === "string"
+      ? row.proposer.split(/[、，,；;\s]+/).map(name => name.replace(/議員$/, "")).filter(name => /^[\p{Script=Han}]{2,5}$/u.test(name))
+      : [];
+    const compact = question.replace(/\s+/g, "");
+    const councilor = replied.flatMap(namesOf).find(name => compact.includes(name));
+    let pool = replied;
+    if (councilor) {
+      const scoped = replied.filter(row => namesOf(row).includes(councilor));
+      if (scoped.length) pool = scoped;
+    }
+    const record = [...pool].sort((a, b) => dateOf(b).localeCompare(dateOf(a)))[0];
     if (record) {
       const cut = (value, limit) => {
         const chars = Array.from(value.trim().split(/[「」\r\n]/, 1)[0]);
