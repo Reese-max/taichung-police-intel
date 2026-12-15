@@ -14,6 +14,7 @@ import { applyImprovementPledgeLead } from "./national-pledge-lead.js";
 import { applyCrossCityLead } from "./national-cross-city-lead.js";
 import { applyOfficialLatestLead } from "./national-official-lead.js";
 import { applyProcurementLatestLead } from "./national-procurement-lead.js";
+import { applyLyInterpLatestLead } from "./national-ly-lead.js";
 import { applyCouncilorAskedYesNoLead } from "./national-forecast-lead.js";
 
 export const MODEL = "MiniMax-M2.7";
@@ -1202,6 +1203,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     answer.sentences = leadTemplateAnswer(answer.sentences, result.records, [missingCouncilor, uncoveredNote, uncoveredCouncil], filters, question);
     answer.sentences = applyOfficialLatestLead(answer.sentences, result.records);
     answer.sentences = applyProcurementLatestLead(answer.sentences, result.records);
+    answer.sentences = applyLyInterpLatestLead(answer.sentences, result.records);
     answer.sentences = applyForecastLead(answer.sentences, result.records, question);
     answer.sentences = applyCouncilorRankLead(answer.sentences, result.records, question);
     answer.sentences = applyBillResultLead(answer.sentences, result.records, question);
