@@ -375,3 +375,14 @@
 - 更新頻率：官方頁面未載明；（估計）列表最新一筆發布日期為 115-09-03、距今逾 3 個月，38 筆分 3 頁屬不定期澄清稿，約每月 0–1 筆
 - 實際抓取證據：https://www.cib.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.cib.npa.gov.tw/ch/index — HTTP 200，text/html; charset=UTF-8；https://www.cib.npa.gov.tw/ch/app/news/list?module=news&id=1886 — HTTP 200，text/html; charset=UTF-8
 - 建議下一步：需 owner 決定：列表可匿名 GET 取得，列表頁另附 XML/JSON openData 輸出連結（/ch/app/openData/news/list?module=news&mserno=…&type=xml|json，未請求）；惟「即時新聞澄清」屬澄清稿、更新不頻繁，且刑事局新聞稿多已由已同步之警政署「各警察機關新聞發布」列表收錄、可能部分重疊，是否另接破案快訊（id=1885）等列表需 owner 決定；若接入，網站僅顯示標題、日期及官方連結
+
+## 政府電子採購網（web.pcc.gov.tw）探測結果
+- 探測日期：2026-12-16
+- 請求次數：3（GET https://web.pcc.gov.tw/robots.txt、GET https://web.pcc.gov.tw/、GET http://web.pcc.gov.tw/pis 各 1 次，間隔 ≥1 秒）
+- robots.txt：無 robots.txt：HTTP 302，Content-Type: text/html; charset=iso-8859-1，回應為重新導向頁（Location: http://web.pcc.gov.tw/pis），無 User-agent/Disallow/Allow 行可判定；對重新導向目標 /pis 之 GET 連線被重設（curl exit 56），robots.txt 內容未能取得，存取政策未能確認
+- 公告列表網址：官方頁面未載明（首頁回 HTTP 302 重導向至 http://web.pcc.gov.tw/pis，該頁連線被重設、未取得首頁 HTML，無從檢視可見文字含「招標公告」或「決標公告」的連結）
+- 警察機關條目：官方頁面未載明（首頁與公告列表頁均未取得，無條目可檢視機關名稱是否含「警察」）
+- 授權：官方頁面未載明（本次未取回任何頁面內容，無授權條款或資料開放宣告文字可記錄）
+- 更新頻率：官方頁面未載明（公告列表頁未取得，無條目日期可估計）
+- 實際抓取證據：https://web.pcc.gov.tw/robots.txt — HTTP 302，Content-Type: text/html; charset=iso-8859-1（重新導向頁，Location: http://web.pcc.gov.tw/pis）；https://web.pcc.gov.tw/ — HTTP 302，text/html; charset=iso-8859-1（同樣重導向至 /pis）；http://web.pcc.gov.tw/pis — 無法連線（curl exit 56，Recv failure: Connection was reset，未取得 HTTP 狀態碼與 Content-Type）
+- 建議下一步：需 owner 決定：/robots.txt 與 / 均回 302 重導向至 http://web.pcc.gov.tw/pis，而 /pis 連線被重設（疑 WAF 阻擋非瀏覽器連線），robots.txt、公告列表、授權與更新頻率皆無法查證，待可連線管道或站方確認後重新探測；若接入，網站僅顯示標題、機關、日期及官方連結，不顯示全文
