@@ -406,5 +406,5 @@
 - 警察局主管法規：官方頁面未載明（法規體系頁僅列「臺中市法規」CategoryID=03、「原臺中市法規」CategoryID=01、「原臺中縣法規」CategoryID=02 三個來源別頂層類別，未直接列出主管機關或警察局類別；依探測規則不再往下層請求）
 - 授權：官方頁面未載明（首頁與法規體系頁皆無版權聲明、授權條款或政府資料開放宣告連結，頁尾僅系統版本、系統更新日期與瀏覽人數）
 - 更新頻率：官方頁面未載明（頁面未標更新頻率；頁尾載明系統版本 115.09.10、系統更新日期 115.09.14）
-- 實際抓取證據：https://law.taichung.gov.tw/robots.txt — HTTP 404，text/html（Big5 IIS 錯誤頁）；https://law.taichung.gov.tw/ — HTTP 200，text/html; charset=utf-8；https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M — HTTP 200，text/html; charset=utf-8
+- 實際抓取證據：https://law.taichung.gov.tw/robots.txt — HTTP 404，text/html（Big5 IIS 錯誤頁「404 - 找不到檔案或目錄」）；https://law.taichung.gov.tw/ — HTTP 200，text/html; charset=utf-8，頁面標題「臺中市政府主管法規共用系統-最新訊息」；https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M — HTTP 200，text/html; charset=utf-8，頁面標題「臺中市政府主管法規共用系統-法規體系」
 - 建議下一步：需 owner 決定：robots.txt 不存在（404 視為無限制）、首頁與法規體系頁可匿名 GET 取得，惟法規體系頁僅列來源別頂層類別、未直接顯示警察局主管法規，且無授權或資料開放宣告文字，接進每日同步前需確認授權與警察局類別層級；若接入，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
