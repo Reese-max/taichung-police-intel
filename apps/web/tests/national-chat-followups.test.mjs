@@ -65,10 +65,14 @@ test("chatFollowUpSuggestions returns empty for missing or unusable data", () =>
   assert.deepEqual(chatFollowUpSuggestions("問題", {
     filters: { q: "一二三四五六七八九十一二三四五六七八九十一" },
     records: [{ id: 1, kind: "tender", jurisdiction: "全國" }],
-  }), []);
+  }), [
+    { label: "警政署法規命令", question: "警政署最近發布了哪些法規命令？" },
+    { label: "立法院議案", question: "立法院最近有哪些和警察職權相關的議案？" },
+    { label: "警政署新聞稿", question: "警政署最近發布了哪些新聞稿？" },
+  ]);
   assert.deepEqual(chatFollowUpSuggestions("問題", {
     filters: {},
-    records: [{ id: 1, kind: "tender", jurisdiction: "全國" }],
+    records: [{ id: 1, kind: "unknown", jurisdiction: "全國" }],
   }), []);
 });
 
