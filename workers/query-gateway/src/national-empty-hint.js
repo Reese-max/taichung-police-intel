@@ -78,6 +78,8 @@ export const PRESS_RELEASE_KIND_SUGGESTION = "不限警政署新聞稿，改查�
 export const STATS_BULLETIN_KIND_SUGGESTION = "不限警政統計通報，改查議會質詢、立法院與採購等全部紀錄";
 export const FRAUD_STATISTIC_KIND_SUGGESTION = "不限打詐執行成效，改查議會質詢、立法院與採購等全部紀錄";
 export const DATASET_KIND_SUGGESTION = "不限開放資料集，改查議會質詢、立法院與採購等全部紀錄";
+export const LAW_ORDER_KIND_SUGGESTION = "不限警政署法規命令，改查議會質詢、立法院與採購等全部紀錄";
+export const LAW_DRAFT_KIND_SUGGESTION = "不限警政署法規草案預告，改查議會質詢、立法院與採購等全部紀錄";
 
 export function emptyResultHintSentence(filters, question, councilor) {
   if (typeof filters !== "object" || filters === null) return null;
@@ -110,6 +112,10 @@ export function emptyResultHintSentence(filters, question, councilor) {
     suggestions.push(FRAUD_STATISTIC_KIND_SUGGESTION);
   } else if (filters.kind === "dataset") {
     suggestions.push(DATASET_KIND_SUGGESTION);
+  } else if (filters.kind === "police_law_order") {
+    suggestions.push(LAW_ORDER_KIND_SUGGESTION);
+  } else if (filters.kind === "police_law_draft") {
+    suggestions.push(LAW_DRAFT_KIND_SUGGESTION);
   }
   if (suggestions.length === 0) {
     suggestions.push("寫出轄區（例如臺中市）、議員姓名或具體主題（例如酒駕、詐騙）");
