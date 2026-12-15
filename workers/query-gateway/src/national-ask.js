@@ -9,6 +9,7 @@ import { leadIntentSentence } from "./national-lead.js";
 import { leadTemplateAnswer } from "./national-lead.js";
 import { applyForecastLead, applyCouncilorRankLead, applyBillResultLead, applyLatestMeetingLead, applyCatalogLatestMeetingLead, applyRepeatAskerLead, applyCouncilorHistoryLead } from "./national-forecast-lead.js";
 import { applyUnclearReplyLead } from "./national-unclear-reply-lead.js";
+import { applyImprovementPledgeLead } from "./national-pledge-lead.js";
 import { applyCrossCityLead } from "./national-cross-city-lead.js";
 import { applyOfficialLatestLead } from "./national-official-lead.js";
 
@@ -1207,6 +1208,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     answer.sentences = applyRepeatAskerLead(answer.sentences, result.records, question);
     answer.sentences = applyCouncilorHistoryLead(answer.sentences, result.records, question);
     answer.sentences = applyUnclearReplyLead(answer.sentences, result.records, question);
+    answer.sentences = applyImprovementPledgeLead(answer.sentences, result.records, question);
     answer.sentences = applyCrossCityLead(answer.sentences, result.records, question);
   }
   return reply({ parser, filters, standalone_question: question, records: [...result.records, ...crossCityExtras, ...citedExtras], next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
