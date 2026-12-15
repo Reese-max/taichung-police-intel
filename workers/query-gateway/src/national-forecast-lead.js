@@ -300,7 +300,7 @@ export function applyCatalogLatestMeetingLead(sentences, records, question) {
 export function councilorHistoryLeadSentence(records, question) {
   if (typeof question !== "string" || !Array.isArray(records)) return null;
   const compact = question.replace(/\s+/g, "");
-  if (!/問過|提過|質詢過|問了/.test(compact) || !/什麼|哪些|哪幾|哪方面/.test(compact)
+  if (!/問過|提過|質詢過|問了|質詢了|曾經?(?:質詢|問)|關心|關注|質詢(?:警察局|警局|警方)?(?:什麼|哪些|哪幾|哪方面)|問(?:警察局|警局|警方)?些?(?:什麼|哪些|哪幾|哪方面)/.test(compact) || !/什麼|哪些|哪幾|哪方面/.test(compact)
     || asksHowPoliceAnswered(question)) return null;
   const prefix = councilQaIntentPrefix(question);
   if (prefix !== null && prefix !== "質詢問答（依日期由新到舊）：") return null;
