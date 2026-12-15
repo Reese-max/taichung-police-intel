@@ -375,14 +375,13 @@
 - 更新頻率：官方頁面未載明；（估計）列表最新一筆發布日期為 115-09-03、距今逾 3 個月，38 筆分 3 頁屬不定期澄清稿，約每月 0–1 筆
 - 實際抓取證據：https://www.cib.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.cib.npa.gov.tw/ch/index — HTTP 200，text/html; charset=UTF-8；https://www.cib.npa.gov.tw/ch/app/news/list?module=news&id=1886 — HTTP 200，text/html; charset=UTF-8
 - 建議下一步：需 owner 決定：列表可匿名 GET 取得，列表頁另附 XML/JSON openData 輸出連結（/ch/app/openData/news/list?module=news&mserno=…&type=xml|json，未請求）；惟「即時新聞澄清」屬澄清稿、更新不頻繁，且刑事局新聞稿多已由已同步之警政署「各警察機關新聞發布」列表收錄、可能部分重疊，是否另接破案快訊（id=1885）等列表需 owner 決定；若接入，網站僅顯示標題、日期及官方連結
-
 ## 政府電子採購網（web.pcc.gov.tw）探測結果
 - 探測日期：2026-12-16
 - 請求次數：2（GET https://web.pcc.gov.tw/robots.txt、GET https://web.pcc.gov.tw/ 各 1 次，間隔 ≥1 秒）
-- robots.txt：無法取得：HTTP 500，Content-Type: text/html，回應為 WAF 阻擋頁（標題「The URL you requested has been blocked」，Attack ID 20000021），無 User-agent/Disallow/Allow 行可判定，robots.txt 內容未能取得，存取政策未能確認
-- 公告列表網址：官方頁面未載明（首頁回 HTTP 500 WAF 阻擋頁，未取得首頁 HTML，無從檢視可見文字含「招標公告」或「決標公告」的連結，依探測規則未發出第 3 次請求）
+- robots.txt：無法取得：HTTP 500，Content-Type: text/html，回應為阻擋頁（標題「The URL you requested has been blocked」、Attack ID 20000021），無 User-agent/Disallow/Allow 行可判定，robots.txt 內容未能取得，存取政策未能確認
+- 公告列表網址：官方頁面未載明（首頁回 HTTP 500 阻擋頁，未取得首頁 HTML，無從檢視可見文字含「招標公告」或「決標公告」的連結，依探測規則未發出第 3 次請求）
 - 警察機關條目：官方頁面未載明（首頁與公告列表頁均未取得，無條目可檢視機關名稱是否含「警察」）
 - 授權：官方頁面未載明（本次未取回任何頁面內容，無授權條款或資料開放宣告文字可記錄）
 - 更新頻率：官方頁面未載明（公告列表頁未取得，無條目日期可估計）
-- 實際抓取證據：https://web.pcc.gov.tw/robots.txt — HTTP 500，Content-Type: text/html（WAF 阻擋頁「The URL you requested has been blocked」，Attack ID 20000021）；https://web.pcc.gov.tw/ — HTTP 500，text/html（同樣之 WAF 阻擋頁，Attack ID 20000021）
-- 建議下一步：需 owner 決定：/robots.txt 與 / 均回 HTTP 500 WAF 阻擋頁（Attack ID 20000021，疑依連線 IP 或 client 特徵封鎖匿名 GET），robots.txt、公告列表、授權與更新頻率皆無法查證，待可連線管道或站方確認後重新探測；若接入，網站僅顯示標題、機關、日期及官方連結，不顯示全文
+- 實際抓取證據：https://web.pcc.gov.tw/robots.txt — HTTP 500，Content-Type: text/html（阻擋頁，標題「The URL you requested has been blocked」，Attack ID 20000021）；https://web.pcc.gov.tw/ — HTTP 500，text/html（同樣之阻擋頁，Attack ID 20000021）
+- 建議下一步：需 owner 決定：/robots.txt 與 / 均回 HTTP 500 阻擋頁（標題「The URL you requested has been blocked」、Attack ID 20000021），robots.txt、公告列表、授權與更新頻率皆無法查證，待可連線管道或站方確認後重新探測；若接入，網站僅顯示標題、機關、日期及官方連結，不顯示全文
