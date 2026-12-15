@@ -421,6 +421,8 @@ const LAW_FOLLOW_UP_CANDIDATES = [
   { label: "警政署法規命令", kinds: new Set(["police_law_order"]), question: "警政署最近發布了哪些法規命令？" },
   { label: "法規草案預告", kinds: new Set(["police_law_draft"]), question: "警政署最近預告了哪些法規草案？" },
 ];
+const LY_FOLLOW_UP_CANDIDATES = ["警政署法規命令", "警政署新聞稿", "政府採購"]
+  .map(label => ({ label, question: CHAT_STARTER_QUESTIONS.find(item => item.label === label).question }));
 
 export function chatFollowUpSuggestions(question, data) {
   if (!data || typeof data !== "object" || !Array.isArray(data.records) || data.records.length === 0) return [];
@@ -485,11 +487,15 @@ export function chatFollowUpSuggestions(question, data) {
     for (const record of data.records) {
       if (record !== null && typeof record === "object" && typeof record.kind === "string") kinds.add(record.kind);
     }
-    if (![...kinds].some(kind => NATIONAL_FOLLOW_UP_KINDS.has(kind))) return [];
-    const lawCandidates = [...kinds].some(kind => LAW_KINDS.has(kind))
-      ? LAW_FOLLOW_UP_CANDIDATES.filter(candidate => ![...candidate.kinds].some(kind => kinds.has(kind)))
-      : [];
-    candidates = [...lawCandidates, ...NATIONAL_FOLLOW_UP_CANDIDATES.filter(candidate => ![...kinds].every(kind => candidate.kinds.has(kind)))];
+    if (![...kinds].some(kind => NATIONAL_FOLLOW_UP_KINDS.has(kind))) {
+      if (![...kinds].some(kind => LY_KINDS.has(kind))) return [];
+      candidates = LY_FOLLOW_UP_CANDIDATES;
+    } else {
+      const lawCandidates = [...kinds].some(kind => LAW_KINDS.has(kind))
+        ? LAW_FOLLOW_UP_CANDIDATES.filter(candidate => ![...candidate.kinds].some(kind => kinds.has(kind)))
+        : [];
+      candidates = [...lawCandidates, ...NATIONAL_FOLLOW_UP_CANDIDATES.filter(candidate => ![...kinds].every(kind => candidate.kinds.has(kind)))];
+    }
   }
   const asked = new Set();
   if (typeof question === "string") asked.add(question.trim());
