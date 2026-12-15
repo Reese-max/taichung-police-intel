@@ -211,16 +211,32 @@ export function councilQaCouncilorSentence(records, options = {}) {
     && typeof record.proposer === "string" && record.proposer.trim() !== "");
   if (qa.length === 0) return null;
   const meetingType = typeof options?.meetingType === "string" ? options.meetingType.trim() : "";
+  const councilor = typeof options?.councilor === "string" ? options.councilor.trim() : "";
   let pool = qa;
-  let scopeNote = "";
+  let scopedByCouncilor = false;
+  let scopedByType = false;
+  if (councilor !== "") {
+    const own = qa.filter(record => record.proposer.includes(councilor));
+    if (own.length > 0) {
+      pool = own;
+      scopedByCouncilor = true;
+    }
+  }
   if (meetingType !== "") {
-    const typed = qa.filter(record =>
+    const typed = pool.filter(record =>
       typeof record.case_number === "string" && record.case_number.includes(meetingType));
     if (typed.length > 0) {
       pool = typed;
-      scopeNote = `（只計案號含「${meetingType}」的 ${typed.length} 筆）`;
+      scopedByType = true;
     }
   }
+  const scopeNote = scopedByCouncilor
+    ? scopedByType
+      ? `（只計${councilor}議員、案號含「${meetingType}」的 ${pool.length} 筆）`
+      : `（只計${councilor}議員的 ${pool.length} 筆）`
+    : scopedByType
+      ? `（只計案號含「${meetingType}」的 ${pool.length} 筆）`
+      : "";
   const groups = new Map();
   pool.forEach((record, index) => {
     const name = record.proposer.trim();
