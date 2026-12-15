@@ -18,7 +18,7 @@ export const UNCLEAR_REPLY_NOTE = "只比對答復摘錄中的研議、評估等
 export const UNCLEAR_REPLY_PHRASES = Object.freeze(["研議", "評估", "研究", "檢討", "審慎", "考量"]);
 export const IMPROVEMENT_PLEDGE_PREFIX = "答復中含改善或加強承諾";
 export const IMPROVEMENT_PLEDGE_NOTE = "只比對答復摘錄中的「會加強」「將改善」等用語；是否已辦理完成，市府後續書面答復與管考列管情形不在本站公開資料內，查不到；請以各紀錄官方連結查證原文。";
-export const IMPROVEMENT_PLEDGE_PHRASES = Object.freeze(["會加強", "將加強", "持續加強", "會改善", "將改善", "儘速改善", "會改進", "將改進", "會強化", "將強化", "持續強化", "會增設", "將增設"]);
+export const IMPROVEMENT_PLEDGE_PHRASES = Object.freeze(["會加強", "將加強", "持續加強", "會改善", "將改善", "儘速改善", "會改進", "將改進", "會強化", "將強化", "持續強化", "會增設", "將增設", "會再加強", "將再加強", "會再改善", "將再改善", "會再強化", "將再強化", "持續改善", "積極改善"]);
 
 const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 
