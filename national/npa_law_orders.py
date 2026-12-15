@@ -41,7 +41,7 @@ def law_order_serno(url):
         parts = urlsplit(url)
         parts.port
         host = (parts.hostname or "").lower()
-        query = parse_qs(parts.query)
+        query = parse_qs(parts.query, keep_blank_values=True)
     except ValueError:
         return None
     if parts.scheme + "://" + host != NPA_BASE:
