@@ -21,10 +21,10 @@ test("homepage common questions include the 開放資料集 entry", () => {
   assert.ok(block.includes(DATASET_ENTRY), `block includes ${DATASET_ENTRY}`);
 });
 
-test("HOME_COMMON_QUESTIONS has exactly 10 entries", () => {
+test("HOME_COMMON_QUESTIONS has exactly 11 entries", () => {
   const block = commonQuestionsBlock();
   const count = block.split('question: "').length - 1;
-  assert.equal(count, 10, `expected 10 question entries, got ${count}`);
+  assert.equal(count, 11, `expected 11 question entries, got ${count}`);
 });
 
 test("開放資料集 comes after 警政署新聞稿", () => {
