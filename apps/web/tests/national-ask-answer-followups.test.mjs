@@ -47,9 +47,9 @@ test("buildAskAnswer keeps the as_of sentence last", () => {
   assert.ok(answer.sentences.at(-2).text.startsWith("答復中含會後追蹤承諾"));
 });
 
-test("FOLLOWUP_PHRASES is frozen and mirrors national/followup.py", () => {
+test("FOLLOWUP_PHRASES is frozen and its first ten entries mirror national/followup.py", () => {
   assert.ok(Object.isFrozen(FOLLOWUP_PHRASES));
-  assert.equal(FOLLOWUP_PHRASES.length, 10);
+  assert.equal(FOLLOWUP_PHRASES.length, 16);
   assert.equal(FOLLOWUP_PHRASES[0], "會後提供");
-  assert.equal(FOLLOWUP_PHRASES.at(-1), "儘速改善");
+  assert.equal(FOLLOWUP_PHRASES.at(-1), "另行提供");
 });
