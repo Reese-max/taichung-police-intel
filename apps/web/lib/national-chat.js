@@ -407,13 +407,18 @@ const CHAT_FORECAST_INTENT = /常問|可能被問|會被問|可能會問|預測|
 const LY_KINDS = new Set(["ly_bill", "ly_interp"]);
 const PRESS_KINDS = new Set(["police_press_release"]);
 const PROCUREMENT_KINDS = new Set(["tender", "award"]);
-const NATIONAL_FOLLOW_UP_KINDS = new Set(["stats_bulletin", "fraud_statistic", "police_press_release", "dataset"]);
+const LAW_KINDS = new Set(["police_law_order", "police_law_draft"]);
+const NATIONAL_FOLLOW_UP_KINDS = new Set(["stats_bulletin", "fraud_statistic", "police_press_release", "dataset", "police_law_order", "police_law_draft"]);
 const COUNCIL_RETRY_KINDS = new Set(["stats_bulletin", "fraud_statistic", "dataset"]);
 const NATIONAL_FOLLOW_UP_CANDIDATES = [
   { label: "警政統計", kinds: new Set(["stats_bulletin"]), question: CHAT_STARTER_QUESTIONS.find(item => item.label === "警政統計").question },
   { label: "打詐成效", kinds: new Set(["fraud_statistic"]), question: CHAT_STARTER_QUESTIONS.find(item => item.label === "打詐成效").question },
   { label: "警政署新聞稿", kinds: PRESS_KINDS, question: CHAT_STARTER_QUESTIONS.find(item => item.label === "警政署新聞稿").question },
   { label: "開放資料集", kinds: new Set(["dataset"]), question: CHAT_STARTER_QUESTIONS.find(item => item.label === "開放資料集").question },
+];
+const LAW_FOLLOW_UP_CANDIDATES = [
+  { label: "警政署法規命令", kinds: new Set(["police_law_order"]), question: "警政署最近發布了哪些法規命令？" },
+  { label: "法規草案預告", kinds: new Set(["police_law_draft"]), question: "警政署最近預告了哪些法規草案？" },
 ];
 
 export function chatFollowUpSuggestions(question, data) {
@@ -480,7 +485,10 @@ export function chatFollowUpSuggestions(question, data) {
       if (record !== null && typeof record === "object" && typeof record.kind === "string") kinds.add(record.kind);
     }
     if (![...kinds].some(kind => NATIONAL_FOLLOW_UP_KINDS.has(kind))) return [];
-    candidates = NATIONAL_FOLLOW_UP_CANDIDATES.filter(candidate => ![...kinds].every(kind => candidate.kinds.has(kind)));
+    const lawCandidates = [...kinds].some(kind => LAW_KINDS.has(kind))
+      ? LAW_FOLLOW_UP_CANDIDATES.filter(candidate => ![...candidate.kinds].some(kind => kinds.has(kind)))
+      : [];
+    candidates = [...lawCandidates, ...NATIONAL_FOLLOW_UP_CANDIDATES.filter(candidate => ![...kinds].every(kind => candidate.kinds.has(kind)))];
   }
   const asked = new Set();
   if (typeof question === "string") asked.add(question.trim());
@@ -509,7 +517,7 @@ export function chatEmptyRetrySuggestions(question, data) {
     if ((from !== "" || to !== "") && COUNCIL_CITIES.includes(jurisdiction) && (kind === "" || COUNCIL_KINDS.has(kind))) {
       candidates.push({ label: "不限日期", question: `${jurisdiction}議會議員質詢過警察局哪些議題？` });
     } else if (NATIONAL_ONLY_KINDS.has(kind)) {
-      for (const candidate of NATIONAL_FOLLOW_UP_CANDIDATES) {
+      for (const candidate of [...(LAW_KINDS.has(kind) ? LAW_FOLLOW_UP_CANDIDATES : []), ...NATIONAL_FOLLOW_UP_CANDIDATES]) {
         if (!candidate.kinds.has(kind)) candidates.push({ label: candidate.label, question: candidate.question });
       }
     } else {
