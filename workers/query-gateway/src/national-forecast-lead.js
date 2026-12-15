@@ -48,9 +48,10 @@ export function forecastLeadSentence(records, question) {
   if (ranked.length === 0) return null;
   const shown = ranked.slice(0, 3);
   const items = shown.map(({ term, count }) => `${term}（${count} 筆）`).join("、");
-  const text = councilor !== null
-    ? `依過去質詢次數推估，${councilor}議員最可能再問${items}。`
-    : `依過去質詢次數推估，最可能再被問的警政議題是${items}。`;
+  const prefix = councilor !== null
+    ? `依過去質詢次數推估，${councilor}議員最可能再問`
+    : "依過去質詢次數推估，最可能再被問的警政議題是";
+  const text = `${prefix}${items}。`;
   const shownTerms = shown.map(entry => entry.term);
   const seen = new Set();
   const record_ids = [];
@@ -59,7 +60,29 @@ export function forecastLeadSentence(records, question) {
     seen.add(record.id);
     record_ids.push(record.id);
   }
-  return { text, record_ids };
+  const day = record => typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)
+    ? record.event_date.slice(0, 10) : "";
+  const latestDated = term => {
+    let best = null;
+    for (const record of pool) {
+      if (!record.title.includes(term) || day(record) === "") continue;
+      if (best === null || day(record) > day(best)) best = record;
+    }
+    return best;
+  };
+  const cutTitle = value => {
+    const cleaned = value.replace(/[「」\r\n]/g, " ").replace(/\s+/g, " ").trim();
+    const chars = Array.from(cleaned);
+    return chars.length > 60 ? `${chars.slice(0, 59).join("")}…` : cleaned;
+  };
+  let hasBasis = false;
+  const sourceItems = shown.map(({ term, count }) => {
+    const record = latestDated(term);
+    if (record === null) return `${term}（${count} 筆）`;
+    hasBasis = true;
+    return `${term}（${count} 筆，最近 ${day(record)}「${cutTitle(record.title)}」）`;
+  });
+  return hasBasis ? { text, source_text: `${prefix}${sourceItems.join("、")}。`, record_ids } : { text, record_ids };
 }
 
 export function applyForecastLead(sentences, records, question) {
