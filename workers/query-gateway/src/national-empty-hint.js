@@ -1,5 +1,6 @@
 export const EMPTY_COVERAGE_NOTE = "本站只收錄已接上每日同步的官方公開來源，查不到不代表官方沒有這筆資料。";
 export const UNCOVERED_LAW_NOTE = "本站目前還沒有收錄法規條文與函釋，法規內容請以全國法規資料庫等官方法規網站為準。";
+export const UNCOVERED_LAW_ORDER_NOTE = "本站目前還沒有收錄法規條文全文與函釋，只收錄內政部警政署發布的法規命令與法規草案預告的標題、日期與摘要；條文內容請開啟下列官方原文查證。";
 export const UNCOVERED_STATS_NOTE = "本站目前還沒有收錄警政統計數字，統計請以內政部警政署公布的官方統計為準。";
 export const UNCOVERED_STATS_BULLETIN_NOTE = "本站目前還沒有收錄警政統計數字的完整資料表，只收錄內政部警政署警政統計通報的標題、日期與摘要；下列通報請開啟官方原文查證數字。";
 export const UNCOVERED_STATS_FRAUD_NOTE = "本站目前還沒有收錄警政統計數字的完整資料表，只收錄內政部警政署打詐儀錶板的每月打詐執行成效；其他統計請以內政部警政署公布的官方統計為準，下列打詐執行成效請開啟官方原文查證數字。";
@@ -24,6 +25,7 @@ export function uncoveredSourceSentence(question, records = []) {
   if (notes === "") return null;
   const bulletinIds = [];
   const fraudIds = [];
+  const lawIds = [];
   if (Array.isArray(records)) {
     for (const record of records) {
       if (record === null || typeof record !== "object") continue;
@@ -41,20 +43,34 @@ export function uncoveredSourceSentence(question, records = []) {
       fraudIds.push(record.id);
       if (fraudIds.length >= 5) break;
     }
+    for (const record of records) {
+      if (record === null || typeof record !== "object") continue;
+      if (record.kind !== "police_law_order" && record.kind !== "police_law_draft") continue;
+      if (!Number.isSafeInteger(record.id) || record.id <= 0) continue;
+      if (lawIds.includes(record.id)) continue;
+      lawIds.push(record.id);
+      if (lawIds.length >= 5) break;
+    }
   }
+  let out;
   if (notes.includes(UNCOVERED_STATS_NOTE) && bulletinIds.length > 0 && fraudIds.length > 0) {
-    return { text: notes.replace(UNCOVERED_STATS_NOTE, UNCOVERED_STATS_BULLETIN_NOTE + UNCOVERED_FRAUD_ADDENDUM), record_ids: [...bulletinIds, ...fraudIds] };
+    out = { text: notes.replace(UNCOVERED_STATS_NOTE, UNCOVERED_STATS_BULLETIN_NOTE + UNCOVERED_FRAUD_ADDENDUM), record_ids: [...bulletinIds, ...fraudIds] };
+  } else if (notes.includes(UNCOVERED_STATS_NOTE) && fraudIds.length > 0) {
+    out = { text: notes.replace(UNCOVERED_STATS_NOTE, UNCOVERED_STATS_FRAUD_NOTE), record_ids: fraudIds };
+  } else if (notes.includes(UNCOVERED_STATS_NOTE) && bulletinIds.length > 0) {
+    out = { text: notes.replace(UNCOVERED_STATS_NOTE, UNCOVERED_STATS_BULLETIN_NOTE), record_ids: bulletinIds };
+  } else if (bulletinIds.length > 0) {
+    out = { text: notes + UNCOVERED_RECORDS_WITH_BULLETIN_NOTE, record_ids: bulletinIds };
+  } else {
+    out = { text: notes + UNCOVERED_RECORDS_NOTE, record_ids: [] };
   }
-  if (notes.includes(UNCOVERED_STATS_NOTE) && fraudIds.length > 0) {
-    return { text: notes.replace(UNCOVERED_STATS_NOTE, UNCOVERED_STATS_FRAUD_NOTE), record_ids: fraudIds };
+  if (lawIds.length > 0 && out.text.includes(UNCOVERED_LAW_NOTE)) {
+    return {
+      text: out.text.replace(UNCOVERED_LAW_NOTE, UNCOVERED_LAW_ORDER_NOTE).replace(UNCOVERED_RECORDS_NOTE, ""),
+      record_ids: [...lawIds, ...out.record_ids.filter(id => !lawIds.includes(id))]
+    };
   }
-  if (notes.includes(UNCOVERED_STATS_NOTE) && bulletinIds.length > 0) {
-    return { text: notes.replace(UNCOVERED_STATS_NOTE, UNCOVERED_STATS_BULLETIN_NOTE), record_ids: bulletinIds };
-  }
-  if (bulletinIds.length > 0) {
-    return { text: notes + UNCOVERED_RECORDS_WITH_BULLETIN_NOTE, record_ids: bulletinIds };
-  }
-  return { text: notes + UNCOVERED_RECORDS_NOTE, record_ids: [] };
+  return out;
 }
 
 export const PRESS_RELEASE_KIND_SUGGESTION = "不限警政署新聞稿，改查議會質詢、立法院與採購等全部紀錄";
