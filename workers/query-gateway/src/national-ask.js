@@ -33,6 +33,19 @@ const LAW_ORDER_WORDS = /內政部|警政署|法規命令|警察法規|警政法
 const LAW_DRAFT_QUESTION = /草案預告|法規草案|預告草案/;
 const LAW_DRAFT_EXCLUDE = /提案|質詢|議案|法案|修法|議員|立法院|立委/;
 const LAW_DRAFT_WORDS = /內政部|警政署|法規草案預告|草案預告|法規草案|預告草案|預告了|預告|警察法規|警政法規|發布了|發布|公布了|公布/g;
+const LAW_ORDER_NAME_CHANGE = /修正|修訂|訂定|廢止|發布|公布/;
+const LAW_ORDER_NAME_SUFFIX = /[一-鿿]+?(?:辦法|標準|規則|細則)/;
+const LAW_ORDER_NAME_SPLIT = /的|了|哪些|什麼|那些|這些|哪個|有/;
+export function lawOrderName(question) {
+  if (typeof question !== "string") return null;
+  if (LAW_ORDER_EXCLUDE.test(question) || /答|議會|立法院|立委|草案/.test(question) || JURISDICTION_TEXT.test(question)) return null;
+  if (!LAW_ORDER_NAME_CHANGE.test(question)) return null;
+  const match = question.match(LAW_ORDER_NAME_SUFFIX);
+  if (match === null) return null;
+  const piece = match[0].split(LAW_ORDER_NAME_SPLIT).pop();
+  if (piece.length < 4) return null;
+  return piece.length > 6 ? piece.slice(-6) : piece;
+}
 const MAX_CROSS_CITY_RECORDS = 48;
 const TERM_BASE = { 臺北市: { term: 11, year: 2010 }, 新北市: { term: 1, year: 2010 }, 臺中市: { term: 1, year: 2010 }, 臺南市: { term: 1, year: 2010 }, 高雄市: { term: 1, year: 2010 }, 桃園市: { term: 1, year: 2014 } };
 const validDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -200,7 +213,8 @@ function rulesFilters(question, modelKeyword = false) {
   const fraud = !bulletin && !press && FRAUD_STATISTIC_QUESTION.test(question);
   const dataset = !bulletin && !press && !fraud && DATASET_QUESTION.test(question) && !DATASET_EXCLUDE.test(question);
   const lawDraft = !bulletin && !press && !fraud && !dataset && LAW_DRAFT_QUESTION.test(question) && !LAW_DRAFT_EXCLUDE.test(question);
-  const lawOrder = !bulletin && !press && !fraud && !dataset && !lawDraft && LAW_ORDER_QUESTION.test(question) && !LAW_ORDER_EXCLUDE.test(question);
+  const lawName = modelKeyword ? null : lawOrderName(question);
+  const lawOrder = !bulletin && !press && !fraud && !dataset && !lawDraft && ((LAW_ORDER_QUESTION.test(question) && !LAW_ORDER_EXCLUDE.test(question)) || lawName !== null);
   const cross = CROSS_COUNCIL.test(question);
   const match = cross ? null : question.match(JURISDICTION_TEXT);
   const base = match?.[0].replace(/^台/, "臺");
@@ -240,6 +254,7 @@ function rulesFilters(question, modelKeyword = false) {
       q = pool.sort((a, b) => b.length - a.length)[0] || "";
     }
   }
+  if (lawOrder && lawName !== null) q = lawName;
   return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police && !bulletin && !press && !fraud && !dataset && !lawOrder && !lawDraft ? { topic: "police" } : {}), ...(/六都/.test(question) && !bulletin && !press && !fraud && !lawOrder && !lawDraft ? { region: "six" } : {}), ...(bulletin ? { kind: "stats_bulletin" } : press ? { kind: "police_press_release" } : fraud ? { kind: "fraud_statistic" } : dataset ? { kind: "dataset" } : lawOrder ? { kind: "police_law_order" } : lawDraft ? { kind: "police_law_draft" } : {}) };
 }
 
@@ -658,7 +673,7 @@ export async function handleNationalAsk(request, env, responseJson) {
         if (/六都/.test(question)) filters.region = "six";
         if (ruleTopic) filters.topic = ruleTopic;
         if (filters.topic === "police" && typeof filters.q === "string" && /^(?:警政|警察|治安)$/.test(filters.q.trim())) delete filters.q;
-        if (STATS_BULLETIN_QUESTION.test(question) || PRESS_RELEASE_QUESTION.test(question) || FRAUD_STATISTIC_QUESTION.test(question) || (DATASET_QUESTION.test(question) && !DATASET_EXCLUDE.test(question)) || (LAW_ORDER_QUESTION.test(question) && !LAW_ORDER_EXCLUDE.test(question)) || (LAW_DRAFT_QUESTION.test(question) && !LAW_DRAFT_EXCLUDE.test(question))) filters = rulesFilters(question);
+        if (STATS_BULLETIN_QUESTION.test(question) || PRESS_RELEASE_QUESTION.test(question) || FRAUD_STATISTIC_QUESTION.test(question) || (DATASET_QUESTION.test(question) && !DATASET_EXCLUDE.test(question)) || (LAW_ORDER_QUESTION.test(question) && !LAW_ORDER_EXCLUDE.test(question)) || (LAW_DRAFT_QUESTION.test(question) && !LAW_DRAFT_EXCLUDE.test(question)) || lawOrderName(question) !== null) filters = rulesFilters(question);
         parser = { kind: "llm", model: MODEL }; }
       catch (error) {
         modelSnippet = error?.modelSnippet;
