@@ -1,4 +1,4 @@
-import { councilQaIntentPrefix, BILL_REFERRAL_KINDS, LATEST_DAY_PREFIX, REPEAT_PREFIX, meetingTypeFromQuestion, asksLatestMeeting } from "./national-forecast.js";
+import { councilQaIntentPrefix, BILL_REFERRAL_KINDS, LATEST_DAY_PREFIX, REPEAT_PREFIX, meetingTypeFromQuestion, asksLatestMeeting, asksTermGrowth } from "./national-forecast.js";
 import { asksHowPoliceAnswered } from "./national-lead.js";
 import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 
@@ -456,6 +456,74 @@ export function repeatAskerLeadSentence(records, question) {
 export function applyRepeatAskerLead(sentences, records, question) {
   if (!Array.isArray(sentences)) return sentences;
   const lead = repeatAskerLeadSentence(records, question);
+  if (lead === null) return sentences;
+  const first = sentences[0]?.text;
+  if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) {
+    return [lead, ...sentences.slice(1)];
+  }
+  return [lead, ...sentences];
+}
+
+// Term-growth questions get a direct first sentence: the police topics whose
+// record count grew most between the older and newer halves of this page.
+export function termGrowthLeadSentence(records, question) {
+  if (typeof question !== "string") return null;
+  if (!asksTermGrowth(question)) return null;
+  if (asksHowPoliceAnswered(question)) return null;
+  if (!Array.isArray(records)) return null;
+  const dated = records.filter(record =>
+    record !== null && typeof record === "object"
+    && Number.isSafeInteger(record.id)
+    && typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date));
+  const sorted = dated.map((record, order) => ({ record, order }))
+    .sort((a, b) => {
+      const aDay = a.record.event_date.slice(0, 10), bDay = b.record.event_date.slice(0, 10);
+      return aDay < bDay ? -1 : aDay > bDay ? 1 : a.order - b.order;
+    })
+    .map(entry => entry.record);
+  const n = sorted.length;
+  if (n < 4) return null;
+  const older = sorted.slice(0, Math.floor(n / 2));
+  const recent = sorted.slice(Math.floor(n / 2));
+  const matchText = record => {
+    const title = typeof record.title === "string" ? record.title.trim() : "";
+    if (record.kind !== "council_qa") return title;
+    const colon = title.indexOf("：");
+    return colon === -1 ? title : title.slice(colon + 1);
+  };
+  const olderTexts = older.map(matchText);
+  const recentTexts = recent.map(matchText);
+  const ranked = TERMS
+    .map(({ term, index }) => ({
+      term,
+      index,
+      olderCount: olderTexts.filter(text => text.includes(term)).length,
+      recentCount: recentTexts.filter(text => text.includes(term)).length,
+    }))
+    .map(entry => ({ ...entry, growth: entry.recentCount - entry.olderCount }))
+    .filter(entry => entry.growth > 0)
+    .sort((a, b) => b.growth - a.growth || b.recentCount - a.recentCount || a.index - b.index);
+  if (ranked.length === 0) return null;
+  const shown = ranked.slice(0, 3);
+  const items = shown.map(({ term, olderCount, recentCount }) =>
+    `「${term}」（${olderCount}→${recentCount} 筆）`).join("、");
+  const text = `依本頁 ${n} 筆有日期紀錄，較新 ${recent.length} 筆（${recent[0].event_date.slice(0, 10)} 起）比較舊 ${older.length} 筆增加最多的警政議題是${items}。`;
+  const shownTerms = shown.map(entry => entry.term);
+  const seen = new Set();
+  const record_ids = [];
+  for (const record of recent) {
+    if (seen.has(record.id)) continue;
+    if (shownTerms.some(term => matchText(record).includes(term))) {
+      seen.add(record.id);
+      record_ids.push(record.id);
+    }
+  }
+  return { text, record_ids };
+}
+
+export function applyTermGrowthLead(sentences, records, question) {
+  if (!Array.isArray(sentences)) return sentences;
+  const lead = termGrowthLeadSentence(records, question);
   if (lead === null) return sentences;
   const first = sentences[0]?.text;
   if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) {
