@@ -320,6 +320,89 @@ export function applyCatalogLatestMeetingLead(sentences, records, question) {
   return [lead, ...sentences];
 }
 
+// Catalog-only repeat questions get a direct first sentence: councilors listed
+// on every meeting day in this page's transcript records (or the top three by
+// day count) — never record titles, per the Kaohsiung catalog rule.
+export function catalogEveryMeetingLeadSentence(records, question) {
+  if (typeof question !== "string" || !Array.isArray(records)) return null;
+  const compact = question.replace(/\s+/g, "");
+  if (councilQaIntentPrefix(question) !== REPEAT_PREFIX
+    || !/哪(?:些|位|幾位|一位)(?:市)?議員|誰/.test(compact)
+    || asksHowPoliceAnswered(question)
+    || compact.includes("議案")) return null;
+  if (records.some(record => record !== null && typeof record === "object" && record.kind === "council_qa")) return null;
+  const eligible = [];
+  for (const record of records) {
+    if (record === null || typeof record !== "object" || !Number.isSafeInteger(record.id)
+      || record.kind !== "council_transcript"
+      || typeof record.event_date !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(record.event_date)
+      || typeof record.proposer !== "string") continue;
+    const names = [...new Set(record.proposer.split(/[、，,；;\s]+/)
+      .map(name => name.replace(/議員$/, ""))
+      .filter(name => /^[\p{Script=Han}]{2,5}$/u.test(name)))];
+    if (names.length === 0) continue;
+    eligible.push({ id: record.id, day: record.event_date.slice(0, 10), case_number: record.case_number, names });
+  }
+  const keywords = ["警消衛環", "總質詢"].filter(keyword => compact.includes(keyword));
+  let pool = eligible;
+  if (keywords.length > 0) {
+    const typed = eligible.filter(record => typeof record.case_number === "string"
+      && keywords.some(keyword => record.case_number.includes(keyword)));
+    if (typed.length > 0) pool = typed;
+  }
+  const days = new Set(pool.map(record => record.day));
+  if (days.size < 2) return null;
+  const sorted = [...days].sort();
+  const earliest = sorted[0];
+  const latest = sorted[sorted.length - 1];
+  const stats = new Map();
+  pool.forEach((record, index) => {
+    for (const name of record.names) {
+      let stat = stats.get(name);
+      if (stat === undefined) {
+        stat = { name, days: new Set(), first: index };
+        stats.set(name, stat);
+      }
+      stat.days.add(record.day);
+    }
+  });
+  const note = "；本站只收目錄資料，發言與答復內容請開官方原文查閱。";
+  let shownNames;
+  let text;
+  const every = [...stats.values()].filter(stat => stat.days.size === days.size);
+  if (every.length > 0) {
+    shownNames = every.slice(0, 10).map(stat => stat.name);
+    text = `本頁 ${days.size} 個質詢日（${earliest} 至 ${latest}）每次都列名的議員：${shownNames.join("、")}${every.length > 10 ? `等 ${every.length} 位` : ""}${note}`;
+  } else {
+    const shown = [...stats.values()]
+      .map(stat => ({ name: stat.name, count: stat.days.size, latest: [...stat.days].sort().at(-1), first: stat.first }))
+      .sort((a, b) => b.count - a.count || b.latest.localeCompare(a.latest) || a.first - b.first)
+      .slice(0, 3);
+    shownNames = shown.map(group => group.name);
+    text = `本頁 ${days.size} 個質詢日（${earliest} 至 ${latest}）沒有議員每次都列名，列名日期最多的是${shown.map(group => `${group.name}（${group.count} 個日期）`).join("、")}${note}`;
+  }
+  const shownSet = new Set(shownNames);
+  const seen = new Set();
+  const record_ids = [];
+  for (const record of pool) {
+    if (seen.has(record.id) || !record.names.some(name => shownSet.has(name))) continue;
+    seen.add(record.id);
+    record_ids.push(record.id);
+  }
+  return { text, record_ids };
+}
+
+export function applyCatalogEveryMeetingLead(sentences, records, question) {
+  if (!Array.isArray(sentences)) return sentences;
+  const lead = catalogEveryMeetingLeadSentence(records, question);
+  if (lead === null) return sentences;
+  const first = sentences[0]?.text;
+  if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) {
+    return [lead, ...sentences.slice(1)];
+  }
+  return [lead, ...sentences];
+}
+
 export function councilorHistoryLeadSentence(records, question) {
   if (typeof question !== "string" || !Array.isArray(records)) return null;
   const compact = question.replace(/\s+/g, "");
