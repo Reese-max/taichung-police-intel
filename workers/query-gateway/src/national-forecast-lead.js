@@ -531,3 +531,67 @@ export function applyTermGrowthLead(sentences, records, question) {
   }
   return [lead, ...sentences];
 }
+
+// Yes/no "has this councilor asked about X" questions get a direct first
+// sentence: 有, the matching record count and date range, and the newest item.
+export function councilorAskedYesNoLeadSentence(records, question) {
+  if (typeof question !== "string" || !Array.isArray(records)) return null;
+  const compact = question.replace(/\s+/g, "");
+  if (!/有沒有|有無|是否|曾否|嗎/.test(compact)) return null;
+  if (!/問過|質詢過|提過|(?:有沒有|有無|是否|曾否)(?:曾經?)?(?:質詢|問|提)/.test(compact)) return null;
+  if (/什麼|哪些|哪幾|哪方面/.test(compact) || COUNCILOR_RANK_QUESTION.test(compact)
+    || asksHowPoliceAnswered(question)) return null;
+  const prefix = councilQaIntentPrefix(question);
+  if (prefix !== null && prefix !== COUNCILOR_RANK_PREFIX) return null;
+  const eligible = records.filter(record => record !== null && typeof record === "object"
+    && Number.isSafeInteger(record.id) && COUNCILOR_RANK_KINDS.has(record.kind)
+    && typeof record.title === "string" && record.title.trim() !== ""
+    && typeof record.proposer === "string")
+    .map(record => ({ record, names: [...new Set(record.proposer.split(/[、，,；;\s]+/)
+      .map(name => name.replace(/議員$/, ""))
+      .filter(name => /^[\p{Script=Han}]{2,5}$/u.test(name)))] }));
+  let councilor = null;
+  for (const entry of eligible) {
+    const found = entry.names.find(name => compact.includes(name));
+    if (found !== undefined) {
+      councilor = found;
+      break;
+    }
+  }
+  if (councilor === null) return null;
+  const pool = eligible.filter(entry => entry.names.includes(councilor)).map(entry => entry.record);
+  const date = record => typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)
+    ? record.event_date.slice(0, 10) : "";
+  const newest = [...pool].sort((a, b) => date(b).localeCompare(date(a)))[0];
+  const dates = pool.map(date).filter(Boolean).sort();
+  const earliest = dates[0];
+  const latest = dates.at(-1);
+  const range = dates.length === 0 ? "" : earliest === latest ? `（${latest}）` : `（${earliest} 至 ${latest}）`;
+  const cut = (value, limit) => {
+    const chars = Array.from(value.trim().split(/[「」\r\n]/, 1)[0]);
+    return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : chars.join("");
+  };
+  const item = limit => date(newest) !== ""
+    ? `${date(newest)}「${cut(newest.title, limit)}」`
+    : `「${cut(newest.title, limit)}」（日期未標示）`;
+  const build = limit => `有。${councilor}議員在本頁符合條件的紀錄中有 ${pool.length} 筆質詢紀錄${range}，最近一筆是 ${item(limit)}。`;
+  const text = build(30);
+  const full = build(120);
+  const record_ids = [newest.id];
+  if (dates.length > 0) {
+    const earliestId = pool.find(record => date(record) === earliest).id;
+    if (!record_ids.includes(earliestId)) record_ids.push(earliestId);
+  }
+  return full === text ? { text, record_ids } : { text, source_text: full, record_ids };
+}
+
+export function applyCouncilorAskedYesNoLead(sentences, records, question) {
+  if (!Array.isArray(sentences)) return sentences;
+  const lead = councilorAskedYesNoLeadSentence(records, question);
+  if (lead === null) return sentences;
+  const first = sentences[0]?.text;
+  if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) {
+    return [lead, ...sentences.slice(1)];
+  }
+  return [lead, ...sentences];
+}
