@@ -66,7 +66,7 @@ test("chatFollowUpSuggestions treats a whitespace-only keyword as no keyword", (
 test("chatFollowUpSuggestions still returns empty without national kinds or records", () => {
   assert.deepEqual(chatFollowUpSuggestions("問題", {
     filters: {},
-    records: [{ id: 1, kind: "tender", jurisdiction: "全國" }],
+    records: [{ id: 1, kind: "unknown", jurisdiction: "全國" }],
   }), []);
   assert.deepEqual(chatFollowUpSuggestions("問題", { filters: {}, records: [] }), []);
 });

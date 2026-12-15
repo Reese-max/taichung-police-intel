@@ -45,10 +45,10 @@ test("chatFollowUpSuggestions keeps national follow-ups for mixed 立法院 and 
   assert.deepEqual(chatFollowUpSuggestions("問題", data), [STATS, FRAUD, PRESS]);
 });
 
-test("chatFollowUpSuggestions still returns empty for tender-only records", () => {
+test("chatFollowUpSuggestions still returns empty for records of unrecognised kinds", () => {
   const data = {
     filters: {},
-    records: [{ id: 1, kind: "tender", jurisdiction: "全國" }],
+    records: [{ id: 1, kind: "unknown", jurisdiction: "全國" }],
   };
   assert.deepEqual(chatFollowUpSuggestions("問題", data), []);
 });
