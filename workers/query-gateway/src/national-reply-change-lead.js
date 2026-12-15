@@ -13,7 +13,17 @@ export function replyChangeLeadSentence(records, question) {
     && record.kind === "council_qa" && Number.isSafeInteger(record.id)
     && typeof record.outcome === "string" && record.outcome.trim() !== ""
     && typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date));
-  if (candidates.length < 2) return null;
+  if (candidates.length === 0) return null;
+  const days = new Set(candidates.map(record => record.event_date.slice(0, 10)));
+  if (days.size === 1) {
+    const first = candidates[0];
+    const d = first.event_date.slice(0, 10);
+    const who = (typeof first.authority === "string" ? first.authority.trim() : "") || "警察局";
+    const build = limit => `${who}在本頁只有 ${d} 這一天的答復，無法比對前後說法是否一致；當天答「${cut(first.outcome, limit)}」。`;
+    const text = build(24), full = build(120);
+    const record_ids = candidates.map(record => record.id).slice(0, 5);
+    return full === text ? { text, record_ids } : { text, source_text: full, record_ids };
+  }
   let earliest = candidates[0], latest = candidates[0];
   for (const record of candidates) {
     const date = record.event_date.slice(0, 10);
@@ -21,7 +31,6 @@ export function replyChangeLeadSentence(records, question) {
     if (date > latest.event_date.slice(0, 10)) latest = record;
   }
   const d1 = earliest.event_date.slice(0, 10), d2 = latest.event_date.slice(0, 10);
-  if (d1 === d2) return null;
   const who = (typeof latest.authority === "string" ? latest.authority.trim() : "") || "警察局";
   const build = limit => `${who}最早一次答復在 ${d1}，答「${cut(earliest.outcome, limit)}」；最近一次在 ${d2}，答「${cut(latest.outcome, limit)}」。`;
   const text = build(24), full = build(120);

@@ -23,8 +23,6 @@ test("change phrasing also picks earliest and latest", () => {
 test("returns null without a change word, for non-reply questions and insufficient dates", () => {
   assert.equal(replyChangeLeadSentence([E2, E3, E1, U], "臺中市警察局對監視器的質詢怎麼答？"), null);
   assert.equal(replyChangeLeadSentence([E2, E3, E1, U], "臺中市議員前後問過幾次監視器？"), null);
-  assert.equal(replyChangeLeadSentence([E1, U], Q1), null);
-  assert.equal(replyChangeLeadSentence([E1, { ...E2, event_date: "2023-04-01" }], Q1), null);
   assert.equal(replyChangeLeadSentence("records", Q1), null);
 });
 
