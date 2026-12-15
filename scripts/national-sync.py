@@ -41,6 +41,8 @@ from national.adapters.npa_fraud import (FRAUD_SOURCE_ID as NPA_FRAUD_SOURCE_ID,
                                          NpaFraudAdapter, fraud_source as npa_fraud_source)
 from national.adapters.npa_law_orders import (LAW_ORDER_SOURCE_ID as NPA_LAW_ORDER_SOURCE_ID,
                                               NpaLawOrdersAdapter, law_order_source as npa_law_order_source)
+from national.adapters.npa_law_drafts import (LAW_DRAFT_SOURCE_ID as NPA_LAW_DRAFT_SOURCE_ID,
+                                              NpaLawDraftsAdapter, law_draft_source as npa_law_draft_source)
 from national.adapters.tnn import TnnAdapter
 from national.adapters.khh import KhhAdapter
 from national.adapters.hua import HuaAdapter
@@ -59,7 +61,8 @@ ADAPTERS = {"txg": TxgAdapter, "kee": KeeAdapter, "tnn": TnnAdapter, "khh": KhhA
             "khh_cat": KhhCatalogAdapter, "tao_qa": TaoQaAdapter, "tpe_dq": TpeDqCatalogAdapter,
             "tnn_qa": TnnQaAdapter, "ntp_qa": NtpQaAdapter, "tpe_qa": TpeDqQaAdapter,
             "npa_stats": NpaStatsAdapter, "npa_news": NpaNewsAdapter,
-            "npa_fraud": NpaFraudAdapter, "npa_law_order": NpaLawOrdersAdapter}
+            "npa_fraud": NpaFraudAdapter, "npa_law_order": NpaLawOrdersAdapter,
+            "npa_law_draft": NpaLawDraftsAdapter}
 SOURCE_ADAPTERS = {**{"N-COUNCIL-" + code.upper(): code for code in ("txg", "kee", "tnn", "khh", "hua", "hsz", "ila", "tpe")},
                    "N-LY-ID20-BILLS": "ly20", "N-LY-ID6-INTERP": "ly6",
                    "N-PCC-GPA": "pcc_gpa", "N-PCC-WEB": "pcc_web",
@@ -70,7 +73,8 @@ SOURCE_ADAPTERS = {**{"N-COUNCIL-" + code.upper(): code for code in ("txg", "kee
                    TNN_QA_SOURCE_ID: "tnn_qa", NTP_QA_SOURCE_ID: "ntp_qa",
                    TPE_QA_SOURCE_ID: "tpe_qa", NPA_STATS_SOURCE_ID: "npa_stats",
                    NPA_NEWS_SOURCE_ID: "npa_news", NPA_FRAUD_SOURCE_ID: "npa_fraud",
-                   NPA_LAW_ORDER_SOURCE_ID: "npa_law_order"}
+                   NPA_LAW_ORDER_SOURCE_ID: "npa_law_order",
+                   NPA_LAW_DRAFT_SOURCE_ID: "npa_law_draft"}
 # With less than one full batch (~100 records) of budget left, a source would fetch everything and then stop.
 MIN_SOURCE_BUDGET = 100 * RECORD_WRITE_ESTIMATE
 
@@ -135,7 +139,7 @@ def main():
     if tnn is not None:
         sources = [*sources, tnn_qa_source(tnn)]
     sources = [*sources, npa_stats_source(), npa_news_source(), npa_fraud_source(),
-               npa_law_order_source()]
+               npa_law_order_source(), npa_law_draft_source()]
     if args.source:
         sources = [source for source in sources if source["national_source_id"] == args.source]
         if not sources:
