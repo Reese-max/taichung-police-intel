@@ -15,7 +15,7 @@ import "../national.css";
 
 const GATEWAY = (process.env.NEXT_PUBLIC_QUERY_GATEWAY_URL || "").trim();
 
-const CHAT_COVERAGE_TEXT = "目前能查：六都議會質詢與答復、立法院議案與質詢、政府採購、警政統計通報、警政署新聞稿、打詐執行成效、開放資料集、警政署法規命令";
+const CHAT_COVERAGE_TEXT = "目前能查：六都議會質詢與答復、立法院議案與質詢、政府採購、警政統計通報、警政署新聞稿、打詐執行成效、開放資料集、警政署法規命令、警政署法規草案預告";
 
 let chatNewsFeedPromise = null;
 function loadChatNewsFeed() {
