@@ -21,6 +21,7 @@ from national.npa_news import (
 
 NPA_BASE = "https://www.npa.gov.tw"
 LAW_ORDER_LIST_URL = NPA_BASE + "/ch/app/data/list?module=wg076&id=2306"
+LAW_ORDER_PAGE_SIZE = 15
 TITLE_MAX = 120
 
 DATE_RE = re.compile(
@@ -60,6 +61,19 @@ def law_order_serno(url):
 
 def law_order_url(serno):
     return NPA_BASE + "/ch/app/data/view?module=wg076&id=2306&serno=" + serno
+
+
+def law_order_list_page_url(page):
+    """Return the list-page URL for a 0-based page index.
+
+    page 0 is LAW_ORDER_LIST_URL unchanged; page >= 1 appends the
+    site's 0-based paging parameters &page=N&pageSize=15.
+    """
+    if isinstance(page, bool) or not isinstance(page, int) or page < 0:
+        raise ValueError("page must be an int >= 0")
+    if page == 0:
+        return LAW_ORDER_LIST_URL
+    return LAW_ORDER_LIST_URL + "&page=" + str(page) + "&pageSize=" + str(LAW_ORDER_PAGE_SIZE)
 
 
 def _search_date(span):
