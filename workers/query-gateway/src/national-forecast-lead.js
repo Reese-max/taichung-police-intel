@@ -270,6 +270,15 @@ export function applyLatestMeetingLead(sentences, records, question) {
   return [lead, ...sentences];
 }
 
+// Catalog meeting-type narrowing: questions about 業務質詢 or 部門質詢 map to
+// the Kaohsiung catalog's 警消衛環 label even without that literal term.
+export function catalogMeetingKeywords(compact) {
+  if (typeof compact !== "string") return [];
+  const keywords = ["警消衛環", "總質詢"].filter(keyword => compact.includes(keyword));
+  if (/業務質詢|部門質詢/.test(compact) && !keywords.includes("警消衛環")) keywords.push("警消衛環");
+  return keywords;
+}
+
 // Councils whose site only stores catalog records (kind "council_transcript",
 // no per-question titles) get a lead with the latest date, meeting label and
 // listed councilors — never record titles, per the Kaohsiung catalog rule.
@@ -291,7 +300,7 @@ export function catalogLatestMeetingLeadSentence(records, question) {
     eligible.push({ id: record.id, day: record.event_date.slice(0, 10), case_number: record.case_number, names });
   }
   if (eligible.length === 0) return null;
-  const keywords = ["警消衛環", "總質詢"].filter(keyword => compact.includes(keyword));
+  const keywords = catalogMeetingKeywords(compact);
   let pool = eligible;
   if (keywords.length > 0) {
     const typed = eligible.filter(record => typeof record.case_number === "string"
@@ -343,7 +352,7 @@ export function catalogEveryMeetingLeadSentence(records, question) {
     if (names.length === 0) continue;
     eligible.push({ id: record.id, day: record.event_date.slice(0, 10), case_number: record.case_number, names });
   }
-  const keywords = ["警消衛環", "總質詢"].filter(keyword => compact.includes(keyword));
+  const keywords = catalogMeetingKeywords(compact);
   let pool = eligible;
   if (keywords.length > 0) {
     const typed = eligible.filter(record => typeof record.case_number === "string"
