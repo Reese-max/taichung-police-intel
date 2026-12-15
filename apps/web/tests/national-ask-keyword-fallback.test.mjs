@@ -21,6 +21,7 @@ test("every starter finds records in a national database", async () => {
     ['ly_bill', '立法院', '警察職權修法'], ['tender', '全國', '警察局監視器維護'],
     ['stats_bulletin', '全國', '交通統計'], ['fraud_statistic', '全國', '詐騙案件統計'],
     ['police_press_release', '全國', '交通執法'], ['dataset', '全國', '治安資料'],
+    ['police_law_order', '全國', '修正警察人員陞遷辦法'],
   ];
   rows.forEach(([kind, jurisdiction, title], i) => insert.run(i + 1, kind, jurisdiction, String(i + 1), title, `https://example.org/${i + 1}`));
   const db = { prepare(sql) { const statement = sqlite.prepare(sql); const wrap = values => ({

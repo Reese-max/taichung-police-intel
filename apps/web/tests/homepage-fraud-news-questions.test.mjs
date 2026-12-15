@@ -39,10 +39,10 @@ test("block includes every CHAT_STARTER_QUESTIONS entry", () => {
   }
 });
 
-test("block has exactly 10 question entries", () => {
+test("block has exactly 11 question entries", () => {
   const block = commonQuestionsBlock();
   const count = block.split('question: "').length - 1;
-  assert.equal(count, 10, `expected 10 question entries, got ${count}`);
+  assert.equal(count, 11, `expected 11 question entries, got ${count}`);
 });
 
 test("block order: 警政統計 before 打詐成效 before 警政署新聞稿", () => {

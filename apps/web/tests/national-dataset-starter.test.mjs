@@ -32,7 +32,7 @@ async function ask(env, question) {
 }
 
 test("chat starters list ten questions and the dataset starter is last", () => {
-  assert.equal(CHAT_STARTER_QUESTIONS.length, 10);
+  assert.equal(CHAT_STARTER_QUESTIONS.length, 11);
   assert.deepEqual(CHAT_STARTER_QUESTIONS[9], { label: "開放資料集", question: "警政署有哪些開放資料集？" });
 });
 
