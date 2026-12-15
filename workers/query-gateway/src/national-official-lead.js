@@ -37,12 +37,12 @@ export function fraudLatestLeadSentence(records) {
   for (const record of records) {
     if (record === null || typeof record !== "object") continue;
     if (!Number.isSafeInteger(record.id) || seen.has(record.id)) continue;
+    seen.add(record.id);
     if (record.kind !== "fraud_statistic" || typeof record.title !== "string") continue;
     const match = record.title.match(/（(\d{2,3})年(\d{1,2})月）/);
     if (!match) continue;
     const month = Number(match[2]);
     if (month < 1 || month > 12) continue;
-    seen.add(record.id);
     eligible.push({ record, year: Number(match[1]), month });
   }
   if (!eligible.length) return null;

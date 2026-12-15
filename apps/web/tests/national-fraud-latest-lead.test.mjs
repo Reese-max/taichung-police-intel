@@ -49,6 +49,13 @@ test("fraud latest lead dedupes by id keeping the first occurrence", () => {
   assert.deepEqual(lead, { text: `本頁最新的打詐執行成效：${first.title}。`, record_ids: [1] });
 });
 
+test("fraud latest lead reserves an id before matching the title", () => {
+  assert.equal(fraudLatestLeadSentence([
+    { id: 1, kind: "fraud_statistic", title: "打詐儀錶板執行成效：查緝詐欺集團12團", event_date: null },
+    { id: 1, kind: "fraud_statistic", title: "打詐儀錶板執行成效（115年12月）：重複標題", event_date: null },
+  ]), null);
+});
+
 test("applyOfficialLatestLead falls back to the fraud lead when no dated record exists", () => {
   const tail = { text: "其他", record_ids: [2] };
   const sentences = [{ text: "相關紀錄包括「x」。", record_ids: [1] }, tail];
