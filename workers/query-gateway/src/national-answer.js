@@ -43,8 +43,8 @@ export const COUNCIL_INTERPELLATION_KINDS = Object.freeze(["council_transcript",
 export const COUNCIL_QA_NOTE = "各段引文摘自官方議事錄，全文請見各紀錄的官方連結。";
 export const DATED_ONLY_NOTE = "日期範圍只能比對有標示日期的紀錄，沒有標示日期的紀錄不計入這個筆數。";
 
-// Mirrors FOLLOWUP_PHRASES in national/followup.py, in the same order.
-export const FOLLOWUP_PHRASES = Object.freeze(["會後提供", "會後補充", "書面資料", "書面答復", "書面回復", "專案報告", "送市府研究", "研究辦理", "再向議員報告", "儘速改善"]);
+// The first 10 entries mirror FOLLOWUP_PHRASES in national/followup.py, in the same order; the rest are gateway-only delivery pledges.
+export const FOLLOWUP_PHRASES = Object.freeze(["會後提供", "會後補充", "書面資料", "書面答復", "書面回復", "專案報告", "送市府研究", "研究辦理", "再向議員報告", "儘速改善", "會後再提供", "提供議員", "會後向議員報告", "會後說明", "補充資料", "另行提供"]);
 export const FOLLOWUP_NOTE = "以上只比對答復摘錄中的承諾用語；市府後續書面答復與管考列管情形不在本站公開資料內，查不到是否已辦結。";
 
 export function councilInterpellationFoundNote(count) {
