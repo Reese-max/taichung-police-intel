@@ -423,6 +423,8 @@ const LAW_FOLLOW_UP_CANDIDATES = [
 ];
 const LY_FOLLOW_UP_CANDIDATES = ["警政署法規命令", "警政署新聞稿", "政府採購"]
   .map(label => ({ label, question: CHAT_STARTER_QUESTIONS.find(item => item.label === label).question }));
+const PROCUREMENT_FOLLOW_UP_CANDIDATES = ["警政署法規命令", "立法院議案", "警政署新聞稿"]
+  .map(label => ({ label, question: CHAT_STARTER_QUESTIONS.find(item => item.label === label).question }));
 
 export function chatFollowUpSuggestions(question, data) {
   if (!data || typeof data !== "object" || !Array.isArray(data.records) || data.records.length === 0) return [];
@@ -488,8 +490,13 @@ export function chatFollowUpSuggestions(question, data) {
       if (record !== null && typeof record === "object" && typeof record.kind === "string") kinds.add(record.kind);
     }
     if (![...kinds].some(kind => NATIONAL_FOLLOW_UP_KINDS.has(kind))) {
-      if (![...kinds].some(kind => LY_KINDS.has(kind))) return [];
-      candidates = LY_FOLLOW_UP_CANDIDATES;
+      if ([...kinds].some(kind => LY_KINDS.has(kind))) {
+        candidates = LY_FOLLOW_UP_CANDIDATES;
+      } else if ([...kinds].some(kind => PROCUREMENT_KINDS.has(kind))) {
+        candidates = PROCUREMENT_FOLLOW_UP_CANDIDATES;
+      } else {
+        return [];
+      }
     } else {
       const lawCandidates = [...kinds].some(kind => LAW_KINDS.has(kind))
         ? LAW_FOLLOW_UP_CANDIDATES.filter(candidate => ![...candidate.kinds].some(kind => kinds.has(kind)))

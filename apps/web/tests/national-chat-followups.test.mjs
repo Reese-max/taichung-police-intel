@@ -64,11 +64,11 @@ test("chatFollowUpSuggestions returns empty for missing or unusable data", () =>
   assert.deepEqual(chatFollowUpSuggestions("問題", { filters: { q: "詐騙" }, records: [] }), []);
   assert.deepEqual(chatFollowUpSuggestions("問題", {
     filters: { q: "一二三四五六七八九十一二三四五六七八九十一" },
-    records: [{ id: 1, kind: "tender", jurisdiction: "全國" }],
+    records: [{ id: 1, kind: "unknown", jurisdiction: "全國" }],
   }), []);
   assert.deepEqual(chatFollowUpSuggestions("問題", {
     filters: {},
-    records: [{ id: 1, kind: "tender", jurisdiction: "全國" }],
+    records: [{ id: 1, kind: "unknown", jurisdiction: "全國" }],
   }), []);
 });
 
