@@ -20,6 +20,7 @@ export const KIND_LABELS = Object.freeze({
   tender: "招標", award: "決標", dataset: "開放資料集", traffic_event: "即時路況事件",
   council_transcript: "議會質詢紀錄", council_written_interpellation: "議員書面質詢", council_qa: "議會質詢問答",
   stats_bulletin: "警政統計通報", police_press_release: "警政署新聞稿", fraud_statistic: "打詐執行成效",
+  police_law_order: "警政署法規命令", police_law_draft: "警政署法規草案預告",
 });
 
 export function siteRecordLines(records, { limit = 20 } = {}) {
