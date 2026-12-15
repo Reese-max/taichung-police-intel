@@ -4,6 +4,7 @@ import { councilWrittenTopicSentence, councilQaTopicSentence, councilQaCouncilor
 import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGapSentences, replyStatusLabel, applyPendingReplyLead } from "./national-reply-gap.js";
 import { applyFollowupCommitmentLead } from "./national-followup-lead.js";
+import { applyReaskLead } from "./national-reask-lead.js";
 import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence } from "./national-empty-hint.js";
 import { leadIntentSentence } from "./national-lead.js";
 import { leadTemplateAnswer } from "./national-lead.js";
@@ -1204,6 +1205,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     answer.sentences = applyBillResultLead(answer.sentences, result.records, question);
     answer.sentences = applyPendingReplyLead(answer.sentences, result.records, question);
     answer.sentences = applyFollowupCommitmentLead(answer.sentences, result.records, question);
+    answer.sentences = applyReaskLead(answer.sentences, result.records, question);
     answer.sentences = applyLatestMeetingLead(answer.sentences, result.records, question);
     answer.sentences = applyCatalogLatestMeetingLead(answer.sentences, result.records, question);
     answer.sentences = applyRepeatAskerLead(answer.sentences, result.records, question);
