@@ -8,7 +8,7 @@ export const UNCOVERED_FRAUD_ADDENDUM = "另收錄內政部警政署打詐儀錶
 export const UNCOVERED_RECORDS_NOTE = "以下紀錄是提到相關主題的議會、立法院、採購資料或警政署新聞稿，不是法規條文或統計數字。";
 export const UNCOVERED_RECORDS_WITH_BULLETIN_NOTE = "以下紀錄是提到相關主題的議會、立法院、採購資料、警政署新聞稿或警政統計通報，不是法規條文；警政統計通報只收錄標題、日期與摘要，數字請開啟官方原文查證。";
 
-export const UNCOVERED_LAW_KEYWORDS = ["法規", "條文", "法條", "罰則", "函釋", "罰鍰", "自治條例", "施行細則", "法律依據", "怎麼罰", "罰多少", "怎麼處罰", "如何處罰", "會被罰", "哪一條法", "哪條法", "第幾條", "法源", "違反哪"];
+export const UNCOVERED_LAW_KEYWORDS = ["法規", "條文", "法條", "罰則", "函釋", "罰鍰", "自治條例", "施行細則", "法律依據", "怎麼罰", "罰多少", "怎麼處罰", "如何處罰", "會被罰", "哪一條法", "哪條法", "第幾條", "法源", "違反哪", "作業程序", "SOP", "sop", "作業要點", "執行要點"];
 export const UNCOVERED_STATS_KEYWORDS = ["統計", "犯罪率", "破獲率", "發生件數", "破獲件數", "發生數", "破案率", "案件數", "發生率", "死亡人數", "受傷人數"];
 export const STATS_BULLETIN_SUGGESTION = "改問「警政署最近的警政統計通報有哪些？」查看本站收錄的警政統計通報標題與日期";
 export const LAW_ORDER_SUGGESTION = "改問「警政署最近發布了哪些法規命令？」查看本站收錄的警政署法規命令與法規草案預告標題與日期";
