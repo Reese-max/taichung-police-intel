@@ -397,3 +397,14 @@
 - 更新頻率：官方頁面未載明（首頁未標更新頻率；儀錶板資料期間標示「115年1-9月」，頁尾訪客計數自113.6.24起算）
 - 實際抓取證據：https://roadsafety.tw/robots.txt — HTTP 404，無 Content-Type 標頭（0 bytes 主體）；https://roadsafety.tw/ — HTTP 200，text/html; charset=utf-8；https://roadsafety.tw/#navNext — HTTP 200，text/html; charset=utf-8（fragment 不送至伺服器，伺服器端同 GET /，回傳同一首頁文件）
 - 建議下一步：需 owner 決定：robots.txt 不存在（404 視為無限制）、首頁道安儀錶板可匿名 GET 取得並含交通事故死亡統計，惟儀錶板數據由 JavaScript 動態載入且頁尾僅 © All Rights Reserved、無開放授權條款，接進每日同步前需確認授權與資料取得管道；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結，不顯示全文
+
+## 臺中市法規查詢系統（law.taichung.gov.tw）探測結果
+- 探測日期：2026-12-16
+- 請求次數：3（GET https://law.taichung.gov.tw/robots.txt、https://law.taichung.gov.tw/、https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M 各 1 次，間隔 ≥1 秒）
+- robots.txt：無 robots.txt：HTTP 404，Content-Type: text/html（Big5 編碼 IIS 錯誤頁「404 - 找不到檔案或目錄」），無 User-agent/Disallow/Allow 行，依 RFC 9309 之 4xx 規則視為無 robots.txt 即無限制，繼續後續請求
+- 法規體系網址：https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M（首頁第一個可見文字含「法規體系」的同站連結，頁面標題「臺中市政府主管法規共用系統-法規體系」）
+- 警察局主管法規：官方頁面未載明（法規體系頁僅列「臺中市法規」CategoryID=03、「原臺中市法規」CategoryID=01、「原臺中縣法規」CategoryID=02 三個來源別頂層類別，未直接列出主管機關或警察局類別；依探測規則不再往下層請求）
+- 授權：官方頁面未載明（首頁與法規體系頁皆無版權聲明、授權條款或政府資料開放宣告連結，頁尾僅系統版本、系統更新日期與瀏覽人數）
+- 更新頻率：官方頁面未載明（頁面未標更新頻率；頁尾載明系統版本 115.09.10、系統更新日期 115.09.14）
+- 實際抓取證據：https://law.taichung.gov.tw/robots.txt — HTTP 404，text/html（Big5 IIS 錯誤頁）；https://law.taichung.gov.tw/ — HTTP 200，text/html; charset=utf-8；https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M — HTTP 200，text/html; charset=utf-8
+- 建議下一步：需 owner 決定：robots.txt 不存在（404 視為無限制）、首頁與法規體系頁可匿名 GET 取得，惟法規體系頁僅列來源別頂層類別、未直接顯示警察局主管法規，且無授權或資料開放宣告文字，接進每日同步前需確認授權與警察局類別層級；若接入，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
