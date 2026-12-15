@@ -5,7 +5,7 @@ import test from "node:test";
 const page = await readFile(new URL("../app/national/page.js", import.meta.url), "utf8");
 const css = await readFile(new URL("../app/national/national.css", import.meta.url), "utf8");
 
-test("national page lists ten common police questions", () => {
+test("national page lists eleven common police questions", () => {
   const start = page.indexOf("const EXAMPLE_QUESTIONS = [");
   assert.notEqual(start, -1);
   const block = page.slice(start, page.indexOf("];", start) + 2);

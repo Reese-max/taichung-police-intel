@@ -18,12 +18,15 @@ test("example questions block lists exactly eleven entries", () => {
   assert.equal((block.match(/question: "/g) || []).length, 11);
 });
 
-test("police statistics is the last example question", () => {
+test("police law order is the last example question", () => {
   const statsIndex = block.indexOf('label: "警政統計"');
   const procurementIndex = block.indexOf('label: "政府採購"');
+  const lawOrderIndex = block.indexOf('label: "警政署法規命令"');
   assert.ok(statsIndex >= 0, 'missing label "警政統計"');
   assert.ok(procurementIndex >= 0, 'missing label "政府採購"');
+  assert.ok(lawOrderIndex >= 0, 'missing label "警政署法規命令"');
   assert.ok(statsIndex > procurementIndex);
+  assert.equal(lawOrderIndex, block.lastIndexOf('label: "'), '警政署法規命令 must be the last entry');
 });
 
 test("buildAskPath encodes the statistics question", () => {

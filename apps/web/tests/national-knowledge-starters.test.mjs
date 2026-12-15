@@ -9,11 +9,11 @@ const page = await readFile(new URL("../app/national/page.js", import.meta.url),
 const FRAUD_STATISTIC_QUESTION = /打詐儀[錶表]板|打詐(?:執行)?成效/;
 const PRESS_RELEASE_QUESTION = /新聞稿|新聞發布/;
 
-test("chat starters list ten questions", () => {
+test("chat starters list eleven questions", () => {
   assert.equal(CHAT_STARTER_QUESTIONS.length, 11);
 });
 
-test("chat starters end with the NPA fraud dashboard and press release questions", () => {
+test("chat starters include the NPA fraud dashboard and press release questions in order", () => {
   assert.deepEqual(CHAT_STARTER_QUESTIONS[7], { label: "打詐成效", question: "警政署打詐儀錶板最近公布了哪些執行成效？" });
   assert.deepEqual(CHAT_STARTER_QUESTIONS[8], { label: "警政署新聞稿", question: "警政署最近發布了哪些新聞稿？" });
 });
