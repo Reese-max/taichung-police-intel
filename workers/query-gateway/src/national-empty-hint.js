@@ -129,6 +129,15 @@ export function emptyResultHintSentence(filters, question, councilor) {
   return { text: "可以改這樣問：" + suggestions.join("；") + "。" + uncoveredSourceNotes(question) + EMPTY_COVERAGE_NOTE, record_ids: [] };
 }
 
+export const UNCOVERED_JUDGMENT_KEYWORDS = ["判決", "裁判書", "判例", "判刑", "判幾年", "起訴書", "不起訴", "大法官解釋", "釋字", "憲法法庭"];
+export const UNCOVERED_JUDGMENT_NOTE = "本站目前沒有收錄法院判決、裁判書與檢察機關起訴書；判決內容請以司法院裁判書查詢系統等官方網站為準，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是判決或起訴書。";
+
+export function uncoveredJudgmentSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_JUDGMENT_KEYWORDS.some(keyword => question.includes(keyword))) return null;
+  return { text: UNCOVERED_JUDGMENT_NOTE, record_ids: [] };
+}
+
 export const UNCOVERED_COUNCIL_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)議(?:會|員)/;
 export const UNCOVERED_POLICE_BUREAU_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)(?:政府)?警察局/;
 const COUNCIL_CONTEXT_PATTERN = /議員|議會|質詢|備詢/;
