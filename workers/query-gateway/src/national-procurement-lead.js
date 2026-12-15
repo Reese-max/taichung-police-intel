@@ -9,7 +9,7 @@ export function procurementLatestLeadSentence(records) {
   const eligible = records.filter(record => {
     if (record === null || typeof record !== "object") return false;
     if (!Number.isSafeInteger(record.id) || seen.has(record.id)) return false;
-    if (!Object.hasOwn(PROCUREMENT_LEAD_LABELS, record.kind)) return false;
+    if (record.kind !== "tender" && record.kind !== "award") return false;
     if (typeof record.title !== "string" || !record.title.trim()) return false;
     if (typeof record.event_date !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(record.event_date)) return false;
     seen.add(record.id);
