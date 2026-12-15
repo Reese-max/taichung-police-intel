@@ -386,3 +386,14 @@
 - 更新頻率：官方頁面未載明（公告列表頁未取得，無條目日期可估計）
 - 實際抓取證據：https://web.pcc.gov.tw/robots.txt — HTTP 500，Content-Type: text/html（阻擋頁，標題「The URL you requested has been blocked」，Attack ID 20000021）；https://web.pcc.gov.tw/ — HTTP 500，text/html（同樣之阻擋頁，Attack ID 20000021）
 - 建議下一步：需 owner 決定：/robots.txt 與 / 均回 HTTP 500 阻擋頁（標題「The URL you requested has been blocked」、Attack ID 20000021），robots.txt、公告列表、授權與更新頻率皆無法查證，待可連線管道或站方確認後重新探測；若接入，網站僅顯示標題、機關、日期及官方連結，不顯示全文
+
+## 道安資訊查詢網（roadsafety.tw）探測結果
+- 探測日期：2026-12-16
+- 請求次數：3（GET https://roadsafety.tw/robots.txt、https://roadsafety.tw/、https://roadsafety.tw/#navNext 各 1 次，間隔 ≥1 秒）
+- robots.txt：無 robots.txt：HTTP 404，回應主體 0 bytes、無 Content-Type 標頭，無 User-agent/Disallow/Allow 行，依 RFC 9309 之 4xx 規則視為無 robots.txt 即無限制，繼續後續請求
+- 統計頁網址：https://roadsafety.tw/#navNext（首頁第一個可見文字含「統計／事故」的同站連結為「行人交通事故」，href="#navNext" 指向首頁內道安儀錶板區段，頁面標題「道安總動員」；同站另有 /Dashboard/Custom?type=統計快覽「看更多」連結，其可見文字不含統計或事故，未請求）
+- 警察相關統計：1. 115年1-9月 交通事故30日死亡人數統計（儀錶板數據：行人死亡 229 人、較112年同期 -27 人 -10.5%；整體死亡 2006 人）；2. 行人交通事故儀錶板區段；3. 整體交通事故儀錶板區段
+- 授權：官方頁面未載明（首頁頁尾僅「交通部路政及道安司 © 2024 copyrights. All Rights Reserved.」，無政府資料開放授權條款或資料開放宣告連結）
+- 更新頻率：官方頁面未載明（首頁未標更新頻率；儀錶板資料期間標示「115年1-9月」，頁尾訪客計數自113.6.24起算）
+- 實際抓取證據：https://roadsafety.tw/robots.txt — HTTP 404，無 Content-Type 標頭（0 bytes 主體）；https://roadsafety.tw/ — HTTP 200，text/html; charset=utf-8；https://roadsafety.tw/#navNext — HTTP 200，text/html; charset=utf-8（fragment 不送至伺服器，伺服器端同 GET /，回傳同一首頁文件）
+- 建議下一步：需 owner 決定：robots.txt 不存在（404 視為無限制）、首頁道安儀錶板可匿名 GET 取得並含交通事故死亡統計，惟儀錶板數據由 JavaScript 動態載入且頁尾僅 © All Rights Reserved、無開放授權條款，接進每日同步前需確認授權與資料取得管道；若接入，網站僅顯示標題、日期、摘要、120 字以內引文及官方連結，不顯示全文
