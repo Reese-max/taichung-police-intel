@@ -21,10 +21,7 @@ class RoadsafetyProbeTests(unittest.TestCase):
         start = lines.index(HEADING) + 1
         end = next((i for i in range(start, len(lines))
                     if lines[i].startswith("#")), len(lines))
-        section = lines[start:end]
-        while section and not section[-1].strip():
-            section.pop()
-        return section
+        return lines[start:end]
 
     def test_probe_format(self):
         section = self.section()
