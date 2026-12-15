@@ -10,7 +10,7 @@ const notice = page.slice(noticeStart, noticeEnd);
 
 test("notice block lists the new covered kinds in the summary", () => {
   assert.ok(noticeStart !== -1 && noticeEnd !== -1);
-  assert.ok(notice.includes('<summary><span>目前能查：六都議會質詢與答復、立法院議案與質詢、政府採購、警政統計通報、警政署新聞稿、打詐執行成效、警政署開放資料集</span><span>了解更多</span></summary>'));
+  assert.ok(notice.includes('<summary><span>目前能查：六都議會質詢與答復、立法院議案與質詢、政府採購、警政統計通報、警政署新聞稿、打詐執行成效、警政署開放資料集、警政署法規命令、警政署法規草案預告</span><span>了解更多</span></summary>'));
 });
 
 test("notice paragraph describes press releases, fraud stats and open datasets", () => {
@@ -20,7 +20,7 @@ test("notice paragraph describes press releases, fraud stats and open datasets",
 });
 
 test("notice keeps the not-collected and update cadence wording", () => {
-  assert.ok(notice.includes("法規與警政署函釋尚未收錄"));
+  assert.ok(notice.includes("法規條文與警政署函釋尚未收錄"));
   assert.ok(notice.includes("資料每日更新"));
 });
 
