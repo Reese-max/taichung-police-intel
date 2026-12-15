@@ -49,6 +49,7 @@ RUNTIME_PATHS = (
     "workers/query-gateway/src/national-reply-change-lead.js",
     "workers/query-gateway/src/national-figures-lead.js",
     "workers/query-gateway/src/national-unclear-reply-lead.js",
+    "workers/query-gateway/src/national-pledge-lead.js",
     "workers/query-gateway/src/national-cross-city-lead.js",
     "workers/query-gateway/src/national-official-lead.js",
     "workers/query-gateway/src/national-followup-lead.js",
