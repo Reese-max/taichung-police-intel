@@ -30,11 +30,39 @@ export function officialLatestLeadSentence(records) {
   return { text: `本頁日期最新的官方紀錄：${items.join("；")}。`, record_ids: shown.map(record => record.id) };
 }
 
+export function fraudLatestLeadSentence(records) {
+  if (!Array.isArray(records)) return null;
+  const seen = new Set();
+  const eligible = [];
+  for (const record of records) {
+    if (record === null || typeof record !== "object") continue;
+    if (!Number.isSafeInteger(record.id) || seen.has(record.id)) continue;
+    if (record.kind !== "fraud_statistic" || typeof record.title !== "string") continue;
+    const match = record.title.match(/（(\d{2,3})年(\d{1,2})月）/);
+    if (!match) continue;
+    const month = Number(match[2]);
+    if (month < 1 || month > 12) continue;
+    seen.add(record.id);
+    eligible.push({ record, year: Number(match[1]), month });
+  }
+  if (!eligible.length) return null;
+  const shown = [...eligible]
+    .sort((a, b) => b.year - a.year || b.month - a.month)
+    .slice(0, 3);
+  const [newest, ...rest] = shown;
+  const chars = Array.from(newest.record.title.trim());
+  const title = chars.length > 80 ? chars.slice(0, 79).join("") + "…" : chars.join("");
+  const text = `本頁最新的打詐執行成效：${title}`
+    + (rest.length ? `；較早另列 ${rest.map(entry => `${entry.year}年${entry.month}月`).join("、")}` : "")
+    + "。";
+  return { text, record_ids: shown.map(entry => entry.record.id) };
+}
+
 export function applyOfficialLatestLead(sentences, records) {
   if (!Array.isArray(sentences)) return sentences;
   const first = sentences[0]?.text;
   if (typeof first !== "string" || !first.startsWith("相關紀錄包括")) return sentences;
-  const lead = officialLatestLeadSentence(records);
+  const lead = officialLatestLeadSentence(records) ?? fraudLatestLeadSentence(records);
   if (lead === null) return sentences;
   return [lead, ...sentences.slice(1)];
 }
