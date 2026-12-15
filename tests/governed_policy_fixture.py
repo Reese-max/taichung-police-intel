@@ -54,6 +54,7 @@ RUNTIME_PATHS = (
     "workers/query-gateway/src/national-official-lead.js",
     "workers/query-gateway/src/national-followup-lead.js",
     "workers/query-gateway/src/national-reask-lead.js",
+    "workers/query-gateway/src/national-procurement-lead.js",
     "apps/web/public/data/retention-policy-binding.json",
     "apps/web/lib/council-prep.js", "docs/govintel/source-catalog.v2.json",
     "docs/govintel/retention-rights-policy.v1.json", "docs/govintel/source-policy.approved.json",
