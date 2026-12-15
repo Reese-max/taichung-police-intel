@@ -1037,6 +1037,7 @@ function intentPrefixOf(text) {
   if (/一致|前後|改口/.test(text)) return "警察局答復時間軸";
   if (/數字|時程|進度/.test(text)) return COUNCIL_QA_FIGURES_PREFIX;
   if (/哪(?:些|位|一位|幾位|幾個|個)(?:市|縣)?議員|誰問|誰質詢/.test(text)) return "依本頁質詢問答，提問議員與質詢日期：";
+  if (/最常問|較常問|最常質詢|較常質詢|常被問|問最多|最多人問/.test(text) && !/怎麼答|如何答|答復|答覆|回答|回應|回覆|回復/.test(text)) return "依本頁質詢問答排序，議員較常問警察局的警政詞：";
   if (/問過|質詢過/.test(text) && /什麼|哪些|哪幾|哪方面/.test(text)) return "質詢問答（依日期由新到舊）：";
   if (/問過|質詢過/.test(text)) return "依本頁質詢問答，提問議員與質詢日期：";
   if (/怎麼答|如何答|怎麼說明|如何說明|答復|答覆|回答|回應|回覆|回復|怎麼回(?!事)|如何回/.test(text)) return "質詢問答（依日期由新到舊）：";
