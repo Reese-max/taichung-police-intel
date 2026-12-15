@@ -7,7 +7,7 @@ test("police_law_order is a frozen label placed between fraud_statistic and tend
   assert.equal(Object.isFrozen(KIND_LABELS), true);
   const keys = Object.keys(KIND_LABELS);
   assert.equal(keys.indexOf("police_law_order"), keys.indexOf("fraud_statistic") + 1);
-  assert.equal(keys.indexOf("tender"), keys.indexOf("police_law_order") + 1);
+  assert.equal(keys.indexOf("police_law_draft"), keys.indexOf("police_law_order") + 1);
 });
 
 test("police_law_order survives filter parsing and rejects look-alike kinds", () => {
