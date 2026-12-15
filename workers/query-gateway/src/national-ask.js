@@ -30,6 +30,9 @@ const DATASET_WORDS = /內政部|警政署|政府資料開放平[臺台]|開放�
 const LAW_ORDER_QUESTION = /法規命令|警察法規|警政法規/;
 const LAW_ORDER_EXCLUDE = /提案|質詢|議案|法案|修法|議員/;
 const LAW_ORDER_WORDS = /內政部|警政署|法規命令|警察法規|警政法規|發布了|發布|公布了|公布|修正了|訂定了/g;
+const LAW_DRAFT_QUESTION = /草案預告|法規草案|預告草案/;
+const LAW_DRAFT_EXCLUDE = /提案|質詢|議案|法案|修法|議員|立法院|立委/;
+const LAW_DRAFT_WORDS = /內政部|警政署|法規草案預告|草案預告|法規草案|預告草案|預告了|預告|警察法規|警政法規|發布了|發布|公布了|公布/g;
 const MAX_CROSS_CITY_RECORDS = 48;
 const TERM_BASE = { 臺北市: { term: 11, year: 2010 }, 新北市: { term: 1, year: 2010 }, 臺中市: { term: 1, year: 2010 }, 臺南市: { term: 1, year: 2010 }, 高雄市: { term: 1, year: 2010 }, 桃園市: { term: 1, year: 2014 } };
 const validDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -196,7 +199,8 @@ function rulesFilters(question, modelKeyword = false) {
   const press = !bulletin && PRESS_RELEASE_QUESTION.test(question);
   const fraud = !bulletin && !press && FRAUD_STATISTIC_QUESTION.test(question);
   const dataset = !bulletin && !press && !fraud && DATASET_QUESTION.test(question) && !DATASET_EXCLUDE.test(question);
-  const lawOrder = !bulletin && !press && !fraud && !dataset && LAW_ORDER_QUESTION.test(question) && !LAW_ORDER_EXCLUDE.test(question);
+  const lawDraft = !bulletin && !press && !fraud && !dataset && LAW_DRAFT_QUESTION.test(question) && !LAW_DRAFT_EXCLUDE.test(question);
+  const lawOrder = !bulletin && !press && !fraud && !dataset && !lawDraft && LAW_ORDER_QUESTION.test(question) && !LAW_ORDER_EXCLUDE.test(question);
   const cross = CROSS_COUNCIL.test(question);
   const match = cross ? null : question.match(JURISDICTION_TEXT);
   const base = match?.[0].replace(/^台/, "臺");
@@ -213,6 +217,7 @@ function rulesFilters(question, modelKeyword = false) {
   if (fraud) text = text.replace(FRAUD_STATISTIC_WORDS, "");
   if (dataset) text = text.replace(DATASET_WORDS, "");
   if (lawOrder) text = text.replace(LAW_ORDER_WORDS, "");
+  if (lawDraft) text = text.replace(LAW_DRAFT_WORDS, "");
   const words = Array.from(new Intl.Segmenter("zh-Hant", { granularity: "word" }).segment(text), item => item.segment);
   let q = words.filter((word, i) => !/^(?:跟|對|和|與|及|或|有沒有|有哪些|哪些|是否|什麼|嗎)$/.test(word)
       && !(word === "有" && words[i + 1] === "哪些")
@@ -235,7 +240,7 @@ function rulesFilters(question, modelKeyword = false) {
       q = pool.sort((a, b) => b.length - a.length)[0] || "";
     }
   }
-  return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police && !bulletin && !press && !fraud && !dataset && !lawOrder ? { topic: "police" } : {}), ...(/六都/.test(question) && !bulletin && !press && !fraud && !lawOrder ? { region: "six" } : {}), ...(bulletin ? { kind: "stats_bulletin" } : press ? { kind: "police_press_release" } : fraud ? { kind: "fraud_statistic" } : dataset ? { kind: "dataset" } : lawOrder ? { kind: "police_law_order" } : {}) };
+  return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police && !bulletin && !press && !fraud && !dataset && !lawOrder && !lawDraft ? { topic: "police" } : {}), ...(/六都/.test(question) && !bulletin && !press && !fraud && !lawOrder && !lawDraft ? { region: "six" } : {}), ...(bulletin ? { kind: "stats_bulletin" } : press ? { kind: "police_press_release" } : fraud ? { kind: "fraud_statistic" } : dataset ? { kind: "dataset" } : lawOrder ? { kind: "police_law_order" } : lawDraft ? { kind: "police_law_draft" } : {}) };
 }
 
 const FOLLOWUP_MARK = /^(?:那麼|那|還有|改查|換成|換)/;
@@ -424,7 +429,7 @@ function validateFilters(content) {
     || (data.from !== undefined && !validDate(data.from)) || (data.to !== undefined && !validDate(data.to))
     || (data.from && data.to && data.from > data.to)) throw new Error("invalid output");
   const parsed = rulesFilters(data.q, true);
-  if (!parsed.q && parsed.topic !== "police" && parsed.kind !== "stats_bulletin" && parsed.kind !== "police_press_release" && parsed.kind !== "fraud_statistic" && parsed.kind !== "dataset" && parsed.kind !== "police_law_order") throw new Error("invalid output");
+  if (!parsed.q && parsed.topic !== "police" && parsed.kind !== "stats_bulletin" && parsed.kind !== "police_press_release" && parsed.kind !== "fraud_statistic" && parsed.kind !== "dataset" && parsed.kind !== "police_law_order" && parsed.kind !== "police_law_draft") throw new Error("invalid output");
   const jurisdiction = typeof data.jurisdiction === "string" ? data.jurisdiction.trim().replace(/^台/, "臺") : data.jurisdiction;
   return { ...(parsed.q ? { q: parsed.q } : {}), ...(JURISDICTIONS.has(jurisdiction) ? { jurisdiction } : {}),
     ...(data.from !== undefined ? { from: data.from } : {}), ...(data.to !== undefined ? { to: data.to } : {}),
@@ -653,7 +658,7 @@ export async function handleNationalAsk(request, env, responseJson) {
         if (/六都/.test(question)) filters.region = "six";
         if (ruleTopic) filters.topic = ruleTopic;
         if (filters.topic === "police" && typeof filters.q === "string" && /^(?:警政|警察|治安)$/.test(filters.q.trim())) delete filters.q;
-        if (STATS_BULLETIN_QUESTION.test(question) || PRESS_RELEASE_QUESTION.test(question) || FRAUD_STATISTIC_QUESTION.test(question) || (DATASET_QUESTION.test(question) && !DATASET_EXCLUDE.test(question)) || (LAW_ORDER_QUESTION.test(question) && !LAW_ORDER_EXCLUDE.test(question))) filters = rulesFilters(question);
+        if (STATS_BULLETIN_QUESTION.test(question) || PRESS_RELEASE_QUESTION.test(question) || FRAUD_STATISTIC_QUESTION.test(question) || (DATASET_QUESTION.test(question) && !DATASET_EXCLUDE.test(question)) || (LAW_ORDER_QUESTION.test(question) && !LAW_ORDER_EXCLUDE.test(question)) || (LAW_DRAFT_QUESTION.test(question) && !LAW_DRAFT_EXCLUDE.test(question))) filters = rulesFilters(question);
         parser = { kind: "llm", model: MODEL }; }
       catch (error) {
         modelSnippet = error?.modelSnippet;
