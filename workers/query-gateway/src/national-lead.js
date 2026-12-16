@@ -157,7 +157,7 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
     const noFiguresLead = noFiguresLeadSentence(list, question);
     if (noFiguresLead !== null) lead = noFiguresLead;
   }
-  const change = replyChangeLeadSentence(list, question);
+  const change = replyChangeLeadSentence(list, question, keyword);
   if (change !== null) lead = change;
   const content = sentences.findIndex(sentence => !caveats.includes(sentence) && sentence.record_ids?.length > 0
     && !/^(共找到 |本頁列出 |在 .*期間查不到|在 .*之後查不到|在 .*之前查不到|查詢條件：)/.test(sentence.text));
