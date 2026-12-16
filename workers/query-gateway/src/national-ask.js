@@ -98,6 +98,15 @@ export function impliedDateRange(question, day, jurisdiction) {
     const year = westernYear(yearMonth[1]), month = Number(yearMonth[2]);
     return { from: `${year}-${String(month).padStart(2, "0")}-01`, to: new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10) };
   }
+  const yearSpan = question.match(/(?<![0-9])(20\d{2}|1[01]\d)\s*(?:年度?)?\s*(?:至|到|~|～|-|－|—|–)\s*(20\d{2}|1[01]\d)\s*年度?(?!\s*[0-9])/);
+  if (yearSpan) {
+    let start = westernYear(yearSpan[1]), end = westernYear(yearSpan[2]);
+    if (start > end) [start, end] = [end, start];
+    const range = { from: `${start}-01-01`, to: `${end}-12-31` };
+    if (range.from > day) return {};
+    if (range.to > day) range.to = day;
+    return range;
+  }
   const wholeYear = question.match(/(?<![0-9])(20\d{2}|1[01]\d)\s*年(?:度)?(?!\s*[0-9])/);
   if (wholeYear) {
     const year = westernYear(wholeYear[1]);
@@ -141,6 +150,8 @@ export function impliedDateRange(question, day, jurisdiction) {
   if (relHalf) return half(({ 今年: Y, 本年: Y, 去年: Y - 1, 前年: Y - 2 })[relHalf[1]], relHalf[2]);
   const relQuarter = question.match(/(今年|本年|去年|前年)(?:度)?\s*(?:第\s*([1-4一二三四])\s*季|[Qq]([1-4]))/);
   if (relQuarter) return quarter(({ 今年: Y, 本年: Y, 去年: Y - 1, 前年: Y - 2 })[relQuarter[1]], quarterNumber(relQuarter[2] ?? relQuarter[3]));
+  const relSince = question.match(/(去年|前年)(?:度)?\s*(?:以來|起|迄今|至今|到今年|至今年|到現在|至現在)/);
+  if (relSince) return { from: `${relSince[1] === "去年" ? Y - 1 : Y - 2}-01-01`, to: day };
   const currentQuarter = Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1;
   if (/上一?個?季(?!節)|上個季度/.test(question)) return quarter(currentQuarter === 1 ? Y - 1 : Y, currentQuarter === 1 ? 4 : currentQuarter - 1);
   if (/(?:本|這一?|這個)季(?!節)|本季度|這個季度/.test(question)) return quarter(Y, currentQuarter);
