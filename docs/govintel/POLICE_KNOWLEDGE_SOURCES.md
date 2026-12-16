@@ -419,3 +419,14 @@
 - 更新頻率：官方頁面未載明（403 錯誤頁無日期或更新資訊，robots.txt 亦未載明）
 - 實際抓取證據：https://www.laws.taipei.gov.tw/robots.txt — HTTP 200，text/plain，493 bytes（重新導向至 https://laws.gov.taipei/robots.txt）；https://www.laws.taipei.gov.tw/ — HTTP 403，text/html（重新導向至 https://laws.gov.taipei/），Big5 IIS 錯誤頁標題「404 - 找不到檔案或目錄」
 - 建議下一步：需 owner 決定：robots.txt 允許匿名抓取（Allow: /，僅禁止匯出、列印、判決書與後台路徑），但首頁匿名 GET 重新導向至 laws.gov.taipei 後回 403 錯誤頁，疑為 WAF／User-Agent 限制或入口路徑變更，需先以瀏覽器確認實際入口網址與授權再評估；若接入，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
+
+## 新北市法規查詢系統（web.law.ntpc.gov.tw）探測結果
+- 探測日期：2026-12-16
+- 請求次數：3（GET https://web.law.ntpc.gov.tw/robots.txt、GET https://web.law.ntpc.gov.tw/、GET https://web.law.ntpc.gov.tw/Level.aspx 各 1 次，間隔 ≥1 秒）
+- robots.txt：無 robots.txt：HTTP 404，Content-Type: text/html（Big5 編碼 IIS 錯誤頁「404 - 找不到檔案或目錄」），無 User-agent/Disallow/Allow 行，依 RFC 9309 之 4xx 規則視為無 robots.txt 即無限制，繼續後續請求
+- 法規查詢入口網址：https://web.law.ntpc.gov.tw/Level.aspx（首頁第一個可見文字含「法規體系」的同站連結，頁面標題「法規體系」；首頁標題「新北市政府電子法規查詢系統」）
+- 警察局主管法規：法規體系頁「新北市政府主管法規」區塊列有「警政類」（Scripts/Query2.aspx?no=C012&name=警政類）類別，「地方政府常用法規」區塊亦列「警政類」（no=B008），應涵蓋新北市政府警察局主管法規；依探測規則未往下層請求，未取得條目清單
+- 授權：頁尾載明「本網站為新北市政府版權所有，未經允許，不得以任何形式複製和採用」，另有「網站安全宣告」連結；無政府資料開放授權條款或 OPEN DATA 宣告
+- 更新頻率：法規體系頁明載「查詢系統每 2周更新，如需查閱最新資料，請點選『法規動態』」；首頁法規動態最新一筆為 115年12月8日新北府函訂定案
+- 實際抓取證據：https://web.law.ntpc.gov.tw/robots.txt — HTTP 404，text/html（Big5 IIS 錯誤頁，1161 bytes）；https://web.law.ntpc.gov.tw/ — HTTP 200，text/html; charset=utf-8，頁面標題「新北市政府電子法規查詢系統」；https://web.law.ntpc.gov.tw/Level.aspx — HTTP 200，text/html; charset=utf-8，頁面標題「法規體系」
+- 建議下一步：需 owner 決定：robots.txt 不存在（404 視為無限制）、首頁與法規體系頁可匿名 GET 取得、明載每 2 周更新且設有「警政類」主管法規類別，惟頁尾為版權所有宣告、無資料開放授權，接進每日同步前需確認授權；若接入，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
