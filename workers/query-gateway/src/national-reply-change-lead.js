@@ -5,14 +5,22 @@ const cut = (value, limit) => {
   return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : chars.join("");
 };
 
-export function replyChangeLeadSentence(records, question) {
+export function replyChangeLeadSentence(records, question, keyword = "") {
   if (typeof question !== "string" || !asksAboutReply(question)) return null;
   if (!/一致|前後|改口|變化|改變/.test(question.replace(/\s+/g, ""))) return null;
   if (!Array.isArray(records)) return null;
-  const candidates = records.filter(record => record !== null && typeof record === "object"
+  let candidates = records.filter(record => record !== null && typeof record === "object"
     && record.kind === "council_qa" && Number.isSafeInteger(record.id)
     && typeof record.outcome === "string" && record.outcome.trim() !== ""
     && typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date));
+  if (typeof keyword === "string") {
+    const k = keyword.trim();
+    if (k !== "" && Array.from(k).length <= 10 && !/[「」。！？\r\n]/.test(k)) {
+      const terms = k.split(/\s+/).filter(Boolean);
+      const topical = candidates.filter(record => typeof record.title === "string" && terms.every(term => record.title.includes(term)));
+      if (topical.length > 0) candidates = topical;
+    }
+  }
   if (candidates.length === 0) return null;
   const days = new Set(candidates.map(record => record.event_date.slice(0, 10)));
   if (days.size === 1) {
