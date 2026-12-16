@@ -5,7 +5,7 @@ import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGapSentences, replyStatusLabel, applyPendingReplyLead } from "./national-reply-gap.js";
 import { applyFollowupCommitmentLead } from "./national-followup-lead.js";
 import { applyReaskLead } from "./national-reask-lead.js";
-import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence, uncoveredJudgmentSentence, uncoveredBudgetSentence, uncoveredPersonalDataSentence, uncoveredPersonnelSentence, uncoveredInternalDocSentence, uncoveredContactSentence, uncoveredTrafficCaseSentence, uncoveredRemedySentence, uncoveredOversightSentence } from "./national-empty-hint.js";
+import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence, uncoveredJudgmentSentence, uncoveredBudgetSentence, uncoveredPersonalDataSentence, uncoveredPersonnelSentence, uncoveredInternalDocSentence, uncoveredContactSentence, uncoveredTrafficCaseSentence, uncoveredRemedySentence, uncoveredOversightSentence, uncoveredForeignSentence } from "./national-empty-hint.js";
 import { leadIntentSentence } from "./national-lead.js";
 import { leadTemplateAnswer } from "./national-lead.js";
 import { applyEarlierReplies } from "./national-lead.js";
@@ -1204,6 +1204,8 @@ export async function handleNationalAsk(request, env, responseJson) {
   if (uncoveredRemedy !== null) answer.sentences.unshift(uncoveredRemedy);
   const uncoveredOversight = uncoveredOversightSentence(question);
   if (uncoveredOversight !== null) answer.sentences.unshift(uncoveredOversight);
+  const uncoveredForeign = uncoveredForeignSentence(question);
+  if (uncoveredForeign !== null) answer.sentences.unshift(uncoveredForeign);
   const uncoveredBudget = uncoveredBudgetSentence(question);
   if (uncoveredBudget !== null) answer.sentences.unshift(uncoveredBudget);
   const uncoveredJudgment = uncoveredJudgmentSentence(question);
