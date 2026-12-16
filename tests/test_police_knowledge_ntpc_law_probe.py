@@ -30,9 +30,10 @@ class NtpcLawProbeTests(unittest.TestCase):
         section = self.section()
         section_text = "\n".join(section)
         self.assertEqual(len(section), len(LABELS))
-        for line in section:
+        for i, label in enumerate(LABELS):
             self.assertTrue(
-                any(line.startswith(label) for label in LABELS), line[:60])
+                section[i].startswith(label),
+                f"line {i} should start with {label!r}: {section[i][:60]}")
         values = {}
         for label in LABELS:
             self.assertEqual(section_text.count(label), 1, label)
