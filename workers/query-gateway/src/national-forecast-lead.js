@@ -325,8 +325,8 @@ export function latestMeetingLeadSentence(records, question) {
     && Number.isSafeInteger(record.id) && record.kind === "council_qa"
     && typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)
     && typeof record.title === "string" && record.title.trim() !== "");
-  if (eligible.length === 0) return null;
   const compact = question.replace(/\s+/g, "");
+  if (eligible.length === 0) return writtenLatestMeetingLead(records, compact);
   let councilor = null;
   for (const record of eligible) {
     if (typeof record.proposer !== "string") continue;
@@ -370,6 +370,65 @@ export function latestMeetingLeadSentence(records, question) {
   const text = build(30);
   const full = build(120);
   const record_ids = shown.map(entry => entry.id);
+  return full === text ? { text, record_ids } : { text, source_text: full, record_ids };
+}
+
+// Pages whose records are only written interpellations (Taipei, New Taipei)
+// have no council_qa rows, so the latest-meeting lead falls back to them.
+function writtenLatestMeetingLead(records, compact) {
+  const eligible = [];
+  for (const record of records) {
+    if (record === null || typeof record !== "object" || !Number.isSafeInteger(record.id)
+      || record.kind !== "council_written_interpellation"
+      || typeof record.event_date !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(record.event_date)
+      || typeof record.title !== "string" || record.title.trim() === "") continue;
+    const names = typeof record.proposer === "string"
+      ? [...new Set(record.proposer.split(/[、，,；;\s]+/)
+        .map(name => name.replace(/議員$/, ""))
+        .filter(name => /^[\p{Script=Han}]{2,5}$/u.test(name)))]
+      : [];
+    eligible.push({ record, names });
+  }
+  if (eligible.length === 0) return null;
+  let councilor = null;
+  for (const entry of eligible) {
+    const found = entry.names.find(name => compact.includes(name));
+    if (found !== undefined) {
+      councilor = found;
+      break;
+    }
+  }
+  const pool = councilor === null ? eligible
+    : eligible.filter(entry => entry.names.includes(councilor));
+  const day = pool.reduce((latest, entry) => {
+    const date = entry.record.event_date.slice(0, 10);
+    return date > latest ? date : latest;
+  }, "");
+  const sameDay = pool.filter(entry => entry.record.event_date.slice(0, 10) === day);
+  const shown = [];
+  const seen = new Set();
+  for (const entry of sameDay) {
+    const title = entry.record.title.trim();
+    if (seen.has(title)) continue;
+    seen.add(title);
+    if (shown.length < 3) shown.push(entry);
+  }
+  const more = sameDay.length > shown.length ? `等 ${sameDay.length} 筆` : "";
+  const cut = (value, limit) => {
+    const chars = Array.from(value.trim().split(/[「」\r\n]/, 1)[0]);
+    return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : chars.join("");
+  };
+  const build = limit => {
+    if (councilor !== null) {
+      return `${councilor}議員最近一次書面質詢是 ${day}，問了${shown.map(entry => `「${cut(entry.record.title, limit)}」`).join("、")}${more}。`;
+    }
+    const items = shown.map(entry =>
+      `${entry.names.length > 0 ? `${entry.names[0]}議員` : "議員"}問「${cut(entry.record.title, limit)}」`);
+    return `最近一次書面質詢是 ${day}，${items.join("、")}${more}。`;
+  };
+  const text = build(30);
+  const full = build(120);
+  const record_ids = shown.map(entry => entry.record.id);
   return full === text ? { text, record_ids } : { text, source_text: full, record_ids };
 }
 
