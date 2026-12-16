@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, CHAT_QUESTION_LIMIT, chatDraftCount, chatDraftAfterSend, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatLeadFirstAnswer, chatSourceDetails, chatAnswerSections, chatAnswerFooter, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, editTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget, chatTurnTimeLabel, chatNoAnswerMessage, chatShowsSuggestions, chatCopyButtonLabel, chatOtherRecords, chatPlainText } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, CHAT_QUESTION_LIMIT, chatDraftCount, chatDraftAfterSend, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatLeadFirstAnswer, chatSourceDetails, chatAnswerSections, chatAnswerFooter, chatCityLawLinks, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, editTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget, chatTurnTimeLabel, chatNoAnswerMessage, chatShowsSuggestions, chatCopyButtonLabel, chatOtherRecords, chatPlainText } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatConversationCopyText } from "../../../lib/national-chat-export.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
@@ -45,6 +45,7 @@ function ChatAnswer({ turn }) {
   const { sentences, sources } = chatAnswerSources(chatLeadFirstAnswer(turn.data.answer), turn.data.records);
   const { lead, more } = chatAnswerSections(sentences);
   const footer = chatAnswerFooter(turn.data.answer);
+  const officialLinks = [...footer.officialLinks, ...chatCityLawLinks(turn.data.answer, turn.data.filters)];
   function renderSentence(sentence, index) {
     const { shown, hiddenCount } = chatSentenceRefs(sentence.refs);
     return <p key={index}>{chatPlainText(sentence.text)}
@@ -65,9 +66,9 @@ function ChatAnswer({ turn }) {
         </li>;
       })}
     </ol>}
-    {footer.officialLinks.length > 0 && <p className="national-chat-official-links">
+    {officialLinks.length > 0 && <p className="national-chat-official-links">
       查官方網站：
-      {footer.officialLinks.map((link, index) => <Fragment key={link.url}>{index > 0 && "、"}<a href={link.url} target="_blank" rel="noopener noreferrer">{link.label}</a></Fragment>)}
+      {officialLinks.map((link, index) => <Fragment key={link.url}>{index > 0 && "、"}<a href={link.url} target="_blank" rel="noopener noreferrer">{link.label}</a></Fragment>)}
     </p>}
     {footer.asOf !== "" && <p className="national-chat-as-of">資料截至 {footer.asOf}</p>}
     <ChatRelatedNews data={turn.data} />
