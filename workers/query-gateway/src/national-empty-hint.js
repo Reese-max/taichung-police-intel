@@ -192,6 +192,15 @@ export function uncoveredTrafficCaseSentence(question) {
   return { text: UNCOVERED_TRAFFIC_CASE_NOTE, record_ids: [] };
 }
 
+export const UNCOVERED_REMEDY_KEYWORDS = ["訴願", "行政救濟", "行政訴訟", "申請國賠", "國賠申請", "申請國家賠償", "國家賠償申請"];
+export const UNCOVERED_REMEDY_NOTE = "本站目前沒有收錄訴願決定書、行政訴訟與國家賠償申請等救濟個案資料；訴願決定請以各級訴願審議委員會公布的決定書為準，行政訴訟判決請以司法院裁判書查詢系統為準，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是救濟個案資料。";
+
+export function uncoveredRemedySentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_REMEDY_KEYWORDS.some(keyword => question.includes(keyword))) return null;
+  return { text: UNCOVERED_REMEDY_NOTE, record_ids: [] };
+}
+
 export const UNCOVERED_COUNCIL_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)議(?:會|員)/;
 export const UNCOVERED_POLICE_BUREAU_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)(?:政府)?警察局/;
 const COUNCIL_CONTEXT_PATTERN = /議員|議會|質詢|備詢/;
