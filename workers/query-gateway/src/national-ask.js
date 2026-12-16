@@ -115,6 +115,11 @@ export function impliedDateRange(question, day, jurisdiction) {
   const yearMonth = question.match(/(?<![0-9])(20\d{2}|1[01]\d)\s*年\s*(1[0-2]|0?[1-9])\s*月/);
   if (yearMonth) {
     const year = westernYear(yearMonth[1]), month = Number(yearMonth[2]);
+    const rest = question.slice(yearMonth.index + yearMonth[0].length);
+    if (/^\s*(?:以來|起|迄今|至今)/.test(rest)) {
+      const from = `${year}-${String(month).padStart(2, "0")}-01`;
+      return from > day ? {} : { from, to: day };
+    }
     return { from: `${year}-${String(month).padStart(2, "0")}-01`, to: new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10) };
   }
   const yearSpan = question.match(/(?<![0-9])(20\d{2}|1[01]\d)\s*(?:年度?)?\s*(?:至|到|~|～|-|－|—|–)\s*(20\d{2}|1[01]\d)\s*年度?(?!\s*[0-9])/);
