@@ -6,9 +6,15 @@ export const TPE_REPLY_LINK_NOTE = "未見答復連結不代表市府未答復�
 const TPE_GAZETTE_URL = "https://gaz.tcc.gov.tw/";
 const TPE_REPLY_URL = TPE_GAZETTE_URL + "pdf/docReply.html?rid=";
 
+const POLICE_STATEMENT_RE = /(?:警察局|警局|局長|警方|本局|分局長|警政署|署長)(?:(?!議員)[^，。？?！!]){0,20}?(?:說了|說過|講了|講過|怎麼講|如何講|表示|立場|態度)/;
+const COUNCILOR_STATEMENT_RE = /議員[^，。？?！!]{0,20}?(?:說了|說過|講了|講過|表示)/;
+
 export function asksAboutReply(question) {
   if (typeof question !== "string") return false;
-  return /答復|答覆|回覆|回復|回應|回答|怎麼答|如何答|怎麼回(?!事)|如何回|(?:沒有?|未)[答回](?![來去家頭])|答詢|(?:怎麼|如何)說(?:明)?(?!服)/.test(question.replace(/\s+/g, ""));
+  const text = question.replace(/\s+/g, "");
+  if (/答復|答覆|回覆|回復|回應|回答|怎麼答|如何答|怎麼回(?!事)|如何回|(?:沒有?|未)[答回](?![來去家頭])|答詢|(?:怎麼|如何)說(?:明)?(?!服)/.test(text)) return true;
+  if (COUNCILOR_STATEMENT_RE.test(text)) return false;
+  return POLICE_STATEMENT_RE.test(text);
 }
 
 export function isTpeGazetteWrittenInterpellation(record) {
