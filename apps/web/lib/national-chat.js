@@ -63,6 +63,23 @@ export function chatUrlWithoutQuery(href) {
   return url.pathname + url.search + url.hash;
 }
 
+export function chatShareUrl(href, turn) {
+  if (typeof href !== "string" || href === "") return "";
+  let url;
+  try { url = new URL(href); } catch { return ""; }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+  if (!turn || typeof turn !== "object" || turn.status !== "done") return "";
+  const standalone = turn.data?.standalone_question;
+  const question = typeof standalone === "string" && standalone.trim() !== ""
+    ? standalone.trim()
+    : (typeof turn.question === "string" ? turn.question.trim() : "");
+  if (question === "" || question.length > 200 || question.includes("\0")) return "";
+  url.search = "";
+  url.hash = "";
+  url.searchParams.set("q", question);
+  return url.toString();
+}
+
 export function chatTurnTimeLabel(turn) {
   if (!turn || typeof turn !== "object") return "";
   if (turn.status !== "done" && turn.status !== "error") return "";
