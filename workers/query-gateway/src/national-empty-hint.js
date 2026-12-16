@@ -226,6 +226,14 @@ export function uncoveredServiceSentence(question) {
   return { text: UNCOVERED_SERVICE_NOTE, record_ids: [] };
 }
 
+export const UNCOVERED_OFFICIALS_PATTERN = /(?:副署長|署長|副局長|分局長|局長|所長|大隊長|隊長)(?:是誰|叫什麼|叫甚麼|的名字|姓名)|首長名單|主管名單|幹部名單|組織架構圖/;
+export const UNCOVERED_OFFICIALS_NOTE = "本站目前沒有收錄警察機關現任首長、主管與幹部名單及組織架構圖；這類資料請以內政部警政署或各縣市政府警察局官方網站公布的機關介紹為準，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是首長或主管名單。";
+export function uncoveredOfficialsSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_OFFICIALS_PATTERN.test(question)) return null;
+  return { text: UNCOVERED_OFFICIALS_NOTE, record_ids: [] };
+}
+
 export const UNCOVERED_COUNCIL_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)議(?:會|員)/;
 export const UNCOVERED_POLICE_BUREAU_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)(?:政府)?警察局/;
 const COUNCIL_CONTEXT_PATTERN = /議員|議會|質詢|備詢/;

@@ -5,7 +5,7 @@ import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGapSentences, replyStatusLabel, applyPendingReplyLead } from "./national-reply-gap.js";
 import { applyFollowupCommitmentLead } from "./national-followup-lead.js";
 import { applyReaskLead } from "./national-reask-lead.js";
-import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence, uncoveredJudgmentSentence, uncoveredBudgetSentence, uncoveredPersonalDataSentence, uncoveredPersonnelSentence, uncoveredInternalDocSentence, uncoveredContactSentence, uncoveredTrafficCaseSentence, uncoveredRemedySentence, uncoveredOversightSentence, uncoveredForeignSentence, uncoveredServiceSentence } from "./national-empty-hint.js";
+import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence, uncoveredJudgmentSentence, uncoveredBudgetSentence, uncoveredPersonalDataSentence, uncoveredPersonnelSentence, uncoveredInternalDocSentence, uncoveredContactSentence, uncoveredTrafficCaseSentence, uncoveredRemedySentence, uncoveredOversightSentence, uncoveredForeignSentence, uncoveredServiceSentence, uncoveredOfficialsSentence } from "./national-empty-hint.js";
 import { leadIntentSentence } from "./national-lead.js";
 import { leadTemplateAnswer } from "./national-lead.js";
 import { applyEarlierReplies } from "./national-lead.js";
@@ -1219,6 +1219,8 @@ export async function handleNationalAsk(request, env, responseJson) {
   if (uncoveredForeign !== null) answer.sentences.unshift(uncoveredForeign);
   const uncoveredService = uncoveredServiceSentence(question);
   if (uncoveredService !== null) answer.sentences.unshift(uncoveredService);
+  const uncoveredOfficials = uncoveredOfficialsSentence(question);
+  if (uncoveredOfficials !== null) answer.sentences.unshift(uncoveredOfficials);
   const uncoveredBudget = uncoveredBudgetSentence(question);
   if (uncoveredBudget !== null) answer.sentences.unshift(uncoveredBudget);
   const uncoveredJudgment = uncoveredJudgmentSentence(question);
