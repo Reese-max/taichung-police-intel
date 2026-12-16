@@ -1,4 +1,5 @@
 import { councilQaIntentPrefix, CROSS_CITY_PREFIX, CROSS_CITY_JURISDICTIONS } from "./national-forecast.js";
+import { requestedTopicCount } from "./national-forecast-lead.js";
 import { asksHowPoliceAnswered } from "./national-lead.js";
 import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 
@@ -9,9 +10,12 @@ const TOPN_DIGITS = { "二": 2, "兩": 2, "三": 3, "四": 4, "五": 5, "六": 6
 
 function requestedTopN(question) {
   const match = question.replace(/\s+/g, "").match(/前([2-9]|[二兩三四五六七八九十])(?:名|大|個|項)/);
-  if (!match) return 1;
-  const value = TOPN_DIGITS[match[1]] ?? Number(match[1]);
-  return Math.min(value, 5);
+  if (match) {
+    const value = TOPN_DIGITS[match[1]] ?? Number(match[1]);
+    return Math.min(value, 5);
+  }
+  const count = requestedTopicCount(question);
+  return count === null ? 1 : Math.min(count, 5);
 }
 
 export function crossCityLeadSentence(records, question) {
