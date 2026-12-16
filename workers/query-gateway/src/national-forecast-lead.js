@@ -1,4 +1,4 @@
-import { councilQaIntentPrefix, BILL_REFERRAL_KINDS, LATEST_DAY_PREFIX, REPEAT_PREFIX, meetingTypeFromQuestion, asksLatestMeeting, asksTermGrowth, catalogMeetingKeywords } from "./national-forecast.js";
+import { councilQaIntentPrefix, BILL_REFERRAL_KINDS, LATEST_DAY_PREFIX, REPEAT_PREFIX, meetingTypeFromQuestion, asksLatestMeeting, asksLatestSession, asksTermGrowth, catalogMeetingKeywords } from "./national-forecast.js";
 import { asksHowPoliceAnswered } from "./national-lead.js";
 import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 
@@ -282,11 +282,36 @@ export function billResultLeadSentence(records, question) {
   if (!compact.includes("議案") || !/結果|決議|審查|通過/.test(compact)) return null;
   if (asksHowPoliceAnswered(question) || !Array.isArray(records)) return null;
   const referral = compact.includes("研究辦理") || compact.includes("送市府");
-  const eligible = records.filter(record => record !== null && typeof record === "object"
+  let eligible = records.filter(record => record !== null && typeof record === "object"
     && Number.isSafeInteger(record.id) && BILL_REFERRAL_KINDS.includes(record.kind)
     && typeof record.outcome === "string" && record.outcome.trim() !== ""
     && (!referral || /研究辦理|送市府/.test(record.outcome.replace(/\s+/g, ""))));
   if (eligible.length === 0) return null;
+  let scope = "";
+  if (asksLatestSession(question)) {
+    const jurisdictions = new Set(eligible.map(record =>
+      typeof record.jurisdiction === "string" ? record.jurisdiction.trim() : ""));
+    if (jurisdictions.size <= 1) {
+      const sessions = new Map();
+      let newest = null;
+      for (const record of eligible) {
+        if (typeof record.case_number !== "string") continue;
+        const match = record.case_number.match(/^第\s*(\d+)\s*屆\s*第\s*(\d+)\s*次\s*定期會/);
+        if (!match) continue;
+        const session = { term: Number.parseInt(match[1]), number: Number.parseInt(match[2]) };
+        sessions.set(record, session);
+        if (newest === null || session.term > newest.term
+          || (session.term === newest.term && session.number > newest.number)) newest = session;
+      }
+      if (newest !== null) {
+        eligible = eligible.filter(record => {
+          const session = sessions.get(record);
+          return session !== undefined && session.term === newest.term && session.number === newest.number;
+        });
+        scope = `（依議案案號判斷最近一個會期：第${newest.term}屆第${newest.number}次定期會）`;
+      }
+    }
+  }
   const date = record => typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)
     ? record.event_date.slice(0, 10) : "";
   const shown = [...eligible].sort((a, b) => date(b).localeCompare(date(a))).slice(0, 3);
@@ -299,7 +324,7 @@ export function billResultLeadSentence(records, question) {
     return `${date(record)}${title ? `「${title}」` : "（無標題）"}結果「${cut(record.outcome, limit)}」`;
   };
   const label = referral ? "決議送市府研究辦理的議案" : "有審查結果的議案";
-  const build = limit => `依本頁 ${eligible.length} 筆${label}，最近的是：${shown.map(record => item(record, limit)).join("；")}。`;
+  const build = limit => `依本頁 ${eligible.length} 筆${label}${scope}，最近的是：${shown.map(record => item(record, limit)).join("；")}。`;
   const text = build(30);
   const full = build(120);
   const record_ids = shown.map(record => record.id);
