@@ -183,6 +183,15 @@ export function uncoveredContactSentence(question) {
   return { text: UNCOVERED_CONTACT_NOTE, record_ids: [] };
 }
 
+export const UNCOVERED_TRAFFIC_CASE_KEYWORDS = ["查罰單", "罰單查詢", "我的罰單", "繳罰單", "罰單繳費", "違規紀錄查詢", "違規點數", "被拖吊", "拖吊查詢", "車被拖", "拖吊場在哪", "事故現場圖", "初步分析研判表", "初判表", "事故鑑定書", "申請事故資料"];
+export const UNCOVERED_TRAFFIC_CASE_NOTE = "本站目前沒有收錄個別交通違規罰單、車輛拖吊與交通事故案件資料；罰單與違規點數請以監理服務網查詢，拖吊與事故現場圖、初判表請向各縣市政府警察局依規定申請，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是個別案件資料。";
+
+export function uncoveredTrafficCaseSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_TRAFFIC_CASE_KEYWORDS.some(keyword => question.includes(keyword))) return null;
+  return { text: UNCOVERED_TRAFFIC_CASE_NOTE, record_ids: [] };
+}
+
 export const UNCOVERED_COUNCIL_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)議(?:會|員)/;
 export const UNCOVERED_POLICE_BUREAU_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)(?:政府)?警察局/;
 const COUNCIL_CONTEXT_PATTERN = /議員|議會|質詢|備詢/;
