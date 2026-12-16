@@ -108,6 +108,8 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
   let text = qaText && billText ? `${qaText}；另有 ${bills.length} 筆議案` : qaText || billText || writtenText || (firstTitle ? `相關紀錄包括「${firstTitle}」` : "相關紀錄未標示標題");
   if ((qaText || billText) && Array.from(text).length > 79) text = qaText && billText ? `本頁有 ${qa.length} 筆議會質詢問答及 ${bills.length} 筆議案${titles.length ? `，包括「${titles[0]}」` : ""}` : (qaText ? `本頁有 ${qa.length} 筆議會質詢問答${names.length ? `，至少 ${names.length} 位提問議員包括${names.slice(0, 3).join("、")}` : ""}` : `本頁有 ${bills.length} 筆議案${titles.length ? `，包括「${titles[0]}」` : ""}`);
   let lead = { text: text + "。", record_ids: writtenScoped.length && text === writtenText ? writtenScoped.map(row => row.id) : list.map(row => row.id) };
+  let replyLead = null;
+  let askedNote = null;
   if (asksHowPoliceAnswered(question)) {
     const dateOf = row => typeof row.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(row.event_date) ? row.event_date.slice(0, 10) : "";
     const replied = qa.filter(row => typeof row.outcome === "string" && row.outcome.trim());
@@ -116,6 +118,7 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
       : [];
     const compact = question.replace(/\s+/g, "");
     const councilor = replied.flatMap(namesOf).find(name => compact.includes(name));
+    const askedName = qa.flatMap(namesOf).find(name => compact.includes(name));
     let pool = replied;
     if (councilor) {
       const scoped = replied.filter(row => namesOf(row).includes(councilor));
@@ -146,6 +149,14 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
       text = sentence(20, 40);
       const full = sentence(60, 120);
       lead = full === text ? { text, record_ids: [record.id] } : { text, source_text: full, record_ids: [record.id] };
+      replyLead = lead;
+      if (askedName !== undefined && !replied.some(row => namesOf(row).includes(askedName))) {
+        const asked = qa.filter(row => namesOf(row).includes(askedName));
+        askedNote = {
+          text: `${askedName}議員在本頁的 ${asked.length} 筆質詢問答都沒有警察局答復摘錄，以上答復來自其他議員的質詢。`,
+          record_ids: asked.map(row => row.id).slice(0, 5),
+        };
+      }
     } else {
       const gap = billReplyGapLeadSentence(list, question);
       if (gap !== null) lead = gap;
@@ -169,6 +180,8 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
       });
     return text === sentence.text ? sentence : { ...sentence, text, source_text: sentence.text };
   });
-  if (content < 0) return [lead, ...sentences];
-  return [lead, sentences[content], ...sentences.slice(0, content), ...sentences.slice(content + 1)];
+  const note = askedNote !== null && lead === replyLead ? askedNote : null;
+  if (content < 0) return note === null ? [lead, ...sentences] : [lead, note, ...sentences];
+  const rest = [...sentences.slice(0, content), ...sentences.slice(content + 1)];
+  return note === null ? [lead, sentences[content], ...rest] : [lead, note, sentences[content], ...rest];
 }
