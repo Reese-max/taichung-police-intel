@@ -441,3 +441,14 @@
 - 更新頻率：官方頁面未載明（未取得任何頁面，無更新頻率說明或最新更新日期可記錄）
 - 實際抓取證據：https://law.tycg.gov.tw/robots.txt — 無法連線：TCP 443 連線被重設（curl: (35) Recv failure: Connection was reset），http_code=000、無 Content-Type、未取得回應主體；DNS 解析正常（163.29.253.71、2001:4420:6300:1:163:29:253:71）
 - 建議下一步：需 owner 決定：主機自本環境無法連線（TCP 443 連線被重設，DNS 解析正常），robots.txt、法規查詢入口、警察局主管法規、授權與更新頻率皆未能查證，待可連線管道重新探測後再評估；若接入，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
+
+## 臺南市法規查詢系統（law01.tainan.gov.tw）探測結果
+- 探測日期：2026-12-16
+- 請求次數：3（GET https://law01.tainan.gov.tw/robots.txt、GET https://law01.tainan.gov.tw/、GET https://law01.tainan.gov.tw/GLRSNEWSOUT/LawCategoryMain.aspx?type=M 各 1 次，間隔 ≥1 秒）
+- robots.txt：無 robots.txt：/robots.txt 重新導向至 https://law01.tainan.gov.tw/GLRSNEWSOUT/ 後回 HTTP 200，Content-Type: text/html; charset=utf-8（回應為 HTML 首頁，非 robots.txt 內容），無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 法規查詢入口網址：https://law01.tainan.gov.tw/GLRSNEWSOUT/LawCategoryMain.aspx?type=M（首頁第一個可見文字含「法規體系」的同站連結，實際取得，頁面標題「臺南市政府主管法規共用系統-法規體系」；首頁標題「臺南市政府主管法規共用系統-最新訊息」）
+- 警察局主管法規：官方頁面未載明（法規體系頁僅列「臺南市法規資料庫」CategoryID=01、「原臺南市法規資料庫」CategoryID=02、「原臺南縣法規資料庫」CategoryID=03 三個來源別頂層類別，未直接列出主管機關或警察局類別；依探測規則不再往下層請求）
+- 授權：官方頁面未載明（首頁與法規體系頁皆無版權聲明、授權條款或政府資料開放宣告連結，頁尾僅臺南市政府地址電話、系統版本、系統更新日期與瀏覽人數）
+- 更新頻率：官方頁面未載明（頁面未標更新頻率；頁尾載明系統版本 115.09.10、系統更新日期 115.10.21、瀏覽人數 28,335,821）
+- 實際抓取證據：https://law01.tainan.gov.tw/robots.txt — HTTP 200，text/html; charset=utf-8（重新導向至 /GLRSNEWSOUT/，非 robots.txt 內容，標題「臺南市政府主管法規共用系統-最新訊息」）；https://law01.tainan.gov.tw/ — HTTP 200，text/html; charset=utf-8（同轉 /GLRSNEWSOUT/，標題同前）；https://law01.tainan.gov.tw/GLRSNEWSOUT/LawCategoryMain.aspx?type=M — HTTP 200，text/html; charset=utf-8，標題「臺南市政府主管法規共用系統-法規體系」
+- 建議下一步：需 owner 決定：robots.txt 不存在（重新導向至首頁視為無限制）、首頁與法規體系頁可匿名 GET 取得，惟法規體系頁僅列來源別頂層類別、未直接顯示警察局主管法規，且無授權或資料開放宣告文字，接進每日同步前需確認授權與警察局類別層級；若接入，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
