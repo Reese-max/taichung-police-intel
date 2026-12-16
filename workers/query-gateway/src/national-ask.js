@@ -5,7 +5,7 @@ import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGapSentences, replyStatusLabel, applyPendingReplyLead } from "./national-reply-gap.js";
 import { applyFollowupCommitmentLead } from "./national-followup-lead.js";
 import { applyReaskLead } from "./national-reask-lead.js";
-import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence, uncoveredJudgmentSentence, uncoveredBudgetSentence, uncoveredPersonalDataSentence } from "./national-empty-hint.js";
+import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence, uncoveredJudgmentSentence, uncoveredBudgetSentence, uncoveredPersonalDataSentence, uncoveredPersonnelSentence } from "./national-empty-hint.js";
 import { leadIntentSentence } from "./national-lead.js";
 import { leadTemplateAnswer } from "./national-lead.js";
 import { applyForecastLead, applyCouncilorRankLead, applyCouncilorRankExamples, applyBillResultLead, applyLatestMeetingLead, applyCatalogLatestMeetingLead, applyCatalogEveryMeetingLead, applyRepeatAskerLead, applyCouncilorHistoryLead, applyCouncilorHistoryTopics, applyTermGrowthLead } from "./national-forecast-lead.js";
@@ -1139,6 +1139,8 @@ export async function handleNationalAsk(request, env, responseJson) {
   }
   const uncoveredPersonal = uncoveredPersonalDataSentence(question);
   if (uncoveredPersonal !== null) answer.sentences.unshift(uncoveredPersonal);
+  const uncoveredPersonnel = uncoveredPersonnelSentence(question);
+  if (uncoveredPersonnel !== null) answer.sentences.unshift(uncoveredPersonnel);
   const uncoveredBudget = uncoveredBudgetSentence(question);
   if (uncoveredBudget !== null) answer.sentences.unshift(uncoveredBudget);
   const uncoveredJudgment = uncoveredJudgmentSentence(question);
