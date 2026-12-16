@@ -408,3 +408,14 @@
 - 更新頻率：官方頁面未載明（頁面未標更新頻率；頁尾載明系統版本 115.09.10、系統更新日期 115.09.14）
 - 實際抓取證據：https://law.taichung.gov.tw/robots.txt — HTTP 404，text/html（Big5 IIS 錯誤頁「404 - 找不到檔案或目錄」）；https://law.taichung.gov.tw/ — HTTP 200，text/html; charset=utf-8，頁面標題「臺中市政府主管法規共用系統-最新訊息」；https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M — HTTP 200，text/html; charset=utf-8，頁面標題「臺中市政府主管法規共用系統-法規體系」
 - 建議下一步：需 owner 決定：robots.txt 不存在（404 視為無限制）、首頁與法規體系頁可匿名 GET 取得，惟法規體系頁僅列來源別頂層類別、未直接顯示警察局主管法規，且無授權或資料開放宣告文字，接進每日同步前需確認授權與警察局類別層級；若接入，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
+
+## 臺北市法規查詢系統（www.laws.taipei.gov.tw）探測結果
+- 探測日期：2026-12-16
+- 請求次數：2（GET https://www.laws.taipei.gov.tw/robots.txt、GET https://www.laws.taipei.gov.tw/ 各 1 次，間隔 ≥1 秒；首頁回 403 錯誤頁無可辨識連結，依探測規則不發第 3 次請求）
+- robots.txt：允許：重新導向至 https://laws.gov.taipei/robots.txt 後 HTTP 200 text/plain；User-agent: * 之 Disallow: /Law/LawDecision/LawDecisionSearchContent、/Law/LawDecision/ContentExport、/Law/LawDecision/ContentPrint、/Law/LawSearch/LawExport、/Law/LawSearch/LawPrint、/Law/Interpretation/ContentExport、/Law/Interpretation/ContentPrint、/Law/Judge、/lawsystem、/lawatt；Allow: /；Sitemap: sitemap_law.xml、sitemap.xml
+- 主管機關網址：官方頁面未載明（首頁 GET 重新導向至 https://laws.gov.taipei/ 後回 HTTP 403，主體為 Big5 編碼 IIS 錯誤頁「404 - 找不到檔案或目錄」，無任何連結可判斷主管機關瀏覽頁）
+- 警察局主管法規：官方頁面未載明（首頁回 403 IIS 錯誤頁，未顯示臺北市政府警察局或任何法規條目）
+- 授權：官方頁面未載明（robots.txt 無授權資訊；首頁 403 錯誤頁無版權聲明或政府資料開放授權條款連結）
+- 更新頻率：官方頁面未載明（403 錯誤頁無日期或更新資訊，robots.txt 亦未載明）
+- 實際抓取證據：https://www.laws.taipei.gov.tw/robots.txt — HTTP 200，text/plain，493 bytes（重新導向至 https://laws.gov.taipei/robots.txt）；https://www.laws.taipei.gov.tw/ — HTTP 403，text/html（重新導向至 https://laws.gov.taipei/），Big5 IIS 錯誤頁標題「404 - 找不到檔案或目錄」
+- 建議下一步：需 owner 決定：robots.txt 允許匿名抓取（Allow: /，僅禁止匯出、列印、判決書與後台路徑），但首頁匿名 GET 重新導向至 laws.gov.taipei 後回 403 錯誤頁，疑為 WAF／User-Agent 限制或入口路徑變更，需先以瀏覽器確認實際入口網址與授權再評估；若接入，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
