@@ -96,6 +96,13 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
       const scoped = replied.filter(row => namesOf(row).includes(councilor));
       if (scoped.length) pool = scoped;
     }
+    const terms = keyword && Array.from(keyword).length <= 10 && !/[「」。！？\r\n]/.test(keyword)
+      ? keyword.split(/\s+/).filter(Boolean)
+      : [];
+    if (terms.length) {
+      const topical = pool.filter(row => typeof row.title === "string" && terms.every(term => row.title.includes(term)));
+      if (topical.length) pool = topical;
+    }
     const record = [...pool].sort((a, b) => dateOf(b).localeCompare(dateOf(a)))[0];
     if (record) {
       const cut = (value, limit) => {
