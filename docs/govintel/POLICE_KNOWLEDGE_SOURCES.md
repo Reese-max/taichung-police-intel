@@ -452,3 +452,14 @@
 - 更新頻率：官方頁面未載明（頁面未標更新頻率；頁尾載明系統版本 115.09.10、系統更新日期 115.10.21、瀏覽人數 28,335,821）
 - 實際抓取證據：https://law01.tainan.gov.tw/robots.txt — HTTP 200，text/html; charset=utf-8（重新導向至 /GLRSNEWSOUT/，非 robots.txt 內容，標題「臺南市政府主管法規共用系統-最新訊息」）；https://law01.tainan.gov.tw/ — HTTP 200，text/html; charset=utf-8（同轉 /GLRSNEWSOUT/，標題同前）；https://law01.tainan.gov.tw/GLRSNEWSOUT/LawCategoryMain.aspx?type=M — HTTP 200，text/html; charset=utf-8，標題「臺南市政府主管法規共用系統-法規體系」
 - 建議下一步：需 owner 決定：robots.txt 不存在（重新導向至首頁視為無限制）、首頁與法規體系頁可匿名 GET 取得，惟法規體系頁僅列來源別頂層類別、未直接顯示警察局主管法規，且無授權或資料開放宣告文字，接進每日同步前需確認授權與警察局類別層級；若接入，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
+
+## 高雄市法規查詢系統（outlaw.kcg.gov.tw）探測結果
+- 探測日期：2026-12-16
+- 請求次數：3（GET https://outlaw.kcg.gov.tw/robots.txt、GET https://outlaw.kcg.gov.tw/、GET https://outlaw.kcg.gov.tw/LawCategoryMain.aspx?type=M 各 1 次，間隔 ≥1 秒）
+- robots.txt：無 robots.txt：HTTP 404，Content-Type: text/html（Big5 編碼 IIS 錯誤頁「404 - 找不到檔案或目錄」，1229 bytes），無 User-agent/Disallow/Allow 行，依 RFC 9309 之 4xx 規則視為無 robots.txt 即無限制，繼續後續請求
+- 法規查詢入口網址：https://outlaw.kcg.gov.tw/LawCategoryMain.aspx?type=M（首頁第一個可見文字含「法規體系」的同站連結，實際取得，頁面標題「高雄市政府主管法規共用系統-法規體系」；首頁標題「高雄市政府主管法規共用系統-最新訊息」）
+- 警察局主管法規：法規體系頁主管機關列表列有「警察局」（LawCategoryContentList.aspx?CategoryID=08），與民政局、消防局、衛生局等局處並列，應涵蓋高雄市政府警察局主管法規；依探測規則未往下層請求，未取得條目清單
+- 授權：官方頁面未載明（首頁與法規體系頁皆無版權聲明、授權條款或政府資料開放宣告連結，頁尾僅高雄市政府地址電話、系統版本、系統更新日期與瀏覽人數）
+- 更新頻率：官方頁面未載明（頁面未標更新頻率；頁尾載明系統版本 115.09.10、系統更新日期 115.10.27、瀏覽人數 30,470,523）
+- 實際抓取證據：https://outlaw.kcg.gov.tw/robots.txt — HTTP 404，text/html（Big5 IIS 錯誤頁「404 - 找不到檔案或目錄」，1229 bytes）；https://outlaw.kcg.gov.tw/ — HTTP 200，text/html; charset=utf-8，頁面標題「高雄市政府主管法規共用系統-最新訊息」，37357 bytes；https://outlaw.kcg.gov.tw/LawCategoryMain.aspx?type=M — HTTP 200，text/html; charset=utf-8，頁面標題「高雄市政府主管法規共用系統-法規體系」，25438 bytes
+- 建議下一步：需 owner 決定：robots.txt 不存在（404 視為無限制）、首頁與法規體系頁可匿名 GET 取得、法規體系頁主管機關列表明列「警察局」類別（CategoryID=08），惟頁面無授權或資料開放宣告文字，接進每日同步前需確認授權；若接入，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
