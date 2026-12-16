@@ -1,4 +1,4 @@
-import { councilQaIntentPrefix, BILL_REFERRAL_KINDS, LATEST_DAY_PREFIX, REPEAT_PREFIX, meetingTypeFromQuestion, asksLatestMeeting, asksTermGrowth } from "./national-forecast.js";
+import { councilQaIntentPrefix, BILL_REFERRAL_KINDS, LATEST_DAY_PREFIX, REPEAT_PREFIX, meetingTypeFromQuestion, asksLatestMeeting, asksTermGrowth, catalogMeetingKeywords } from "./national-forecast.js";
 import { asksHowPoliceAnswered } from "./national-lead.js";
 import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 
@@ -280,12 +280,7 @@ export function applyLatestMeetingLead(sentences, records, question) {
 
 // Catalog meeting-type narrowing: questions about 業務質詢 or 部門質詢 map to
 // the Kaohsiung catalog's 警消衛環 label even without that literal term.
-export function catalogMeetingKeywords(compact) {
-  if (typeof compact !== "string") return [];
-  const keywords = ["警消衛環", "總質詢"].filter(keyword => compact.includes(keyword));
-  if (/業務質詢|部門質詢/.test(compact) && !keywords.includes("警消衛環")) keywords.push("警消衛環");
-  return keywords;
-}
+export { catalogMeetingKeywords };
 
 // Councils whose site only stores catalog records (kind "council_transcript",
 // no per-question titles) get a lead with the latest date, meeting label and
