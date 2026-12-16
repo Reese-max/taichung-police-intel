@@ -255,6 +255,26 @@ export function chatAnswerFooter(answer) {
   };
 }
 
+// 臺北市、桃園市探測時回 403／連線重置（docs/govintel/POLICE_KNOWLEDGE_SOURCES.md），可達性未確認，先不收錄。
+export const CITY_LAW_LINKS = Object.freeze({
+  "臺中市": Object.freeze({ label: "臺中市政府主管法規共用系統", url: "https://law.taichung.gov.tw/" }),
+  "新北市": Object.freeze({ label: "新北市政府電子法規查詢系統", url: "https://web.law.ntpc.gov.tw/" }),
+  "臺南市": Object.freeze({ label: "臺南市政府主管法規共用系統", url: "https://law01.tainan.gov.tw/GLRSNEWSOUT/" }),
+  "高雄市": Object.freeze({ label: "高雄市政府主管法規共用系統", url: "https://outlaw.kcg.gov.tw/" }),
+});
+
+export function chatCityLawLinks(answer, filters) {
+  if (!answer || typeof answer !== "object" || !Array.isArray(answer.sentences)) return [];
+  const hasLawNote = answer.sentences.some(sentence =>
+    sentence && typeof sentence === "object" && typeof sentence.text === "string" && sentence.text.includes("本站目前還沒有收錄法規條文"));
+  if (!hasLawNote) return [];
+  if (!filters || typeof filters !== "object" || typeof filters.jurisdiction !== "string") return [];
+  const jurisdiction = filters.jurisdiction.trim().replace(/^台/, "臺");
+  if (!Object.hasOwn(CITY_LAW_LINKS, jurisdiction)) return [];
+  const { label, url } = CITY_LAW_LINKS[jurisdiction];
+  return [{ label, url }];
+}
+
 export function chatSearchPagePath(data) {
   if (!data || typeof data !== "object" || !Array.isArray(data.records) || data.records.length === 0) return "";
   if (data.paging?.scope === "council" || data.paging?.region === "six") return "";
