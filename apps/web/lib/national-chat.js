@@ -483,13 +483,23 @@ export function chatFollowUpSuggestions(question, data) {
       if (!/^[一-鿿]{2,4}$/.test(name)) continue;
       proposers.set(name, (proposers.get(name) || 0) + 1);
     }
+    const trimmedAsk = value => typeof value === "string" ? value.trim() : "";
+    const askedQuestion = trimmedAsk(question);
+    const askedStandalone = trimmedAsk(data.standalone_question);
     let councilor = "";
     let top = 0;
     for (const [name, count] of proposers) {
-      if (count > top) { top = count; councilor = name; }
+      if ((askedQuestion.includes(name) || askedStandalone.includes(name)) && count > top) {
+        top = count;
+        councilor = name;
+      }
     }
-    const mentionsCouncilor = value => typeof value === "string" && value.trim().includes(councilor);
-    const named = councilor !== "" && (mentionsCouncilor(question) || mentionsCouncilor(data.standalone_question));
+    const named = councilor !== "";
+    if (!named) {
+      for (const [name, count] of proposers) {
+        if (count > top) { top = count; councilor = name; }
+      }
+    }
     if (named) {
       for (let index = 0; index < candidates.length; index++) {
         const candidate = candidates[index];
