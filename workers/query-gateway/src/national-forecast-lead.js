@@ -618,13 +618,22 @@ export function applyCatalogEveryMeetingLead(sentences, records, question) {
   return [lead, ...sentences];
 }
 
+const HISTORY_LISTING_REQUEST = /(?:質詢|提問|發言)(?:紀錄|記錄|內容|清單|列表|情形)|列出|整理|彙整|(?:問過|質詢過)(?:警察局|警局|警方)?的(?:事|題目|問題|議題)/;
+const HISTORY_LISTING_EXCLUDED = /有沒有|有無|是否|曾否|嗎|幾次|多少次|幾回|幾筆|多少筆|幾件|多少件|次數|筆數|最早|第一次|首次|哪(?:些|位|一位|幾位|幾個|個)(?:市|縣)?議員|誰問|誰質詢/;
+const HISTORY_DATE_PREFIX = "質詢問答（依日期由新到舊）：";
+
 export function councilorHistoryLeadSentence(records, question) {
   if (typeof question !== "string" || !Array.isArray(records)) return null;
   const compact = question.replace(/\s+/g, "");
-  if (!/問過|提過|質詢過|問了|質詢了|曾經?(?:質詢|問)|關心|關注|質詢(?:警察局|警局|警方)?(?:什麼|哪些|哪幾|哪方面)|問(?:警察局|警局|警方)?些?(?:什麼|哪些|哪幾|哪方面)/.test(compact) || !/什麼|哪些|哪幾|哪方面/.test(compact)
-    || asksHowPoliceAnswered(question)) return null;
+  const asksTopics = /問過|提過|質詢過|問了|質詢了|曾經?(?:質詢|問)|關心|關注|質詢(?:警察局|警局|警方)?(?:什麼|哪些|哪幾|哪方面)|問(?:警察局|警局|警方)?些?(?:什麼|哪些|哪幾|哪方面)/.test(compact)
+    && /什麼|哪些|哪幾|哪方面/.test(compact);
+  const listing = !asksTopics && HISTORY_LISTING_REQUEST.test(compact) && !HISTORY_LISTING_EXCLUDED.test(compact);
+  if (!(asksTopics || listing) || asksHowPoliceAnswered(question)) return null;
   const prefix = councilQaIntentPrefix(question);
-  if (prefix !== null && prefix !== "質詢問答（依日期由新到舊）：") return null;
+  const allowedPrefixes = new Set(asksTopics
+    ? [null, HISTORY_DATE_PREFIX]
+    : [null, HISTORY_DATE_PREFIX, COUNCILOR_RANK_PREFIX]);
+  if (!allowedPrefixes.has(prefix)) return null;
   const eligible = records.filter(record => record !== null && typeof record === "object"
     && Number.isSafeInteger(record.id) && COUNCILOR_RANK_KINDS.has(record.kind)
     && typeof record.title === "string" && record.title.trim() !== ""
