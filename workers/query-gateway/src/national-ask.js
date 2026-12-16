@@ -76,6 +76,13 @@ export function impliedDateRange(question, day, jurisdiction) {
     if (range.to > day) range.to = day;
     return range;
   };
+  const quarter = (year, q) => {
+    const range = { from: `${year}-${String(3 * q - 2).padStart(2, "0")}-01`, to: new Date(Date.UTC(year, 3 * q, 0)).toISOString().slice(0, 10) };
+    if (range.from > day) return {};
+    if (range.to > day) range.to = day;
+    return range;
+  };
+  const quarterNumber = value => ({ 1: 1, 一: 1, 2: 2, 二: 2, 3: 3, 三: 3, 4: 4, 四: 4 })[value];
   const termNumber = value => {
     if (/^[0-9]+$/.test(value)) return Number(value);
     const digit = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
@@ -97,6 +104,8 @@ export function impliedDateRange(question, day, jurisdiction) {
     const rest = question.slice(wholeYear.index + wholeYear[0].length);
     const halfMatch = rest.match(/^\s*(上|下)半年/);
     if (halfMatch) return half(year, halfMatch[1]);
+    const quarterMatch = rest.match(/^\s*(?:第\s*([1-4一二三四])\s*季|[Qq]([1-4]))/);
+    if (quarterMatch) return quarter(year, quarterNumber(quarterMatch[1] ?? quarterMatch[2]));
     const since = /^\s*(?:以來|起|迄今|至今)/.test(rest);
     return { from: `${year}-01-01`, to: since ? day : `${year}-12-31` };
   }
@@ -130,6 +139,11 @@ export function impliedDateRange(question, day, jurisdiction) {
   }
   const relHalf = question.match(/(今年|本年|去年|前年)(?:度)?\s*(上|下)半年/);
   if (relHalf) return half(({ 今年: Y, 本年: Y, 去年: Y - 1, 前年: Y - 2 })[relHalf[1]], relHalf[2]);
+  const relQuarter = question.match(/(今年|本年|去年|前年)(?:度)?\s*(?:第\s*([1-4一二三四])\s*季|[Qq]([1-4]))/);
+  if (relQuarter) return quarter(({ 今年: Y, 本年: Y, 去年: Y - 1, 前年: Y - 2 })[relQuarter[1]], quarterNumber(relQuarter[2] ?? relQuarter[3]));
+  const currentQuarter = Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1;
+  if (/上一?個?季(?!節)|上個季度/.test(question)) return quarter(currentQuarter === 1 ? Y - 1 : Y, currentQuarter === 1 ? 4 : currentQuarter - 1);
+  if (/(?:本|這一?|這個)季(?!節)|本季度|這個季度/.test(question)) return quarter(Y, currentQuarter);
   if (/今年度|本年度|今年/.test(question)) return { from: day.slice(0, 4) + "-01-01", to: day };
   if (/去年度|去年/.test(question)) return { from: (Number(day.slice(0, 4)) - 1) + "-01-01", to: (Number(day.slice(0, 4)) - 1) + "-12-31" };
   if (/前年度|前年/.test(question)) return { from: `${Y - 2}-01-01`, to: `${Y - 2}-12-31` };
