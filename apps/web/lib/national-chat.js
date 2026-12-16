@@ -477,18 +477,25 @@ export function chatFollowUpSuggestions(question, data) {
     if (typeof data.standalone_question === "string") askedTexts.push(data.standalone_question.replace(/\s+/g, ""));
     candidates = candidates.filter(candidate => !candidate.intent || !askedTexts.some(text => candidate.intent.test(text)));
     const proposers = new Map();
+    const namedProposers = new Map();
     for (const record of data.records) {
       if (!COUNCIL_KINDS.has(record?.kind) || record.jurisdiction !== jurisdiction || typeof record.proposer !== "string") continue;
       const name = record.proposer.trim();
-      if (!/^[一-鿿]{2,4}$/.test(name)) continue;
-      proposers.set(name, (proposers.get(name) || 0) + 1);
+      if (/^[一-鿿]{2,4}$/.test(name)) proposers.set(name, (proposers.get(name) || 0) + 1);
+      const seen = new Set();
+      for (const piece of record.proposer.split(/[、，,；;\s]+/)) {
+        const part = piece.trim().replace(/議員$/, "").replace(/等[0-9０-９一二兩三四五六七八九十]+[人位]$/, "");
+        if (!/^[一-鿿]{2,4}$/.test(part) || seen.has(part)) continue;
+        seen.add(part);
+        namedProposers.set(part, (namedProposers.get(part) || 0) + 1);
+      }
     }
     const trimmedAsk = value => typeof value === "string" ? value.trim() : "";
     const askedQuestion = trimmedAsk(question);
     const askedStandalone = trimmedAsk(data.standalone_question);
     let councilor = "";
     let top = 0;
-    for (const [name, count] of proposers) {
+    for (const [name, count] of namedProposers) {
       if ((askedQuestion.includes(name) || askedStandalone.includes(name)) && count > top) {
         top = count;
         councilor = name;
@@ -496,6 +503,7 @@ export function chatFollowUpSuggestions(question, data) {
     }
     const named = councilor !== "";
     if (!named) {
+      top = 0;
       for (const [name, count] of proposers) {
         if (count > top) { top = count; councilor = name; }
       }
