@@ -531,6 +531,49 @@ export function applyCouncilorHistoryLead(sentences, records, question) {
   return [lead, ...sentences];
 }
 
+// The history lead only lists the newest titles; for "which topics did this
+// councilor ask about" add a second sentence with the most-asked police terms.
+export function councilorHistoryTopicsSentence(records, question) {
+  if (typeof question !== "string" || !Array.isArray(records)) return null;
+  if (councilorHistoryLeadSentence(records, question) === null) return null;
+  const compact = question.replace(/\s+/g, "");
+  const eligible = records.filter(record => record !== null && typeof record === "object"
+    && Number.isSafeInteger(record.id) && COUNCILOR_RANK_KINDS.has(record.kind)
+    && typeof record.title === "string" && record.title.trim() !== ""
+    && typeof record.proposer === "string")
+    .map(record => ({ ...record, names: [...new Set(record.proposer.split(/[、，,；;\s]+/)
+      .map(name => name.replace(/議員$/, ""))
+      .filter(name => /^[\p{Script=Han}]{2,5}$/u.test(name)))] }));
+  const councilor = eligible.flatMap(record => record.names).find(name => compact.includes(name));
+  if (councilor === undefined) return null;
+  const pool = eligible.filter(record => record.names.includes(councilor));
+  const ranked = TERMS
+    .map(({ term, index }) => ({ term, index, count: pool.filter(record => record.title.includes(term)).length }))
+    .filter(entry => entry.count > 0)
+    .sort((a, b) => b.count - a.count || a.index - b.index);
+  if (ranked.length === 0) return null;
+  const shown = ranked.slice(0, 3);
+  const items = shown.map(({ term, count }) => `「${term}」${count} 筆`).join("、");
+  const text = `${councilor}議員這 ${pool.length} 筆質詢紀錄中最常出現的警政議題是${items}。`;
+  const shownTerms = shown.map(entry => entry.term);
+  const seen = new Set();
+  const record_ids = [];
+  for (const record of pool) {
+    if (seen.has(record.id) || !shownTerms.some(term => record.title.includes(term))) continue;
+    seen.add(record.id);
+    record_ids.push(record.id);
+  }
+  return { text, record_ids };
+}
+
+export function applyCouncilorHistoryTopics(sentences, records, question) {
+  if (!Array.isArray(sentences)) return sentences;
+  const lead = councilorHistoryLeadSentence(records, question);
+  const topics = councilorHistoryTopicsSentence(records, question);
+  if (lead === null || topics === null || sentences[0]?.text !== lead.text) return sentences;
+  return [sentences[0], topics, ...sentences.slice(1)];
+}
+
 // Repeat-question intents get a direct first sentence: the councilor-topic
 // pairs asked on the most different dates in this page's council Q&A records.
 export function repeatAskerLeadSentence(records, question) {
