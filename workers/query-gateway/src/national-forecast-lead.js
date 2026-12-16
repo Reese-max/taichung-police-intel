@@ -8,6 +8,41 @@ const TERMS = POLICE_SUBTOPIC_TERMS
   .map((term, index) => ({ term, index }))
   .filter(entry => !GENERIC_TERMS.has(entry.term));
 
+const COUNT_TOKEN = "[0-9]{1,2}|[０-９]{1,2}|[一二兩三四五六七八九十]{1,3}";
+const BEFORE_COUNT_PATTERN = new RegExp(`前(${COUNT_TOKEN})(?:名|大)`);
+const TOPIC_COUNT_PATTERN = new RegExp(`(${COUNT_TOKEN})(?:個|大|項)(?:警政|治安)?(?:議題|主題|話題)`);
+const CHINESE_DIGITS = { "一": 1, "二": 2, "兩": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9 };
+
+function parseCountToken(token) {
+  if (/^[0-9]{1,2}$/.test(token)) return Number(token);
+  if (/^[０-９]{1,2}$/.test(token)) {
+    return Number([...token].map(char => char.charCodeAt(0) - 0xFF10).join(""));
+  }
+  const chars = [...token];
+  if (chars.length === 1) return token === "十" ? 10 : (CHINESE_DIGITS[token] ?? NaN);
+  if (chars[0] === "十") {
+    if (chars.length === 2 && chars[1] !== "十") return 10 + (CHINESE_DIGITS[chars[1]] ?? NaN);
+    return NaN;
+  }
+  const first = CHINESE_DIGITS[chars[0]];
+  if (first === undefined || chars[1] !== "十") return NaN;
+  if (chars.length === 2) return first * 10;
+  const last = CHINESE_DIGITS[chars[2]];
+  return last === undefined ? NaN : first * 10 + last;
+}
+
+// A forecast question can ask for a specific number of topics (前五名, 2個議題);
+// parse that count so the lead lists exactly what was asked, defaulting to 3.
+export function requestedTopicCount(question) {
+  if (typeof question !== "string") return null;
+  const compact = question.replace(/\s+/g, "");
+  const match = compact.match(BEFORE_COUNT_PATTERN) ?? compact.match(TOPIC_COUNT_PATTERN);
+  if (match === null) return null;
+  const value = parseCountToken(match[1]);
+  if (!Number.isSafeInteger(value) || value < 1 || value > 10) return null;
+  return value;
+}
+
 // Forecast questions get a direct first sentence: the most-asked police topics
 // in this page's council Q&A records, optionally scoped to a named councilor.
 export function forecastLeadSentence(records, question) {
@@ -53,13 +88,18 @@ export function forecastLeadSentence(records, question) {
     ranked = rank(pool);
   }
   if (ranked.length === 0) return null;
-  const shown = ranked.slice(0, 3);
+  const requested = requestedTopicCount(question);
+  const limit = requested ?? 3;
+  const shown = ranked.slice(0, limit);
   const items = shown.map(({ term, count }) => `${term}（${count} 筆）`).join("、");
   const basis = written ? "依過去書面質詢次數推估，" : "依過去質詢次數推估，";
   const prefix = councilor !== null
     ? `${basis}${councilor}議員最可能再問`
     : `${basis}最可能再被問的警政議題是`;
-  const text = `${prefix}${items}。`;
+  const shortfall = requested !== null && ranked.length < requested
+    ? `（本頁只找到 ${ranked.length} 個，少於問的 ${requested} 個）`
+    : "";
+  const text = `${prefix}${items}${shortfall}。`;
   const shownTerms = shown.map(entry => entry.term);
   const seen = new Set();
   const record_ids = [];
@@ -90,7 +130,7 @@ export function forecastLeadSentence(records, question) {
     hasBasis = true;
     return `${term}（${count} 筆，最近 ${day(record)}「${cutTitle(record.title)}」）`;
   });
-  return hasBasis ? { text, source_text: `${prefix}${sourceItems.join("、")}。`, record_ids } : { text, record_ids };
+  return hasBasis ? { text, source_text: `${prefix}${sourceItems.join("、")}${shortfall}。`, record_ids } : { text, record_ids };
 }
 
 export function applyForecastLead(sentences, records, question) {
