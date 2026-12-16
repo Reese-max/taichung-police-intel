@@ -520,6 +520,20 @@ export function chatFollowUpSuggestions(question, data) {
     } else if (councilor !== "") {
       candidates.unshift({ label: "同一議員的其他質詢", question: `${jurisdiction}議會${councilor}議員問過警察局哪些問題？` });
     }
+    const councilRecords = data.records.filter(record => COUNCIL_KINDS.has(record?.kind) && record.jurisdiction === jurisdiction);
+    if (councilRecords.length > 0 && councilRecords.every(record => record.kind === "council_transcript")) {
+      const catalogCandidates = [];
+      if (named) {
+        catalogCandidates.push({ label: "這位議員列名的質詢日", question: `${jurisdiction}議會${councilor}議員列名過哪些質詢日期？` });
+      }
+      if (!askedTexts.some(text => /最近一次|最近一場|最新一次|最新一場|最後一次|上一次|上次/.test(text))) {
+        catalogCandidates.push({ label: "最近一次質詢", question: `${jurisdiction}議會最近一次質詢是哪一天？有哪些議員列名？` });
+      }
+      if (!askedTexts.some(text => /每次|重複|連續|多次/.test(text))) {
+        catalogCandidates.push({ label: "每次都列名的議員", question: `${jurisdiction}議會哪幾位議員每次質詢都列名？` });
+      }
+      candidates = catalogCandidates;
+    }
   } else if (keyword !== "") {
     candidates = [
       { label: "議會質詢", kinds: COUNCIL_KINDS, question: jurisdiction ? `${jurisdiction}議會議員最近有哪些${keyword}相關的警察局質詢？` : `各縣市議會議員最近有哪些${keyword}相關的警察局質詢？` },
