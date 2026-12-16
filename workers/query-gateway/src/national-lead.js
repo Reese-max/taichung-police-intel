@@ -1,6 +1,6 @@
 import { asksAboutReply } from "./national-reply-gap.js";
 import { replyChangeLeadSentence } from "./national-reply-change-lead.js";
-import { figuresLeadSentence } from "./national-figures-lead.js";
+import { figuresLeadSentence, noFiguresLeadSentence } from "./national-figures-lead.js";
 
 // Mirrors CHAT_INTENT_LEAD_PREFIXES in apps/web/lib/national-chat.js, in the same order.
 export const INTENT_LEAD_PREFIXES = Object.freeze([
@@ -118,6 +118,10 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
   }
   const figuresLead = figuresLeadSentence(list, question);
   if (figuresLead !== null) lead = figuresLead;
+  else {
+    const noFiguresLead = noFiguresLeadSentence(list, question);
+    if (noFiguresLead !== null) lead = noFiguresLead;
+  }
   const change = replyChangeLeadSentence(list, question);
   if (change !== null) lead = change;
   const content = sentences.findIndex(sentence => !caveats.includes(sentence) && sentence.record_ids?.length > 0
