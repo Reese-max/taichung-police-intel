@@ -14,9 +14,16 @@ export function forecastLeadSentence(records, question) {
   if (councilQaIntentPrefix(question) !== FORECAST_PREFIX) return null;
   if (asksHowPoliceAnswered(question)) return null;
   if (!Array.isArray(records)) return null;
-  const qa = records.filter(record => record !== null && typeof record === "object"
+  let qa = records.filter(record => record !== null && typeof record === "object"
     && Number.isSafeInteger(record.id) && record.kind === "council_qa"
     && typeof record.title === "string");
+  let written = false;
+  if (qa.length === 0) {
+    qa = records.filter(record => record !== null && typeof record === "object"
+      && Number.isSafeInteger(record.id) && record.kind === "council_written_interpellation"
+      && typeof record.title === "string");
+    written = qa.length > 0;
+  }
   if (qa.length === 0) return null;
   const compact = question.replace(/\s+/g, "");
   let councilor = null;
@@ -48,9 +55,10 @@ export function forecastLeadSentence(records, question) {
   if (ranked.length === 0) return null;
   const shown = ranked.slice(0, 3);
   const items = shown.map(({ term, count }) => `${term}（${count} 筆）`).join("、");
+  const basis = written ? "依過去書面質詢次數推估，" : "依過去質詢次數推估，";
   const prefix = councilor !== null
-    ? `依過去質詢次數推估，${councilor}議員最可能再問`
-    : "依過去質詢次數推估，最可能再被問的警政議題是";
+    ? `${basis}${councilor}議員最可能再問`
+    : `${basis}最可能再被問的警政議題是`;
   const text = `${prefix}${items}。`;
   const shownTerms = shown.map(entry => entry.term);
   const seen = new Set();
