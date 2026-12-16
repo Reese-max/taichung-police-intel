@@ -194,9 +194,69 @@ export function pendingReplyLeadSentence(records, question) {
   return full === text ? { text, record_ids } : { text, source_text: full, record_ids };
 }
 
+export function pendingQaReplyLeadSentence(records, question) {
+  if (!asksPendingReply(question) || !Array.isArray(records)) return null;
+  const seen = new Set();
+  const eligible = [];
+  for (const record of records) {
+    if (record === null || typeof record !== "object") continue;
+    if (!Number.isSafeInteger(record.id) || record.kind !== "council_qa" || seen.has(record.id)) continue;
+    seen.add(record.id);
+    eligible.push(record);
+  }
+  if (eligible.length === 0) return null;
+  const namesOf = record => {
+    if (typeof record.proposer !== "string") return [];
+    return record.proposer.split(/[、，,；;\s]+/)
+      .map(part => part.endsWith("議員") ? part.slice(0, -2) : part)
+      .filter(part => /^[\p{Script=Han}]{2,5}$/u.test(part));
+  };
+  const compact = question.replace(/\s+/g, "");
+  let councilor = "";
+  for (const record of eligible) {
+    const found = namesOf(record).find(name => compact.includes(name));
+    if (found !== undefined) {
+      councilor = found;
+      break;
+    }
+  }
+  const pool = councilor === "" ? eligible : eligible.filter(record => namesOf(record).includes(councilor));
+  const head = councilor === ""
+    ? `本頁 ${pool.length} 筆議會質詢問答`
+    : `${councilor}議員在本頁的 ${pool.length} 筆議會質詢問答`;
+  const pending = pool.filter(record => typeof record.outcome !== "string" || record.outcome.trim() === "");
+  if (pending.length === 0) {
+    return {
+      text: `${head}都已收錄警察局答復摘錄。`,
+      record_ids: pool.slice(0, 5).map(record => record.id),
+    };
+  }
+  const date = record => typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)
+    ? record.event_date.slice(0, 10) : "";
+  const shown = [...pending].sort((a, b) => date(b).localeCompare(date(a))).slice(0, 3);
+  const cut = (value, limit) => {
+    const chars = Array.from(value.trim().split(/[「」\r\n]/, 1)[0]);
+    return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : chars.join("");
+  };
+  const who = record => {
+    const raw = typeof record.proposer === "string" ? record.proposer.trim() : "";
+    const name = raw.endsWith("議員") ? raw.slice(0, -2) : raw;
+    return name === "" ? "" : ` ${Array.from(name).slice(0, 20).join("")}議員`;
+  };
+  const item = (record, limit) => {
+    const title = cut(typeof record.title === "string" ? record.title : "", limit);
+    return `${date(record) || "日期未標示"}${who(record)}「${title === "" ? "（無標題）" : title}」`;
+  };
+  const build = limit => `${head}中，有 ${pending.length} 筆本站查不到警察局答復摘錄（不代表警察局未答復），最新的是：${shown.map(record => item(record, limit)).join("；")}。`;
+  const text = build(30);
+  const full = build(120);
+  const record_ids = shown.map(record => record.id);
+  return full === text ? { text, record_ids } : { text, source_text: full, record_ids };
+}
+
 export function applyPendingReplyLead(sentences, records, question) {
   if (!Array.isArray(sentences)) return sentences;
-  const lead = pendingReplyLeadSentence(records, question);
+  const lead = pendingReplyLeadSentence(records, question) ?? pendingQaReplyLeadSentence(records, question);
   if (lead === null) return sentences;
   const first = sentences[0]?.text;
   if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) {
