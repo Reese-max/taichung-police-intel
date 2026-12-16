@@ -210,6 +210,14 @@ export function uncoveredOversightSentence(question) {
   return { text: UNCOVERED_OVERSIGHT_NOTE, record_ids: [] };
 }
 
+export const UNCOVERED_FOREIGN_PATTERN = /(?:國外|外國|各國|其他國家|先進國家|日本|韓國|美國|英國|德國|法國|新加坡|香港|澳洲|加拿大)的?(?:警察|警方|警政|做法|作法|制度|經驗|規定|法律|法規)|國際經驗/;
+export const UNCOVERED_FOREIGN_NOTE = "本站只收錄臺灣的官方公開資料，沒有收錄外國的警察制度、法規與做法；外國做法請以該國政府或國際組織的官方網站為準，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是外國官方資料。";
+export function uncoveredForeignSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_FOREIGN_PATTERN.test(question)) return null;
+  return { text: UNCOVERED_FOREIGN_NOTE, record_ids: [] };
+}
+
 export const UNCOVERED_COUNCIL_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)議(?:會|員)/;
 export const UNCOVERED_POLICE_BUREAU_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)(?:政府)?警察局/;
 const COUNCIL_CONTEXT_PATTERN = /議員|議會|質詢|備詢/;
