@@ -201,6 +201,15 @@ export function uncoveredRemedySentence(question) {
   return { text: UNCOVERED_REMEDY_NOTE, record_ids: [] };
 }
 
+export const UNCOVERED_OVERSIGHT_KEYWORDS = ["監察院", "監察委員", "監委", "糾正案", "彈劾", "懲戒法院", "懲戒案"];
+export const UNCOVERED_OVERSIGHT_NOTE = "本站目前沒有收錄監察院的糾正案、彈劾案與調查報告，以及懲戒法院的懲戒案件；這類資料請以監察院、懲戒法院等官方網站為準，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是監察院或懲戒法院文件。";
+
+export function uncoveredOversightSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_OVERSIGHT_KEYWORDS.some(keyword => question.includes(keyword))) return null;
+  return { text: UNCOVERED_OVERSIGHT_NOTE, record_ids: [] };
+}
+
 export const UNCOVERED_COUNCIL_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)議(?:會|員)/;
 export const UNCOVERED_POLICE_BUREAU_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)(?:政府)?警察局/;
 const COUNCIL_CONTEXT_PATTERN = /議員|議會|質詢|備詢/;
