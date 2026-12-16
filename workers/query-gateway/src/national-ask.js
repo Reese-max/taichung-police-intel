@@ -181,6 +181,11 @@ export function impliedDateRange(question, day, jurisdiction) {
   if (relQuarter) return quarter(({ 今年: Y, 本年: Y, 去年: Y - 1, 前年: Y - 2 })[relQuarter[1]], quarterNumber(relQuarter[2] ?? relQuarter[3]));
   const relSince = question.match(/(去年|前年)(?:度)?\s*(?:以來|起|迄今|至今|到今年|至今年|到現在|至現在)/);
   if (relSince) return { from: `${relSince[1] === "去年" ? Y - 1 : Y - 2}-01-01`, to: day };
+  const bareHalf = question.match(/(上|下)半年/);
+  if (bareHalf) {
+    if (bareHalf[1] === "上") return half(Y, "上");
+    return half(day >= `${Y}-07-01` ? Y : Y - 1, "下");
+  }
   const currentQuarter = Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1;
   if (/上一?個?季(?!節)|上個季度/.test(question)) return quarter(currentQuarter === 1 ? Y - 1 : Y, currentQuarter === 1 ? 4 : currentQuarter - 1);
   if (/(?:本|這一?|這個)季(?!節)|本季度|這個季度/.test(question)) return quarter(Y, currentQuarter);
