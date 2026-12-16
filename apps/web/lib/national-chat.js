@@ -280,6 +280,11 @@ export const CITY_LAW_LINKS = Object.freeze({
   "高雄市": Object.freeze({ label: "高雄市政府主管法規共用系統", url: "https://outlaw.kcg.gov.tw/" }),
 });
 
+// 網址來自 docs/govintel/POLICE_KNOWLEDGE_SOURCES.md 的高雄市警察局主管法規清單探測結果。
+export const CITY_POLICE_LAW_LINKS = Object.freeze({
+  "高雄市": Object.freeze({ label: "高雄市政府警察局主管法規", url: "https://outlaw.kcg.gov.tw/LawCategoryContentList.aspx?CategoryID=08" }),
+});
+
 export function chatCityLawLinks(answer, filters) {
   if (!answer || typeof answer !== "object" || !Array.isArray(answer.sentences)) return [];
   const hasLawNote = answer.sentences.some(sentence =>
@@ -288,8 +293,14 @@ export function chatCityLawLinks(answer, filters) {
   if (!filters || typeof filters !== "object" || typeof filters.jurisdiction !== "string") return [];
   const jurisdiction = filters.jurisdiction.trim().replace(/^台/, "臺");
   if (!Object.hasOwn(CITY_LAW_LINKS, jurisdiction)) return [];
-  const { label, url } = CITY_LAW_LINKS[jurisdiction];
-  return [{ label, url }];
+  const links = [];
+  if (Object.hasOwn(CITY_POLICE_LAW_LINKS, jurisdiction)) {
+    const police = CITY_POLICE_LAW_LINKS[jurisdiction];
+    links.push({ label: police.label, url: police.url });
+  }
+  const city = CITY_LAW_LINKS[jurisdiction];
+  links.push({ label: city.label, url: city.url });
+  return links;
 }
 
 export function chatSearchPagePath(data) {
