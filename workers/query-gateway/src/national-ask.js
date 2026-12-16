@@ -16,6 +16,7 @@ import { applyOfficialLatestLead } from "./national-official-lead.js";
 import { applyProcurementLatestLead } from "./national-procurement-lead.js";
 import { applyLyInterpLatestLead, applyLyBillLatestLead } from "./national-ly-lead.js";
 import { applyCouncilorAskedYesNoLead } from "./national-forecast-lead.js";
+import { applyCatalogCouncilorLead } from "./national-catalog-councilor-lead.js";
 
 export const MODEL = "MiniMax-M2.7";
 export const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
@@ -1218,6 +1219,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     answer.sentences = applyCatalogLatestMeetingLead(answer.sentences, result.records, question);
     answer.sentences = applyRepeatAskerLead(answer.sentences, result.records, question);
     answer.sentences = applyCatalogEveryMeetingLead(answer.sentences, result.records, question);
+    answer.sentences = applyCatalogCouncilorLead(answer.sentences, result.records, question);
     answer.sentences = applyCouncilorHistoryLead(answer.sentences, result.records, question);
     answer.sentences = applyCouncilorAskedYesNoLead(answer.sentences, result.records, question);
     answer.sentences = applyUnclearReplyLead(answer.sentences, result.records, question);
