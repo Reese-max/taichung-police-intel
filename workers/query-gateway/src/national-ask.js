@@ -16,6 +16,7 @@ import { applyOfficialLatestLead } from "./national-official-lead.js";
 import { applyProcurementLatestLead } from "./national-procurement-lead.js";
 import { applyLyInterpLatestLead, applyLyBillLatestLead } from "./national-ly-lead.js";
 import { applyCouncilorAskedYesNoLead } from "./national-forecast-lead.js";
+import { applyCouncilorAskedCountLead } from "./national-councilor-count-lead.js";
 import { applyCatalogCouncilorLead, applyCatalogCouncilorRankLead, applyCatalogForecastLead } from "./national-catalog-councilor-lead.js";
 
 export const MODEL = "MiniMax-M2.7";
@@ -1284,6 +1285,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     answer.sentences = applyCouncilorHistoryLead(answer.sentences, result.records, question);
     answer.sentences = applyCouncilorHistoryTopics(answer.sentences, result.records, question);
     answer.sentences = applyCouncilorAskedYesNoLead(answer.sentences, result.records, question);
+    answer.sentences = applyCouncilorAskedCountLead(answer.sentences, result.records, question);
     answer.sentences = applyUnclearReplyLead(answer.sentences, result.records, question);
     answer.sentences = applyImprovementPledgeLead(answer.sentences, result.records, question);
     answer.sentences = applyCrossCityLead(answer.sentences, result.records, question);
