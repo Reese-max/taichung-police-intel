@@ -8,7 +8,7 @@ import { applyReaskLead } from "./national-reask-lead.js";
 import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence, uncoveredJudgmentSentence, uncoveredBudgetSentence } from "./national-empty-hint.js";
 import { leadIntentSentence } from "./national-lead.js";
 import { leadTemplateAnswer } from "./national-lead.js";
-import { applyForecastLead, applyCouncilorRankLead, applyBillResultLead, applyLatestMeetingLead, applyCatalogLatestMeetingLead, applyCatalogEveryMeetingLead, applyRepeatAskerLead, applyCouncilorHistoryLead, applyCouncilorHistoryTopics, applyTermGrowthLead } from "./national-forecast-lead.js";
+import { applyForecastLead, applyCouncilorRankLead, applyCouncilorRankExamples, applyBillResultLead, applyLatestMeetingLead, applyCatalogLatestMeetingLead, applyCatalogEveryMeetingLead, applyRepeatAskerLead, applyCouncilorHistoryLead, applyCouncilorHistoryTopics, applyTermGrowthLead } from "./national-forecast-lead.js";
 import { applyUnclearReplyLead } from "./national-unclear-reply-lead.js";
 import { applyImprovementPledgeLead } from "./national-pledge-lead.js";
 import { applyCrossCityLead } from "./national-cross-city-lead.js";
@@ -1213,6 +1213,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     answer.sentences = applyLyBillLatestLead(answer.sentences, result.records);
     answer.sentences = applyForecastLead(answer.sentences, result.records, question);
     answer.sentences = applyCouncilorRankLead(answer.sentences, result.records, question);
+    answer.sentences = applyCouncilorRankExamples(answer.sentences, result.records, question);
     answer.sentences = applyBillResultLead(answer.sentences, result.records, question);
     answer.sentences = applyPendingReplyLead(answer.sentences, result.records, question);
     answer.sentences = applyFollowupCommitmentLead(answer.sentences, result.records, question);

@@ -166,9 +166,9 @@ const COUNCILOR_RANK_PREFIX = "依本頁質詢問答，提問議員與質詢日�
 const COUNCILOR_RANK_KINDS = new Set(["council_qa", "council_written_interpellation"]);
 const COUNCILOR_RANK_QUESTION = /哪(?:些|位|一位|幾位|幾個|個)(?:市|縣)?議員|誰問|誰質詢/;
 
-// Which-councilor questions get a direct first sentence: the councilors who
-// asked the most records on this page, each with their latest question date.
-export function councilorRankLeadSentence(records, question) {
+// Shared eligibility + ranking for which-councilor questions: the councilors
+// who asked the most records on this page, each with their latest date.
+function rankCouncilors(records, question) {
   if (typeof question !== "string") return null;
   if (councilQaIntentPrefix(question) !== COUNCILOR_RANK_PREFIX) return null;
   if (!COUNCILOR_RANK_QUESTION.test(question.replace(/\s+/g, ""))) return null;
@@ -184,7 +184,7 @@ export function councilorRankLeadSentence(records, question) {
     if (names.length === 0) continue;
     const date = typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)
       ? record.event_date.slice(0, 10) : "";
-    eligible.push({ id: record.id, names, date });
+    eligible.push({ id: record.id, names, date, record });
   }
   if (eligible.length === 0) return null;
   const stats = new Map();
@@ -202,6 +202,15 @@ export function councilorRankLeadSentence(records, question) {
   const ranked = [...stats.values()].sort((a, b) => b.count - a.count
     || (a.date === "" ? (b.date === "" ? 0 : 1) : b.date === "" ? -1 : b.date.localeCompare(a.date))
     || a.first - b.first);
+  return { eligible, stats, ranked };
+}
+
+// Which-councilor questions get a direct first sentence: the councilors who
+// asked the most records on this page, each with their latest question date.
+export function councilorRankLeadSentence(records, question) {
+  const rank = rankCouncilors(records, question);
+  if (rank === null) return null;
+  const { eligible, stats, ranked } = rank;
   const shown = ranked.slice(0, 5);
   const items = shown.map(({ name, count, date }) =>
     date === "" ? `${name}（${count} 筆）` : `${name}（${count} 筆，最近 ${date}）`).join("、");
@@ -226,6 +235,45 @@ export function applyCouncilorRankLead(sentences, records, question) {
     return [lead, ...sentences.slice(1)];
   }
   return [lead, ...sentences];
+}
+
+// Right after the councilor rank lead, name each of the top three councilors'
+// newest titled record so the reader can tell their questions apart.
+export function councilorRankExamplesSentence(records, question) {
+  const rank = rankCouncilors(records, question);
+  if (rank === null) return null;
+  const { eligible, ranked } = rank;
+  const cut = value => {
+    const cleaned = value.replace(/[「」\r\n]/g, " ").replace(/\s+/g, " ").trim();
+    const chars = Array.from(cleaned);
+    return chars.length > 30 ? `${chars.slice(0, 29).join("")}…` : cleaned;
+  };
+  const items = [];
+  const record_ids = [];
+  for (const { name } of ranked.slice(0, 3)) {
+    let best = null;
+    for (const entry of eligible) {
+      if (!entry.names.includes(name)) continue;
+      if (typeof entry.record.title !== "string" || entry.record.title.trim() === "") continue;
+      if (best === null || (entry.date !== "" && (best.date === "" || entry.date > best.date))) best = entry;
+    }
+    if (best === null) continue;
+    const title = cut(best.record.title);
+    items.push(best.date === "" ? `${name}（日期未標示）「${title}」` : `${name} ${best.date}「${title}」`);
+    if (!record_ids.includes(best.id)) record_ids.push(best.id);
+  }
+  if (items.length === 0) return null;
+  return { text: `這幾位議員最近問的題目：${items.join("；")}。`, record_ids };
+}
+
+export function applyCouncilorRankExamples(sentences, records, question) {
+  if (!Array.isArray(sentences)) return sentences;
+  const lead = councilorRankLeadSentence(records, question);
+  const examples = councilorRankExamplesSentence(records, question);
+  if (lead === null || examples === null) return sentences;
+  const index = sentences.findIndex(sentence => sentence?.text === lead.text);
+  if (index === -1) return sentences;
+  return [...sentences.slice(0, index + 1), examples, ...sentences.slice(index + 1)];
 }
 
 export function billResultLeadSentence(records, question) {
