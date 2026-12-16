@@ -1,4 +1,4 @@
-import { catalogMeetingKeywords } from "./national-forecast-lead.js";
+import { catalogMeetingKeywords } from "./national-forecast.js";
 
 // Catalog-only councils (kind "council_transcript", e.g. the Kaohsiung catalog)
 // get a councilor-scoped lead when the question names a listed councilor:

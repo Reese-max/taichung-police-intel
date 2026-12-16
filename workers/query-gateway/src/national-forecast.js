@@ -1096,6 +1096,15 @@ export function asksLatestMeeting(question) {
   return /最近一次|最近一場|最新一次|最新一場|最後一次|上一次|上次/.test(text);
 }
 
+// Catalog meeting-type narrowing: questions about 業務質詢 or 部門質詢 map to
+// the Kaohsiung catalog's 警消衛環 label even without that literal term.
+export function catalogMeetingKeywords(compact) {
+  if (typeof compact !== "string") return [];
+  const keywords = ["警消衛環", "總質詢"].filter(keyword => compact.includes(keyword));
+  if (/業務質詢|部門質詢/.test(compact) && !keywords.includes("警消衛環")) keywords.push("警消衛環");
+  return keywords;
+}
+
 export function councilCatalogSpeakerSentence(records, question) {
   if (!Array.isArray(records)) return null;
   const eligible = [];
