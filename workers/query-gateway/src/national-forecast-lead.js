@@ -92,21 +92,34 @@ export function forecastLeadSentence(records, question) {
     ranked = rank(pool);
   }
   if (ranked.length === 0) return null;
+  // A term every title shares (e.g. the searched topic) tops the ranking but
+  // forecasts nothing; split it out and rank only the other co-asked topics.
+  let universal = null;
+  let rest = ranked;
+  if (fallbackName === null && pool.length >= 2
+    && ranked.some(entry => entry.count === pool.length)
+    && ranked.some(entry => entry.count < pool.length)) {
+    universal = ranked.filter(entry => entry.count === pool.length);
+    rest = ranked.filter(entry => entry.count < pool.length);
+  }
   const requested = requestedTopicCount(question);
   const limit = requested ?? 3;
-  const shown = ranked.slice(0, limit);
+  const shown = rest.slice(0, limit);
   const items = shown.map(({ term, count }) => `${term}（${count} 筆）`).join("、");
   const basis = written ? "依過去書面質詢次數推估，" : "依過去質詢次數推估，";
   const prefix = councilor !== null
     ? `${basis}${councilor}議員最可能再問`
     : `${basis}最可能再被問的警政議題是`;
-  const shortfall = requested !== null && ranked.length < requested
-    ? `（本頁只找到 ${ranked.length} 個，少於問的 ${requested} 個）`
+  const label = written ? "書面質詢" : "質詢";
+  const sharedPrefix = universal === null ? null
+    : `${basis}${councilor === null ? "" : `${councilor}議員`}本頁 ${pool.length} 筆${label}標題都含${universal.map(entry => `「${entry.term}」`).join("、")}；除此之外，${councilor === null ? "最可能再被問的警政議題是" : `${councilor}議員最可能再問`}`;
+  const shortfall = requested !== null && rest.length < requested
+    ? `（本頁只找到 ${rest.length} 個，少於問的 ${requested} 個）`
     : "";
   const note = fallbackName === null ? null
-    : `${fallbackName}議員在本頁的 ${fallbackRecords.length} 筆${written ? "書面質詢" : "質詢"}標題沒有可計數的警政詞，以上改計全部議員`;
+    : `${fallbackName}議員在本頁的 ${fallbackRecords.length} 筆${label}標題沒有可計數的警政詞，以上改計全部議員`;
   const text = note === null
-    ? `${prefix}${items}${shortfall}。`
+    ? `${sharedPrefix ?? prefix}${items}${shortfall}。`
     : `${prefix}${items}；${note}。`;
   const shownTerms = shown.map(entry => entry.term);
   const seen = new Set();
@@ -146,7 +159,7 @@ export function forecastLeadSentence(records, question) {
     return `${term}（${count} 筆，最近 ${day(record)}「${cutTitle(record.title)}」）`;
   });
   const sourceText = note === null
-    ? `${prefix}${sourceItems.join("、")}${shortfall}。`
+    ? `${sharedPrefix ?? prefix}${sourceItems.join("、")}${shortfall}。`
     : `${prefix}${sourceItems.join("、")}；${note}。`;
   return hasBasis ? { text, source_text: sourceText, record_ids } : { text, record_ids };
 }
