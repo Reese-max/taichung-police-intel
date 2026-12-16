@@ -463,3 +463,16 @@
 - 更新頻率：官方頁面未載明（頁面未標更新頻率；頁尾載明系統版本 115.09.10、系統更新日期 115.10.27、瀏覽人數 30,470,523）
 - 實際抓取證據：https://outlaw.kcg.gov.tw/robots.txt — HTTP 404，text/html（Big5 IIS 錯誤頁「404 - 找不到檔案或目錄」，1229 bytes）；https://outlaw.kcg.gov.tw/ — HTTP 200，text/html; charset=utf-8，頁面標題「高雄市政府主管法規共用系統-最新訊息」，37357 bytes；https://outlaw.kcg.gov.tw/LawCategoryMain.aspx?type=M — HTTP 200，text/html; charset=utf-8，頁面標題「高雄市政府主管法規共用系統-法規體系」，25438 bytes
 - 建議下一步：需 owner 決定：robots.txt 不存在（404 視為無限制）、首頁與法規體系頁可匿名 GET 取得、法規體系頁主管機關列表明列「警察局」類別（CategoryID=08），惟頁面無授權或資料開放宣告文字，接進每日同步前需確認授權；若接入，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
+
+## 高雄市警察局主管法規清單（outlaw.kcg.gov.tw）探測結果
+- 探測日期：2026-12-17
+- 請求次數：2（GET https://outlaw.kcg.gov.tw/robots.txt、GET https://outlaw.kcg.gov.tw/LawCategoryContentList.aspx?CategoryID=08 各 1 次，間隔 ≥1 秒；未翻頁、未開啟法規內容頁）
+- robots.txt：無 robots.txt：HTTP 404，Content-Type: text/html（Big5 編碼 IIS 錯誤頁「404 - 找不到檔案或目錄」，1229 bytes），無 User-agent/Disallow/Allow 行，依 RFC 9309 之 4xx 規則視為無 robots.txt 即無限制，繼續後續請求
+- 分類清單網址：https://outlaw.kcg.gov.tw/LawCategoryContentList.aspx?CategoryID=08（實際取得，頁面標題「高雄市政府主管法規共用系統-法規體系-警察局」）
+- 條目數：10（本頁第 1 頁列 10 筆；頁面載明「警察局：15 筆」「共 15 筆，頁次：1/2」，每頁顯示筆數 10（可選 20/30/40），設「第一頁/上一頁/下一頁/最末頁」分頁連結，未追蹤翻頁）
+- 前三筆條目：1. 高雄市義勇人員福利互助自治條例（114.07.03，自治條例）；2. 高雄市公私立醫療機構醫師舉報可疑傷病患自治條例（101.11.05，自治條例）；3. 高雄市防制贓物自治條例（101.10.25，自治條例）
+- 條目連結格式：相對路徑 LawContent.aspx?id=GLNNNNNN（如 LawContent.aspx?id=GL000102）；另有列印版 LawCategoryContentList.aspx?media=print&CategoryID=08（未請求）
+- 授權：官方頁面未載明（本頁未見版權聲明、授權條款或資料開放宣告連結；頁尾僅高雄市政府地址電話、系統版本、系統更新日期與瀏覽人數）
+- 更新頻率：官方頁面未載明（頁面未標更新頻率；頁尾僅示系統版本 115.09.10、系統更新日期 115.10.27；各條目日期欄為法規發布或修正日期）
+- 實際抓取證據：https://outlaw.kcg.gov.tw/robots.txt — HTTP 404，text/html（Big5 IIS 錯誤頁「404 - 找不到檔案或目錄」，1229 bytes）；https://outlaw.kcg.gov.tw/LawCategoryContentList.aspx?CategoryID=08 — HTTP 200，text/html; charset=utf-8，29782 bytes
+- 建議下一步：需 owner 決定：警察局分類共 15 筆、2 頁，清單頁可匿名 GET 取得且條目連結規律（LawContent.aspx?id=），惟授權與更新頻率仍未載明，接進每日同步前需先確認授權；若接入，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
