@@ -39,6 +39,31 @@ export function asksHowPoliceAnswered(question) {
     && !/查不到|還沒|尚未|沒有?[答回]|未[答回]|不明確|沒有明確/.test(question.replace(/\s+/g, ""));
 }
 
+// Bill records carry only a review result in outcome, never the police bureau's explanation.
+export function billReplyGapLeadSentence(records, question) {
+  if (!asksHowPoliceAnswered(question) || !Array.isArray(records)) return null;
+  if (records.some(row => row?.kind === "council_qa" && typeof row.outcome === "string" && row.outcome.trim())) return null;
+  const eligible = records.filter(row => row !== null && typeof row === "object"
+    && Number.isSafeInteger(row.id) && ["bill", "bill_gov", "bill_other"].includes(row.kind)
+    && typeof row.outcome === "string" && row.outcome.trim());
+  if (!eligible.length) return null;
+  const dateOf = row => typeof row.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(row.event_date) ? row.event_date.slice(0, 10) : "";
+  const record = [...eligible].sort((a, b) => dateOf(b).localeCompare(dateOf(a)))[0];
+  const cut = (value, limit) => {
+    const chars = Array.from(value.trim().split(/[「」\r\n]/, 1)[0]);
+    return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : chars.join("");
+  };
+  const date = dateOf(record);
+  const sentence = limit => {
+    const title = cut(typeof record.title === "string" ? record.title : "", limit);
+    const outcome = cut(record.outcome, limit);
+    return `本頁 ${eligible.length} 筆議會議案紀錄只收審查結果，未收錄警察局對這些議案的說明或答復內容；最近一筆是 ${date || "日期未標示"}${title ? `「${title}」` : ""}，結果「${outcome}」。`;
+  };
+  const text = sentence(30);
+  const full = sentence(120);
+  return full === text ? { text, record_ids: [record.id] } : { text, source_text: full, record_ids: [record.id] };
+}
+
 // Lead with an actual record; totals and query adjustments are supporting context.
 export function leadTemplateAnswer(sentences, records, caveats = [], filters = {}, question = "") {
   const list = records.filter(row => Number.isSafeInteger(row?.id));
@@ -121,6 +146,9 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
       text = sentence(20, 40);
       const full = sentence(60, 120);
       lead = full === text ? { text, record_ids: [record.id] } : { text, source_text: full, record_ids: [record.id] };
+    } else {
+      const gap = billReplyGapLeadSentence(list, question);
+      if (gap !== null) lead = gap;
     }
   }
   const figuresLead = figuresLeadSentence(list, question);
