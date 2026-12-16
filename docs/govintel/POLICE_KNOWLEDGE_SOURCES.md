@@ -476,3 +476,16 @@
 - 更新頻率：官方頁面未載明（頁面未標更新頻率；頁尾僅示系統版本 115.09.10、系統更新日期 115.10.27；各條目日期欄為法規發布或修正日期）
 - 實際抓取證據：https://outlaw.kcg.gov.tw/robots.txt — HTTP 404，text/html（Big5 IIS 錯誤頁「404 - 找不到檔案或目錄」，1229 bytes）；https://outlaw.kcg.gov.tw/LawCategoryContentList.aspx?CategoryID=08 — HTTP 200，text/html; charset=utf-8，29782 bytes
 - 建議下一步：需 owner 決定：警察局分類共 15 筆、2 頁，清單頁可匿名 GET 取得且條目連結規律（LawContent.aspx?id=），惟授權與更新頻率仍未載明，接進每日同步前需先確認授權；若接入，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
+
+## 新北市警政類主管法規清單（web.law.ntpc.gov.tw）探測結果
+- 探測日期：2026-12-17
+- 請求次數：2（GET https://web.law.ntpc.gov.tw/robots.txt、GET https://web.law.ntpc.gov.tw/Scripts/Query2.aspx?no=C012&name=%E8%AD%A6%E6%94%BF%E9%A1%9E 各 1 次，間隔 ≥1 秒；警政類 href 已由前次法規體系頁探測取得故略過 Level.aspx；未翻頁、未開啟法規內容頁）
+- robots.txt：無 robots.txt：HTTP 404，Content-Type: text/html（Big5 編碼 IIS 錯誤頁「404 - 找不到檔案或目錄」，1161 bytes），無 User-agent/Disallow/Allow 行，依 RFC 9309 之 4xx 規則視為無 robots.txt 即無限制，繼續後續請求
+- 分類清單網址：https://web.law.ntpc.gov.tw/Scripts/Query2.aspx?no=C012&name=%E8%AD%A6%E6%94%BF%E9%A1%9E（即法規體系頁「新北市政府主管法規」區塊「警政類」（no=C012）連結，name 為「警政類」之 UTF-8 percent-encoding；頁面標題「法規體系查詢結果」，查詢結果區塊標示「警政類」）
+- 條目數：20（本頁列編號 1–20 共 20 筆；頁面未載明總筆數或頁次，無分頁連結）
+- 前三筆條目：1. 新北市民眾協助警察拘捕人犯損失補償自治條例；2. 新北市收購各式自衛槍枝及彈藥價格標準；3. 新北市義勇人員福利互助辦法（清單僅列法規標題，各筆未附日期與法規類別欄位）
+- 條目連結格式：根目錄絕對路徑 /Scripts/FLAWDAT01.aspx?lncode=1C012NNNN（lncode 為「1」+類別碼 C012+4 位序號，如 /Scripts/FLAWDAT01.aspx?lncode=1C0120008）
+- 授權：其他：頁尾載明「本網站為新北市政府版權所有，未經允許，不得以任何形式複製和採用」，另有「網站安全宣告」連結；無政府資料開放授權條款或 OPEN DATA 宣告
+- 更新頻率：官方頁面未載明（本頁無更新頻率說明或日期欄位；同站法規體系頁 Level.aspx 載明「查詢系統每 2周更新」，見前節探測結果）
+- 實際抓取證據：https://web.law.ntpc.gov.tw/robots.txt — HTTP 404，text/html（Big5 IIS 錯誤頁「404 - 找不到檔案或目錄」，1161 bytes）；https://web.law.ntpc.gov.tw/Scripts/Query2.aspx?no=C012&name=%E8%AD%A6%E6%94%BF%E9%A1%9E — HTTP 200，text/html; charset=utf-8，20862 bytes，頁面標題「法規體系查詢結果」
+- 建議下一步：需 owner 決定：警政類清單共 20 筆、單頁無分頁，清單頁可匿名 GET 取得且條目連結規律（/Scripts/FLAWDAT01.aspx?lncode=），惟頁尾為版權所有宣告、無資料開放授權，接進每日同步前需先確認授權；若接入，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
