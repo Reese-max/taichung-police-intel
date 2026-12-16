@@ -93,6 +93,21 @@ export function impliedDateRange(question, day, jurisdiction) {
     if (chars.length === 3 && chars[1] === "十" && digit[chars[0]] !== undefined && digit[chars[2]] !== undefined) return digit[chars[0]] * 10 + digit[chars[2]];
     return NaN;
   };
+  const monthRange = (startYear, startMonth, endYear, endMonth) => {
+    if (startYear > endYear || (startYear === endYear && startMonth > endMonth)) {
+      [startYear, endYear] = [endYear, startYear];
+      [startMonth, endMonth] = [endMonth, startMonth];
+    }
+    const range = { from: `${startYear}-${String(startMonth).padStart(2, "0")}-01`, to: new Date(Date.UTC(endYear, endMonth, 0)).toISOString().slice(0, 10) };
+    if (range.from > day) return {};
+    if (range.to > day) range.to = day;
+    return range;
+  };
+  const monthSpan = question.match(/(?<![0-9])(20\d{2}|1[01]\d)\s*年\s*(1[0-2]|0?[1-9])\s*月\s*(?:至|到|~|～|-|－|—|–)\s*(?:(20\d{2}|1[01]\d)\s*年\s*)?(1[0-2]|0?[1-9])\s*月/);
+  if (monthSpan) {
+    const startYear = westernYear(monthSpan[1]);
+    return monthRange(startYear, Number(monthSpan[2]), monthSpan[3] === undefined ? startYear : westernYear(monthSpan[3]), Number(monthSpan[4]));
+  }
   const yearMonth = question.match(/(?<![0-9])(20\d{2}|1[01]\d)\s*年\s*(1[0-2]|0?[1-9])\s*月/);
   if (yearMonth) {
     const year = westernYear(yearMonth[1]), month = Number(yearMonth[2]);
@@ -145,6 +160,16 @@ export function impliedDateRange(question, day, jurisdiction) {
     if (/本屆|今屆|這一?屆/.test(question)) {
       return start < base.year ? {} : { from: `${start}-12-25`, to: day };
     }
+  }
+  const relMonth = question.match(/(今年|本年|去年|前年)(?:度)?\s*(1[0-2]|0?[1-9])\s*月(?:\s*(?:至|到|~|～|-|－|—|–)\s*(1[0-2]|0?[1-9])\s*月)?/);
+  if (relMonth) {
+    const year = { 今年: Y, 本年: Y, 去年: Y - 1, 前年: Y - 2 }[relMonth[1]];
+    const month = Number(relMonth[2]);
+    if (relMonth[3] === undefined && /^\s*(?:以來|起|迄今|至今)/.test(question.slice(relMonth.index + relMonth[0].length))) {
+      const from = `${year}-${String(month).padStart(2, "0")}-01`;
+      return from > day ? {} : { from, to: day };
+    }
+    return monthRange(year, month, year, Number(relMonth[3] ?? month));
   }
   const relHalf = question.match(/(今年|本年|去年|前年)(?:度)?\s*(上|下)半年/);
   if (relHalf) return half(({ 今年: Y, 本年: Y, 去年: Y - 1, 前年: Y - 2 })[relHalf[1]], relHalf[2]);
