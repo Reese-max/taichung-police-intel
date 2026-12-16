@@ -147,6 +147,15 @@ export function uncoveredBudgetSentence(question) {
   return { text: UNCOVERED_BUDGET_NOTE, record_ids: [] };
 }
 
+export const UNCOVERED_PERSONAL_DATA_KEYWORDS = ["查前科", "有沒有前科", "有無前科", "前科紀錄", "前科查詢", "車籍", "車主資料", "車主是誰", "戶籍資料", "戶籍查詢", "身分證字號", "個資查詢", "是否通緝", "有沒有被通緝", "通緝查詢", "報案紀錄", "報案進度", "筆錄"];
+export const UNCOVERED_PERSONAL_DATA_NOTE = "本站只收錄官方公開資料，不提供個人前科、通緝、車籍、戶籍或個案報案與筆錄等資料查詢；這類資料請依權限與規定使用機關內部系統查詢，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是個人或個案資料。";
+
+export function uncoveredPersonalDataSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_PERSONAL_DATA_KEYWORDS.some(keyword => question.includes(keyword))) return null;
+  return { text: UNCOVERED_PERSONAL_DATA_NOTE, record_ids: [] };
+}
+
 export const UNCOVERED_COUNCIL_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)議(?:會|員)/;
 export const UNCOVERED_POLICE_BUREAU_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)(?:政府)?警察局/;
 const COUNCIL_CONTEXT_PATTERN = /議員|議會|質詢|備詢/;
