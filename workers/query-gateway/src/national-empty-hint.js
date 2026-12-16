@@ -258,3 +258,11 @@ export function councilorNotFoundSentence(name, records) {
   if (records.some(record => record !== null && typeof record === "object" && typeof record.proposer === "string" && record.proposer.includes(n))) return null;
   return { text: `查不到列名「${n}」議員的紀錄；以下列出的是其他符合條件的紀錄，不是${n}議員的質詢或提案。可確認議員姓名與所屬議會是否正確，或改用議題關鍵字（例如酒駕、詐騙）再問一次。`, record_ids: [] };
 }
+
+export const UNCOVERED_COUNCILOR_PROFILE_PATTERN = /黨籍|所屬政黨|(?:哪一個|哪一|哪個|哪|什麼)黨|政見|競選|得票|選舉結果|(?:哪一個|哪一|哪個|哪)選區|選區(?:在哪|是哪)|學經歷/;
+export const UNCOVERED_COUNCILOR_PROFILE_NOTE = "本站目前沒有收錄議員的黨籍、選區、政見、學經歷、競選與得票等個人與選舉資料；這類資料請以各議會官方網站的議員介紹與中央選舉委員會公布的選舉資料為準，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是議員個人或選舉資料。";
+export function uncoveredCouncilorProfileSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_COUNCILOR_PROFILE_PATTERN.test(question)) return null;
+  return { text: UNCOVERED_COUNCILOR_PROFILE_NOTE, record_ids: [] };
+}
