@@ -26,7 +26,7 @@ test("reply and title are shortened by code point", () => {
 
 test("undated replies and bills retain appropriate leads", () => {
   assert.equal(lead([{ id: 3, kind: "council_qa", title: "酒駕", outcome: "加強取締" }]).text, "警察局最近一次答復在 日期未標示，被問到「酒駕」時答「加強取締」。");
-  assert.ok(lead([{ id: 4, kind: "bill", title: "增設監視器案", outcome: "通過" }]).text.startsWith("本頁有 1 筆議案"));
+  assert.equal(lead([{ id: 4, kind: "bill", title: "增設監視器案", outcome: "通過" }]).text, "本頁 1 筆議會議案紀錄只收審查結果，未收錄警察局對這些議案的說明或答復內容；最近一筆是 日期未標示「增設監視器案」，結果「通過」。");
 });
 
 test("detects reply questions while excluding gaps and non-strings", () => {
