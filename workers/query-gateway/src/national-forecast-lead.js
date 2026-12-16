@@ -82,7 +82,11 @@ export function forecastLeadSentence(records, question) {
     pool = qa.filter(record => typeof record.proposer === "string" && record.proposer.includes(councilor));
   }
   let ranked = rank(pool);
+  let fallbackName = null;
+  let fallbackRecords = null;
   if (councilor !== null && ranked.length === 0) {
+    fallbackName = councilor;
+    fallbackRecords = pool;
     pool = qa;
     councilor = null;
     ranked = rank(pool);
@@ -99,7 +103,11 @@ export function forecastLeadSentence(records, question) {
   const shortfall = requested !== null && ranked.length < requested
     ? `（本頁只找到 ${ranked.length} 個，少於問的 ${requested} 個）`
     : "";
-  const text = `${prefix}${items}${shortfall}。`;
+  const note = fallbackName === null ? null
+    : `${fallbackName}議員在本頁的 ${fallbackRecords.length} 筆${written ? "書面質詢" : "質詢"}標題沒有可計數的警政詞，以上改計全部議員`;
+  const text = note === null
+    ? `${prefix}${items}${shortfall}。`
+    : `${prefix}${items}；${note}。`;
   const shownTerms = shown.map(entry => entry.term);
   const seen = new Set();
   const record_ids = [];
@@ -107,6 +115,13 @@ export function forecastLeadSentence(records, question) {
     if (seen.has(record.id) || !shownTerms.some(term => record.title.includes(term))) continue;
     seen.add(record.id);
     record_ids.push(record.id);
+  }
+  if (fallbackRecords !== null) {
+    for (const record of fallbackRecords) {
+      if (seen.has(record.id)) continue;
+      seen.add(record.id);
+      record_ids.push(record.id);
+    }
   }
   const day = record => typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)
     ? record.event_date.slice(0, 10) : "";
@@ -130,7 +145,10 @@ export function forecastLeadSentence(records, question) {
     hasBasis = true;
     return `${term}（${count} 筆，最近 ${day(record)}「${cutTitle(record.title)}」）`;
   });
-  return hasBasis ? { text, source_text: `${prefix}${sourceItems.join("、")}${shortfall}。`, record_ids } : { text, record_ids };
+  const sourceText = note === null
+    ? `${prefix}${sourceItems.join("、")}${shortfall}。`
+    : `${prefix}${sourceItems.join("、")}；${note}。`;
+  return hasBasis ? { text, source_text: sourceText, record_ids } : { text, record_ids };
 }
 
 export function applyForecastLead(sentences, records, question) {

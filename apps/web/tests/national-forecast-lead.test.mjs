@@ -35,8 +35,8 @@ test("a councilor named in the question scopes the ranking to their records", ()
 test("a named councilor with no counted term falls back to the unscoped text", () => {
   const E = { id: 5, kind: "council_qa", proposer: "陳美麗", title: "警察局預算" };
   const lead = forecastLeadSentence([A, B, C, D, E], "下次陳美麗議員可能會問警察局什麼？");
-  assert.equal(lead.text, "依過去質詢次數推估，最可能再被問的警政議題是詐騙（2 筆）、酒駕（2 筆）。");
-  assert.deepEqual(lead.record_ids, [1, 2, 3]);
+  assert.equal(lead.text, "依過去質詢次數推估，最可能再被問的警政議題是詐騙（2 筆）、酒駕（2 筆）；陳美麗議員在本頁的 1 筆質詢標題沒有可計數的警政詞，以上改計全部議員。");
+  assert.deepEqual(lead.record_ids, [1, 2, 3, 5]);
 });
 
 test("the lead is prepended when the first sentence is not the generic summary", () => {
