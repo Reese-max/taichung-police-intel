@@ -174,6 +174,15 @@ export function uncoveredInternalDocSentence(question) {
   return { text: UNCOVERED_INTERNAL_DOC_NOTE, record_ids: [] };
 }
 
+export const UNCOVERED_CONTACT_KEYWORDS = ["聯絡電話", "報案電話", "服務電話", "總機", "分機", "傳真號碼", "辦公地址", "地址在", "地址是", "派出所位置", "派出所在哪", "分局在哪", "辦公時間", "聯絡方式"];
+export const UNCOVERED_CONTACT_NOTE = "本站目前沒有收錄警察機關的電話、地址、辦公時間與派出所位置等聯絡資料；這類資料請以內政部警政署或各縣市政府警察局官方網站公布的聯絡資訊為準，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是機關聯絡資料。";
+
+export function uncoveredContactSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_CONTACT_KEYWORDS.some(keyword => question.includes(keyword))) return null;
+  return { text: UNCOVERED_CONTACT_NOTE, record_ids: [] };
+}
+
 export const UNCOVERED_COUNCIL_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)議(?:會|員)/;
 export const UNCOVERED_POLICE_BUREAU_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)(?:政府)?警察局/;
 const COUNCIL_CONTEXT_PATTERN = /議員|議會|質詢|備詢/;
