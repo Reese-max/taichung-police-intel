@@ -9,6 +9,7 @@ import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSent
 import { leadIntentSentence } from "./national-lead.js";
 import { leadTemplateAnswer } from "./national-lead.js";
 import { applyEarlierReplies } from "./national-lead.js";
+import { applyEarlierFigures } from "./national-figures-lead.js";
 import { applyForecastLead, applyCouncilorRankLead, applyCouncilorRankExamples, applyBillResultLead, applyLatestMeetingLead, applyCatalogLatestMeetingLead, applyCatalogEveryMeetingLead, applyRepeatAskerLead, applyCouncilorHistoryLead, applyCouncilorHistoryTopics, applyTermGrowthLead } from "./national-forecast-lead.js";
 import { applyUnclearReplyLead } from "./national-unclear-reply-lead.js";
 import { applyImprovementPledgeLead } from "./national-pledge-lead.js";
@@ -1279,6 +1280,7 @@ export async function handleNationalAsk(request, env, responseJson) {
   if (answer.kind === "template" && result.records.length > 0) {
     answer.sentences = leadTemplateAnswer(answer.sentences, result.records, [missingCouncilor, uncoveredNote, uncoveredCouncil], filters, question);
     answer.sentences = applyEarlierReplies(answer.sentences, result.records, question, filters);
+    answer.sentences = applyEarlierFigures(answer.sentences, result.records, question);
     answer.sentences = applyOfficialLatestLead(answer.sentences, result.records);
     answer.sentences = applyProcurementLatestLead(answer.sentences, result.records);
     answer.sentences = applyLyInterpLatestLead(answer.sentences, result.records);
