@@ -7,10 +7,7 @@ const cut = (value, limit) => {
   return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : chars.join("");
 };
 
-export function figuresLeadSentence(records, question) {
-  if (typeof question !== "string" || !asksAboutReply(question)) return null;
-  if (!/數字|時程|進度/.test(question.replace(/\s+/g, ""))) return null;
-  if (!Array.isArray(records)) return null;
+const figureCandidates = records => {
   const candidates = [];
   for (const record of records) {
     if (record === null || typeof record !== "object"
@@ -29,17 +26,68 @@ export function figuresLeadSentence(records, question) {
     if (figures.length === 0) continue;
     candidates.push({ record, figures });
   }
-  if (candidates.length === 0) return null;
+  return candidates;
+};
+
+const latestFigureCandidate = candidates => {
   let latest = candidates[0];
   for (const candidate of candidates) {
     if (candidate.record.event_date.slice(0, 10) > latest.record.event_date.slice(0, 10)) latest = candidate;
   }
-  const { record, figures } = latest;
+  return latest;
+};
+
+export function figuresLeadSentence(records, question) {
+  if (typeof question !== "string" || !asksAboutReply(question)) return null;
+  if (!/數字|時程|進度/.test(question.replace(/\s+/g, ""))) return null;
+  if (!Array.isArray(records)) return null;
+  const candidates = figureCandidates(records);
+  if (candidates.length === 0) return null;
+  const { record, figures } = latestFigureCandidate(candidates);
   const who = (typeof record.authority === "string" ? record.authority.trim() : "") || "警察局";
   const date = record.event_date.slice(0, 10);
   const build = limit => `${who}最近一次提到數字或時程的答復在 ${date}，答「${cut(record.outcome, limit)}」，提到「${figures.join("」「")}」。`;
   const text = build(40), full = build(120);
   return full === text ? { text, record_ids: [record.id] } : { text, source_text: full, record_ids: [record.id] };
+}
+
+export function earlierFiguresSentence(records, question) {
+  if (typeof question !== "string" || !asksAboutReply(question)) return null;
+  if (!/數字|時程|進度/.test(question.replace(/\s+/g, ""))) return null;
+  if (!Array.isArray(records)) return null;
+  const candidates = figureCandidates(records);
+  if (candidates.length === 0) return null;
+  const lead = latestFigureCandidate(candidates);
+  const rest = candidates.filter(candidate => candidate !== lead)
+    .sort((a, b) => b.record.event_date.slice(0, 10).localeCompare(a.record.event_date.slice(0, 10)));
+  const seen = new Set([lead.record.outcome.trim()]);
+  const picks = [];
+  for (const candidate of rest) {
+    if (picks.length >= 2) break;
+    const outcome = candidate.record.outcome.trim();
+    if (seen.has(outcome)) continue;
+    seen.add(outcome);
+    picks.push(candidate);
+  }
+  if (picks.length === 0) return null;
+  const item = ({ record, figures }, limit) =>
+    `${record.event_date.slice(0, 10)} 答「${cut(record.outcome, limit)}」，提到「${figures.join("」「")}」`;
+  const text = "其他提到數字或時程的答復：" + picks.map(candidate => item(candidate, 40)).join("；") + "。";
+  const full = "其他提到數字或時程的答復：" + picks.map(candidate => item(candidate, 120)).join("；") + "。";
+  const record_ids = picks.map(candidate => candidate.record.id);
+  return full === text ? { text, record_ids } : { text, source_text: full, record_ids };
+}
+
+export function applyEarlierFigures(sentences, records, question) {
+  if (!Array.isArray(sentences)) return sentences;
+  const lead = figuresLeadSentence(records, question);
+  const extra = earlierFiguresSentence(records, question);
+  if (lead === null || extra === null) return sentences;
+  const index = sentences.findIndex(sentence => typeof sentence?.text === "string"
+    && sentence.text.includes("最近一次提到數字或時程的答復在 ")
+    && Array.isArray(sentence.record_ids) && sentence.record_ids.length === 1 && sentence.record_ids[0] === lead.record_ids[0]);
+  if (index < 0) return sentences;
+  return [...sentences.slice(0, index + 1), extra, ...sentences.slice(index + 1)];
 }
 
 export function noFiguresLeadSentence(records, question) {
