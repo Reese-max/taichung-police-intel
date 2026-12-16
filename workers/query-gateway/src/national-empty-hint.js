@@ -218,6 +218,14 @@ export function uncoveredForeignSentence(question) {
   return { text: UNCOVERED_FOREIGN_NOTE, record_ids: [] };
 }
 
+export const UNCOVERED_SERVICE_KEYWORDS = ["良民證", "刑事紀錄證明", "失物招領", "遺失物招領", "拾得遺失物", "拾得物", "報案三聯單", "受理案件證明", "集會遊行申請", "申請集會遊行", "申請路權", "怎麼報案", "如何報案", "線上報案"];
+export const UNCOVERED_SERVICE_NOTE = "本站目前沒有收錄良民證（警察刑事紀錄證明）、失物招領、報案三聯單與集會遊行申請等民眾申辦業務的辦理方式與進度；申辦方式請以內政部警政署或各縣市政府警察局官方網站公布的服務說明為準，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是申辦說明。";
+export function uncoveredServiceSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_SERVICE_KEYWORDS.some(keyword => question.includes(keyword))) return null;
+  return { text: UNCOVERED_SERVICE_NOTE, record_ids: [] };
+}
+
 export const UNCOVERED_COUNCIL_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)議(?:會|員)/;
 export const UNCOVERED_POLICE_BUREAU_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)(?:政府)?警察局/;
 const COUNCIL_CONTEXT_PATTERN = /議員|議會|質詢|備詢/;
