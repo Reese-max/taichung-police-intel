@@ -156,6 +156,15 @@ export function uncoveredPersonalDataSentence(question) {
   return { text: UNCOVERED_PERSONAL_DATA_NOTE, record_ids: [] };
 }
 
+export const UNCOVERED_PERSONNEL_KEYWORDS = ["陞遷", "升遷", "考績", "人事令", "人事派令", "人事異動", "職務調動", "調職", "敘獎", "獎懲", "警察特考", "警察特種考試", "錄取名額", "俸點", "俸給", "退休金"];
+export const UNCOVERED_PERSONNEL_NOTE = "本站目前沒有收錄警察人員的陞遷、考績、獎懲、人事派令、俸給與警察特考等人事資料；這類資料請以內政部警政署、銓敘部、考選部等官方網站或機關內部人事系統為準，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是人事資料。";
+
+export function uncoveredPersonnelSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_PERSONNEL_KEYWORDS.some(keyword => question.includes(keyword))) return null;
+  return { text: UNCOVERED_PERSONNEL_NOTE, record_ids: [] };
+}
+
 export const UNCOVERED_COUNCIL_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)議(?:會|員)/;
 export const UNCOVERED_POLICE_BUREAU_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)(?:政府)?警察局/;
 const COUNCIL_CONTEXT_PATTERN = /議員|議會|質詢|備詢/;
