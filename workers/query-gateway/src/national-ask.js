@@ -1141,14 +1141,14 @@ export async function handleNationalAsk(request, env, responseJson) {
   if (uncoveredPersonal !== null) answer.sentences.unshift(uncoveredPersonal);
   const uncoveredPersonnel = uncoveredPersonnelSentence(question);
   if (uncoveredPersonnel !== null) answer.sentences.unshift(uncoveredPersonnel);
-  const uncoveredInternalDoc = uncoveredInternalDocSentence(question);
-  if (uncoveredInternalDoc !== null) answer.sentences.unshift(uncoveredInternalDoc);
   const uncoveredBudget = uncoveredBudgetSentence(question);
   if (uncoveredBudget !== null) answer.sentences.unshift(uncoveredBudget);
   const uncoveredJudgment = uncoveredJudgmentSentence(question);
   if (uncoveredJudgment !== null) answer.sentences.unshift(uncoveredJudgment);
   const uncoveredCouncil = uncoveredCouncilSentence(question);
   if (uncoveredCouncil !== null) answer.sentences.unshift(uncoveredCouncil);
+  const uncoveredInternalDoc = uncoveredInternalDocSentence(question);
+  if (uncoveredInternalDoc !== null) answer.sentences.unshift(uncoveredInternalDoc);
   answer.kind = "template";
   if (env.NATIONAL_ASK_LLM_ANSWER !== "true") answer.fallback_reason = "DISABLED";
   else if (typeof env.MINIMAX_API_KEY !== "string" || !env.MINIMAX_API_KEY.trim()) answer.fallback_reason = "KEY_MISSING";
