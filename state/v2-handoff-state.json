@@ -1,10 +1,10 @@
 {
   "handoffs": [],
   "last_publication": {
-    "collection_run_id": "CR-DEMO-20261217-MORNING-SCHEDULE",
-    "observed_at": "2026-12-17T10:42:31+08:00"
+    "collection_run_id": "CR-DEMO-20261217-EVENING-SCHEDULE",
+    "observed_at": "2026-12-18T00:45:50+08:00"
   },
-  "last_updated_at": "2026-12-17T10:42:31+08:00",
+  "last_updated_at": "2026-12-18T00:45:50+08:00",
   "mode": "V2_HANDOFF",
   "schema_version": 1,
   "watch_items": {}
