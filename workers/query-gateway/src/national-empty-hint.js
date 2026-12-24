@@ -10,7 +10,7 @@ export const UNCOVERED_RECORDS_WITH_BULLETIN_NOTE = "以下紀錄是提到相關
 export const KHH_CATALOG_KEYWORD_SUGGESTION = "拿掉議題關鍵字，改問高雄市議會最近一次警消衛環部門業務質詢的日期與列名議員";
 export const KHH_CATALOG_KEYWORD_NOTE = "高雄市議會只收錄目錄資料（日期、場次、列名議員與官方連結），沒有質詢題目與答復內容，所以無法依議題關鍵字查到高雄市議會的質詢。";
 
-export const UNCOVERED_LAW_KEYWORDS = ["法規", "條文", "法條", "罰則", "函釋", "罰鍰", "自治條例", "施行細則", "法律依據", "怎麼罰", "罰多少", "怎麼處罰", "如何處罰", "會被罰", "哪一條法", "哪條法", "第幾條", "法源", "違反哪", "作業程序", "SOP", "sop", "作業要點", "執行要點"];
+export const UNCOVERED_LAW_KEYWORDS = ["法規", "條文", "法條", "罰則", "函釋", "罰鍰", "自治條例", "施行細則", "法律依據", "怎麼罰", "罰多少", "怎麼處罰", "如何處罰", "會被罰", "哪一條法", "哪條法", "第幾條", "法源", "違反哪", "作業程序", "SOP", "sop", "作業要點", "執行要點", "違反什麼法", "依什麼法", "依據什麼法", "根據什麼法", "法律規定"];
 export const UNCOVERED_STATS_KEYWORDS = ["統計", "犯罪率", "破獲率", "發生件數", "破獲件數", "發生數", "破案率", "案件數", "發生率", "死亡人數", "受傷人數"];
 export const STATS_BULLETIN_SUGGESTION = "改問「警政署最近的警政統計通報有哪些？」查看本站收錄的警政統計通報標題與日期";
 export const LAW_ORDER_SUGGESTION = "改問「警政署最近發布了哪些法規命令？」查看本站收錄的警政署法規命令與法規草案預告標題與日期";
