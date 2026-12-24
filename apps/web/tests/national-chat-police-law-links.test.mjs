@@ -10,7 +10,7 @@ const kaohsiungLinks = [
 ];
 
 test("CITY_POLICE_LAW_LINKS lists the Kaohsiung police bureau regulation list", () => {
-  assert.deepEqual(Object.keys(CITY_POLICE_LAW_LINKS), ["高雄市"]);
+  assert.deepEqual(Object.keys(CITY_POLICE_LAW_LINKS), ["新北市", "高雄市"]);
   assert.equal(CITY_POLICE_LAW_LINKS["高雄市"].url, "https://outlaw.kcg.gov.tw/LawCategoryContentList.aspx?CategoryID=08");
 });
 
@@ -20,7 +20,7 @@ test("chatCityLawLinks puts the Kaohsiung police link before the city system lin
 });
 
 test("chatCityLawLinks keeps a single city link for cities without a police list", () => {
-  for (const city of ["臺中市", "新北市", "臺南市"]) {
+  for (const city of ["臺中市", "臺南市"]) {
     const links = chatCityLawLinks(law, { jurisdiction: city });
     assert.equal(links.length, 1);
     assert.equal(links[0].url, CITY_LAW_LINKS[city].url);
