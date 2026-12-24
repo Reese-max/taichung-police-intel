@@ -70,5 +70,5 @@ test("national-ask wires the procurement latest lead", () => {
 
 test("governed fixture copies the procurement lead module", () => {
   assert.ok(readFileSync(new URL("../../../tests/governed_policy_fixture.py", import.meta.url), "utf8")
-    .includes("workers/query-gateway/src/national-procurement-lead.js"));
+    .includes('"workers/query-gateway/src").glob("*.js")'));
 });
