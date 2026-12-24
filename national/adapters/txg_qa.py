@@ -40,7 +40,10 @@ class TxgQaAdapter(HttpAdapter):
     no cursor. When a rotation window lists more than
     MAX_ROTATION_MEETINGS meetings, successive visits to that window
     step through newest-first sub-windows of that size, chosen by
-    today.toordinal() // ROTATION_WINDOWS. With backfill=True, or when
+    today.toordinal() // ROTATION_WINDOWS. When both windows yield nothing
+    (none of these meetings took place from 2022-10 to 2023-03, around the election),
+    the run re-reads the newest meetings of the last BACKFILL_DAYS, so 0
+    records always mean a broken source. With backfill=True, or when
     resuming from a string date
     cursor, each fetch covers one lookback_days window ending at the
     cursor and returns the previous window's end date until
@@ -218,6 +221,14 @@ class TxgQaAdapter(HttpAdapter):
                     f"TXG QA rotation meeting cap reached: kept {len(rot_meetings)} of {total} (sub-window {sub + 1} of {windows})")
             for pid, day in rot_meetings:
                 records.extend(self._safe_meeting_records(pid, day))
+            if not records:
+                latest = sorted(self._meetings(
+                    (end - timedelta(days=self.BACKFILL_DAYS)).isoformat(), until.isoformat()).items(),
+                    key=lambda item: (item[1], item[0]))[-self.MAX_ROTATION_MEETINGS:]
+                self.warnings.append(
+                    f"TXG QA daily windows yielded nothing: re-read the newest {len(latest)} meetings")
+                for pid, day in latest:
+                    records.extend(self._safe_meeting_records(pid, day))
             next_cursor = None
         else:
             previous = since - timedelta(days=1)

@@ -55,6 +55,8 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
         self.today = today
 
     def _reply_records(self, rows):
+        # Questions still waiting for a police reply are a legitimate empty result.
+        self.base_records += len(rows)
         records = []
         seen = set()
         requested = 0
@@ -95,6 +97,7 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
                      or not 2 <= cursor <= self.BACKFILL_PAGES)):
             raise ValueError("invalid TPE QA resume cursor")
         self.warnings = []
+        self.base_records = 0
         if cursor is None and not self.backfill:
             rows = []
             viewers = 0

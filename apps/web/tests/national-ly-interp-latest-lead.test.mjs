@@ -71,5 +71,5 @@ test("national-ask wires the ly interp latest lead", () => {
 
 test("governed fixture copies the ly interp lead module", () => {
   assert.ok(readFileSync(new URL("../../../tests/governed_policy_fixture.py", import.meta.url), "utf8")
-    .includes("workers/query-gateway/src/national-ly-lead.js"));
+    .includes('"workers/query-gateway/src").glob("*.js")'));
 });

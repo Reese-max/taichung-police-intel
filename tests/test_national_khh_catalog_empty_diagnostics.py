@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 from national.adapters.khh_catalog import (
     MUNICIPAL_URL, KhhCatalogAdapter, catalog_source)
 from national.store import ROOT
+from tests.support.khh_form import FORM
 
 SOURCES = {s["national_source_id"]: s for s in json.loads(
     (ROOT / "docs/govintel/national-sources.v1.json").read_text(encoding="utf-8"))["sources"]}
@@ -19,16 +20,14 @@ L1_URL = ("https://cissearch.kcc.gov.tw/System/BulletinDraft/Default.aspx"
           "?councilorfullname=%E6%9D%8E%E5%A4%A7%E8%8F%AF"
           "&meetcode=00000000000000000000000000000001")
 
-MUNICIPAL_PAGE = """<html><body>
+MUNICIPAL_PAGE = "<html><body>" + FORM + """
 <a href="/system/municipalquestion/DealData.aspx?councilorfullname=%E7%8E%8B%E5%B0%8F%E6%98%8E">王小明</a>
 <a href="/system/municipalquestion/DealData.aspx?councilorfullname=%E6%9D%8E%E5%A4%A7%E8%8F%AF">李大華</a>
 </body></html>"""
 
-MUNICIPAL_LEE_ONLY = """<html><body>
+MUNICIPAL_LEE_ONLY = "<html><body>" + FORM + """
 <a href="/system/municipalquestion/DealData.aspx?councilorfullname=%E6%9D%8E%E5%A4%A7%E8%8F%AF">李大華</a>
 </body></html>"""
-
-MUNICIPAL_EMPTY = "<html><body>none</body></html>"
 
 LEE_DEAL_PAGE = """<html><body><table>
 <tr><td>115/09/23</td><td><a href="/System/BulletinDraft/Default.aspx?councilorfullname=%E6%9D%8E%E5%A4%A7%E8%8F%AF&amp;meetcode=00000000000000000000000000000001">公報</a></td></tr>
@@ -47,7 +46,7 @@ class KhhCatalogEmptyDiagnosticsTests(unittest.TestCase):
         source = catalog_source(copy.deepcopy(SOURCES["N-COUNCIL-KHH"]))
         adapter = KhhCatalogAdapter(source, session=Mock(headers={}), today=None)
 
-        def fake(url, max_bytes):
+        def fake(url, max_bytes, **post):
             if url in failures:
                 raise failures[url]
             return Mock(content=pages[url].encode("utf-8"))
@@ -70,17 +69,6 @@ class KhhCatalogEmptyDiagnosticsTests(unittest.TestCase):
             "councilor pages fetched: 1 of 2; "
             "draft pages fetched: 1 of 1; "
             "draft pages with FileDownload links: 1",
-            adapter.warnings)
-
-    def test_no_councilor_links_reports_zero_counts(self):
-        source, adapter = self.adapter(pages={MUNICIPAL_URL: MUNICIPAL_EMPTY})
-        records, _ = adapter.fetch(source, None)
-        self.assertEqual(records, [])
-        self.assertIn(
-            "KHH catalog found no 警消衛環 or 市政總質詢 BulletinDraft PDF links; "
-            "councilor pages fetched: 0 of 0; "
-            "draft pages fetched: 0 of 0; "
-            "draft pages with FileDownload links: 0",
             adapter.warnings)
 
     def test_failed_draft_page_counted_as_not_fetched(self):

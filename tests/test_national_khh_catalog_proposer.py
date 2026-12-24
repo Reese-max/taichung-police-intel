@@ -7,6 +7,7 @@ from national.adapters.khh_catalog import (
     CATALOG_SOURCE_ID, MUNICIPAL_URL, KhhCatalogAdapter, catalog_source)
 from national.loader import normalize
 from national.store import ROOT
+from tests.support.khh_form import FORM
 
 SOURCES = {s["national_source_id"]: s for s in json.loads(
     (ROOT / "docs/govintel/national-sources.v1.json").read_text(encoding="utf-8"))["sources"]}
@@ -24,12 +25,12 @@ LEE_DRAFT_NEW = ("https://cissearch.kcc.gov.tw/System/BulletinDraft/Default.aspx
 ANON_DRAFT_NEW = ("https://cissearch.kcc.gov.tw/System/BulletinDraft/Default.aspx"
                   "?meetcode=20250923")
 
-MUNICIPAL_PAGE = """<html><body>
+MUNICIPAL_PAGE = "<html><body>" + FORM + """
 <a href="/system/municipalquestion/DealData.aspx?councilorfullname=%E7%8E%8B%E5%B0%8F%E6%98%8E">王小明</a>
 <a href="/system/municipalquestion/DealData.aspx?councilorfullname=%E6%9D%8E%E5%A4%A7%E8%8F%AF">李大華</a>
 </body></html>"""
 
-WANG_ONLY_MUNICIPAL_PAGE = """<html><body>
+WANG_ONLY_MUNICIPAL_PAGE = "<html><body>" + FORM + """
 <a href="/system/municipalquestion/DealData.aspx?councilorfullname=%E7%8E%8B%E5%B0%8F%E6%98%8E">王小明</a>
 </body></html>"""
 
@@ -82,7 +83,7 @@ class KhhCatalogProposerTests(unittest.TestCase):
         adapter = KhhCatalogAdapter(source, session=Mock(headers={}))
         made = []
 
-        def fake(url, max_bytes):
+        def fake(url, max_bytes, **post):
             response = Mock(content=(pages or PAGES)[url].encode("utf-8"))
             made.append(response)
             return response

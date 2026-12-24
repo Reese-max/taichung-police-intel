@@ -107,14 +107,15 @@ class Store:
                           + " ORDER BY rowid DESC LIMIT 1")
         return rows[0] if rows else None
 
-    def has_run_today(self, source_ids, day):
-        ids = list(source_ids)
-        if not ids:
-            return False
-        rows = self.query("SELECT 1 AS found FROM runs WHERE substr(started_at,1,10)=" + sql_value(day)
-                          + " AND source_id IN (" + ",".join(sql_value(value) for value in ids)
-                          + ") LIMIT 1")
-        return bool(rows)
+    def zero_row_streak(self, source_id):
+        """Latest completed runs (at most two) that all fetched 0 rows, for a source that once had data."""
+        rows = self.query("SELECT fetched, EXISTS(SELECT 1 FROM runs WHERE fetched > 0 AND source_id="
+                          + sql_value(source_id) + ") AS had_data FROM runs WHERE source_id="
+                          + sql_value(source_id) + " AND (status='OK' OR substr(error,1,13)='ZeroRowsError')"
+                          + " ORDER BY rowid DESC LIMIT 2")
+        if not rows or not rows[0]["had_data"] or any(row["fetched"] for row in rows):
+            return 0
+        return len(rows)
 
     def record_run(self, run):
         keys = ("run_id", "source_id", "started_at", "finished_at", "status", "fetched", "changed",

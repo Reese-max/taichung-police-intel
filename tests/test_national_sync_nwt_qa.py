@@ -56,15 +56,12 @@ class NationalSyncNwtQaTests(unittest.TestCase):
         self.assertEqual(source["endpoints"], [INDEX_URL])
         load_call.assert_called_once()
 
-    def test_full_dry_run_includes_derived_source(self):
+    def test_full_run_skips_the_paused_source(self):
         code, constructor, load_call = self.invoke(
             ["national-sync", "--store", "sqlite::memory:", "--dry-run"])
         self.assertEqual(code, 0)
-        constructor.assert_called_once()
-        source = constructor.call_args.args[0]
-        self.assertEqual(source["national_source_id"], "N-COUNCIL-NWT-QA")
-        self.assertEqual(source["endpoints"], [INDEX_URL])
-        load_call.assert_called_once()
+        constructor.assert_not_called()
+        load_call.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -21,6 +21,10 @@ SYSTEM_FIELDS = set("source_id kind external_id fetched_at rights_class".split()
 RECORD_FIELDS = tuple("source_id kind jurisdiction external_id title case_number event_date authority official_url provider_url fetched_at content_sha256 license rights_class proposer cosigners committee outcome".split())
 
 
+class ZeroRowsError(ValueError):
+    """A completed run fetched nothing although the source should list records."""
+
+
 def digest(value):
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True,
                                      separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
@@ -129,6 +133,21 @@ def check_guards(store, *, capacity_limit_mb=400, daily_limit=DAILY_WRITE_LIMIT)
                       "BUDGET_STOPPED" if written + RUN_WRITE_RESERVE >= daily_limit else "OK"}
 
 
+def check_zero_rows(store, source_id, adapter, *, dry_run=False):
+    """Fail a run that fetched 0 rows, at the latest on the third such run in a row.
+
+    An adapter that filters what it parses sets `base_records` to the number of
+    records it saw before filtering; without it, nothing fetched means nothing
+    parsed. `empty_ok` marks an official answer that may really hold no rows; it
+    waives only that rule, because a source that stays empty is broken either way.
+    """
+    base = getattr(adapter, "base_records", 0)
+    if not base and getattr(adapter, "empty_ok", False) is not True:
+        raise ZeroRowsError("pages were read but no base records were parsed")
+    if not dry_run and store.zero_row_streak(source_id) >= 2:
+        raise ZeroRowsError(f"3 consecutive runs fetched 0 rows (base records this run: {base})")
+
+
 def load(store, source, adapter, *, capacity_limit_mb=400, daily_limit=DAILY_WRITE_LIMIT,
          runner=None, dry_run=False, emit=print):
     runner = runner or os.environ.get("NATIONAL_RUNNER", "github-actions")
@@ -222,6 +241,9 @@ def load(store, source, adapter, *, capacity_limit_mb=400, daily_limit=DAILY_WRI
                     accounted += store.execute_batch(sql)
                     run["rows_written"] = accounted
                     run["deleted"] += size
+        # After retention: a source that turned red must still purge expired records.
+        if run["fetched"] == 0 and run["cursor_before"] is None:
+            check_zero_rows(store, run["source_id"], adapter, dry_run=dry_run)
     except Exception as error:
         # Keep the current page cursor; committed sub-batches are skipped on replay.
         run.update(status="ERROR", exit_code=1, error=type(error).__name__ + ": " + str(error))
