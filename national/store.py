@@ -111,7 +111,7 @@ class Store:
         """Latest completed runs (at most two) that all fetched 0 rows, for a source that once had data."""
         rows = self.query("SELECT fetched, EXISTS(SELECT 1 FROM runs WHERE fetched > 0 AND source_id="
                           + sql_value(source_id) + ") AS had_data FROM runs WHERE source_id="
-                          + sql_value(source_id) + " AND (status='OK' OR error LIKE 'ZeroRowsError:%')"
+                          + sql_value(source_id) + " AND (status='OK' OR substr(error,1,13)='ZeroRowsError')"
                           + " ORDER BY rowid DESC LIMIT 2")
         if not rows or not rows[0]["had_data"] or any(row["fetched"] for row in rows):
             return 0
