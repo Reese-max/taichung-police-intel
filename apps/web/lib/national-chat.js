@@ -352,7 +352,7 @@ export function chatNoAnswerMessage(data) {
   if (parts.length === 0) return CHAT_NO_ANSWER_FALLBACK;
   const records = Array.isArray(data.records) ? data.records : [];
   if (records.length === 0) {
-    const tips = ["換個關鍵字"];
+    const tips = [q !== "" ? "換個關鍵字" : "加上關鍵字"];
     if (from !== "" || to !== "") tips.push("放寬日期");
     if (NATIONAL_ONLY_KINDS.has(kind)) {
       tips.push("不限資料類型");
