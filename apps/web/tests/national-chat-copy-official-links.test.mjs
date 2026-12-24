@@ -35,6 +35,23 @@ test("withOfficialLinks returns the text unchanged without usable links", () => 
   ]), COPY_TEXT);
 });
 
+test("withOfficialLinks ignores non-plain objects", () => {
+  const dateLink = new Date();
+  dateLink.label = "日期";
+  dateLink.url = "https://a.example/";
+  class LinkEntry {
+    constructor() {
+      this.label = "類別實例";
+      this.url = "https://b.example/";
+    }
+  }
+  assert.equal(withOfficialLinks(COPY_TEXT, [dateLink, new LinkEntry()]), COPY_TEXT);
+  const bare = Object.create(null);
+  bare.label = "純物件";
+  bare.url = "https://c.example/";
+  assert.ok(withOfficialLinks("甲", [bare]).includes("純物件 https://c.example/"));
+});
+
 test("withOfficialLinks deduplicates by url and appends at the end without a footer", () => {
   const result = withOfficialLinks(COPY_TEXT, [
     { label: "一", url: "https://a.example/" },

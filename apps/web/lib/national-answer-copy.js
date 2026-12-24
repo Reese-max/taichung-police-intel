@@ -41,6 +41,8 @@ export function withOfficialLinks(text, links) {
   const kept = [];
   for (const link of links) {
     if (!link || typeof link !== "object" || Array.isArray(link)) continue;
+    const proto = Object.getPrototypeOf(link);
+    if (proto !== Object.prototype && proto !== null) continue;
     if (typeof link.label !== "string" || link.label.trim() === "") continue;
     if (typeof link.url !== "string" || !link.url.startsWith("https://")) continue;
     if (seen.has(link.url)) continue;
