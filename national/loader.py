@@ -134,16 +134,15 @@ def check_guards(store, *, capacity_limit_mb=400, daily_limit=DAILY_WRITE_LIMIT)
 
 
 def check_zero_rows(store, source_id, adapter, *, dry_run=False):
-    """Fail a run that fetched 0 rows unless the adapter can explain the empty result.
+    """Fail a run that fetched 0 rows, at the latest on the third such run in a row.
 
     An adapter that filters what it parses sets `base_records` to the number of
     records it saw before filtering; without it, nothing fetched means nothing
-    parsed. `empty_ok` marks an official answer that may really hold no rows.
+    parsed. `empty_ok` marks an official answer that may really hold no rows; it
+    waives only that rule, because a source that stays empty is broken either way.
     """
-    if getattr(adapter, "empty_ok", False) is True:
-        return
     base = getattr(adapter, "base_records", 0)
-    if not base:
+    if not base and getattr(adapter, "empty_ok", False) is not True:
         raise ZeroRowsError("pages were read but no base records were parsed")
     if not dry_run and store.zero_row_streak(source_id) >= 2:
         raise ZeroRowsError(f"3 consecutive runs fetched 0 rows (base records this run: {base})")
@@ -222,8 +221,6 @@ def load(store, source, adapter, *, capacity_limit_mb=400, daily_limit=DAILY_WRI
             run["cursor_after"] = cursor
             if cursor is None:
                 break
-        if run["fetched"] == 0 and run["cursor_before"] is None:
-            check_zero_rows(store, run["source_id"], adapter, dry_run=dry_run)
         if retention_days is not None:
             cutoff = (date.fromisoformat(today) - timedelta(days=retention_days)).isoformat()
             predicate = ("source_id=" + sql_value(run["source_id"])
@@ -244,6 +241,9 @@ def load(store, source, adapter, *, capacity_limit_mb=400, daily_limit=DAILY_WRI
                     accounted += store.execute_batch(sql)
                     run["rows_written"] = accounted
                     run["deleted"] += size
+        # After retention: a source that turned red must still purge expired records.
+        if run["fetched"] == 0 and run["cursor_before"] is None:
+            check_zero_rows(store, run["source_id"], adapter, dry_run=dry_run)
     except Exception as error:
         # Keep the current page cursor; committed sub-batches are skipped on replay.
         run.update(status="ERROR", exit_code=1, error=type(error).__name__ + ": " + str(error))

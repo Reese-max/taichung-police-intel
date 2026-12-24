@@ -165,12 +165,15 @@ class TxgQaAdapterTests(unittest.TestCase):
         with patch.object(TxgQaAdapter, "MAX_MEETINGS", 1):
             records, cursor = adapter.fetch(source, None)
         self.assertIsNone(cursor)
-        self.assertEqual(records, [])
-        details = [url for url in urls if urlsplit(url).path.endswith("/FrontDetail")]
-        self.assertEqual(len(details), 1)
-        self.assertEqual(parse_qs(urlsplit(details[0]).query)["id"], [MEETING_B])
-        self.assertEqual(len(adapter.warnings), 1)
+        details = [parse_qs(urlsplit(url).query)["id"][0] for url in urls
+                   if urlsplit(url).path.endswith("/FrontDetail")]
+        # The cap keeps only MEETING_B, which has no exchange, so the run then
+        # re-reads the latest meetings, oldest first.
+        self.assertEqual(details, [MEETING_B, MEETING_A, MEETING_B])
+        self.assertEqual([record["event_date"] for record in records], ["2026-08-06"])
+        self.assertEqual(len(adapter.warnings), 2)
         self.assertTrue(adapter.warnings[0].startswith("TXG QA meeting cap reached"))
+        self.assertIn("re-read the newest 2 meetings", adapter.warnings[1])
 
     def test_empty_list_makes_no_detail_requests(self):
         source, adapter, urls = self.adapter(list_payload={

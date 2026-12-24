@@ -5,6 +5,7 @@ import json
 import unittest
 from datetime import date
 from unittest.mock import Mock, patch
+from urllib.parse import parse_qs, urlsplit
 
 from national.adapters.ntp_qa import NtpQaAdapter, qa_source as ntp_qa_source
 from national.adapters.tdx import TdxAdapter
@@ -67,10 +68,17 @@ class ZeroRowGuardTests(unittest.TestCase):
     def test_source_that_never_had_rows_is_not_failed_by_the_streak(self):
         self.assertEqual([self.run_once(base_records=5)["status"] for _ in range(4)], ["OK"] * 4)
 
-    def test_declared_empty_answer_never_fails(self):
-        self.run_once([ROW])
-        self.assertEqual([self.run_once(empty_ok=True)["status"] for _ in range(4)], ["OK"] * 4)
+    def test_declared_empty_answer_passes_until_the_third_run_in_a_row(self):
         self.assertIs(TdxAdapter.empty_ok, True)
+        self.assertEqual([self.run_once(empty_ok=True)["status"] for _ in range(4)], ["OK"] * 4)  # never had data
+        self.run_once([ROW])
+        self.assertEqual([self.run_once(empty_ok=True)["status"] for _ in range(4)], ["OK", "OK", "ERROR", "ERROR"])
+
+    def test_empty_run_failure_still_purges_expired_records(self):
+        source = {**SOURCE, "scope": {**SOURCE["scope"], "retention_days": 30}}
+        load(self.store, SOURCE, Adapter([{**ROW, "event_date": "2020-01-01"}]), runner="github-actions")
+        run = load(self.store, source, Adapter(), runner="github-actions")
+        self.assertEqual((run["status"], run["deleted"]), ("ERROR", 1))
 
     def test_dry_run_reports_nothing_parsed(self):
         run = load(None, SOURCE, Adapter(), runner="github-actions", dry_run=True, emit=lambda sql: None)
@@ -81,14 +89,46 @@ class ZeroRowGuardTests(unittest.TestCase):
 
 
 class AdapterBaseCountTests(unittest.TestCase):
-    def test_txg_recess_is_empty_but_unparsed_meetings_are_not(self):
+    def txg_run(self, rows):
+        """One daily run against a listing that honours the requested dates."""
         source = txg_qa_source(SOURCE)
-        for meetings, expected in (({}, True), ({"00000000-0000-0000-0000-000000000001": "2026-12-01"}, False)):
-            adapter = TxgQaAdapter(source, session=Mock(headers={}), today=date(2026, 12, 24))
-            with patch.object(adapter, "_meetings", return_value=meetings), \
-                    patch.object(adapter, "_meeting_records", return_value=[]):
-                self.assertEqual(adapter.fetch(source, None), ([], None))
-            self.assertIs(adapter.empty_ok, expected)
+        adapter = TxgQaAdapter(source, session=Mock(headers={}), today=date(2027, 2, 15))
+
+        def request(url, **kwargs):
+            query = parse_qs(urlsplit(url).query)
+            return {"success": True, "data": {"totalPages": 1, "data": [
+                row for row in rows if query["dateStart"][0] <= row["date"] <= query["dateEnd"][0]]}}
+
+        adapter.request = request
+        exchange = {**ROW, "kind": "council_qa", "official_url": source["official_url_hosts"][0]}
+        with patch.object(adapter, "_meeting_records",
+                          side_effect=lambda pid, day: [{**exchange, "external_id": pid}] if pid.endswith("1") else []):
+            return load(self.store, source, adapter, runner=source["runner"])
+
+    @staticmethod
+    def meeting(number, day, kind="業務質詢"):
+        return {"proceedingsId": f"00000000-0000-0000-0000-{number:012d}", "date": day, "meetingTypeName": kind}
+
+    def test_txg_recess_reads_the_latest_meetings_and_stays_ok(self):
+        self.store = SqliteStore(":memory:")
+        self.store.apply_schema()
+        self.addCleanup(self.store.close)
+        rows = [self.meeting(1, "2026-09-03"), self.meeting(2, "2027-02-01", "大會")]
+        for _ in range(4):
+            run = self.txg_run(rows)
+            self.assertEqual((run["status"], run["fetched"]), ("OK", 1))
+            self.assertIn("re-read the newest 1 meetings", run["warnings"][0])
+
+    def test_txg_source_that_lost_its_meetings_fails_at_once(self):
+        renamed = [self.meeting(1, "2026-09-03", "業務質詢（改名）"), self.meeting(11, "2027-02-01", "業務質詢（改名）")]
+        unpaired = [self.meeting(2, "2026-09-03"), self.meeting(12, "2027-02-01")]
+        for rows in ([], renamed, unpaired):
+            self.store = SqliteStore(":memory:")
+            self.store.apply_schema()
+            self.addCleanup(self.store.close)
+            run = self.txg_run(rows)
+            self.assertEqual((run["status"], run["fetched"]), ("ERROR", 0))
+            self.assertIn("ZeroRowsError", run["error"])
 
     def test_new_taipei_scanned_pdfs_fail_when_run_by_hand(self):
         source = ntp_qa_source(SOURCES["N-COUNCIL-NWT"])
