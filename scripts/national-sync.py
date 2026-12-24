@@ -43,6 +43,8 @@ from national.adapters.npa_law_orders import (LAW_ORDER_SOURCE_ID as NPA_LAW_ORD
                                               NpaLawOrdersAdapter, law_order_source as npa_law_order_source)
 from national.adapters.npa_law_drafts import (LAW_DRAFT_SOURCE_ID as NPA_LAW_DRAFT_SOURCE_ID,
                                               NpaLawDraftsAdapter, law_draft_source as npa_law_draft_source)
+from national.adapters.cons_judgments import (CONS_JUDGMENT_SOURCE_ID,
+                                              ConsJudgmentsAdapter, cons_judgment_source)
 from national.adapters.tnn import TnnAdapter
 from national.adapters.khh import KhhAdapter
 from national.adapters.hua import HuaAdapter
@@ -62,7 +64,8 @@ ADAPTERS = {"txg": TxgAdapter, "kee": KeeAdapter, "tnn": TnnAdapter, "khh": KhhA
             "tnn_qa": TnnQaAdapter, "ntp_qa": NtpQaAdapter, "tpe_qa": TpeDqQaAdapter,
             "npa_stats": NpaStatsAdapter, "npa_news": NpaNewsAdapter,
             "npa_fraud": NpaFraudAdapter, "npa_law_order": NpaLawOrdersAdapter,
-            "npa_law_draft": NpaLawDraftsAdapter}
+            "npa_law_draft": NpaLawDraftsAdapter,
+            "cons_judgment": ConsJudgmentsAdapter}
 SOURCE_ADAPTERS = {**{"N-COUNCIL-" + code.upper(): code for code in ("txg", "kee", "tnn", "khh", "hua", "hsz", "ila", "tpe")},
                    "N-LY-ID20-BILLS": "ly20", "N-LY-ID6-INTERP": "ly6",
                    "N-PCC-GPA": "pcc_gpa", "N-PCC-WEB": "pcc_web",
@@ -74,7 +77,8 @@ SOURCE_ADAPTERS = {**{"N-COUNCIL-" + code.upper(): code for code in ("txg", "kee
                    TPE_QA_SOURCE_ID: "tpe_qa", NPA_STATS_SOURCE_ID: "npa_stats",
                    NPA_NEWS_SOURCE_ID: "npa_news", NPA_FRAUD_SOURCE_ID: "npa_fraud",
                    NPA_LAW_ORDER_SOURCE_ID: "npa_law_order",
-                   NPA_LAW_DRAFT_SOURCE_ID: "npa_law_draft"}
+                   NPA_LAW_DRAFT_SOURCE_ID: "npa_law_draft",
+                   CONS_JUDGMENT_SOURCE_ID: "cons_judgment"}
 # Reported as SKIPPED/PAUSED by the default sync; an explicit --source still runs them.
 PAUSED_SOURCES = {
     # 2026-12-24: of 88 sampled reply PDFs, 83 were page scans without a text layer; no run ever stored a row.
@@ -142,7 +146,7 @@ def main():
     if tnn is not None:
         sources = [*sources, tnn_qa_source(tnn)]
     sources = [*sources, npa_stats_source(), npa_news_source(), npa_fraud_source(),
-               npa_law_order_source(), npa_law_draft_source()]
+               npa_law_order_source(), npa_law_draft_source(), cons_judgment_source()]
     if args.source:
         sources = [source for source in sources if source["national_source_id"] == args.source]
         if not sources:
