@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { buildSearchUrl, buildAskUrl, buildAskBody, standaloneQuestionNote, buildFeedUrl, buildNewsDashboardUrl, newsDashboardHome, validateNationalResponse, validateAskResponse, answerCitations, answerKindLabel, uncoveredSourceLinks, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery, wantsQuestionFocus, askShareSearch, filtersShareSearch, emptyResultHint, buildChatPath } from "../../lib/national-search.js";
-import { CHAT_ASK_TIMEOUT_MS, chatLeadFirstAnswer, chatCityLawLinks } from "../../lib/national-chat.js";
+import { CHAT_ASK_TIMEOUT_MS, chatLeadFirstAnswer } from "../../lib/national-chat.js";
+import { chatCityLawLinks } from "../../lib/national-chat.js";
 import { addNationalWatch, loadNationalWatches, saveNationalWatches } from "../../lib/national-watches.js";
 import { fetchPoliceNewsFeed, selectPoliceNews } from "../../lib/police-news-feed.js";
 import { answerCopyText } from "../../lib/national-answer-copy.js";
