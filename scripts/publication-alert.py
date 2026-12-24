@@ -183,7 +183,9 @@ def deliver(health, *, scope, drift=None, request=api):
         action = "UPDATED" if issues else "CREATED"
         if issues:
             number = issues[0]["number"]
-            request(f"issues/{number}", {"title": title, "body": body}, "PATCH")
+            assignees = [row.get("login") for row in issues[0].get("assignees") or []]
+            request(f"issues/{number}", {"title": title, "body": body,
+                                         "assignees": list(dict.fromkeys([*assignees, ASSIGNEE]))}, "PATCH")
         else:
             number = request("issues", {"title": title, "body": body, "labels": [LABEL],
                                         "assignees": [ASSIGNEE]}).get("number")
@@ -192,6 +194,9 @@ def deliver(health, *, scope, drift=None, request=api):
         readback = request(f"issues/{number}")
         if readback.get("number") != number or readback.get("body") != body or readback.get("state") != "open":
             raise ValueError("alert readback mismatch")
+        # GitHub drops assignees it does not accept without an error, and nobody is notified then.
+        if ASSIGNEE not in [row.get("login") for row in readback.get("assignees") or []]:
+            raise ValueError("alert is not assigned")
     else:
         action = "CLOSED"
         for issue in issues:

@@ -8,7 +8,7 @@
 
 實際 failure／cancelled 階段及 source-contract `BLOCKED` 產生故障告警。`BLOCKED` 依同次執行的 `schema-drift.json` 分成「來源連不上」（`SOURCE_UNAVAILABLE`）與「來源格式改變」（`BREAKING_DRIFT`），並列出來源代號與最後正常日期；讀不到該檔時仍會告警，只是沒有細節。`RIGHTS_BLOCKED` 本身維持資料准入待辦，不冒充已發布版本故障。正常恢復必須具公開資料 hash 與 Query Gateway 部署驗證，仍不批准來源、全文、模型傳輸或真人成果。
 
-每次寫入後 GET 同一 issue（恢復時另含該則留言），body 與開關狀態必須一致才能記 `DELIVERED_READBACK_VERIFIED`。同 run／attempt 重試只會更新同一張，不重複發表；恢復也可冪等重試。API 權限不足、transport 失敗或回讀不符時留下 `ALERT_DELIVERY_FAILED` 且退出失敗，不隱瞞告警漏接。
+每次寫入後 GET 同一 issue（恢復時另含該則留言），body、開關狀態與指派對象必須一致才能記 `DELIVERED_READBACK_VERIFIED`（指派被移除時，下次失敗會補回）。同 run／attempt 重試只會更新同一張，不重複發表；恢復也可冪等重試。API 權限不足、transport 失敗或回讀不符時留下 `ALERT_DELIVERY_FAILED` 且退出失敗，不隱瞞告警漏接。
 
 公開 issue 只含 scope、階段、run、經核對的證據連結與版本，不轉發 health 原件中的私人 query、token、正文或上游日誌。health 與送達收據分別作為 14 天 artifact 留存。`human_acknowledged` 保持 null；API 送達不等於有人已讀或值班機制已驗證。
 

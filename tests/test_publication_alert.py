@@ -25,6 +25,7 @@ class FakeGithub:
         self.writes = []
         self.corrupt_readback = False
         self.fail_close = False
+        self.drop_assignees = False
 
     def __call__(self, path, payload=None, method=None):
         bot = {'login': 'github-actions[bot]'}
@@ -51,6 +52,10 @@ class FakeGithub:
             if self.fail_close and payload.get('state') == 'closed':
                 raise OSError('close failed')
             self.issues[number].update(payload)
+            if 'assignees' in payload:
+                self.issues[number]['assignees'] = [{'login': name} for name in payload['assignees']]
+        if self.drop_assignees:  # GitHub silently ignores assignees it does not accept
+            self.issues[number]['assignees'] = []
         row = copy.deepcopy(self.issues[number])
         if self.corrupt_readback:
             row['body'] += 'changed'
@@ -164,6 +169,17 @@ class PublicationAlertTests(unittest.TestCase):
         self.github.corrupt_readback = True
         with self.assertRaisesRegex(ValueError, 'readback mismatch'):
             self.send()
+
+    def test_lost_assignment_is_restored_and_never_reported_as_delivered(self):
+        self.health['phase_results']['PRESERVE'] = 'failure'
+        issue = self.github.issues[self.send()['issue']]
+        issue['assignees'] = [{'login': 'someone'}]
+        self.assertTrue(self.send()['assigned'])
+        self.assertEqual(issue['assignees'], [{'login': 'someone'}, {'login': 'Reese-max'}])
+        self.github.drop_assignees = True
+        with self.assertRaisesRegex(ValueError, 'not assigned'):
+            self.send()
+        self.assertEqual((len(self.github.issues), len(self.github.comments)), (1, 0))
 
     def test_workflow_repository_and_receipt_run_must_match_before_post(self):
         self.health['phase_results']['PRESERVE'] = 'failure'

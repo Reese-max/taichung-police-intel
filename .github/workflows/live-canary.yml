@@ -93,8 +93,11 @@ jobs:
             # Rewrite instead of commenting: one issue per outage, no comment per failed run.
             gh api --silent --method PATCH "repos/$GITHUB_REPOSITORY/issues/$issue_number" -F "body=@$body"
           else
-            gh issue create --title "線上巡檢失敗" --label live-canary --assignee Reese-max --body-file "$body"
+            issue_url="$(gh issue create --title "線上巡檢失敗" --label live-canary --body-file "$body")"
+            issue_number="${issue_url##*/}"
           fi
+          # Assign last: a refused assignment must not stop the issue itself.
+          gh api --silent --method POST "repos/$GITHUB_REPOSITORY/issues/$issue_number/assignees" -f "assignees[]=Reese-max"
 
       - name: Close a recovered alert issue
         if: success()
