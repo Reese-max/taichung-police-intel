@@ -398,6 +398,7 @@ jobs:
         run: |
           python scripts/publication-alert.py \
             --health runtime-evidence/publication-health.json \
+            --drift-receipt runtime-evidence/publication-data/apps/web/public/data/schema-drift.json \
             --output runtime-evidence/publication-alert-delivery.json
 
       - name: Retain end-to-end runtime health receipt

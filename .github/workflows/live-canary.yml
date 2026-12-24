@@ -90,10 +90,14 @@ jobs:
           } > "$body"
           issue_number="$(gh issue list --label live-canary --state open --limit 1 --json number --jq '.[0].number // empty')"
           if [[ -n "$issue_number" ]]; then
-            gh issue comment "$issue_number" --body-file "$body"
+            # Rewrite instead of commenting: one issue per outage, no comment per failed run.
+            gh api --silent --method PATCH "repos/$GITHUB_REPOSITORY/issues/$issue_number" -F "body=@$body"
           else
-            gh issue create --title "線上巡檢失敗" --label live-canary --body-file "$body"
+            issue_url="$(gh issue create --title "線上巡檢失敗" --label live-canary --body-file "$body")"
+            issue_number="${issue_url##*/}"
           fi
+          # Assign last: a refused assignment must not stop the issue itself.
+          gh api --silent --method POST "repos/$GITHUB_REPOSITORY/issues/$issue_number/assignees" -f "assignees[]=Reese-max"
 
       - name: Close a recovered alert issue
         if: success()
