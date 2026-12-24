@@ -513,3 +513,14 @@
 - 更新頻率：官方頁面未載明（頁面未標更新頻率；頁尾載明系統版本 115.09.10、系統更新日期 115.09.14、瀏覽人數 103,442,737）
 - 實際抓取證據：https://law.taichung.gov.tw/robots.txt — HTTP 404，text/html，1161 bytes；https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M&CategoryID=0313 — HTTP 200，text/html; charset=utf-8，24237 bytes
 - 建議下一步：需 owner 決定：「警察類」頁為子類別目錄（5 個子類別）而非直接法規清單，實際條目散在 LawCategoryContentList.aspx?CategoryID=031301–031305，且頁面無授權或資料開放宣告文字；確認授權後可如高雄、新北在 /national/ask 法規問答中連到臺中警察法規，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
+
+## 司法院資料開放平臺（opendata.judicial.gov.tw）探測結果
+- 探測日期：2026-12-24
+- 請求次數：2（GET https://opendata.judicial.gov.tw/robots.txt、GET https://opendata.judicial.gov.tw/ 各 1 次，間隔 ≥1 秒；未請求其他頁面、未執行 JavaScript）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html，3619 bytes，回應內容為 SPA index.html（與首頁完全相同，ETag "1dcee1ce0a9e3a3"），無 User-agent/Disallow/Allow 行，視為無有效規則即無限制，繼續後續請求
+- 資料集列表網址：官方頁面未載明（首頁靜態 HTML 無任何連結，僅 <div id=app> 空殼與 noscript「需啟用 JavaScript」提示；預載 JS 模組名含 dataset、dataset-detail，推測有資料集列表路由，但未執行 JS 無法確認實際網址）
+- 裁判書取得方式：官方頁面未載明（首頁靜態 HTML 無裁判書資料集或下載說明；預載 JS 模組名含 member-login、member-create、member-verify、development-guide 等，顯示設有會員註冊登入與開發指南機制，並載入 Cloudflare Turnstile 驗證腳本，是否需會員登入或 API 授權無法在不執行 JS 下確認）
+- 授權：官方頁面未載明（首頁靜態 HTML 無授權條款或政府資料開放宣告文字；預載 JS 模組名含 license-terms，推測設有授權條款頁，依探測規則未請求）
+- 更新頻率：官方頁面未載明（首頁靜態 HTML 無更新頻率文字；回應標頭 Last-Modified: 2026-05-27）
+- 實際抓取證據：https://opendata.judicial.gov.tw/robots.txt — HTTP 200，text/html，3619 bytes（內容為 SPA index.html，非 robots.txt）；https://opendata.judicial.gov.tw/ — HTTP 200，text/html，3619 bytes，頁面標題「司法院資料開放平台」，回應內容與 robots.txt 完全相同
+- 建議下一步：需 owner 決定：/robots.txt 與首頁皆回同一份 SPA 空殼（無實質 robots.txt、無任何連結），全站需 JavaScript 運作且設 Cloudflare Turnstile 與會員登入機制，裁判書資料集是否存在、下載或 API 授權方式均無法在不執行 JS 下確認；若接入，本站僅顯示案號、法院、裁判日期與官方連結，不顯示裁判全文與當事人姓名（個人資料）
