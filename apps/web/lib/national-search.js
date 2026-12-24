@@ -23,8 +23,8 @@ export function emptyResultHint(filters) {
     hasHint = true;
   }
 
-  if (jurisdiction && jurisdiction !== "全國") {
-    msg += `目前只查「${jurisdiction}」，可改選「全國」再試。`;
+  if (jurisdiction) {
+    msg += `目前只查「${jurisdiction}」，可改選「全部」再試。`;
     hasHint = true;
   }
 

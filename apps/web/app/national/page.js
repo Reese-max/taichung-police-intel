@@ -196,7 +196,7 @@ export default function NationalPage() {
   const changed = results && Object.keys(EMPTY).some(key => draft[key] !== results.filters[key]);
   const searchConditions = results && [
     results.filters.q ? `關鍵字「${results.filters.q}」` : "關鍵字不限",
-    `縣市／機關：${results.filters.jurisdiction || "全國"}`,
+    `縣市／機關：${results.filters.jurisdiction || "全部"}`,
     `類型：${KIND_LABELS[results.filters.kind] || "全部"}`,
     `主題：${results.filters.topic === "police" ? "警政相關" : "不限"}`,
     `排序：${results.filters.sort === "recent" ? "最新收錄" : "依日期"}`,
@@ -257,7 +257,7 @@ export default function NationalPage() {
           <div className="national-jurisdiction-control">
             <span aria-hidden="true">縣市／機關</span>
             <select id="national-jurisdiction" aria-describedby="national-jurisdiction-help" {...field("jurisdiction")}>
-              <option value="">全國</option>
+              <option value="">全部</option>
               {JURISDICTIONS.map(value => <option key={value} value={value}>{value}</option>)}
             </select>
           </div>
