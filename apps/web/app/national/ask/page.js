@@ -8,7 +8,7 @@ import { answerCopyText, withOfficialLinks } from "../../../lib/national-answer-
 import { chatConversationCopyText } from "../../../lib/national-chat-export.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
 import { chatQueryAdjustments } from "../../../lib/national-chat-adjustments.js";
-import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, clearConversations, conversationTitle, conversationListItems, conversationDateLabel, conversationLimitNote, isChatStorageEvent, conversationFocusAfterDelete, filterConversations } from "../../../lib/national-chat-store.js";
+import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, clearConversations, conversationTitle, conversationListItems, conversationDateLabel, conversationLimitNote, isChatStorageEvent, conversationFocusAfterDelete, filterConversations, chatDocumentTitle } from "../../../lib/national-chat-store.js";
 import { fetchPoliceNewsFeed } from "../../../lib/police-news-feed.js";
 import { chatRelatedNews } from "../../../lib/national-chat-news.js";
 import "../national.css";
@@ -159,6 +159,10 @@ export default function NationalAskPage() {
       block: "start",
       behavior: chatScrollBehavior(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true),
     });
+  }, [turns]);
+
+  useEffect(() => {
+    document.title = chatDocumentTitle(turns);
   }, [turns]);
 
   useEffect(() => {

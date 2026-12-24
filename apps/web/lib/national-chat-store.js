@@ -74,6 +74,14 @@ export function conversationTitle(turns) {
   return "";
 }
 
+export const CHAT_DOCUMENT_TITLE = "問一句｜警察工作知識查詢";
+
+export function chatDocumentTitle(turns) {
+  const title = conversationTitle(turns).replace(/\s+/g, " ").trim();
+  if (title === "") return CHAT_DOCUMENT_TITLE;
+  return `${title}｜${CHAT_DOCUMENT_TITLE}`;
+}
+
 export function loadConversations(storage) {
   if (!storage) return [];
   let raw;
