@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { conversationListItems, filterConversations } from "../lib/national-chat-store.js";
+import { conversationListItems, filterConversations, chatDocumentTitle } from "../lib/national-chat-store.js";
 import { chatFocusTarget, chatDraftCount } from "../lib/national-chat.js";
 import { chatScrollTarget, chatScrollBehavior } from "../lib/national-chat-scroll.js";
 
@@ -59,7 +59,7 @@ function chatHarness(page, saved, strict = false) {
   };
   const render = new Function('useState', 'useRef', 'useEffect', 'getChatStorage', 'loadConversations',
     'saveConversations', 'upsertConversation', 'conversationTitle', 'chatQuestionFromQuery', 'chatFocusTarget',
-    'chatScrollTarget', 'chatScrollBehavior', 'document', 'window', 'GATEWAY', 'chatDraftCount', 'filterConversations',
+    'chatScrollTarget', 'chatScrollBehavior', 'document', 'window', 'GATEWAY', 'chatDraftCount', 'filterConversations', 'chatDocumentTitle',
     `${body}\nreturn { selectConversation, setTurns, getTurns: () => turns };`);
   function flush() {
     let first = true;
@@ -69,7 +69,7 @@ function chatHarness(page, saved, strict = false) {
         (_, next) => { writes.push(next); return true; },
         (list, item) => [item, ...list.filter(entry => entry.id !== item.id)],
         () => 'title', () => '', chatFocusTarget, chatScrollTarget, chatScrollBehavior,
-        { getElementById: () => null }, { location: { search: '' } }, '', chatDraftCount, filterConversations);
+        { getElementById: () => null }, { location: { search: '' } }, '', chatDraftCount, filterConversations, chatDocumentTitle);
       const callbacks = effects;
       callbacks.forEach(effect => effect());
       if (first && strict && !mounted) callbacks.forEach(effect => effect());
