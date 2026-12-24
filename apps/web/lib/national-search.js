@@ -248,13 +248,17 @@ export function answerCitations(recordIds, records) {
   return citations;
 }
 
-// Markers mirror workers/query-gateway/src/national-empty-hint.js; order is law, then statistics.
+// Markers mirror workers/query-gateway/src/national-empty-hint.js; order is law, statistics, then the other notes.
 export const UNCOVERED_SOURCE_LINKS = Object.freeze([
   Object.freeze({ marker: "本站目前還沒有收錄法規條文", label: "全國法規資料庫（法務部）", url: "https://law.moj.gov.tw/" }),
   Object.freeze({ marker: "本站目前還沒有收錄法規條文", label: "全國警察法規（內政部警政署）", url: "https://www.npa.gov.tw/ch/app/folder/622" }),
   Object.freeze({ marker: "本站目前還沒有收錄法規條文", label: "內政部主管法規（警政分類）", url: "https://glrs.moi.gov.tw/LawCategoryContentList.aspx?CategoryID=10" }),
   Object.freeze({ marker: "本站目前還沒有收錄警政統計數字", label: "警政統計（內政部警政署）", url: "https://www.npa.gov.tw/ch/app/folder/592" }),
   Object.freeze({ marker: "本站目前還沒有收錄警政統計數字", label: "警政統計通報（內政部警政署）", url: "https://www.npa.gov.tw/ch/app/data/list?module=wg057&id=2218" }),
+  Object.freeze({ marker: "本站目前沒有收錄法院判決", label: "司法院裁判書查詢系統", url: "https://judgment.judicial.gov.tw/FJUD/default.aspx" }),
+  Object.freeze({ marker: "本站目前沒有收錄訴願決定書", label: "司法院裁判書查詢系統", url: "https://judgment.judicial.gov.tw/FJUD/default.aspx" }),
+  Object.freeze({ marker: "本站目前沒有收錄監察院", label: "監察院", url: "https://www.cy.gov.tw/" }),
+  Object.freeze({ marker: "本站目前沒有收錄個別交通違規罰單", label: "監理服務網", url: "https://www.mvdis.gov.tw/" }),
 ]);
 
 export function uncoveredSourceLinks(sentences) {
@@ -262,9 +266,15 @@ export function uncoveredSourceLinks(sentences) {
   const texts = sentences
     .filter(sentence => sentence && typeof sentence === "object" && typeof sentence.text === "string")
     .map(sentence => sentence.text);
+  const seen = new Set();
   return UNCOVERED_SOURCE_LINKS
     .filter(link => texts.some(text => text.includes(link.marker)))
-    .map(({ label, url }) => ({ label, url }));
+    .map(({ label, url }) => ({ label, url }))
+    .filter(link => {
+      if (seen.has(link.url)) return false;
+      seen.add(link.url);
+      return true;
+    });
 }
 
 export function validateNationalResponse(json) {
