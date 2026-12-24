@@ -36,7 +36,7 @@ function ChatRelatedNews({ data }) {
   return <div className="national-chat-news">
     <p>相關新聞（媒體報導，不是官方資料）：<a href={dashboardUrl} target="_blank" rel="noopener noreferrer">在新聞儀表板查看「{keyword}」的報導（另開視窗）</a></p>
     {items.length > 0 && <ul aria-label="相關新聞（媒體報導，不是官方資料）">
-      {items.map(item => <li key={item.url}><a href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a>{` · ${item.publisher} · ${item.date || "日期未提供"}`}</li>)}
+      {items.map(item => <li key={item.url}><a href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`${item.title}（媒體報導，另開視窗）`}>{item.title}</a>{` · ${item.publisher} · ${item.date || "日期未提供"}`}</li>)}
     </ul>}
   </div>;
 }
@@ -68,7 +68,7 @@ function ChatAnswer({ turn }) {
     </ol>}
     {officialLinks.length > 0 && <p className="national-chat-official-links">
       查官方網站：
-      {officialLinks.map((link, index) => <Fragment key={link.url}>{index > 0 && "、"}<a href={link.url} target="_blank" rel="noopener noreferrer">{link.label}</a></Fragment>)}
+      {officialLinks.map((link, index) => <Fragment key={link.url}>{index > 0 && "、"}<a href={link.url} target="_blank" rel="noopener noreferrer" aria-label={`${link.label}（另開視窗）`}>{link.label}</a></Fragment>)}
     </p>}
     {footer.asOf !== "" && <p className="national-chat-as-of">資料截至 {footer.asOf}</p>}
     <ChatRelatedNews data={turn.data} />
