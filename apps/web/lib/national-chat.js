@@ -476,6 +476,8 @@ const LY_FOLLOW_UP_CANDIDATES = ["警政署法規命令", "警政署新聞稿", 
   .map(label => ({ label, question: CHAT_STARTER_QUESTIONS.find(item => item.label === label).question }));
 const PROCUREMENT_FOLLOW_UP_CANDIDATES = ["警政署法規命令", "立法院議案", "警政署新聞稿"]
   .map(label => ({ label, question: CHAT_STARTER_QUESTIONS.find(item => item.label === label).question }));
+const CONSTITUTIONAL_FOLLOW_UP_CANDIDATES = ["警政署法規命令", "立法院議案", "警政署新聞稿"]
+  .map(label => ({ label, question: CHAT_STARTER_QUESTIONS.find(item => item.label === label).question }));
 
 export function chatFollowUpSuggestions(question, data) {
   if (!data || typeof data !== "object" || !Array.isArray(data.records) || data.records.length === 0) return [];
@@ -587,6 +589,8 @@ export function chatFollowUpSuggestions(question, data) {
         candidates = LY_FOLLOW_UP_CANDIDATES;
       } else if ([...kinds].some(kind => PROCUREMENT_KINDS.has(kind))) {
         candidates = PROCUREMENT_FOLLOW_UP_CANDIDATES;
+      } else if ([...kinds].some(kind => kind === "constitutional_judgment")) {
+        candidates = CONSTITUTIONAL_FOLLOW_UP_CANDIDATES;
       } else {
         return [];
       }
