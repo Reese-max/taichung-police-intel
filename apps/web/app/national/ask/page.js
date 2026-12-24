@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
-import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, CHAT_QUESTION_LIMIT, chatDraftCount, chatDraftAfterSend, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatHistory, chatAnswerSources, chatLeadFirstAnswer, chatSourceDetails, chatAnswerSections, chatAnswerFooter, chatCityLawLinks, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, editTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget, chatTurnTimeLabel, chatNoAnswerMessage, chatShowsSuggestions, chatCopyButtonLabel, chatOtherRecords, chatPlainText } from "../../../lib/national-chat.js";
+import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, CHAT_QUESTION_LIMIT, chatDraftCount, chatDraftAfterSend, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatShareUrl, chatHistory, chatAnswerSources, chatLeadFirstAnswer, chatSourceDetails, chatAnswerSections, chatAnswerFooter, chatCityLawLinks, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, editTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget, chatTurnTimeLabel, chatNoAnswerMessage, chatShowsSuggestions, chatCopyButtonLabel, chatOtherRecords, chatPlainText } from "../../../lib/national-chat.js";
 import { answerCopyText } from "../../../lib/national-answer-copy.js";
 import { chatConversationCopyText } from "../../../lib/national-chat-export.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
@@ -325,6 +325,17 @@ export default function NationalAskPage() {
     }
   }
 
+  async function copyShareLink(turn) {
+    const url = chatShareUrl(window.location.href, turn);
+    if (!url) { setCopyNotice({ id: turn.id, text: "無法產生這題的連結。" }); return; }
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopyNotice({ id: turn.id, text: "已複製這題的連結，開啟後會自動重問這一題。" });
+    } catch {
+      setCopyNotice({ id: turn.id, text: `無法自動複製，請手動複製這個連結：${url}` });
+    }
+  }
+
   async function copyConversation() {
     const text = chatConversationCopyText(turns);
     if (!text) return;
@@ -432,6 +443,8 @@ export default function NationalAskPage() {
           {searchPath !== "" && <p className="national-chat-search-link"><Link href={searchPath}>到查詢頁看相同條件的所有紀錄</Link></p>}
           {turn.status === "done" && turn.data?.answer
             && <button type="button" aria-label={chatCopyButtonLabel(turn.question, index)} className="national-chat-action" onClick={() => copyTurn(turn)}>複製</button>}
+          {turn.status === "done" && turn.data?.answer
+            && <button type="button" aria-label={`複製第 ${index + 1} 題的連結`} className="national-chat-action" onClick={() => copyShareLink(turn)}>複製連結</button>}
           {turn.status === "done" && index === turns.length - 1 && !turns.some(t => t.status === "loading")
             && <button type="button" className="national-chat-action" onClick={() => regenerate(turn.id)}>重新產生</button>}
           {(turn.status === "done" || turn.status === "error") && index === turns.length - 1 && !turns.some(t => t.status === "loading")

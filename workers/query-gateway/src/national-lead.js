@@ -108,6 +108,8 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
   let text = qaText && billText ? `${qaText}；另有 ${bills.length} 筆議案` : qaText || billText || writtenText || (firstTitle ? `相關紀錄包括「${firstTitle}」` : "相關紀錄未標示標題");
   if ((qaText || billText) && Array.from(text).length > 79) text = qaText && billText ? `本頁有 ${qa.length} 筆議會質詢問答及 ${bills.length} 筆議案${titles.length ? `，包括「${titles[0]}」` : ""}` : (qaText ? `本頁有 ${qa.length} 筆議會質詢問答${names.length ? `，至少 ${names.length} 位提問議員包括${names.slice(0, 3).join("、")}` : ""}` : `本頁有 ${bills.length} 筆議案${titles.length ? `，包括「${titles[0]}」` : ""}`);
   let lead = { text: text + "。", record_ids: writtenScoped.length && text === writtenText ? writtenScoped.map(row => row.id) : list.map(row => row.id) };
+  let replyLead = null;
+  let askedNote = null;
   if (asksHowPoliceAnswered(question)) {
     const dateOf = row => typeof row.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(row.event_date) ? row.event_date.slice(0, 10) : "";
     const replied = qa.filter(row => typeof row.outcome === "string" && row.outcome.trim());
@@ -116,6 +118,7 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
       : [];
     const compact = question.replace(/\s+/g, "");
     const councilor = replied.flatMap(namesOf).find(name => compact.includes(name));
+    const askedName = qa.flatMap(namesOf).find(name => compact.includes(name));
     let pool = replied;
     if (councilor) {
       const scoped = replied.filter(row => namesOf(row).includes(councilor));
@@ -146,6 +149,14 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
       text = sentence(20, 40);
       const full = sentence(60, 120);
       lead = full === text ? { text, record_ids: [record.id] } : { text, source_text: full, record_ids: [record.id] };
+      replyLead = lead;
+      if (askedName !== undefined && !replied.some(row => namesOf(row).includes(askedName))) {
+        const asked = qa.filter(row => namesOf(row).includes(askedName));
+        askedNote = {
+          text: `${askedName}議員在本頁的 ${asked.length} 筆質詢問答都沒有警察局答復摘錄，以上答復來自其他議員的質詢。`,
+          record_ids: asked.map(row => row.id).slice(0, 5),
+        };
+      }
     } else {
       const gap = billReplyGapLeadSentence(list, question);
       if (gap !== null) lead = gap;
@@ -157,7 +168,7 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
     const noFiguresLead = noFiguresLeadSentence(list, question);
     if (noFiguresLead !== null) lead = noFiguresLead;
   }
-  const change = replyChangeLeadSentence(list, question);
+  const change = replyChangeLeadSentence(list, question, keyword);
   if (change !== null) lead = change;
   const content = sentences.findIndex(sentence => !caveats.includes(sentence) && sentence.record_ids?.length > 0
     && !/^(共找到 |本頁列出 |在 .*期間查不到|在 .*之後查不到|在 .*之前查不到|查詢條件：)/.test(sentence.text));
@@ -169,6 +180,78 @@ export function leadTemplateAnswer(sentences, records, caveats = [], filters = {
       });
     return text === sentence.text ? sentence : { ...sentence, text, source_text: sentence.text };
   });
-  if (content < 0) return [lead, ...sentences];
-  return [lead, sentences[content], ...sentences.slice(0, content), ...sentences.slice(content + 1)];
+  const note = askedNote !== null && lead === replyLead ? askedNote : null;
+  if (content < 0) return note === null ? [lead, ...sentences] : [lead, note, ...sentences];
+  const rest = [...sentences.slice(0, content), ...sentences.slice(content + 1)];
+  return note === null ? [lead, sentences[content], ...rest] : [lead, note, sentences[content], ...rest];
+}
+
+// Earlier replies on the same topic, mirroring the reply-lead pool so sorted[0] is the lead's record.
+function earlierReplies(records, question, filters = {}) {
+  if (!Array.isArray(records) || !asksHowPoliceAnswered(question)) return null;
+  const compact = question.replace(/\s+/g, "");
+  if (/一致|前後|改口|變化|改變|數字|時程|進度/.test(compact)) return null;
+  const replied = records.filter(record => record !== null && typeof record === "object"
+    && Number.isSafeInteger(record.id) && record.kind === "council_qa"
+    && typeof record.outcome === "string" && record.outcome.trim() !== "");
+  const namesOf = row => typeof row.proposer === "string"
+    ? row.proposer.split(/[、，,；;\s]+/).map(name => name.replace(/議員$/, "")).filter(name => /^[\p{Script=Han}]{2,5}$/u.test(name))
+    : [];
+  const councilor = replied.flatMap(namesOf).find(name => compact.includes(name));
+  let pool = replied;
+  if (councilor) {
+    const scoped = replied.filter(row => namesOf(row).includes(councilor));
+    if (scoped.length) pool = scoped;
+  }
+  const keyword = typeof filters?.q === "string" ? filters.q.trim() : "";
+  const terms = keyword && Array.from(keyword).length <= 10 && !/[「」。！？\r\n]/.test(keyword)
+    ? keyword.split(/\s+/).filter(Boolean)
+    : [];
+  if (terms.length) {
+    const topical = pool.filter(row => typeof row.title === "string" && terms.every(term => row.title.includes(term)));
+    if (topical.length) pool = topical;
+  }
+  const dateOf = row => typeof row.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(row.event_date) ? row.event_date.slice(0, 10) : "";
+  const sorted = [...pool].sort((a, b) => dateOf(b).localeCompare(dateOf(a)));
+  const leadRecord = sorted[0];
+  if (!leadRecord) return null;
+  const seen = new Set([leadRecord.outcome.trim()]);
+  const picks = [];
+  for (const row of sorted.slice(1)) {
+    if (picks.length >= 2) break;
+    if (seen.has(row.outcome.trim())) continue;
+    seen.add(row.outcome.trim());
+    picks.push(row);
+  }
+  if (!picks.length) return null;
+  const cut = (value, limit) => {
+    const chars = Array.from(value.trim().split(/[「」\r\n]/, 1)[0]);
+    return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : chars.join("");
+  };
+  const item = (row, titleLimit, quoteLimit) => {
+    const date = dateOf(row) || "日期未標示";
+    const name = cut(typeof row.proposer === "string" ? row.proposer.trim().replace(/議員$/, "") : "", 20);
+    const title = cut(typeof row.title === "string" ? row.title : "", titleLimit);
+    const quote = cut(row.outcome, quoteLimit);
+    return title ? `${date} ${name ? `${name}議員問` : "被問到"}「${title}」時答「${quote}」` : `${date} 答「${quote}」`;
+  };
+  const text = "較早的答復還有：" + picks.map(row => item(row, 20, 40)).join("；") + "。";
+  const full = "較早的答復還有：" + picks.map(row => item(row, 60, 120)).join("；") + "。";
+  const record_ids = picks.map(row => row.id);
+  return { sentence: full === text ? { text, record_ids } : { text, source_text: full, record_ids }, leadRecord };
+}
+
+export function earlierRepliesSentence(records, question, filters = {}) {
+  return earlierReplies(records, question, filters)?.sentence ?? null;
+}
+
+export function applyEarlierReplies(sentences, records, question, filters = {}) {
+  if (!Array.isArray(sentences)) return sentences;
+  const result = earlierReplies(records, question, filters);
+  if (result === null) return sentences;
+  const index = sentences.findIndex(sentence => typeof sentence?.text === "string"
+    && sentence.text.includes("最近一次答復在 ")
+    && Array.isArray(sentence.record_ids) && sentence.record_ids.length === 1 && sentence.record_ids[0] === result.leadRecord.id);
+  if (index < 0) return sentences;
+  return [...sentences.slice(0, index + 1), result.sentence, ...sentences.slice(index + 1)];
 }

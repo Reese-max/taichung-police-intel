@@ -63,6 +63,23 @@ export function chatUrlWithoutQuery(href) {
   return url.pathname + url.search + url.hash;
 }
 
+export function chatShareUrl(href, turn) {
+  if (typeof href !== "string" || href === "") return "";
+  let url;
+  try { url = new URL(href); } catch { return ""; }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+  if (!turn || typeof turn !== "object" || turn.status !== "done") return "";
+  const standalone = turn.data?.standalone_question;
+  const question = typeof standalone === "string" && standalone.trim() !== ""
+    ? standalone.trim()
+    : (typeof turn.question === "string" ? turn.question.trim() : "");
+  if (question === "" || question.length > 200 || question.includes("\0")) return "";
+  url.search = "";
+  url.hash = "";
+  url.searchParams.set("q", question);
+  return url.toString();
+}
+
 export function chatTurnTimeLabel(turn) {
   if (!turn || typeof turn !== "object") return "";
   if (turn.status !== "done" && turn.status !== "error") return "";
@@ -263,6 +280,11 @@ export const CITY_LAW_LINKS = Object.freeze({
   "高雄市": Object.freeze({ label: "高雄市政府主管法規共用系統", url: "https://outlaw.kcg.gov.tw/" }),
 });
 
+// 網址來自 docs/govintel/POLICE_KNOWLEDGE_SOURCES.md 的高雄市警察局主管法規清單探測結果。
+export const CITY_POLICE_LAW_LINKS = Object.freeze({
+  "高雄市": Object.freeze({ label: "高雄市政府警察局主管法規", url: "https://outlaw.kcg.gov.tw/LawCategoryContentList.aspx?CategoryID=08" }),
+});
+
 export function chatCityLawLinks(answer, filters) {
   if (!answer || typeof answer !== "object" || !Array.isArray(answer.sentences)) return [];
   const hasLawNote = answer.sentences.some(sentence =>
@@ -271,8 +293,14 @@ export function chatCityLawLinks(answer, filters) {
   if (!filters || typeof filters !== "object" || typeof filters.jurisdiction !== "string") return [];
   const jurisdiction = filters.jurisdiction.trim().replace(/^台/, "臺");
   if (!Object.hasOwn(CITY_LAW_LINKS, jurisdiction)) return [];
-  const { label, url } = CITY_LAW_LINKS[jurisdiction];
-  return [{ label, url }];
+  const links = [];
+  if (Object.hasOwn(CITY_POLICE_LAW_LINKS, jurisdiction)) {
+    const police = CITY_POLICE_LAW_LINKS[jurisdiction];
+    links.push({ label: police.label, url: police.url });
+  }
+  const city = CITY_LAW_LINKS[jurisdiction];
+  links.push({ label: city.label, url: city.url });
+  return links;
 }
 
 export function chatSearchPagePath(data) {
@@ -477,18 +505,25 @@ export function chatFollowUpSuggestions(question, data) {
     if (typeof data.standalone_question === "string") askedTexts.push(data.standalone_question.replace(/\s+/g, ""));
     candidates = candidates.filter(candidate => !candidate.intent || !askedTexts.some(text => candidate.intent.test(text)));
     const proposers = new Map();
+    const namedProposers = new Map();
     for (const record of data.records) {
       if (!COUNCIL_KINDS.has(record?.kind) || record.jurisdiction !== jurisdiction || typeof record.proposer !== "string") continue;
       const name = record.proposer.trim();
-      if (!/^[一-鿿]{2,4}$/.test(name)) continue;
-      proposers.set(name, (proposers.get(name) || 0) + 1);
+      if (/^[一-鿿]{2,4}$/.test(name)) proposers.set(name, (proposers.get(name) || 0) + 1);
+      const seen = new Set();
+      for (const piece of record.proposer.split(/[、，,；;\s]+/)) {
+        const part = piece.trim().replace(/議員$/, "").replace(/等[0-9０-９一二兩三四五六七八九十]+[人位]$/, "");
+        if (!/^[一-鿿]{2,4}$/.test(part) || seen.has(part)) continue;
+        seen.add(part);
+        namedProposers.set(part, (namedProposers.get(part) || 0) + 1);
+      }
     }
     const trimmedAsk = value => typeof value === "string" ? value.trim() : "";
     const askedQuestion = trimmedAsk(question);
     const askedStandalone = trimmedAsk(data.standalone_question);
     let councilor = "";
     let top = 0;
-    for (const [name, count] of proposers) {
+    for (const [name, count] of namedProposers) {
       if ((askedQuestion.includes(name) || askedStandalone.includes(name)) && count > top) {
         top = count;
         councilor = name;
@@ -496,6 +531,7 @@ export function chatFollowUpSuggestions(question, data) {
     }
     const named = councilor !== "";
     if (!named) {
+      top = 0;
       for (const [name, count] of proposers) {
         if (count > top) { top = count; councilor = name; }
       }
@@ -511,6 +547,20 @@ export function chatFollowUpSuggestions(question, data) {
       }
     } else if (councilor !== "") {
       candidates.unshift({ label: "同一議員的其他質詢", question: `${jurisdiction}議會${councilor}議員問過警察局哪些問題？` });
+    }
+    const councilRecords = data.records.filter(record => COUNCIL_KINDS.has(record?.kind) && record.jurisdiction === jurisdiction);
+    if (councilRecords.length > 0 && councilRecords.every(record => record.kind === "council_transcript")) {
+      const catalogCandidates = [];
+      if (named) {
+        catalogCandidates.push({ label: "這位議員列名的質詢日", question: `${jurisdiction}議會${councilor}議員列名過哪些質詢日期？` });
+      }
+      if (!askedTexts.some(text => /最近一次|最近一場|最新一次|最新一場|最後一次|上一次|上次/.test(text))) {
+        catalogCandidates.push({ label: "最近一次質詢", question: `${jurisdiction}議會最近一次質詢是哪一天？有哪些議員列名？` });
+      }
+      if (!askedTexts.some(text => /每次|重複|連續|多次/.test(text))) {
+        catalogCandidates.push({ label: "每次都列名的議員", question: `${jurisdiction}議會哪幾位議員每次質詢都列名？` });
+      }
+      candidates = catalogCandidates;
     }
   } else if (keyword !== "") {
     candidates = [

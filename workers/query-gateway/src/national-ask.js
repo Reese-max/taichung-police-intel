@@ -5,10 +5,12 @@ import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGapSentences, replyStatusLabel, applyPendingReplyLead } from "./national-reply-gap.js";
 import { applyFollowupCommitmentLead } from "./national-followup-lead.js";
 import { applyReaskLead } from "./national-reask-lead.js";
-import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence, uncoveredJudgmentSentence } from "./national-empty-hint.js";
+import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence, uncoveredJudgmentSentence, uncoveredBudgetSentence, uncoveredPersonalDataSentence, uncoveredPersonnelSentence, uncoveredInternalDocSentence, uncoveredContactSentence, uncoveredTrafficCaseSentence, uncoveredRemedySentence, uncoveredOversightSentence, uncoveredForeignSentence, uncoveredServiceSentence, uncoveredOfficialsSentence, uncoveredCouncilorProfileSentence } from "./national-empty-hint.js";
 import { leadIntentSentence } from "./national-lead.js";
 import { leadTemplateAnswer } from "./national-lead.js";
-import { applyForecastLead, applyCouncilorRankLead, applyBillResultLead, applyLatestMeetingLead, applyCatalogLatestMeetingLead, applyCatalogEveryMeetingLead, applyRepeatAskerLead, applyCouncilorHistoryLead, applyCouncilorHistoryTopics, applyTermGrowthLead } from "./national-forecast-lead.js";
+import { applyEarlierReplies } from "./national-lead.js";
+import { applyEarlierFigures } from "./national-figures-lead.js";
+import { applyForecastLead, applyCouncilorRankLead, applyCouncilorRankExamples, applyBillResultLead, applyLatestMeetingLead, applyCatalogLatestMeetingLead, applyCatalogEveryMeetingLead, applyRepeatAskerLead, applyCouncilorHistoryLead, applyCouncilorHistoryTopics, applyTermGrowthLead } from "./national-forecast-lead.js";
 import { applyUnclearReplyLead } from "./national-unclear-reply-lead.js";
 import { applyImprovementPledgeLead } from "./national-pledge-lead.js";
 import { applyCrossCityLead } from "./national-cross-city-lead.js";
@@ -16,7 +18,9 @@ import { applyOfficialLatestLead } from "./national-official-lead.js";
 import { applyProcurementLatestLead } from "./national-procurement-lead.js";
 import { applyLyInterpLatestLead, applyLyBillLatestLead } from "./national-ly-lead.js";
 import { applyCouncilorAskedYesNoLead } from "./national-forecast-lead.js";
-import { applyCatalogCouncilorLead, applyCatalogCouncilorRankLead } from "./national-catalog-councilor-lead.js";
+import { applyCouncilorAskedCountLead } from "./national-councilor-count-lead.js";
+import { applyEarliestAskedLead } from "./national-earliest-lead.js";
+import { applyCatalogCouncilorLead, applyCatalogCouncilorRankLead, applyCatalogForecastLead } from "./national-catalog-councilor-lead.js";
 
 export const MODEL = "MiniMax-M2.7";
 export const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
@@ -76,6 +80,13 @@ export function impliedDateRange(question, day, jurisdiction) {
     if (range.to > day) range.to = day;
     return range;
   };
+  const quarter = (year, q) => {
+    const range = { from: `${year}-${String(3 * q - 2).padStart(2, "0")}-01`, to: new Date(Date.UTC(year, 3 * q, 0)).toISOString().slice(0, 10) };
+    if (range.from > day) return {};
+    if (range.to > day) range.to = day;
+    return range;
+  };
+  const quarterNumber = value => ({ 1: 1, 一: 1, 2: 2, 二: 2, 3: 3, 三: 3, 4: 4, 四: 4 })[value];
   const termNumber = value => {
     if (/^[0-9]+$/.test(value)) return Number(value);
     const digit = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
@@ -86,10 +97,39 @@ export function impliedDateRange(question, day, jurisdiction) {
     if (chars.length === 3 && chars[1] === "十" && digit[chars[0]] !== undefined && digit[chars[2]] !== undefined) return digit[chars[0]] * 10 + digit[chars[2]];
     return NaN;
   };
+  const monthRange = (startYear, startMonth, endYear, endMonth) => {
+    if (startYear > endYear || (startYear === endYear && startMonth > endMonth)) {
+      [startYear, endYear] = [endYear, startYear];
+      [startMonth, endMonth] = [endMonth, startMonth];
+    }
+    const range = { from: `${startYear}-${String(startMonth).padStart(2, "0")}-01`, to: new Date(Date.UTC(endYear, endMonth, 0)).toISOString().slice(0, 10) };
+    if (range.from > day) return {};
+    if (range.to > day) range.to = day;
+    return range;
+  };
+  const monthSpan = question.match(/(?<![0-9])(20\d{2}|1[01]\d)\s*年\s*(1[0-2]|0?[1-9])\s*月\s*(?:至|到|~|～|-|－|—|–)\s*(?:(20\d{2}|1[01]\d)\s*年\s*)?(1[0-2]|0?[1-9])\s*月/);
+  if (monthSpan) {
+    const startYear = westernYear(monthSpan[1]);
+    return monthRange(startYear, Number(monthSpan[2]), monthSpan[3] === undefined ? startYear : westernYear(monthSpan[3]), Number(monthSpan[4]));
+  }
   const yearMonth = question.match(/(?<![0-9])(20\d{2}|1[01]\d)\s*年\s*(1[0-2]|0?[1-9])\s*月/);
   if (yearMonth) {
     const year = westernYear(yearMonth[1]), month = Number(yearMonth[2]);
+    const rest = question.slice(yearMonth.index + yearMonth[0].length);
+    if (/^\s*(?:以來|起|迄今|至今)/.test(rest)) {
+      const from = `${year}-${String(month).padStart(2, "0")}-01`;
+      return from > day ? {} : { from, to: day };
+    }
     return { from: `${year}-${String(month).padStart(2, "0")}-01`, to: new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10) };
+  }
+  const yearSpan = question.match(/(?<![0-9])(20\d{2}|1[01]\d)\s*(?:年度?)?\s*(?:至|到|~|～|-|－|—|–)\s*(20\d{2}|1[01]\d)\s*年度?(?!\s*[0-9])/);
+  if (yearSpan) {
+    let start = westernYear(yearSpan[1]), end = westernYear(yearSpan[2]);
+    if (start > end) [start, end] = [end, start];
+    const range = { from: `${start}-01-01`, to: `${end}-12-31` };
+    if (range.from > day) return {};
+    if (range.to > day) range.to = day;
+    return range;
   }
   const wholeYear = question.match(/(?<![0-9])(20\d{2}|1[01]\d)\s*年(?:度)?(?!\s*[0-9])/);
   if (wholeYear) {
@@ -97,6 +137,8 @@ export function impliedDateRange(question, day, jurisdiction) {
     const rest = question.slice(wholeYear.index + wholeYear[0].length);
     const halfMatch = rest.match(/^\s*(上|下)半年/);
     if (halfMatch) return half(year, halfMatch[1]);
+    const quarterMatch = rest.match(/^\s*(?:第\s*([1-4一二三四])\s*季|[Qq]([1-4]))/);
+    if (quarterMatch) return quarter(year, quarterNumber(quarterMatch[1] ?? quarterMatch[2]));
     const since = /^\s*(?:以來|起|迄今|至今)/.test(rest);
     return { from: `${year}-01-01`, to: since ? day : `${year}-12-31` };
   }
@@ -128,8 +170,30 @@ export function impliedDateRange(question, day, jurisdiction) {
       return start < base.year ? {} : { from: `${start}-12-25`, to: day };
     }
   }
+  const relMonth = question.match(/(今年|本年|去年|前年)(?:度)?\s*(1[0-2]|0?[1-9])\s*月(?:\s*(?:至|到|~|～|-|－|—|–)\s*(1[0-2]|0?[1-9])\s*月)?/);
+  if (relMonth) {
+    const year = { 今年: Y, 本年: Y, 去年: Y - 1, 前年: Y - 2 }[relMonth[1]];
+    const month = Number(relMonth[2]);
+    if (relMonth[3] === undefined && /^\s*(?:以來|起|迄今|至今)/.test(question.slice(relMonth.index + relMonth[0].length))) {
+      const from = `${year}-${String(month).padStart(2, "0")}-01`;
+      return from > day ? {} : { from, to: day };
+    }
+    return monthRange(year, month, year, Number(relMonth[3] ?? month));
+  }
   const relHalf = question.match(/(今年|本年|去年|前年)(?:度)?\s*(上|下)半年/);
   if (relHalf) return half(({ 今年: Y, 本年: Y, 去年: Y - 1, 前年: Y - 2 })[relHalf[1]], relHalf[2]);
+  const relQuarter = question.match(/(今年|本年|去年|前年)(?:度)?\s*(?:第\s*([1-4一二三四])\s*季|[Qq]([1-4]))/);
+  if (relQuarter) return quarter(({ 今年: Y, 本年: Y, 去年: Y - 1, 前年: Y - 2 })[relQuarter[1]], quarterNumber(relQuarter[2] ?? relQuarter[3]));
+  const relSince = question.match(/(去年|前年)(?:度)?\s*(?:以來|起|迄今|至今|到今年|至今年|到現在|至現在)/);
+  if (relSince) return { from: `${relSince[1] === "去年" ? Y - 1 : Y - 2}-01-01`, to: day };
+  const bareHalf = question.match(/(上|下)半年/);
+  if (bareHalf) {
+    if (bareHalf[1] === "上") return half(Y, "上");
+    return half(day >= `${Y}-07-01` ? Y : Y - 1, "下");
+  }
+  const currentQuarter = Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1;
+  if (/上一?個?季(?!節)|上個季度/.test(question)) return quarter(currentQuarter === 1 ? Y - 1 : Y, currentQuarter === 1 ? 4 : currentQuarter - 1);
+  if (/(?:本|這一?|這個)季(?!節)|本季度|這個季度/.test(question)) return quarter(Y, currentQuarter);
   if (/今年度|本年度|今年/.test(question)) return { from: day.slice(0, 4) + "-01-01", to: day };
   if (/去年度|去年/.test(question)) return { from: (Number(day.slice(0, 4)) - 1) + "-01-01", to: (Number(day.slice(0, 4)) - 1) + "-12-31" };
   if (/前年度|前年/.test(question)) return { from: `${Y - 2}-01-01`, to: `${Y - 2}-12-31` };
@@ -1137,6 +1201,30 @@ export async function handleNationalAsk(request, env, responseJson) {
     missingCouncilor = councilorNotFoundSentence(councilorName, result.records);
     if (missingCouncilor !== null) answer.sentences.unshift(missingCouncilor);
   }
+  const uncoveredPersonal = uncoveredPersonalDataSentence(question);
+  if (uncoveredPersonal !== null) answer.sentences.unshift(uncoveredPersonal);
+  const uncoveredPersonnel = uncoveredPersonnelSentence(question);
+  if (uncoveredPersonnel !== null) answer.sentences.unshift(uncoveredPersonnel);
+  const uncoveredInternalDoc = uncoveredInternalDocSentence(question);
+  if (uncoveredInternalDoc !== null) answer.sentences.unshift(uncoveredInternalDoc);
+  const uncoveredContact = uncoveredContactSentence(question);
+  if (uncoveredContact !== null) answer.sentences.unshift(uncoveredContact);
+  const uncoveredTrafficCase = uncoveredTrafficCaseSentence(question);
+  if (uncoveredTrafficCase !== null) answer.sentences.unshift(uncoveredTrafficCase);
+  const uncoveredRemedy = uncoveredRemedySentence(question);
+  if (uncoveredRemedy !== null) answer.sentences.unshift(uncoveredRemedy);
+  const uncoveredOversight = uncoveredOversightSentence(question);
+  if (uncoveredOversight !== null) answer.sentences.unshift(uncoveredOversight);
+  const uncoveredForeign = uncoveredForeignSentence(question);
+  if (uncoveredForeign !== null) answer.sentences.unshift(uncoveredForeign);
+  const uncoveredService = uncoveredServiceSentence(question);
+  if (uncoveredService !== null) answer.sentences.unshift(uncoveredService);
+  const uncoveredOfficials = uncoveredOfficialsSentence(question);
+  if (uncoveredOfficials !== null) answer.sentences.unshift(uncoveredOfficials);
+  const uncoveredCouncilorProfile = uncoveredCouncilorProfileSentence(question);
+  if (uncoveredCouncilorProfile !== null) answer.sentences.unshift(uncoveredCouncilorProfile);
+  const uncoveredBudget = uncoveredBudgetSentence(question);
+  if (uncoveredBudget !== null) answer.sentences.unshift(uncoveredBudget);
   const uncoveredJudgment = uncoveredJudgmentSentence(question);
   if (uncoveredJudgment !== null) answer.sentences.unshift(uncoveredJudgment);
   const uncoveredCouncil = uncoveredCouncilSentence(question);
@@ -1205,12 +1293,15 @@ export async function handleNationalAsk(request, env, responseJson) {
   }
   if (answer.kind === "template" && result.records.length > 0) {
     answer.sentences = leadTemplateAnswer(answer.sentences, result.records, [missingCouncilor, uncoveredNote, uncoveredCouncil], filters, question);
+    answer.sentences = applyEarlierReplies(answer.sentences, result.records, question, filters);
+    answer.sentences = applyEarlierFigures(answer.sentences, result.records, question);
     answer.sentences = applyOfficialLatestLead(answer.sentences, result.records);
     answer.sentences = applyProcurementLatestLead(answer.sentences, result.records);
     answer.sentences = applyLyInterpLatestLead(answer.sentences, result.records);
     answer.sentences = applyLyBillLatestLead(answer.sentences, result.records);
     answer.sentences = applyForecastLead(answer.sentences, result.records, question);
     answer.sentences = applyCouncilorRankLead(answer.sentences, result.records, question);
+    answer.sentences = applyCouncilorRankExamples(answer.sentences, result.records, question);
     answer.sentences = applyBillResultLead(answer.sentences, result.records, question);
     answer.sentences = applyPendingReplyLead(answer.sentences, result.records, question);
     answer.sentences = applyFollowupCommitmentLead(answer.sentences, result.records, question);
@@ -1221,9 +1312,12 @@ export async function handleNationalAsk(request, env, responseJson) {
     answer.sentences = applyCatalogEveryMeetingLead(answer.sentences, result.records, question);
     answer.sentences = applyCatalogCouncilorLead(answer.sentences, result.records, question);
     answer.sentences = applyCatalogCouncilorRankLead(answer.sentences, result.records, question);
+    answer.sentences = applyCatalogForecastLead(answer.sentences, result.records, question);
     answer.sentences = applyCouncilorHistoryLead(answer.sentences, result.records, question);
     answer.sentences = applyCouncilorHistoryTopics(answer.sentences, result.records, question);
     answer.sentences = applyCouncilorAskedYesNoLead(answer.sentences, result.records, question);
+    answer.sentences = applyCouncilorAskedCountLead(answer.sentences, result.records, question);
+    answer.sentences = applyEarliestAskedLead(answer.sentences, result.records, question, typeof result.next_cursor === "string");
     answer.sentences = applyUnclearReplyLead(answer.sentences, result.records, question);
     answer.sentences = applyImprovementPledgeLead(answer.sentences, result.records, question);
     answer.sentences = applyCrossCityLead(answer.sentences, result.records, question);

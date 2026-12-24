@@ -1,4 +1,4 @@
-import { councilQaIntentPrefix, BILL_REFERRAL_KINDS, LATEST_DAY_PREFIX, REPEAT_PREFIX, meetingTypeFromQuestion, asksLatestMeeting, asksTermGrowth, catalogMeetingKeywords } from "./national-forecast.js";
+import { councilQaIntentPrefix, BILL_REFERRAL_KINDS, LATEST_DAY_PREFIX, REPEAT_PREFIX, meetingTypeFromQuestion, asksLatestMeeting, asksLatestSession, asksTermGrowth, catalogMeetingKeywords } from "./national-forecast.js";
 import { asksHowPoliceAnswered } from "./national-lead.js";
 import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 
@@ -92,21 +92,34 @@ export function forecastLeadSentence(records, question) {
     ranked = rank(pool);
   }
   if (ranked.length === 0) return null;
+  // A term every title shares (e.g. the searched topic) tops the ranking but
+  // forecasts nothing; split it out and rank only the other co-asked topics.
+  let universal = null;
+  let rest = ranked;
+  if (fallbackName === null && pool.length >= 2
+    && ranked.some(entry => entry.count === pool.length)
+    && ranked.some(entry => entry.count < pool.length)) {
+    universal = ranked.filter(entry => entry.count === pool.length);
+    rest = ranked.filter(entry => entry.count < pool.length);
+  }
   const requested = requestedTopicCount(question);
   const limit = requested ?? 3;
-  const shown = ranked.slice(0, limit);
+  const shown = rest.slice(0, limit);
   const items = shown.map(({ term, count }) => `${term}（${count} 筆）`).join("、");
   const basis = written ? "依過去書面質詢次數推估，" : "依過去質詢次數推估，";
   const prefix = councilor !== null
     ? `${basis}${councilor}議員最可能再問`
     : `${basis}最可能再被問的警政議題是`;
-  const shortfall = requested !== null && ranked.length < requested
-    ? `（本頁只找到 ${ranked.length} 個，少於問的 ${requested} 個）`
+  const label = written ? "書面質詢" : "質詢";
+  const sharedPrefix = universal === null ? null
+    : `${basis}${councilor === null ? "" : `${councilor}議員`}本頁 ${pool.length} 筆${label}標題都含${universal.map(entry => `「${entry.term}」`).join("、")}；除此之外，${councilor === null ? "最可能再被問的警政議題是" : `${councilor}議員最可能再問`}`;
+  const shortfall = requested !== null && rest.length < requested
+    ? `（本頁只找到 ${rest.length} 個，少於問的 ${requested} 個）`
     : "";
   const note = fallbackName === null ? null
-    : `${fallbackName}議員在本頁的 ${fallbackRecords.length} 筆${written ? "書面質詢" : "質詢"}標題沒有可計數的警政詞，以上改計全部議員`;
+    : `${fallbackName}議員在本頁的 ${fallbackRecords.length} 筆${label}標題沒有可計數的警政詞，以上改計全部議員`;
   const text = note === null
-    ? `${prefix}${items}${shortfall}。`
+    ? `${sharedPrefix ?? prefix}${items}${shortfall}。`
     : `${prefix}${items}；${note}。`;
   const shownTerms = shown.map(entry => entry.term);
   const seen = new Set();
@@ -146,7 +159,7 @@ export function forecastLeadSentence(records, question) {
     return `${term}（${count} 筆，最近 ${day(record)}「${cutTitle(record.title)}」）`;
   });
   const sourceText = note === null
-    ? `${prefix}${sourceItems.join("、")}${shortfall}。`
+    ? `${sharedPrefix ?? prefix}${sourceItems.join("、")}${shortfall}。`
     : `${prefix}${sourceItems.join("、")}；${note}。`;
   return hasBasis ? { text, source_text: sourceText, record_ids } : { text, record_ids };
 }
@@ -166,9 +179,9 @@ const COUNCILOR_RANK_PREFIX = "依本頁質詢問答，提問議員與質詢日�
 const COUNCILOR_RANK_KINDS = new Set(["council_qa", "council_written_interpellation"]);
 const COUNCILOR_RANK_QUESTION = /哪(?:些|位|一位|幾位|幾個|個)(?:市|縣)?議員|誰問|誰質詢/;
 
-// Which-councilor questions get a direct first sentence: the councilors who
-// asked the most records on this page, each with their latest question date.
-export function councilorRankLeadSentence(records, question) {
+// Shared eligibility + ranking for which-councilor questions: the councilors
+// who asked the most records on this page, each with their latest date.
+function rankCouncilors(records, question) {
   if (typeof question !== "string") return null;
   if (councilQaIntentPrefix(question) !== COUNCILOR_RANK_PREFIX) return null;
   if (!COUNCILOR_RANK_QUESTION.test(question.replace(/\s+/g, ""))) return null;
@@ -184,7 +197,7 @@ export function councilorRankLeadSentence(records, question) {
     if (names.length === 0) continue;
     const date = typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)
       ? record.event_date.slice(0, 10) : "";
-    eligible.push({ id: record.id, names, date });
+    eligible.push({ id: record.id, names, date, record });
   }
   if (eligible.length === 0) return null;
   const stats = new Map();
@@ -202,6 +215,15 @@ export function councilorRankLeadSentence(records, question) {
   const ranked = [...stats.values()].sort((a, b) => b.count - a.count
     || (a.date === "" ? (b.date === "" ? 0 : 1) : b.date === "" ? -1 : b.date.localeCompare(a.date))
     || a.first - b.first);
+  return { eligible, stats, ranked };
+}
+
+// Which-councilor questions get a direct first sentence: the councilors who
+// asked the most records on this page, each with their latest question date.
+export function councilorRankLeadSentence(records, question) {
+  const rank = rankCouncilors(records, question);
+  if (rank === null) return null;
+  const { eligible, stats, ranked } = rank;
   const shown = ranked.slice(0, 5);
   const items = shown.map(({ name, count, date }) =>
     date === "" ? `${name}（${count} 筆）` : `${name}（${count} 筆，最近 ${date}）`).join("、");
@@ -228,17 +250,81 @@ export function applyCouncilorRankLead(sentences, records, question) {
   return [lead, ...sentences];
 }
 
+// Right after the councilor rank lead, name each of the top three councilors'
+// newest titled record so the reader can tell their questions apart.
+export function councilorRankExamplesSentence(records, question) {
+  const rank = rankCouncilors(records, question);
+  if (rank === null) return null;
+  const { eligible, ranked } = rank;
+  const cut = value => {
+    const cleaned = value.replace(/[「」\r\n]/g, " ").replace(/\s+/g, " ").trim();
+    const chars = Array.from(cleaned);
+    return chars.length > 30 ? `${chars.slice(0, 29).join("")}…` : cleaned;
+  };
+  const items = [];
+  const record_ids = [];
+  for (const { name } of ranked.slice(0, 3)) {
+    let best = null;
+    for (const entry of eligible) {
+      if (!entry.names.includes(name)) continue;
+      if (typeof entry.record.title !== "string" || entry.record.title.trim() === "") continue;
+      if (best === null || (entry.date !== "" && (best.date === "" || entry.date > best.date))) best = entry;
+    }
+    if (best === null) continue;
+    const title = cut(best.record.title);
+    items.push(best.date === "" ? `${name}（日期未標示）「${title}」` : `${name} ${best.date}「${title}」`);
+    if (!record_ids.includes(best.id)) record_ids.push(best.id);
+  }
+  if (items.length === 0) return null;
+  return { text: `這幾位議員最近問的題目：${items.join("；")}。`, record_ids };
+}
+
+export function applyCouncilorRankExamples(sentences, records, question) {
+  if (!Array.isArray(sentences)) return sentences;
+  const lead = councilorRankLeadSentence(records, question);
+  const examples = councilorRankExamplesSentence(records, question);
+  if (lead === null || examples === null) return sentences;
+  const index = sentences.findIndex(sentence => sentence?.text === lead.text);
+  if (index === -1) return sentences;
+  return [...sentences.slice(0, index + 1), examples, ...sentences.slice(index + 1)];
+}
+
 export function billResultLeadSentence(records, question) {
   if (typeof question !== "string") return null;
   const compact = question.replace(/\s+/g, "");
   if (!compact.includes("議案") || !/結果|決議|審查|通過/.test(compact)) return null;
   if (asksHowPoliceAnswered(question) || !Array.isArray(records)) return null;
   const referral = compact.includes("研究辦理") || compact.includes("送市府");
-  const eligible = records.filter(record => record !== null && typeof record === "object"
+  let eligible = records.filter(record => record !== null && typeof record === "object"
     && Number.isSafeInteger(record.id) && BILL_REFERRAL_KINDS.includes(record.kind)
     && typeof record.outcome === "string" && record.outcome.trim() !== ""
     && (!referral || /研究辦理|送市府/.test(record.outcome.replace(/\s+/g, ""))));
   if (eligible.length === 0) return null;
+  let scope = "";
+  if (asksLatestSession(question)) {
+    const jurisdictions = new Set(eligible.map(record =>
+      typeof record.jurisdiction === "string" ? record.jurisdiction.trim() : ""));
+    if (jurisdictions.size <= 1) {
+      const sessions = new Map();
+      let newest = null;
+      for (const record of eligible) {
+        if (typeof record.case_number !== "string") continue;
+        const match = record.case_number.match(/^第\s*(\d+)\s*屆\s*第\s*(\d+)\s*次\s*定期會/);
+        if (!match) continue;
+        const session = { term: Number.parseInt(match[1]), number: Number.parseInt(match[2]) };
+        sessions.set(record, session);
+        if (newest === null || session.term > newest.term
+          || (session.term === newest.term && session.number > newest.number)) newest = session;
+      }
+      if (newest !== null) {
+        eligible = eligible.filter(record => {
+          const session = sessions.get(record);
+          return session !== undefined && session.term === newest.term && session.number === newest.number;
+        });
+        scope = `（依議案案號判斷最近一個會期：第${newest.term}屆第${newest.number}次定期會）`;
+      }
+    }
+  }
   const date = record => typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)
     ? record.event_date.slice(0, 10) : "";
   const shown = [...eligible].sort((a, b) => date(b).localeCompare(date(a))).slice(0, 3);
@@ -251,7 +337,7 @@ export function billResultLeadSentence(records, question) {
     return `${date(record)}${title ? `「${title}」` : "（無標題）"}結果「${cut(record.outcome, limit)}」`;
   };
   const label = referral ? "決議送市府研究辦理的議案" : "有審查結果的議案";
-  const build = limit => `依本頁 ${eligible.length} 筆${label}，最近的是：${shown.map(record => item(record, limit)).join("；")}。`;
+  const build = limit => `依本頁 ${eligible.length} 筆${label}${scope}，最近的是：${shown.map(record => item(record, limit)).join("；")}。`;
   const text = build(30);
   const full = build(120);
   const record_ids = shown.map(record => record.id);
@@ -277,8 +363,8 @@ export function latestMeetingLeadSentence(records, question) {
     && Number.isSafeInteger(record.id) && record.kind === "council_qa"
     && typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)
     && typeof record.title === "string" && record.title.trim() !== "");
-  if (eligible.length === 0) return null;
   const compact = question.replace(/\s+/g, "");
+  if (eligible.length === 0) return writtenLatestMeetingLead(records, compact);
   let councilor = null;
   for (const record of eligible) {
     if (typeof record.proposer !== "string") continue;
@@ -322,6 +408,65 @@ export function latestMeetingLeadSentence(records, question) {
   const text = build(30);
   const full = build(120);
   const record_ids = shown.map(entry => entry.id);
+  return full === text ? { text, record_ids } : { text, source_text: full, record_ids };
+}
+
+// Pages whose records are only written interpellations (Taipei, New Taipei)
+// have no council_qa rows, so the latest-meeting lead falls back to them.
+function writtenLatestMeetingLead(records, compact) {
+  const eligible = [];
+  for (const record of records) {
+    if (record === null || typeof record !== "object" || !Number.isSafeInteger(record.id)
+      || record.kind !== "council_written_interpellation"
+      || typeof record.event_date !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(record.event_date)
+      || typeof record.title !== "string" || record.title.trim() === "") continue;
+    const names = typeof record.proposer === "string"
+      ? [...new Set(record.proposer.split(/[、，,；;\s]+/)
+        .map(name => name.replace(/議員$/, ""))
+        .filter(name => /^[\p{Script=Han}]{2,5}$/u.test(name)))]
+      : [];
+    eligible.push({ record, names });
+  }
+  if (eligible.length === 0) return null;
+  let councilor = null;
+  for (const entry of eligible) {
+    const found = entry.names.find(name => compact.includes(name));
+    if (found !== undefined) {
+      councilor = found;
+      break;
+    }
+  }
+  const pool = councilor === null ? eligible
+    : eligible.filter(entry => entry.names.includes(councilor));
+  const day = pool.reduce((latest, entry) => {
+    const date = entry.record.event_date.slice(0, 10);
+    return date > latest ? date : latest;
+  }, "");
+  const sameDay = pool.filter(entry => entry.record.event_date.slice(0, 10) === day);
+  const shown = [];
+  const seen = new Set();
+  for (const entry of sameDay) {
+    const title = entry.record.title.trim();
+    if (seen.has(title)) continue;
+    seen.add(title);
+    if (shown.length < 3) shown.push(entry);
+  }
+  const more = sameDay.length > shown.length ? `等 ${sameDay.length} 筆` : "";
+  const cut = (value, limit) => {
+    const chars = Array.from(value.trim().split(/[「」\r\n]/, 1)[0]);
+    return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : chars.join("");
+  };
+  const build = limit => {
+    if (councilor !== null) {
+      return `${councilor}議員最近一次書面質詢是 ${day}，問了${shown.map(entry => `「${cut(entry.record.title, limit)}」`).join("、")}${more}。`;
+    }
+    const items = shown.map(entry =>
+      `${entry.names.length > 0 ? `${entry.names[0]}議員` : "議員"}問「${cut(entry.record.title, limit)}」`);
+    return `最近一次書面質詢是 ${day}，${items.join("、")}${more}。`;
+  };
+  const text = build(30);
+  const full = build(120);
+  const record_ids = shown.map(entry => entry.record.id);
   return full === text ? { text, record_ids } : { text, source_text: full, record_ids };
 }
 
@@ -473,13 +618,22 @@ export function applyCatalogEveryMeetingLead(sentences, records, question) {
   return [lead, ...sentences];
 }
 
+const HISTORY_LISTING_REQUEST = /(?:質詢|提問|發言)(?:紀錄|記錄|內容|清單|列表|情形)|列出|整理|彙整|(?:問過|質詢過)(?:警察局|警局|警方)?的(?:事|題目|問題|議題)/;
+const HISTORY_LISTING_EXCLUDED = /有沒有|有無|是否|曾否|嗎|幾次|多少次|幾回|幾筆|多少筆|幾件|多少件|次數|筆數|最早|第一次|首次|哪(?:些|位|一位|幾位|幾個|個)(?:市|縣)?議員|誰問|誰質詢/;
+const HISTORY_DATE_PREFIX = "質詢問答（依日期由新到舊）：";
+
 export function councilorHistoryLeadSentence(records, question) {
   if (typeof question !== "string" || !Array.isArray(records)) return null;
   const compact = question.replace(/\s+/g, "");
-  if (!/問過|提過|質詢過|問了|質詢了|曾經?(?:質詢|問)|關心|關注|質詢(?:警察局|警局|警方)?(?:什麼|哪些|哪幾|哪方面)|問(?:警察局|警局|警方)?些?(?:什麼|哪些|哪幾|哪方面)/.test(compact) || !/什麼|哪些|哪幾|哪方面/.test(compact)
-    || asksHowPoliceAnswered(question)) return null;
+  const asksTopics = /問過|提過|質詢過|問了|質詢了|曾經?(?:質詢|問)|關心|關注|質詢(?:警察局|警局|警方)?(?:什麼|哪些|哪幾|哪方面)|問(?:警察局|警局|警方)?些?(?:什麼|哪些|哪幾|哪方面)/.test(compact)
+    && /什麼|哪些|哪幾|哪方面/.test(compact);
+  const listing = !asksTopics && HISTORY_LISTING_REQUEST.test(compact) && !HISTORY_LISTING_EXCLUDED.test(compact);
+  if (!(asksTopics || listing) || asksHowPoliceAnswered(question)) return null;
   const prefix = councilQaIntentPrefix(question);
-  if (prefix !== null && prefix !== "質詢問答（依日期由新到舊）：") return null;
+  const allowedPrefixes = new Set(asksTopics
+    ? [null, HISTORY_DATE_PREFIX]
+    : [null, HISTORY_DATE_PREFIX, COUNCILOR_RANK_PREFIX]);
+  if (!allowedPrefixes.has(prefix)) return null;
   const eligible = records.filter(record => record !== null && typeof record === "object"
     && Number.isSafeInteger(record.id) && COUNCILOR_RANK_KINDS.has(record.kind)
     && typeof record.title === "string" && record.title.trim() !== ""

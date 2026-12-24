@@ -147,6 +147,102 @@ export function uncoveredJudgmentSentence(question) {
   return { text: UNCOVERED_JUDGMENT_NOTE, record_ids: [] };
 }
 
+export const UNCOVERED_BUDGET_KEYWORDS = ["預算", "決算", "經費多少", "編列多少", "花多少錢", "花了多少錢"];
+export const UNCOVERED_BUDGET_NOTE = "本站目前沒有收錄各機關的預算書與決算書；預算與決算數字請以各級政府主計機關公布的預算書、決算書為準，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是預算書或決算書。";
+
+export function uncoveredBudgetSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_BUDGET_KEYWORDS.some(keyword => question.includes(keyword))) return null;
+  return { text: UNCOVERED_BUDGET_NOTE, record_ids: [] };
+}
+
+export const UNCOVERED_PERSONAL_DATA_KEYWORDS = ["查前科", "有沒有前科", "有無前科", "前科紀錄", "前科查詢", "車籍", "車主資料", "車主是誰", "戶籍資料", "戶籍查詢", "身分證字號", "個資查詢", "是否通緝", "有沒有被通緝", "通緝查詢", "報案紀錄", "報案進度", "筆錄"];
+export const UNCOVERED_PERSONAL_DATA_NOTE = "本站只收錄官方公開資料，不提供個人前科、通緝、車籍、戶籍或個案報案與筆錄等資料查詢；這類資料請依權限與規定使用機關內部系統查詢，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是個人或個案資料。";
+
+export function uncoveredPersonalDataSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_PERSONAL_DATA_KEYWORDS.some(keyword => question.includes(keyword))) return null;
+  return { text: UNCOVERED_PERSONAL_DATA_NOTE, record_ids: [] };
+}
+
+export const UNCOVERED_PERSONNEL_KEYWORDS = ["陞遷", "升遷", "考績", "人事令", "人事派令", "人事異動", "職務調動", "調職", "敘獎", "獎懲", "警察特考", "警察特種考試", "錄取名額", "俸點", "俸給", "退休金"];
+export const UNCOVERED_PERSONNEL_NOTE = "本站目前沒有收錄警察人員的陞遷、考績、獎懲、人事派令、俸給與警察特考等人事資料；這類資料請以內政部警政署、銓敘部、考選部等官方網站或機關內部人事系統為準，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是人事資料。";
+
+export function uncoveredPersonnelSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_PERSONNEL_KEYWORDS.some(keyword => question.includes(keyword))) return null;
+  return { text: UNCOVERED_PERSONNEL_NOTE, record_ids: [] };
+}
+
+export const UNCOVERED_INTERNAL_DOC_KEYWORDS = ["內部公文", "公文內容", "公文系統", "簽呈", "簽稿", "勤務表", "勤務分配", "內部會議", "主管會報", "局務會議", "密件", "機密文件"];
+export const UNCOVERED_INTERNAL_DOC_NOTE = "本站只收錄官方公開資料，不收錄機關內部公文、簽呈、勤務分配表與內部會議紀錄；這類資料請依權限使用機關內部公文或勤務系統查詢，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是機關內部文件。";
+
+export function uncoveredInternalDocSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_INTERNAL_DOC_KEYWORDS.some(keyword => question.includes(keyword))) return null;
+  return { text: UNCOVERED_INTERNAL_DOC_NOTE, record_ids: [] };
+}
+
+export const UNCOVERED_CONTACT_KEYWORDS = ["聯絡電話", "報案電話", "服務電話", "總機", "分機", "傳真號碼", "辦公地址", "地址在", "地址是", "派出所位置", "派出所在哪", "分局在哪", "辦公時間", "聯絡方式"];
+export const UNCOVERED_CONTACT_NOTE = "本站目前沒有收錄警察機關的電話、地址、辦公時間與派出所位置等聯絡資料；這類資料請以內政部警政署或各縣市政府警察局官方網站公布的聯絡資訊為準，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是機關聯絡資料。";
+
+export function uncoveredContactSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_CONTACT_KEYWORDS.some(keyword => question.includes(keyword))) return null;
+  return { text: UNCOVERED_CONTACT_NOTE, record_ids: [] };
+}
+
+export const UNCOVERED_TRAFFIC_CASE_KEYWORDS = ["查罰單", "罰單查詢", "我的罰單", "繳罰單", "罰單繳費", "違規紀錄查詢", "違規點數", "被拖吊", "拖吊查詢", "車被拖", "拖吊場在哪", "事故現場圖", "初步分析研判表", "初判表", "事故鑑定書", "申請事故資料"];
+export const UNCOVERED_TRAFFIC_CASE_NOTE = "本站目前沒有收錄個別交通違規罰單、車輛拖吊與交通事故案件資料；罰單與違規點數請以監理服務網查詢，拖吊與事故現場圖、初判表請向各縣市政府警察局依規定申請，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是個別案件資料。";
+
+export function uncoveredTrafficCaseSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_TRAFFIC_CASE_KEYWORDS.some(keyword => question.includes(keyword))) return null;
+  return { text: UNCOVERED_TRAFFIC_CASE_NOTE, record_ids: [] };
+}
+
+export const UNCOVERED_REMEDY_KEYWORDS = ["訴願", "行政救濟", "行政訴訟", "申請國賠", "國賠申請", "申請國家賠償", "國家賠償申請"];
+export const UNCOVERED_REMEDY_NOTE = "本站目前沒有收錄訴願決定書、行政訴訟與國家賠償申請等救濟個案資料；訴願決定請以各級訴願審議委員會公布的決定書為準，行政訴訟判決請以司法院裁判書查詢系統為準，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是救濟個案資料。";
+
+export function uncoveredRemedySentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_REMEDY_KEYWORDS.some(keyword => question.includes(keyword))) return null;
+  return { text: UNCOVERED_REMEDY_NOTE, record_ids: [] };
+}
+
+export const UNCOVERED_OVERSIGHT_KEYWORDS = ["監察院", "監察委員", "監委", "糾正案", "彈劾", "懲戒法院", "懲戒案"];
+export const UNCOVERED_OVERSIGHT_NOTE = "本站目前沒有收錄監察院的糾正案、彈劾案與調查報告，以及懲戒法院的懲戒案件；這類資料請以監察院、懲戒法院等官方網站為準，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是監察院或懲戒法院文件。";
+
+export function uncoveredOversightSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_OVERSIGHT_KEYWORDS.some(keyword => question.includes(keyword))) return null;
+  return { text: UNCOVERED_OVERSIGHT_NOTE, record_ids: [] };
+}
+
+export const UNCOVERED_FOREIGN_PATTERN = /(?:國外|外國|各國|其他國家|先進國家|日本|韓國|美國|英國|德國|法國|新加坡|香港|澳洲|加拿大)的?(?:警察|警方|警政|做法|作法|制度|經驗|規定|法律|法規)|國際經驗/;
+export const UNCOVERED_FOREIGN_NOTE = "本站只收錄臺灣的官方公開資料，沒有收錄外國的警察制度、法規與做法；外國做法請以該國政府或國際組織的官方網站為準，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是外國官方資料。";
+export function uncoveredForeignSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_FOREIGN_PATTERN.test(question)) return null;
+  return { text: UNCOVERED_FOREIGN_NOTE, record_ids: [] };
+}
+
+export const UNCOVERED_SERVICE_KEYWORDS = ["良民證", "刑事紀錄證明", "失物招領", "遺失物招領", "拾得遺失物", "拾得物", "報案三聯單", "受理案件證明", "集會遊行申請", "申請集會遊行", "申請路權", "怎麼報案", "如何報案", "線上報案"];
+export const UNCOVERED_SERVICE_NOTE = "本站目前沒有收錄良民證（警察刑事紀錄證明）、失物招領、報案三聯單與集會遊行申請等民眾申辦業務的辦理方式與進度；申辦方式請以內政部警政署或各縣市政府警察局官方網站公布的服務說明為準，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是申辦說明。";
+export function uncoveredServiceSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_SERVICE_KEYWORDS.some(keyword => question.includes(keyword))) return null;
+  return { text: UNCOVERED_SERVICE_NOTE, record_ids: [] };
+}
+
+export const UNCOVERED_OFFICIALS_PATTERN = /(?:副署長|署長|副局長|分局長|局長|所長|大隊長|隊長)(?:是誰|叫什麼|叫甚麼|的名字|姓名)|首長名單|主管名單|幹部名單|組織架構圖/;
+export const UNCOVERED_OFFICIALS_NOTE = "本站目前沒有收錄警察機關現任首長、主管與幹部名單及組織架構圖；這類資料請以內政部警政署或各縣市政府警察局官方網站公布的機關介紹為準，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是首長或主管名單。";
+export function uncoveredOfficialsSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_OFFICIALS_PATTERN.test(question)) return null;
+  return { text: UNCOVERED_OFFICIALS_NOTE, record_ids: [] };
+}
+
 export const UNCOVERED_COUNCIL_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)議(?:會|員)/;
 export const UNCOVERED_POLICE_BUREAU_PATTERN = /(基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|[臺台]東|澎湖|金門|連江)([市縣]?)(?:政府)?警察局/;
 const COUNCIL_CONTEXT_PATTERN = /議員|議會|質詢|備詢/;
@@ -170,4 +266,12 @@ export function councilorNotFoundSentence(name, records) {
   const n = name.trim();
   if (records.some(record => record !== null && typeof record === "object" && typeof record.proposer === "string" && record.proposer.includes(n))) return null;
   return { text: `查不到列名「${n}」議員的紀錄；以下列出的是其他符合條件的紀錄，不是${n}議員的質詢或提案。可確認議員姓名與所屬議會是否正確，或改用議題關鍵字（例如酒駕、詐騙）再問一次。`, record_ids: [] };
+}
+
+export const UNCOVERED_COUNCILOR_PROFILE_PATTERN = /黨籍|所屬政黨|(?:哪一個|哪一|哪個|哪|什麼)黨|政見|競選|得票|選舉結果|(?:哪一個|哪一|哪個|哪)選區|選區(?:在哪|是哪)|學經歷/;
+export const UNCOVERED_COUNCILOR_PROFILE_NOTE = "本站目前沒有收錄議員的黨籍、選區、政見、學經歷、競選與得票等個人與選舉資料；這類資料請以各議會官方網站的議員介紹與中央選舉委員會公布的選舉資料為準，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是議員個人或選舉資料。";
+export function uncoveredCouncilorProfileSentence(question) {
+  if (typeof question !== "string") return null;
+  if (!UNCOVERED_COUNCILOR_PROFILE_PATTERN.test(question)) return null;
+  return { text: UNCOVERED_COUNCILOR_PROFILE_NOTE, record_ids: [] };
 }

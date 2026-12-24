@@ -19,6 +19,7 @@ test("chatCityLawLinks returns the asked city's official regulation system", () 
     { label: "臺南市政府主管法規共用系統", url: "https://law01.tainan.gov.tw/GLRSNEWSOUT/" },
   ]);
   assert.deepEqual(chatCityLawLinks(law, { jurisdiction: "高雄市" }), [
+    { label: "高雄市政府警察局主管法規", url: "https://outlaw.kcg.gov.tw/LawCategoryContentList.aspx?CategoryID=08" },
     { label: "高雄市政府主管法規共用系統", url: "https://outlaw.kcg.gov.tw/" },
   ]);
 });
@@ -50,6 +51,7 @@ test("chatCityLawLinks requires the uncovered-law note and a valid answer", () =
 test("chatCityLawLinks also matches the law-order note", () => {
   const lawOrder = { sentences: [{ text: "本站目前還沒有收錄法規條文全文與函釋，只收錄內政部警政署發布的法規命令與法規草案預告的標題、日期與摘要；條文內容請開啟下列官方原文查證。", record_ids: [] }] };
   assert.deepEqual(chatCityLawLinks(lawOrder, { jurisdiction: "高雄市" }), [
+    { label: "高雄市政府警察局主管法規", url: "https://outlaw.kcg.gov.tw/LawCategoryContentList.aspx?CategoryID=08" },
     { label: "高雄市政府主管法規共用系統", url: "https://outlaw.kcg.gov.tw/" },
   ]);
 });
