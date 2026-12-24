@@ -354,7 +354,7 @@ export function chatNoAnswerMessage(data) {
   if (records.length === 0) {
     const tips = [q !== "" ? "換個關鍵字" : "加上關鍵字"];
     if (from !== "" || to !== "") tips.push("放寬日期");
-    if (NATIONAL_ONLY_KINDS.has(kind) || LY_KINDS.has(kind)) {
+    if (NATIONAL_ONLY_KINDS.has(kind) || LY_KINDS.has(kind) || kind === "constitutional_judgment") {
       tips.push("不限資料類型");
     } else {
       tips.push(jurisdiction !== "" ? "不指定縣市" : "指定縣市");
