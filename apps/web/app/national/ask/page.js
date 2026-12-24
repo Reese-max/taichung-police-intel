@@ -8,7 +8,7 @@ import { answerCopyText, withOfficialLinks } from "../../../lib/national-answer-
 import { chatConversationCopyText } from "../../../lib/national-chat-export.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
 import { chatQueryAdjustments } from "../../../lib/national-chat-adjustments.js";
-import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, clearConversations, conversationTitle, conversationListItems, conversationDateLabel, isChatStorageEvent, conversationFocusAfterDelete, filterConversations } from "../../../lib/national-chat-store.js";
+import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, clearConversations, conversationTitle, conversationListItems, conversationDateLabel, conversationLimitNote, isChatStorageEvent, conversationFocusAfterDelete, filterConversations } from "../../../lib/national-chat-store.js";
 import { fetchPoliceNewsFeed } from "../../../lib/police-news-feed.js";
 import { chatRelatedNews } from "../../../lib/national-chat-news.js";
 import "../national.css";
@@ -387,6 +387,7 @@ export default function NationalAskPage() {
       <button type="button" className="national-chat-history-close" ref={historyCloseRef} onClick={closeHistory}>關閉對話紀錄</button>
       <h2>對話紀錄</h2>
       <p>只存在這個瀏覽器</p>
+      {conversationLimitNote(conversations) && <p className="national-chat-history-limit">{conversationLimitNote(conversations)}</p>}
       {conversations.length > 0 && <>
         <label htmlFor='national-chat-history-search'>搜尋對話紀錄</label>
         <input id='national-chat-history-search' type='search' value={historyQuery} onChange={e => setHistoryQuery(e.target.value)} />

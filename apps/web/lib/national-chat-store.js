@@ -29,6 +29,15 @@ export function filterConversations(conversations, query) {
   });
 }
 
+export function conversationLimitNote(conversations, max = MAX_CONVERSATIONS) {
+  if (!Number.isSafeInteger(max) || max <= 0) max = MAX_CONVERSATIONS;
+  if (!Array.isArray(conversations)) return "";
+  const count = conversations.filter(entry => entry !== null && typeof entry === "object" && typeof entry.id === "string").length;
+  if (count === 0) return "";
+  if (count < max) return `這個瀏覽器已存 ${count} 段對話，最多保留 ${max} 段，超過時會自動刪除最舊的對話。`;
+  return `已存滿 ${max} 段對話，再開始新的對話時會自動刪除最舊的一段。`;
+}
+
 export function conversationDateLabel(updatedAt) {
   if (typeof updatedAt !== "number" || !Number.isFinite(updatedAt)) return "";
   const d = new Date(updatedAt + 8 * 60 * 60 * 1000);
