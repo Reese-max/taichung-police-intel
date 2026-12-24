@@ -524,3 +524,13 @@
 - 更新頻率：官方頁面未載明（首頁靜態 HTML 無更新頻率文字；回應標頭 Last-Modified: 2026-05-27）
 - 實際抓取證據：https://opendata.judicial.gov.tw/robots.txt — HTTP 200，text/html，3619 bytes（內容為 SPA index.html，非 robots.txt）；https://opendata.judicial.gov.tw/ — HTTP 200，text/html，3619 bytes，頁面標題「司法院資料開放平台」，回應內容與 robots.txt 完全相同
 - 建議下一步：需 owner 決定：/robots.txt 與首頁皆回同一份 SPA 空殼（無實質 robots.txt、無任何連結），全站需 JavaScript 運作且設 Cloudflare Turnstile 與會員登入機制，裁判書資料集是否存在、下載或 API 授權方式均無法在不執行 JS 下確認；若接入，本站僅顯示案號、法院、裁判日期與官方連結，不顯示裁判全文與當事人姓名（個人資料）
+
+## 法務部主管法規查詢系統（mojlaw.moj.gov.tw）探測結果
+- 探測日期：2026-12-25
+- 請求次數：1（僅對 https://mojlaw.moj.gov.tw/robots.txt 發出 1 次 GET，取得 HTTP 302 回應後依規則停止，未再發出其他請求）
+- robots.txt：無法取得；HTTP 302，Content-Type: text/html; charset=UTF-8（Location: https://mojlaw.moj.gov.tw/Error.aspx，回應為「物件已移動」HTML 轉址頁，非 robots.txt 內容），無 User-agent/Disallow/Allow 行可判定，存取政策未知，依規則停止後續請求
+- 函釋查詢網址：官方頁面未載明（robots.txt 回 HTTP 302 轉址、存取政策未知，依探測規則停止，未請求首頁，無法查證有無函釋／解釋連結）
+- 授權：官方頁面未載明（robots.txt 回 HTTP 302、依規則停止，未取得任何官方頁面，無法查證授權條款）
+- 更新頻率：官方頁面未載明（robots.txt 回 HTTP 302、依規則停止，未取得任何官方頁面，無法查證更新頻率）
+- 實際抓取證據：https://mojlaw.moj.gov.tw/robots.txt — HTTP 302，Content-Type: text/html; charset=UTF-8，159 bytes（轉址 https://mojlaw.moj.gov.tw/Error.aspx 之「物件已移動」HTML 頁，非 robots.txt 內容）；本次探測僅此 1 次請求
+- 建議下一步：需 owner 決定：robots.txt 回 HTTP 302 轉址 Error.aspx（非「允許」亦非 4xx，存取政策未知），依探測規則停止、未請求首頁；待以瀏覽器或站方確認 robots 與授權後重新探測函釋查詢入口；若接入，本站僅顯示標題、日期、發布機關及官方連結，不顯示全文
