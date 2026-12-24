@@ -8,6 +8,7 @@ from national.adapters.khh_catalog import (
     CATALOG_SOURCE_ID, MUNICIPAL_URL, KhhCatalogAdapter, catalog_source)
 from national.loader import normalize
 from national.store import ROOT
+from tests.support.khh_form import FORM
 
 SOURCES = {s["national_source_id"]: s for s in json.loads(
     (ROOT / "docs/govintel/national-sources.v1.json").read_text(encoding="utf-8"))["sources"]}
@@ -23,7 +24,7 @@ WANG_DRAFT_NEW = ("https://cissearch.kcc.gov.tw/System/BulletinDraft/Default.asp
 LEE_DRAFT_NEW = ("https://cissearch.kcc.gov.tw/System/BulletinDraft/Default.aspx"
                  "?councilorfullname=%E6%9D%8E%E5%A4%A7%E8%8F%AF&meetcode=20250923")
 
-MUNICIPAL_PAGE = """<html><body>
+MUNICIPAL_PAGE = "<html><body>" + FORM + """
 <a href="/system/municipalquestion/DealData.aspx?councilorfullname=%E7%8E%8B%E5%B0%8F%E6%98%8E">王小明</a>
 <a href="/system/municipalquestion/DealData.aspx?councilorfullname=%E6%9D%8E%E5%A4%A7%E8%8F%AF">李大華</a>
 </body></html>"""
@@ -37,7 +38,7 @@ LEE_DEAL_PAGE = """<html><body>
 <a href="/System/BulletinDraft/Default.aspx?councilorfullname=%E6%9D%8E%E5%A4%A7%E8%8F%AF&amp;meetcode=20250923">第4次</a>
 </body></html>"""
 
-EMPTY_MUNICIPAL_PAGE = "<html><body><a href=\"/system/other.aspx\">無議員連結</a></body></html>"
+EMPTY_MUNICIPAL_PAGE = "<html><body>" + FORM + "<a href=\"/system/other.aspx\">無議員連結</a></body></html>"
 
 
 def draft_page(filename):
@@ -85,7 +86,7 @@ class KhhCatalogAdapterTests(unittest.TestCase):
         adapter = KhhCatalogAdapter(source, session=Mock(headers={}))
         made = []
 
-        def fake(url, max_bytes):
+        def fake(url, max_bytes, **post):
             response = Mock(content=(pages or PAGES)[url].encode("utf-8"))
             made.append(response)
             return response
@@ -106,7 +107,7 @@ class KhhCatalogAdapterTests(unittest.TestCase):
             self.assertEqual(record["event_date"], "2025-09-23")
             self.assertEqual(normalize(source, record)["source_id"], CATALOG_SOURCE_ID)
         requested = [call.args[0] for call in mock_response.call_args_list]
-        self.assertEqual(requested, [MUNICIPAL_URL, WANG_DEAL_URL, LEE_DEAL_URL,
+        self.assertEqual(requested, [MUNICIPAL_URL, MUNICIPAL_URL, WANG_DEAL_URL, LEE_DEAL_URL,
                                      WANG_DRAFT_NEW, LEE_DRAFT_NEW, WANG_DRAFT_OLD])
         for response in made:
             response.close.assert_called_once_with()
@@ -116,18 +117,50 @@ class KhhCatalogAdapterTests(unittest.TestCase):
         with patch.object(KhhCatalogAdapter, "MAX_DRAFT_PAGES", 1):
             records, cursor = adapter.fetch(source, None)
         self.assertIsNone(cursor)
-        self.assertEqual(len(records), 1)
+        # The newest page plus the other councilor's page of the same meeting.
+        self.assertEqual(len(records), 2)
         self.assertIn("1140923-wang.pdf", records[0]["official_url"])
-        self.assertEqual(mock_response.call_count, 4)
+        self.assertEqual(mock_response.call_count, 6)
 
-    def test_empty_municipal_page_warns_and_returns_no_records(self):
+    def test_selects_the_fourth_term_and_keeps_councilors_of_the_default_term(self):
+        source, adapter, mock_response, _ = self.adapter()
+        default_page = MUNICIPAL_PAGE.replace("%E7%8E%8B%E5%B0%8F%E6%98%8E", "%E6%96%B0")
+        term_page = MUNICIPAL_PAGE.replace("%E6%96%B0", "")
+        posted = []
+
+        def fake(url, max_bytes, method="GET", form_body=None):
+            if method == "POST":
+                posted.append(form_body)
+                return Mock(content=term_page.encode("utf-8"))
+            return Mock(content=default_page.encode("utf-8"))
+
+        mock_response.side_effect = fake
+        self.assertEqual(len(adapter._councilors()), 3)  # 李大華 is on both pages
+        self.assertEqual(posted[0]["ctl00$ContentPlaceHolder1$uscPeriodSessionMeeting$ddlSession"], "0704")
+        self.assertEqual(posted[0]["__EVENTTARGET"], "ctl00$ContentPlaceHolder1$linkBtnSearch")
+        self.assertEqual(posted[0]["__VIEWSTATE"], "state")
+
+    def test_whitespace_in_link_is_encoded_and_unusable_link_is_counted(self):
+        pages = dict(PAGES)
+        pages[WANG_DRAFT_NEW] = pages[WANG_DRAFT_NEW].replace("1140923-wang.pdf", "1140923 wang\u3000a.pdf")
+        pages[LEE_DRAFT_NEW] = pages[LEE_DRAFT_NEW].replace("1140923-lee.pdf", "1140923-\\lee.pdf")
+        source, adapter, _, _ = self.adapter(pages)
+        records, _ = adapter.fetch(source, None)
+        urls = [normalize(source, record)["official_url"] for record in records]
+        self.assertEqual(len(urls), 2)
+        self.assertTrue(any("1140923%20wang%E3%80%80a.pdf" in url for url in urls), urls)
+        encoded = next(record for record in records if "%20wang" in record["official_url"])
+        self.assertEqual(encoded["proposer"], "王小明")
+        self.assertTrue(any(w.startswith("KHH catalog skipped 1 records with an invalid official_url")
+                            for w in adapter.warnings), adapter.warnings)
+
+    def test_no_councilors_for_the_requested_term_is_an_error(self):
         pages = dict(PAGES)
         pages[MUNICIPAL_URL] = EMPTY_MUNICIPAL_PAGE
         source, adapter, mock_response, _ = self.adapter(pages)
-        records, cursor = adapter.fetch(source, None)
-        self.assertEqual((records, cursor), ([], None))
-        self.assertTrue(adapter.warnings)
-        self.assertEqual(mock_response.call_count, 1)
+        with self.assertRaisesRegex(ValueError, "no councilors for term 0704"):
+            adapter.fetch(source, None)
+        self.assertEqual(mock_response.call_count, 2)
 
     def test_resume_cursor_is_rejected(self):
         source, adapter, _, _ = self.adapter()

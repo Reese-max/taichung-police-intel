@@ -8,6 +8,7 @@ from intel_v2 import http_fetch
 from national.adapters.khh_catalog import (
     MUNICIPAL_URL, KhhCatalogAdapter, catalog_source)
 from national.store import ROOT
+from tests.support.khh_form import FORM
 
 SOURCES = {s["national_source_id"]: s for s in json.loads(
     (ROOT / "docs/govintel/national-sources.v1.json").read_text(encoding="utf-8"))["sources"]}
@@ -26,7 +27,7 @@ W2_URL = ("https://cissearch.kcc.gov.tw/System/BulletinDraft/Default.aspx"
           "?councilorfullname=%E7%8E%8B%E5%B0%8F%E6%98%8E"
           "&meetcode=00000000000000000000000000000002")
 
-MUNICIPAL_PAGE = """<html><body>
+MUNICIPAL_PAGE = "<html><body>" + FORM + """
 <a href="/system/municipalquestion/DealData.aspx?councilorfullname=%E7%8E%8B%E5%B0%8F%E6%98%8E">王小明</a>
 <a href="/system/municipalquestion/DealData.aspx?councilorfullname=%E6%9D%8E%E5%A4%A7%E8%8F%AF">李大華</a>
 </body></html>"""
@@ -62,7 +63,7 @@ class KhhCatalogPageFailureTests(unittest.TestCase):
         source = catalog_source(copy.deepcopy(SOURCES["N-COUNCIL-KHH"]))
         adapter = KhhCatalogAdapter(source, session=Mock(headers={}), today=None)
 
-        def fake(url, max_bytes):
+        def fake(url, max_bytes, **post):
             if url in failures:
                 raise failures[url]
             return Mock(content=PAGES[url].encode("utf-8"))
