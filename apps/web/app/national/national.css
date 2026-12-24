@@ -207,6 +207,7 @@
   cursor: pointer;
 }
 .national-chat-starters button:disabled { cursor: not-allowed; opacity: .65; }
+.national-chat-starters button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 .national-chat-starters .national-chat-starter {
   display: flex;
   flex-direction: column;
@@ -242,6 +243,9 @@
 .national-chat-history li { display: flex; gap: 4px; align-items: stretch; }
 .national-chat-history li > button:first-child { flex: 1 1 auto; min-width: 0; }
 .national-chat-history .national-chat-history-delete { flex: none; width: auto; min-width: 44px; min-height: 44px; padding: 0 10px; color: var(--text-muted); }
+.national-chat-history label { display: block; margin: 8px 0 2px; font-size: .84rem; color: var(--text-muted); }
+.national-chat-history input[type="search"] { display: block; width: 100%; box-sizing: border-box; min-height: 44px; margin: 0 0 8px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); background: var(--bg); font: inherit; }
+.national-chat-history input[type="search"]:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 .national-chat-history-toggle, .national-chat-history-close {
   min-height: 44px;
   padding: 0 12px;
@@ -308,6 +312,7 @@
 .national-chat-sources a { color: var(--text); text-underline-offset: 3px; }
 .national-chat-ref { display: inline-block; min-width: 24px; min-height: 24px; padding: 0 2px; text-align: center; color: var(--text); text-underline-offset: 3px; }
 .national-chat-ref:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+.national-chat-answer a:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 .national-chat-sources li:target { background: var(--border); outline: 2px solid var(--text); outline-offset: 2px; border-radius: var(--radius-sm); }
 .national-chat-news { margin: 0.5rem 0 0; color: var(--text-muted); font-size: .84rem; }
 .national-chat-news ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }
