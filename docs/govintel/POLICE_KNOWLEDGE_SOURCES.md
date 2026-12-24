@@ -505,11 +505,11 @@
 - 探測日期：2026-12-24
 - 請求次數：2（GET https://law.taichung.gov.tw/robots.txt、GET https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M&CategoryID=0313 各 1 次，間隔 ≥1 秒；未翻頁、未開啟法規內容頁）
 - robots.txt：無 robots.txt：HTTP 404，text/html（IIS 錯誤頁，1161 bytes），無 User-agent/Disallow/Allow 行，依 RFC 9309 之 4xx 規則視為無 robots.txt 即無限制，繼續後續請求
-- 分類清單網址：https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M&CategoryID=0313（實際取得，頁面標題「臺中市政府主管法規共用系統-法規體系-臺中市法規 - 警察類」）
+- 分類清單網址：https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M&CategoryID=0313（實際取得，頁面標題 [臺中市政府主管法規共用系統-法規體系-臺中市法規 - 警察類]）
 - 條目數：官方頁面未載明（本頁未列法規條目，改列 5 個子類別：自治條例、自治規則、行政規則、公告、實質意義法規命令；頁面無總筆數或頁次文字）
 - 前三筆條目：本頁僅列子類別，前三筆為 1. 自治條例（CategoryID=031301）；2. 自治規則（CategoryID=031302）；3. 行政規則（CategoryID=031303）
 - 條目連結格式：相對路徑 LawCategoryContentList.aspx?CategoryID=NNNNNN（如 LawCategoryContentList.aspx?CategoryID=031301）；另有列印版 LawCategoryContentList.aspx?media=print&CategoryID=0313&size=10&page=1（未請求）
 - 授權：官方頁面未載明（本頁無版權聲明、授權條款或政府資料開放宣告連結；頁尾僅臺中市政府地址電話、系統版本、系統更新日期與瀏覽人數）
-- 更新頻率：官方頁面未載明（頁面未標更新頻率；頁尾載明系統版本 115.09.10、系統更新日期 115.09.14、瀏覽人數 103,442,439）
-- 實際抓取證據：https://law.taichung.gov.tw/robots.txt — HTTP 404，text/html，1161 bytes；https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M&CategoryID=0313 — HTTP 200，text/html; charset=utf-8，24271 bytes
+- 更新頻率：官方頁面未載明（頁面未標更新頻率；頁尾載明系統版本 115.09.10、系統更新日期 115.09.14、瀏覽人數 103,442,737）
+- 實際抓取證據：https://law.taichung.gov.tw/robots.txt — HTTP 404，text/html，1161 bytes；https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M&CategoryID=0313 — HTTP 200，text/html; charset=utf-8，24237 bytes
 - 建議下一步：需 owner 決定：「警察類」頁為子類別目錄（5 個子類別）而非直接法規清單，實際條目散在 LawCategoryContentList.aspx?CategoryID=031301–031305，且頁面無授權或資料開放宣告文字；確認授權後可如高雄、新北在 /national/ask 法規問答中連到臺中警察法規，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
