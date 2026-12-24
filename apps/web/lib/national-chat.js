@@ -633,7 +633,11 @@ export function chatEmptyRetrySuggestions(question, data) {
     const jurisdiction = typeof filtered === "string" && filtered !== "" ? filtered : "";
     const from = typeof data.filters?.from === "string" ? data.filters.from.trim() : "";
     const to = typeof data.filters?.to === "string" ? data.filters.to.trim() : "";
-    if ((from !== "" || to !== "") && (kind === "" || COUNCIL_KINDS.has(kind))) {
+    const khhCatalog = jurisdiction === "高雄市" && (kind === "" || COUNCIL_KINDS.has(kind));
+    if (khhCatalog) {
+      candidates.push({ label: "最近一次質詢", question: "高雄市議會最近一次質詢是哪一天？有哪些議員列名？" });
+    }
+    if (!khhCatalog && (from !== "" || to !== "") && (kind === "" || COUNCIL_KINDS.has(kind))) {
       if (COUNCIL_CITIES.includes(jurisdiction)) {
         candidates.push({ label: "不限日期", question: `${jurisdiction}議會議員有哪些${keyword}相關的警察局質詢？` });
       } else if (jurisdiction === "") {
