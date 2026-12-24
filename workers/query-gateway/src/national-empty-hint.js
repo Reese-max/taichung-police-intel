@@ -82,6 +82,8 @@ export const FRAUD_STATISTIC_KIND_SUGGESTION = "不限打詐執行成效，改�
 export const DATASET_KIND_SUGGESTION = "不限開放資料集，改查議會質詢、立法院與採購等全部紀錄";
 export const LAW_ORDER_KIND_SUGGESTION = "不限警政署法規命令，改查議會質詢、立法院與採購等全部紀錄";
 export const LAW_DRAFT_KIND_SUGGESTION = "不限警政署法規草案預告，改查議會質詢、立法院與採購等全部紀錄";
+export const NATIONAL_JURISDICTION_SUGGESTION = "拿掉轄區「全國」，改查各縣市與中央機關的全部紀錄";
+export const LY_JURISDICTION_SUGGESTION = "拿掉「立法院」限制，改查議會質詢、採購與警政署等全部紀錄";
 
 export function emptyResultHintSentence(filters, question, councilor) {
   if (typeof filters !== "object" || filters === null) return null;
@@ -100,7 +102,13 @@ export function emptyResultHintSentence(filters, question, councilor) {
     suggestions.push(`換較短的關鍵字或同義詞（原關鍵字「${q.length > 50 ? q.slice(0, 50) : q}」）`);
   }
   if (typeof filters.jurisdiction === "string" && filters.jurisdiction) {
-    suggestions.push(`拿掉轄區「${filters.jurisdiction}」改查全國`);
+    if (filters.jurisdiction === "全國") {
+      suggestions.push(NATIONAL_JURISDICTION_SUGGESTION);
+    } else if (filters.jurisdiction === "立法院") {
+      suggestions.push(LY_JURISDICTION_SUGGESTION);
+    } else {
+      suggestions.push(`拿掉轄區「${filters.jurisdiction}」改查全國`);
+    }
   } else if (filters.region === "six") {
     suggestions.push("拿掉六都限制改查全國");
   }
