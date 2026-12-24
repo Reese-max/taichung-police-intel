@@ -4,7 +4,7 @@
 
 ## 現行流程
 
-`pages.yml` 的 `publication_outcome` 在 build、Worker、Pages job 結束後，以實際 `needs`／step outcomes 產生 health receipt。告警交 `publication-alert.py`：固定目的地為本 repository 的 issue，不接收任意收件人、issue 編號或 URL。2026-12-24 起不再寫死 #20（該單已關閉仍累積八百多則留言）：第一次失敗開一張標籤 `publication-alert`、指派給 `Reese-max` 的 issue，故障期間只更新標題與內文、不逐次留言，恢復時留言並關閉，下次故障另開新單。以內文標記與建立者 `github-actions[bot]` 尋找開著的那一張。只有 reporting job 增加 `issues: write`；不新增 token、bypass、管理權限或外部通知服務。
+`pages.yml` 的 `publication_outcome` 在 build、Worker、Pages job 結束後，以實際 `needs`／step outcomes 產生 health receipt。告警交 `publication-alert.py`：固定目的地為本 repository 的 issue，不接收任意收件人、issue 編號或 URL。2026-12-24 起不再寫死 #20（該單已關閉仍累積八百多則留言）：第一次失敗開一張標籤 `publication-alert`、指派給 `Reese-max` 的 issue，故障期間只更新標題與內文，出現新的失敗階段才留言一次，恢復時留言並關閉，下次故障另開新單。以內文標記與建立者 `github-actions[bot]` 尋找開著的那一張。只有 reporting job 增加 `issues: write`；不新增 token、bypass、管理權限或外部通知服務。
 
 實際 failure／cancelled 階段及 source-contract `BLOCKED` 產生故障告警。`BLOCKED` 依同次執行的 `schema-drift.json` 分成「來源連不上」（`SOURCE_UNAVAILABLE`）與「來源格式改變」（`BREAKING_DRIFT`），並列出來源代號與最後正常日期；讀不到該檔時仍會告警，只是沒有細節。`RIGHTS_BLOCKED` 本身維持資料准入待辦，不冒充已發布版本故障。正常恢復必須具公開資料 hash 與 Query Gateway 部署驗證，仍不批准來源、全文、模型傳輸或真人成果。
 

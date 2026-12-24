@@ -245,6 +245,22 @@ class PublicationAlertTests(unittest.TestCase):
         self.assertEqual(again['action'], 'CREATED')
         self.assertNotEqual(again['issue'], first['issue'])
 
+    def test_a_new_failing_phase_during_an_outage_comments_once(self):
+        self.health['schema_drift_overall'] = 'BLOCKED'
+        first = self.send_run('123')
+        self.health['phase_results']['WORKER_DEPLOY'] = 'failure'
+        second = self.send_run('124')
+        self.assertEqual(second['issue'], first['issue'])
+        self.assertEqual(len(self.github.comments), 1)
+        comment = self.github.comments[second['comment_id']]['body']
+        self.assertIn('WORKER_DEPLOY', comment)
+        self.assertNotIn('SCHEMA_DRIFT', comment)
+        self.assertIn('/actions/runs/124/', comment)
+        self.assertIsNone(self.send_run('125')['comment_id'])
+        self.health['phase_results']['WORKER_DEPLOY'] = 'success'
+        self.assertIsNone(self.send_run('126')['comment_id'])
+        self.assertEqual(len(self.github.comments), 1)
+
     def test_issues_of_other_authors_are_never_touched(self):
         self.health['phase_results']['PRESERVE'] = 'failure'
         first = self.send()

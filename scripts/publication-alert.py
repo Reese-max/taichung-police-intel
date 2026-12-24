@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Keep one assigned GitHub issue open while the publication is failing.
 
-The first failure opens the issue, later failures rewrite its body, a verified
-recovery comments and closes it, and the next failure opens a new one.
+The first failure opens the issue, later failures rewrite its body and comment
+only when a new phase fails, a verified recovery comments and closes it, and the
+next failure opens a new one.
 
 The receipt proves API delivery and exact readback. It never claims that a human
 read the alert, that a source recovered, or that formal data admission passed.
@@ -21,6 +22,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 REPOSITORY = "Reese-max/taichung-police-intel"
 ASSIGNEE = "Reese-max"
 LABEL = "publication-alert"
+TITLE_PREFIX = "發布告警："
 API_BASE = f"https://api.github.com/repos/{REPOSITORY}/"
 SCOPES = {"PRODUCTION_PUBLICATION", "ISOLATED_ARTIFACT_UPLOAD_DRILL"}
 PHASES = {"RESTORE", "COLLECT", "V1", "V2", "V2_VERIFY", "SCHEMA_DRIFT", "VERIFY",
@@ -152,7 +154,8 @@ def deliver(health, *, scope, drift=None, request=api):
     title = None
     if failures:
         drift = drift or {"unreachable": [], "changed": []}
-        title = "發布告警：" + "、".join(failure_labels(failures, drift))
+        labels = failure_labels(failures, drift)
+        title = TITLE_PREFIX + "、".join(labels)
         lines.append("失敗／取消階段：" + "、".join(f"`{phase}`" for phase in failures) + "。")
         if "SCHEMA_DRIFT" in failures:
             for heading, rows in (("來源連不上（沒有取得內容，不代表格式改變）", drift["unreachable"]),
@@ -174,7 +177,7 @@ def deliver(health, *, scope, drift=None, request=api):
     else:
         lines.append("未取得成功上傳的 evidence artifact 連結；請由上述 workflow 檢查日誌。")
     if failures:
-        lines.append("故障期間只更新本文，不逐次留言；恢復時會留言並關閉，下次故障另開新 issue。")
+        lines.append("故障期間只更新本文，出現新的失敗階段才留言；恢復時會留言並關閉，下次故障另開新 issue。")
     lines.append("來源、授權、資料時效及真人驗收不由本告警批准。")
     body = "\n\n".join(lines)
 
@@ -184,6 +187,12 @@ def deliver(health, *, scope, drift=None, request=api):
         if issues:
             number = issues[0]["number"]
             assignees = [row.get("login") for row in issues[0].get("assignees") or []]
+            # Rewriting an issue notifies nobody, so a long outage would hide a second failure.
+            known = (issues[0].get("title") or "").removeprefix(TITLE_PREFIX).split("、")
+            added = [label for label in labels if label not in known]
+            if added:
+                comment_id = request(f"issues/{number}/comments", {
+                    "body": f"出現新的失敗階段：{'、'.join(added)}。[這次的 workflow]({run_url})。"}).get("id")
             request(f"issues/{number}", {"title": title, "body": body,
                                          "assignees": list(dict.fromkeys([*assignees, ASSIGNEE]))}, "PATCH")
         else:
