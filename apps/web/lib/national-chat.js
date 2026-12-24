@@ -628,6 +628,8 @@ export function chatEmptyRetrySuggestions(question, data) {
       candidates.push({ label: "警政署新聞稿", question: CHAT_STARTER_QUESTIONS.find(item => item.label === "警政署新聞稿").question });
     } else if ((from !== "" || to !== "") && COUNCIL_CITIES.includes(jurisdiction) && (kind === "" || COUNCIL_KINDS.has(kind))) {
       candidates.push({ label: "不限日期", question: `${jurisdiction}議會議員質詢過警察局哪些議題？` });
+    } else if (COUNCIL_CITIES.includes(rawJurisdiction) && COUNCIL_KINDS.has(kind)) {
+      candidates.push({ label: "不限資料類型", question: `${rawJurisdiction}議會議員質詢過警察局哪些議題？` });
     } else if (NATIONAL_ONLY_KINDS.has(kind)) {
       for (const candidate of [...(LAW_KINDS.has(kind) ? LAW_FOLLOW_UP_CANDIDATES : []), ...NATIONAL_FOLLOW_UP_CANDIDATES]) {
         if (!candidate.kinds.has(kind)) candidates.push({ label: candidate.label, question: candidate.question });
