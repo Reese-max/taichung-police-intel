@@ -524,3 +524,13 @@
 - 更新頻率：官方頁面未載明（首頁靜態 HTML 無更新頻率文字；回應標頭 Last-Modified: 2026-05-27）
 - 實際抓取證據：https://opendata.judicial.gov.tw/robots.txt — HTTP 200，text/html，3619 bytes（內容為 SPA index.html，非 robots.txt）；https://opendata.judicial.gov.tw/ — HTTP 200，text/html，3619 bytes，頁面標題「司法院資料開放平台」，回應內容與 robots.txt 完全相同
 - 建議下一步：需 owner 決定：/robots.txt 與首頁皆回同一份 SPA 空殼（無實質 robots.txt、無任何連結），全站需 JavaScript 運作且設 Cloudflare Turnstile 與會員登入機制，裁判書資料集是否存在、下載或 API 授權方式均無法在不執行 JS 下確認；若接入，本站僅顯示案號、法院、裁判日期與官方連結，不顯示裁判全文與當事人姓名（個人資料）
+
+## 法務部主管法規查詢系統（mojlaw.moj.gov.tw）探測結果
+- 探測日期：2026-12-25
+- 請求次數：2（GET https://mojlaw.moj.gov.tw/robots.txt、GET https://mojlaw.moj.gov.tw/ 各 1 次，間隔 ≥1 秒；另發 1 次 HEAD /robots.txt 僅讀回應標頭確認 302 轉址目標 Location: /Error.aspx）
+- robots.txt：無 robots.txt：HTTP 302，Content-Type: text/html; charset=UTF-8，159 bytes（Location: https://mojlaw.moj.gov.tw/Error.aspx，回應為「物件已移動」HTML 轉址頁），無 User-agent/Disallow/Allow 行可判定，視為無 robots.txt 即無限制，繼續後續請求
+- 函釋查詢網址：官方頁面未載明（首頁靜態 HTML 無可見文字含「函釋」或「解釋」的連結；導覽列僅有最新訊息、法規體系 LawCategoryMain.aspx?type=M、綜合查詢 LawQuery.aspx、草案預告 DraftForum.aspx、相關網站 WebList.aspx，未追蹤任何連結）
+- 授權：官方頁面未載明（首頁頁尾有「政府網站資料開放宣告」連結 Copyright.aspx 與「隱私權保護宣告」連結 Privacy.aspx，宣告全文依探測規則未請求，授權條款未能查證）
+- 更新頻率：雙週五定期更新（頁面原文：「資料庫內容雙週五定期更新，法規整編資料截止日：2026/12/18」；另載「法規資料若與機關公布文字有所不同，仍以公布之書面資料為準」）
+- 實際抓取證據：https://mojlaw.moj.gov.tw/robots.txt — HTTP 302，text/html; charset=UTF-8，159 bytes（轉址 Error.aspx 之「物件已移動」HTML 頁，非 robots.txt 內容）；https://mojlaw.moj.gov.tw/ — HTTP 200，text/html; charset=utf-8，28517 bytes，頁面標題「法務部主管法規查詢系統」
+- 建議下一步：需 owner 決定：首頁可匿名 GET 取得且載明雙週五定期更新，惟靜態 HTML 無函釋／解釋查詢入口連結，授權條款全文（Copyright.aspx）未查證；若接入，本站僅顯示標題、日期、發布機關及官方連結，不顯示全文
