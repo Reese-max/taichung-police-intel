@@ -489,3 +489,14 @@
 - 更新頻率：官方頁面未載明（本頁無更新頻率說明或日期欄位；同站法規體系頁 Level.aspx 載明「查詢系統每 2周更新」，見前節探測結果）
 - 實際抓取證據：https://web.law.ntpc.gov.tw/robots.txt — HTTP 404，text/html（Big5 IIS 錯誤頁「404 - 找不到檔案或目錄」，1161 bytes）；https://web.law.ntpc.gov.tw/Scripts/Query2.aspx?no=C012&name=%E8%AD%A6%E6%94%BF%E9%A1%9E — HTTP 200，text/html; charset=utf-8，20862 bytes，頁面標題「法規體系查詢結果」
 - 建議下一步：需 owner 決定：警政類清單共 20 筆、單頁無分頁，清單頁可匿名 GET 取得且條目連結規律（/Scripts/FLAWDAT01.aspx?lncode=），惟頁尾為版權所有宣告、無資料開放授權，接進每日同步前需先確認授權；若接入，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
+
+## 臺中市法規類別警察局子類別（law.taichung.gov.tw）探測結果
+- 探測日期：2026-12-24
+- 請求次數：3（GET https://law.taichung.gov.tw/robots.txt、GET https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M、GET https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M&CategoryID=03 各 1 次，間隔 ≥1 秒；未請求「警察類」連結、未翻頁、未開啟法規內容頁）
+- robots.txt：無 robots.txt：HTTP 404，text/html（IIS 錯誤頁，1161 bytes），無 User-agent/Disallow/Allow 行，依 RFC 9309 之 4xx 規則視為無 robots.txt 即無限制，繼續後續請求
+- 類別頁網址：https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M&CategoryID=03（法規體系頁第一個可見文字含「臺中市法規」且 href 含 CategoryID=03 的連結解析為絕對網址，實際取得，頁面標題「臺中市政府主管法規共用系統-法規體系-臺中市法規」）
+- 警察局子類別：官方頁面未載明（本頁未列「警察局」連結，改以業務別列出秘書類、民政類等 34 個子類別；與警察業務對應者為「警察類」連結 https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M&CategoryID=0313，依探測規則未請求該連結）
+- 授權：官方頁面未載明（本頁無版權聲明、授權條款或政府資料開放宣告連結；頁尾僅臺中市政府地址電話、系統版本、系統更新日期與瀏覽人數）
+- 更新頻率：官方頁面未載明（頁面未標更新頻率；頁尾載明系統版本 115.09.10、系統更新日期 115.09.14、瀏覽人數 103,440,696）
+- 實際抓取證據：https://law.taichung.gov.tw/robots.txt — HTTP 404，text/html，1161 bytes；https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M — HTTP 200，text/html; charset=utf-8，23905 bytes；https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M&CategoryID=03 — HTTP 200，text/html; charset=utf-8，26454 bytes
+- 建議下一步：需 owner 決定：robots.txt 不存在（404 視為無限制）、類別頁可匿名 GET 取得，臺中市法規以業務別分類、與警察局主管法規對應者為「警察類」（CategoryID=0313），惟頁面無授權或資料開放宣告文字，接進每日同步前需確認授權；若接入，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
