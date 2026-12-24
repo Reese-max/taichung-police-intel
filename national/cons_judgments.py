@@ -16,6 +16,7 @@ from national.npa_news import ANCHOR_RE, _anchor_attrs
 
 CONS_BASE = "https://cons.judicial.gov.tw"
 JUDGMENT_LIST_URL = CONS_BASE + "/judcurrentNew1.aspx?fid=38"
+JUDGMENT_PAGE_SIZE = 20
 TITLE_MAX = 120
 
 CASE_NUMBER_RE = re.compile(r"^\d{2,3}年憲判字第\d+號$")
@@ -60,6 +61,20 @@ def judgment_id(url):
 
 def judgment_url(judgment_id):
     return CONS_BASE + "/docdata.aspx?fid=38&id=" + judgment_id
+
+
+def judgment_list_page_url(page):
+    """Return the 判決 list-page URL for a 0-based page index.
+
+    page 0 is JUDGMENT_LIST_URL unchanged; page >= 1 uses the site's
+    1-based &page=N&tab=1 paging parameters, so page 1 is &page=2.
+    """
+    if isinstance(page, bool) or not isinstance(page, int) or page < 0:
+        raise ValueError("page must be an int >= 0")
+    if page == 0:
+        return JUDGMENT_LIST_URL
+    return (CONS_BASE + "/judcurrentNew1.aspx?fid=38&page="
+            + str(page + 1) + "&tab=1")
 
 
 def _cell_date(text):
