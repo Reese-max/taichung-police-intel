@@ -634,6 +634,8 @@ export function chatEmptyRetrySuggestions(question, data) {
       for (const candidate of [...(LAW_KINDS.has(kind) ? LAW_FOLLOW_UP_CANDIDATES : []), ...NATIONAL_FOLLOW_UP_CANDIDATES]) {
         if (!candidate.kinds.has(kind)) candidates.push({ label: candidate.label, question: candidate.question });
       }
+    } else if (LY_KINDS.has(kind)) {
+      for (const candidate of LY_FOLLOW_UP_CANDIDATES) candidates.push({ label: candidate.label, question: candidate.question });
     } else {
       return [];
     }
