@@ -544,3 +544,13 @@
 - 更新頻率：官方頁面未載明（連線被重設、未取得任何頁面，無更新日期或更新頻率文字可記錄）
 - 實際抓取證據：https://ba.npa.gov.tw/robots.txt — 無法連線：HTTPS GET 送出後連線被重設（curl exit 56，Recv failure: Connection was reset，http_code=000），未取得 HTTP 狀態碼、Content-Type 與回應主體；DNS 解析正常（210.69.154.84、122.146.27.84、2001:4420:601e:331:210:69:154:84）；本次探測僅此 1 次請求
 - 建議下一步：需 owner 決定：ba.npa.gov.tw 的 HTTPS 在收到 GET 請求後即重設連線（與 ou3.npa.gov.tw 情況相同，疑為邊界防火牆／WAF 阻擋非瀏覽器連線），robots、授權與更新頻率皆無法查證，待可連線管道或站方確認後重新探測；若接入，本站僅顯示標題、日期、發布機關及官方連結，不顯示完整統計表或全文
+
+## 憲法法庭網站（cons.judicial.gov.tw）探測結果
+- 探測日期：2026-12-25
+- 請求次數：2（GET https://cons.judicial.gov.tw/robots.txt、GET https://cons.judicial.gov.tw/ 各 1 次，間隔 ≥1 秒；robots.txt 為 soft-404 視為無限制故繼續，未請求其他頁面、未執行 JavaScript）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html，3318 bytes，回應為「憲法法庭 - 404 Error」HTML 錯誤頁（soft-404），無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 解釋判決列表網址：https://cons.judicial.gov.tw/judcurrentNew1.aspx?fid=38（首頁可見文字「解釋及裁判」連結，未請求；同站另有「解釋及不受理決議」/judcurrent.aspx?fid=2195、「統一解釋法律及命令案件」/docdata.aspx?fid=27、「憲法法庭裁判彙編/大法官解釋彙編」/pubsearch.aspx?fid=3202）
+- 授權：官方頁面未載明（首頁有「憲法法庭全球資訊網網站資料開放宣告」連結 https://cons.judicial.gov.tw/docdata.aspx?fid=2122，宣告全文未請求；首頁本頁無版權或授權條款文字）
+- 更新頻率：官方頁面未載明（首頁無更新頻率文字；首頁公告最新日期 2026-12-24、判決摘要最新為 115年憲判字第8號）
+- 實際抓取證據：https://cons.judicial.gov.tw/robots.txt — HTTP 200，text/html，3318 bytes（「憲法法庭 - 404 Error」HTML 錯誤頁，非 robots.txt 內容）；https://cons.judicial.gov.tw/ — HTTP 200，text/html; charset=utf-8，209199 bytes，頁面標題「憲法法庭網站」
+- 建議下一步：需 owner 決定：robots.txt 不存在（soft-404 視為無限制）、首頁可匿名 GET 取得且設「憲法法庭全球資訊網網站資料開放宣告」連結（fid=2122），判決與解釋列表 judcurrentNew1.aspx?fid=38 未於本次額度內請求，接進每日同步前需先確認宣告內容與列表頁格式；若接入，本站僅顯示字號、日期、標題與官方連結，不顯示判決或解釋全文
