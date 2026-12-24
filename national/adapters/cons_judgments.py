@@ -1,11 +1,15 @@
 """cons.judicial.gov.tw 憲法法庭判決 list page → constitutional_judgment records holding only 字號, decision date, 案由 title and official link; judgment pages and text are never stored.
 
-Each run reads only the first page of the 憲法法庭 判決 list (20 rows of
-字號, date and 案由); individual judgment pages are never opened and
-judgment text is never stored.
+Each run reads up to the first 3 pages of the 憲法法庭 判決 list (20
+rows each of 字號, date and 案由) and stops early on a short page or a
+page with no new judgments; individual judgment pages are never opened
+and judgment text is never stored.
 """
+import requests
+
 from national.cons_judgments import (
-    JUDGMENT_LIST_URL, judgment_record, list_judgment_items,
+    JUDGMENT_LIST_URL, JUDGMENT_PAGE_SIZE, judgment_list_page_url,
+    judgment_record, list_judgment_items,
 )
 from .http import HttpAdapter
 
@@ -13,9 +17,10 @@ CONS_JUDGMENT_SOURCE_ID = "N-CONS-JUDGMENT"
 
 
 class ConsJudgmentsAdapter(HttpAdapter):
-    """Reads the first page of the 憲法法庭 判決 list.
+    """Reads up to the first 3 pages of the 憲法法庭 判決 list.
 
-    Exactly one request is made per run; individual judgment pages are
+    Up to three requests are made per run, stopping early on a short
+    page or a page with no new judgments; individual judgment pages are
     never opened. Each listed judgment becomes a constitutional_judgment
     record holding the 字號, the decision date, the 案由 title and the
     official link.
@@ -23,30 +28,49 @@ class ConsJudgmentsAdapter(HttpAdapter):
 
     REQUEST_PATHS = {"/judcurrentNew1.aspx"}
     PAGE_MAX_BYTES = 4 * 1024 * 1024
+    JUDGMENT_MAX_PAGES = 3
 
     def fetch(self, source, cursor):
         if cursor is not None:
             raise ValueError("cons.judicial judgments have no resume cursor")
         self.warnings = []
-        response = self.response(JUDGMENT_LIST_URL,
-                                 max_bytes=self.PAGE_MAX_BYTES)
-        try:
-            page_html = response.content.decode("utf-8-sig")
-        finally:
-            response.close()
-        items = list_judgment_items(page_html)
-        if not items:
-            self.warnings.append(
-                "cons.judicial judgment list page listed no judgments")
-            return [], None
         seen = set()
         records = []
-        for item in items:
-            record = judgment_record(item)
-            if record is None or record["external_id"] in seen:
-                continue
-            seen.add(record["external_id"])
-            records.append(record)
+        for page in range(self.JUDGMENT_MAX_PAGES):
+            url = judgment_list_page_url(page)
+            if page == 0:
+                response = self.response(url,
+                                         max_bytes=self.PAGE_MAX_BYTES)
+            else:
+                try:
+                    response = self.response(url,
+                                             max_bytes=self.PAGE_MAX_BYTES)
+                except requests.RequestException as error:
+                    self.warnings.append(
+                        f"cons.judicial judgment list page {page + 1} "
+                        f"could not be read: {type(error).__name__}")
+                    break
+            try:
+                page_html = response.content.decode("utf-8-sig")
+            finally:
+                response.close()
+            items = list_judgment_items(page_html)
+            if not items:
+                if page == 0:
+                    self.warnings.append(
+                        "cons.judicial judgment list page listed no "
+                        "judgments")
+                break
+            added = 0
+            for item in items:
+                record = judgment_record(item)
+                if record is None or record["external_id"] in seen:
+                    continue
+                seen.add(record["external_id"])
+                records.append(record)
+                added += 1
+            if added == 0 or len(items) < JUDGMENT_PAGE_SIZE:
+                break
         return records, None
 
 
@@ -80,9 +104,10 @@ def cons_judgment_source():
         "scope": {"jurisdiction": "全國", "refresh_days": 1},
         "capacity_estimate_mb": None,
         "verified_at": "2026-12-25",
-        "notes": ["Defined in code (no registry row): reads only the first "
-                  "page (20 rows) of the 判決 list and stores 字號, date, "
-                  "案由 and official link "
+        "notes": ["Defined in code (no registry row): reads up to the first "
+                  "3 pages (20 rows each) of the 判決 list, stopping early "
+                  "on a short page or a page with no new judgments, and "
+                  "stores 字號, date, 案由 and official link "
                   "(POLICE_KNOWLEDGE_SOURCES.md probe, 2026-12-25)."],
         "runner": "github-actions",
         "documented_open_api": False,
