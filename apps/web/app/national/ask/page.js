@@ -4,7 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
 import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, CHAT_QUESTION_LIMIT, chatDraftCount, chatDraftAfterSend, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatShareUrl, chatHistory, chatAnswerSources, chatLeadFirstAnswer, chatSourceDetails, chatAnswerSections, chatAnswerFooter, chatCityLawLinks, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, editTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget, chatTurnTimeLabel, chatNoAnswerMessage, chatShowsSuggestions, chatCopyButtonLabel, chatOtherRecords, chatPlainText } from "../../../lib/national-chat.js";
-import { answerCopyText } from "../../../lib/national-answer-copy.js";
+import { answerCopyText, withOfficialLinks } from "../../../lib/national-answer-copy.js";
 import { chatConversationCopyText } from "../../../lib/national-chat-export.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
 import { chatQueryAdjustments } from "../../../lib/national-chat-adjustments.js";
@@ -315,7 +315,7 @@ export default function NationalAskPage() {
   }
 
   async function copyTurn(turn) {
-    const text = answerCopyText(turn.question, chatLeadFirstAnswer(turn.data?.answer), turn.data?.records);
+    const text = withOfficialLinks(answerCopyText(turn.question, chatLeadFirstAnswer(turn.data?.answer), turn.data?.records), [...chatAnswerFooter(turn.data?.answer).officialLinks, ...chatCityLawLinks(turn.data?.answer, turn.data?.filters)]);
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
