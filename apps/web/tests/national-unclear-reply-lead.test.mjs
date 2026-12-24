@@ -37,5 +37,5 @@ test("apply replaces generic lead or prepends and preserves nonmatching input", 
 
 test("integration and fixture include the lead", () => {
   assert.ok(readFileSync(new URL("../../../workers/query-gateway/src/national-ask.js", import.meta.url), "utf8").includes("applyUnclearReplyLead(answer.sentences, result.records, question)"));
-  assert.ok(readFileSync(new URL("../../../tests/governed_policy_fixture.py", import.meta.url), "utf8").includes("workers/query-gateway/src/national-unclear-reply-lead.js"));
+  assert.ok(readFileSync(new URL("../../../tests/governed_policy_fixture.py", import.meta.url), "utf8").includes('"workers/query-gateway/src").glob("*.js")'));
 });

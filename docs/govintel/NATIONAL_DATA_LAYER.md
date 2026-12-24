@@ -592,6 +592,9 @@ API 陷阱與處理：
 - `scope.refresh_days` 是來源的 UTC 日期刷新間隔；未設定時為 1。臺北、臺中、臺南、高雄、基隆議會設為 7 天。只有最新一筆 run 是 `OK`、有 `finished_at` 且 `cursor_after` 為 null 時才算新鮮。`--ignore-fresh` 可手動強制重跑；dry-run 不套用新鮮度略過。
 - 未指定 `--source` 時，CLI 保留 registry 內相對順序，先跑非 `N-COUNCIL-*` 來源，再跑議會來源。指定來源則維持該來源單獨執行。
 - `--reserve-rows N` 把可用每日寫入上限降為 `DAILY_WRITE_LIMIT - N`，同時套用於 guard 檢查及 loader；預設 0。xisx-pc 改為先跑後，兩個 workflow 皆不使用此參數（保留供手動調整）。
-- `--skip-if-ran-today` 按 UTC 日期檢查目前 runner 所管理來源的 `runs.started_at`；命中時所有候選來源回報 `SKIPPED / ALREADY_RAN`，不建構 adapter，stderr 輸出 `SKIP ALL ALREADY_RAN`。dry-run 不套用此開關。兩個 workflow 各自在排定重試時啟用，人工 dispatch 不啟用。
-- xisx-pc workflow 的排程為 00:20 與 08:30 UTC；啟動 checkout/setup 前先用 curl 檢查 Cloudflare API 與臺北議會實際 registry host `ifddoc2.tcc.gov.tw`，連線失敗即以 `::error::` 終止。
+- 備援排程與主排程執行同一個指令：當天已成功的來源由上述新鮮度判斷略過（`SKIPPED / FRESH`），失敗的來源重試，仍失敗則整次執行為紅燈。原本的 `--skip-if-ran-today` 會在任何一個來源跑過後整批跳過並顯示成功，2026-12-24 移除。
+- 0 筆守門（2026-12-24）：完整執行後 `fetched = 0` 時，若讀到頁面卻解析到 0 筆基本資料，或曾有資料的來源連續 3 次 0 筆，該來源記為 `ERROR / ZeroRowsError`。會先過濾再輸出的 adapter 以 `base_records` 回報過濾前的筆數；官方當天可能真的沒有資料的 TDX 即時事件以 `empty_ok` 標示，只免除「解析到 0 筆」這一條，連續 3 次 0 筆仍會失敗。臺中逐字稿在休會期間窗口可能是空的（2022-10 至 2023-03 選舉前後完全沒有警政會議），此時改讀最近 366 天內最新的會議，因此正常時不會是 0 筆，0 筆即失敗。保留期清除在守門之前執行，不因該來源失敗而停止。「抓到但沒有變更」仍是成功。
+- 暫停的來源列在 `scripts/national-sync.py` 的 `PAUSED_SOURCES`，每日報告以 `SKIPPED / PAUSED` 列出原因；指定 `--source` 仍可手動執行。`N-COUNCIL-NWT-QA` 於 2026-12-24 暫停：官方答復 PDF 幾乎全是沒有文字層的掃描影像（抽樣讀到的 88 份中 83 份；其餘 5 份多半只有封面索引表有文字），需要 OCR 才能擷取。
+- `N-COUNCIL-KHH-CAT` 以入口頁的查詢表單明確指定第 4 屆（`0704`），並合併入口頁預設屆次的議員；第 5 屆有資料後會自動加入。指定屆次後仍解析到 0 位議員即失敗。
+- xisx-pc workflow 的排程為 00:20 與 08:30 UTC；啟動 checkout/setup 前先用 curl 檢查寫入資料必需的 Cloudflare API，連線失敗即以 `::error::` 終止。個別議會網站連不上時由該來源記為失敗，其他來源照跑（2026-12-24 起不再先測臺北議會）。
 - 2026-11-20 新增 GitHub Actions 看門狗，檢查兩個同步 workflow。2026-11-22 修正：實測此 repo 的 schedule 固定延遲 7–8 小時（11/20–22：00:20 的 xisx 約 07:00 才執行，02:17 的 hosted 約 09:45 才執行），原本 01:30／03:30 的最晚開始時間會在原排程還在排隊時誤判並重複補發；改為 xisx 12:00 UTC、hosted 15:00 UTC，看門狗 cron 改為 04:30、07:30、10:30、13:30 UTC（延遲後約在 12:00–21:00 UTC 執行）。若當日沒有成功或執行中的 run，逾時後透過 `GITHUB_TOKEN` 補發一次；補發後仍失敗或未出現 run 時，看門狗該次執行以失敗結束（2026-11-26 起；原本只發 warning，11/23 hosted 同步整天失敗時兩次告警都顯示成功，沒有被注意到），同日不再重試。同步呼叫 Wrangler 失敗時，錯誤訊息會附上 Wrangler 自己的說明（最後 600 字元，API token 先遮蔽），不再只有結束代碼。看門狗沿用 `NATIONAL_SYNC_ENABLED` 開關，不需 Cloudflare secret。

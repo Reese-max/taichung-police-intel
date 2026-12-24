@@ -40,5 +40,5 @@ test("lead replaces generic text or prepends and preserves unmatched input", () 
 
 test("integration and governed fixture include the lead", () => {
   assert.ok(readFileSync(new URL("../../../workers/query-gateway/src/national-ask.js", import.meta.url), "utf8").includes("applyCrossCityLead(answer.sentences, result.records, question)"));
-  assert.ok(readFileSync(new URL("../../../tests/governed_policy_fixture.py", import.meta.url), "utf8").includes("workers/query-gateway/src/national-cross-city-lead.js"));
+  assert.ok(readFileSync(new URL("../../../tests/governed_policy_fixture.py", import.meta.url), "utf8").includes('"workers/query-gateway/src").glob("*.js")'));
 });

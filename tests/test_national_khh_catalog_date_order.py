@@ -7,6 +7,7 @@ from national.adapters.khh_catalog import (
     MUNICIPAL_URL, KhhCatalogAdapter, catalog_source)
 from national.kcc_bulletin import draft_page_dates
 from national.store import ROOT
+from tests.support.khh_form import FORM
 
 SOURCES = {s["national_source_id"]: s for s in json.loads(
     (ROOT / "docs/govintel/national-sources.v1.json").read_text(encoding="utf-8"))["sources"]}
@@ -28,7 +29,7 @@ DATES_PAGE = """<html><body><table>
 <a href="/System/BulletinDraft/Default.aspx?councilorfullname=%E7%8E%8B%E5%B0%8F%E6%98%8E&amp;meetcode=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB">公報</a>
 </body></html>"""
 
-MUNICIPAL_PAGE = """<html><body>
+MUNICIPAL_PAGE = "<html><body>" + FORM + """
 <a href="/system/municipalquestion/DealData.aspx?councilorfullname=%E7%8E%8B%E5%B0%8F%E6%98%8E">王小明</a>
 </body></html>"""
 
@@ -70,7 +71,7 @@ class KhhCatalogDateOrderTests(unittest.TestCase):
         source = catalog_source(copy.deepcopy(SOURCES["N-COUNCIL-KHH"]))
         adapter = KhhCatalogAdapter(source, session=Mock(headers={}))
 
-        def fake(url, max_bytes):
+        def fake(url, max_bytes, **post):
             return Mock(content=PAGES[url].encode("utf-8"))
 
         with patch.object(adapter, "response", side_effect=fake) as mock_response:
@@ -80,7 +81,7 @@ class KhhCatalogDateOrderTests(unittest.TestCase):
         self.assertEqual(len(records), 1)
         self.assertIn("new.pdf", records[0]["official_url"])
         requested = [call.args[0] for call in mock_response.call_args_list]
-        self.assertEqual(requested, [MUNICIPAL_URL, WANG_DEAL_URL, DRAFT_NEW_URL])
+        self.assertEqual(requested, [MUNICIPAL_URL, MUNICIPAL_URL, WANG_DEAL_URL, DRAFT_NEW_URL])
 
 
 if __name__ == "__main__":

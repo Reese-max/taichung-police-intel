@@ -77,6 +77,7 @@ class NtpQaAdapter(HttpAdapter):
         if cursor is not None:
             raise ValueError("NTP QA has no resume cursor")
         self.warnings = []
+        self.base_records = 0
         books = list_annex_books(self._read(INDEX_URL))
         if len(books) > self.MAX_BOOKS:
             self.warnings.append(
@@ -177,6 +178,7 @@ class NtpQaAdapter(HttpAdapter):
                 text = "\n".join(pages)
                 stats = reply_agency_labels(text)
                 block_total += stats["blocks"]
+                self.base_records = block_total
                 for label in stats["labels"]:
                     if label not in labels_seen:
                         labels_seen.append(label)

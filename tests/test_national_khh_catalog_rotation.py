@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 from national.adapters.khh_catalog import (
     MUNICIPAL_URL, KhhCatalogAdapter, catalog_source)
 from national.store import ROOT
+from tests.support.khh_form import FORM
 
 SOURCES = {s["national_source_id"]: s for s in json.loads(
     (ROOT / "docs/govintel/national-sources.v1.json").read_text(encoding="utf-8"))["sources"]}
@@ -30,7 +31,7 @@ D4_URL = ("https://cissearch.kcc.gov.tw/System/BulletinDraft/Default.aspx"
           "?councilorfullname=%E7%8E%8B%E5%B0%8F%E6%98%8E"
           "&meetcode=00000000000000000000000000000004")
 
-MUNICIPAL_PAGE = """<html><body>
+MUNICIPAL_PAGE = "<html><body>" + FORM + """
 <a href="/system/municipalquestion/DealData.aspx?councilorfullname=%E7%8E%8B%E5%B0%8F%E6%98%8E">王小明</a>
 </body></html>"""
 
@@ -71,7 +72,7 @@ class KhhCatalogRotationTests(unittest.TestCase):
         source = catalog_source(copy.deepcopy(SOURCES["N-COUNCIL-KHH"]))
         adapter = KhhCatalogAdapter(source, session=Mock(headers={}), today=today)
 
-        def fake(url, max_bytes):
+        def fake(url, max_bytes, **post):
             return Mock(content=PAGES[url].encode("utf-8"))
 
         patcher = patch.object(adapter, "response", side_effect=fake)
@@ -92,7 +93,7 @@ class KhhCatalogRotationTests(unittest.TestCase):
         records, cursor = self.fetch(source, adapter)
         self.assertIsNone(cursor)
         self.assertEqual(self.requested(mock_response),
-                         [MUNICIPAL_URL, WANG_DEAL_URL, D1_URL, D2_URL])
+                         [MUNICIPAL_URL, MUNICIPAL_URL, WANG_DEAL_URL, D1_URL, D2_URL])
         self.assertEqual(len(records), 2)
         self.assertEqual(adapter.warnings,
                          ["KHH catalog draft page cap reached: kept 2 of 4 "
@@ -101,12 +102,12 @@ class KhhCatalogRotationTests(unittest.TestCase):
     def test_rotation_second_window(self):
         source, adapter, mock_response = self.adapter(today=date.fromordinal(301))
         self.fetch(source, adapter)
-        self.assertEqual(self.requested(mock_response)[2:], [D1_URL, D3_URL])
+        self.assertEqual(self.requested(mock_response)[3:], [D1_URL, D3_URL])
 
     def test_rotation_last_window(self):
         source, adapter, mock_response = self.adapter(today=date.fromordinal(302))
         self.fetch(source, adapter)
-        self.assertEqual(self.requested(mock_response)[2:], [D1_URL, D4_URL])
+        self.assertEqual(self.requested(mock_response)[3:], [D1_URL, D4_URL])
         self.assertTrue(any(
             warning.startswith("KHH catalog draft page cap reached")
             and warning.endswith("(rotation window 3 of 3)")
@@ -116,7 +117,7 @@ class KhhCatalogRotationTests(unittest.TestCase):
         source, adapter, mock_response = self.adapter()
         self.fetch(source, adapter)
         self.assertEqual(self.requested(mock_response),
-                         [MUNICIPAL_URL, WANG_DEAL_URL, D1_URL])
+                         [MUNICIPAL_URL, MUNICIPAL_URL, WANG_DEAL_URL, D1_URL])
         self.assertFalse(any(
             warning.startswith("KHH catalog draft page cap reached")
             for warning in adapter.warnings))
@@ -124,7 +125,7 @@ class KhhCatalogRotationTests(unittest.TestCase):
     def test_all_pages_under_cap_adds_no_warning(self):
         source, adapter, mock_response = self.adapter(today=date.fromordinal(300))
         self.fetch(source, adapter, max_draft_pages=4)
-        self.assertEqual(self.requested(mock_response)[2:],
+        self.assertEqual(self.requested(mock_response)[3:],
                          [D1_URL, D2_URL, D3_URL, D4_URL])
         self.assertFalse(any(
             warning.startswith("KHH catalog draft page cap reached")
