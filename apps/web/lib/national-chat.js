@@ -280,8 +280,9 @@ export const CITY_LAW_LINKS = Object.freeze({
   "高雄市": Object.freeze({ label: "高雄市政府主管法規共用系統", url: "https://outlaw.kcg.gov.tw/" }),
 });
 
-// 網址來自 docs/govintel/POLICE_KNOWLEDGE_SOURCES.md 的高雄市警察局主管法規清單探測結果。
+// 網址來自 docs/govintel/POLICE_KNOWLEDGE_SOURCES.md 的高雄市與新北市警察局主管法規清單探測結果。
 export const CITY_POLICE_LAW_LINKS = Object.freeze({
+  "新北市": Object.freeze({ label: "新北市政府警察局主管法規（警政類）", url: "https://web.law.ntpc.gov.tw/Scripts/Query2.aspx?no=C012&name=%E8%AD%A6%E6%94%BF%E9%A1%9E" }),
   "高雄市": Object.freeze({ label: "高雄市政府警察局主管法規", url: "https://outlaw.kcg.gov.tw/LawCategoryContentList.aspx?CategoryID=08" }),
 });
 

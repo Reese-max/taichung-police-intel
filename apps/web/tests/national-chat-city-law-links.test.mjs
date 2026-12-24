@@ -13,6 +13,7 @@ test("chatCityLawLinks returns the asked city's official regulation system", () 
     { label: "臺中市政府主管法規共用系統", url: "https://law.taichung.gov.tw/" },
   ]);
   assert.deepEqual(chatCityLawLinks(law, { jurisdiction: "新北市" }), [
+    { label: "新北市政府警察局主管法規（警政類）", url: "https://web.law.ntpc.gov.tw/Scripts/Query2.aspx?no=C012&name=%E8%AD%A6%E6%94%BF%E9%A1%9E" },
     { label: "新北市政府電子法規查詢系統", url: "https://web.law.ntpc.gov.tw/" },
   ]);
   assert.deepEqual(chatCityLawLinks(law, { jurisdiction: "臺南市" }), [
