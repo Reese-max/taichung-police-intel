@@ -4,13 +4,13 @@
 
 ## 現行流程
 
-`pages.yml` 的 `publication_outcome` 在 build、Worker、Pages job 結束後，以實際 `needs`／step outcomes 產生 health receipt。告警交 `publication-alert.py`：固定目的地為本 repository 的 #20，不接收任意收件人、issue 或 URL。只有 reporting job 增加 `issues: write`；不新增 token、bypass、管理權限或外部通知服務。
+`pages.yml` 的 `publication_outcome` 在 build、Worker、Pages job 結束後，以實際 `needs`／step outcomes 產生 health receipt。告警交 `publication-alert.py`：固定目的地為本 repository 的 issue，不接收任意收件人、issue 編號或 URL。2026-12-24 起不再寫死 #20（該單已關閉仍累積八百多則留言）：第一次失敗開一張標籤 `publication-alert`、指派給 `Reese-max` 的 issue，故障期間只更新標題與內文、不逐次留言，恢復時留言並關閉，下次故障另開新單。以內文標記與建立者 `github-actions[bot]` 尋找開著的那一張。只有 reporting job 增加 `issues: write`；不新增 token、bypass、管理權限或外部通知服務。
 
-實際 failure／cancelled 階段及 source-contract `BLOCKED` 產生故障告警。`RIGHTS_BLOCKED` 本身維持資料准入待辦，不冒充已發布版本故障。正常恢復必須具公開資料 hash 與 Query Gateway 部署驗證，仍不批准來源、全文、模型傳輸或真人成果。
+實際 failure／cancelled 階段及 source-contract `BLOCKED` 產生故障告警。`BLOCKED` 依同次執行的 `schema-drift.json` 分成「來源連不上」（`SOURCE_UNAVAILABLE`）與「來源格式改變」（`BREAKING_DRIFT`），並列出來源代號與最後正常日期；讀不到該檔時仍會告警，只是沒有細節。`RIGHTS_BLOCKED` 本身維持資料准入待辦，不冒充已發布版本故障。正常恢復必須具公開資料 hash 與 Query Gateway 部署驗證，仍不批准來源、全文、模型傳輸或真人成果。
 
-每次 POST 後 GET 同一 comment，body 必須逐字一致才能記 `DELIVERED_READBACK_VERIFIED`。同 run／attempt 重試回讀原 comment，不重複發表；恢復也可冪等重試。API 權限不足、transport 失敗或回讀不符時留下 `ALERT_DELIVERY_FAILED` 且退出失敗，不隱瞞告警漏接。
+每次寫入後 GET 同一 issue（恢復時另含該則留言），body 與開關狀態必須一致才能記 `DELIVERED_READBACK_VERIFIED`。同 run／attempt 重試只會更新同一張，不重複發表；恢復也可冪等重試。API 權限不足、transport 失敗或回讀不符時留下 `ALERT_DELIVERY_FAILED` 且退出失敗，不隱瞞告警漏接。
 
-公開 comment 只含 scope、階段、run、經核對的證據連結與版本，不轉發 health 原件中的私人 query、token、正文或上游日誌。health 與送達收據分別作為 14 天 artifact 留存。`human_acknowledged` 保持 null；API 送達不等於有人已讀或值班機制已驗證。
+公開 issue 只含 scope、階段、run、經核對的證據連結與版本，不轉發 health 原件中的私人 query、token、正文或上游日誌。health 與送達收據分別作為 14 天 artifact 留存。`human_acknowledged` 保持 null；API 送達不等於有人已讀或值班機制已驗證。
 
 告警也列出格式有效的 `state_commit`（40 位十六進位）與 `generation_id`（64 位十六進位），供定位該批 checkpoint；它們不單獨證明發布成功。`publication-outcome.py` 將成功上傳的 evidence artifact URL 同時交給摘要與 health receipt，再由告警核對 repository、實際 run ID 與數字 artifact ID。帳密、port、query、fragment、其他 repository／run 或任意文字都不能成為公開下載連結；未成功上傳時明示連結未取得，仍可列出已知 checkpoint。舊 health 或隔離演練沒有這些欄位時維持相容，不補造版本。
 
@@ -37,13 +37,13 @@ python -X utf8 -m unittest discover -s tests -p 'test_publication_alert.py' -v &
 手動執行 `publication-alert-drill.yml`：
 
 1. 實際呼叫 `upload-pages-artifact`，指定不存在的隔離目錄，檢查真實 step outcome 為 failure。
-2. 發布一條 `ISOLATED_ARTIFACT_UPLOAD_DRILL` 告警，並精確回讀。
+2. 開一張 `ISOLATED_ARTIFACT_UPLOAD_DRILL` 告警 issue，並精確回讀。
 3. 在 runner temp 建立獨立 HTML，再實際上傳不同名稱的 Pages artifact，檢查 step outcome 為 success。
-4. 發布並回讀該 scope 的恢復紀錄，保留 health／delivery receipts。
+4. 在該 issue 留下恢復紀錄並關閉、回讀，保留 health／delivery receipts。
 
 該流程不呼叫 Pages deploy 或 Cloudflare、不讀正式 publication-state、不蒐集來源。正常 workflow 無 `continue-on-error`；演練只在預期失敗步驟使用它，並隨後強制核對實際失敗。上傳演練不證明真實 Pages／Worker 部署故障已發生或恢復，不代替正式匿名 readback。
 
-執行前狀態為 NOT_RUN；完成後以實際 run、artifact digest、comment IDs 與 GET 原文 hash 留日期化收據，不預填成功。該 scope 和 `PRODUCTION_PUBLICATION` 的告警互不關閉。
+執行前狀態為 NOT_RUN；完成後以實際 run、artifact digest、issue 編號與 GET 原文 hash 留日期化收據，不預填成功。該 scope 和 `PRODUCTION_PUBLICATION` 的告警互不關閉。
 
 ## 現有受控狀態／HTTP 故障
 
