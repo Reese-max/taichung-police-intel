@@ -554,3 +554,17 @@
 - 更新頻率：官方頁面未載明（首頁無更新頻率文字；首頁公告最新日期 2026-12-24、判決摘要最新為 115年憲判字第8號）
 - 實際抓取證據：https://cons.judicial.gov.tw/robots.txt — HTTP 200，text/html，3318 bytes（「憲法法庭 - 404 Error」HTML 錯誤頁，非 robots.txt 內容）；https://cons.judicial.gov.tw/ — HTTP 200，text/html; charset=utf-8，209199 bytes，頁面標題「憲法法庭網站」
 - 建議下一步：需 owner 決定：robots.txt 不存在（soft-404 視為無限制）、首頁可匿名 GET 取得且設「憲法法庭全球資訊網網站資料開放宣告」連結（fid=2122），判決與解釋列表 judcurrentNew1.aspx?fid=38 未於本次額度內請求，接進每日同步前需先確認宣告內容與列表頁格式；若接入，本站僅顯示字號、日期、標題與官方連結，不顯示判決或解釋全文
+
+## 憲法法庭資料開放宣告與裁判列表（cons.judicial.gov.tw）探測結果
+- 探測日期：2026-12-25
+- 請求次數：3（GET https://cons.judicial.gov.tw/robots.txt、GET https://cons.judicial.gov.tw/docdata.aspx?fid=2122、GET https://cons.judicial.gov.tw/judcurrentNew1.aspx?fid=38 各 1 次，請求間隔 ≥1 秒；未執行 JavaScript、未開啟個別裁判頁、未翻頁）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html，3318 bytes，回應為「憲法法庭 - 404 Error」HTML 錯誤頁（soft-404），無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 資料開放宣告網址：https://cons.judicial.gov.tw/docdata.aspx?fid=2122（頁面標題「網站著作權說明 - 憲法法庭網站」，內容標題「憲法法庭全球資訊網網站資料開放宣告」）
+- 授權：其他：宣告未點名「政府資料開放授權條款」，其「授權方式及範圍」為無償、非專屬、得再授權，使用者得不限時間及地域重製、改作、編輯、公開傳輸或為其他方式之利用，授權不會嗣後撤回，惟使用時應註明出處、不得惡意變更
+- 裁判列表網址：https://cons.judicial.gov.tw/judcurrentNew1.aspx?fid=38（頁面標題「判決 - 憲法法庭網站」）
+- 條目數：20（首頁表格列 20 筆；頁面標示「總計 60 筆資料」，分頁連結 page=1–3，本案僅取第 1 頁；頁面另含 60 個不重複裁判連結，涵蓋 111–115 年度）
+- 前三筆條目：115年憲判字第8號｜2026-12-11｜收養兒少強制媒合服務案；115年憲判字第7號｜2026-10-08｜移民業務廣告事前審查案；115年憲判字第6號｜2026-08-14｜被害人為兒少之性犯罪追訴權時效案
+- 條目連結格式：/docdata.aspx?fid=38&id=<數字>（相對路徑、target=_blank 另開視窗），如 /docdata.aspx?fid=38&id=352825；分頁格式 /judcurrentNew1.aspx?fid=38&page=<頁碼>&tab=1
+- 更新頻率：官方頁面未載明（列表頁無更新頻率文字；最新條目判決日期 2026-12-11）
+- 實際抓取證據：https://cons.judicial.gov.tw/robots.txt — HTTP 200，text/html，3318 bytes（「憲法法庭 - 404 Error」HTML 錯誤頁，非 robots.txt 內容）；https://cons.judicial.gov.tw/docdata.aspx?fid=2122 — HTTP 200，text/html; charset=utf-8，114308 bytes；https://cons.judicial.gov.tw/judcurrentNew1.aspx?fid=38 — HTTP 200，text/html; charset=utf-8，162515 bytes
+- 建議下一步：接進每日同步：robots.txt 不存在（soft-404 視為無限制）、宣告明定無償、非專屬、得再授權之公眾利用（須註明出處）、列表首頁固定列 20 筆字號＋日期＋案由且條目連結為穩定 id 參數；若接入，本站僅顯示字號、日期、標題與官方連結，不顯示裁判全文
