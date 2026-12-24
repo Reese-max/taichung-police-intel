@@ -534,3 +534,13 @@
 - 更新頻率：官方頁面未載明（robots.txt 回 HTTP 302、依規則停止，未取得任何官方頁面，無法查證更新頻率）
 - 實際抓取證據：https://mojlaw.moj.gov.tw/robots.txt — HTTP 302，Content-Type: text/html; charset=UTF-8，159 bytes（轉址 https://mojlaw.moj.gov.tw/Error.aspx 之「物件已移動」HTML 頁，非 robots.txt 內容）；本次探測僅此 1 次請求
 - 建議下一步：需 owner 決定：robots.txt 回 HTTP 302 轉址 Error.aspx（非「允許」亦非 4xx，存取政策未知），依探測規則停止、未請求首頁；待以瀏覽器或站方確認 robots 與授權後重新探測函釋查詢入口；若接入，本站僅顯示標題、日期、發布機關及官方連結，不顯示全文
+
+## 警政統計查詢網（ba.npa.gov.tw）探測結果
+- 探測日期：2026-12-25
+- 請求次數：1（僅對 https://ba.npa.gov.tw/robots.txt 發出 1 次 GET；連線於請求送出後被重設、未取得 HTTP 回應，依規則停止，未再發出其他請求）
+- robots.txt：無法取得：HTTPS GET https://ba.npa.gov.tw/robots.txt 於請求送出後連線被重設（curl exit 56，Recv failure: Connection was reset），未取得 HTTP 狀態碼與 Content-Type，無 User-agent/Disallow/Allow 行可判定，存取政策未知，依規則停止後續請求
+- 統計查詢網址：官方頁面未載明（robots.txt 無法取得、依探測規則停止，未請求首頁，無從檢視可見文字含「統計」或「查詢」的同站連結）
+- 授權：官方頁面未載明（連線被重設、未取得任何頁面，無法查證授權條款或「政府網站資料開放宣告」連結）
+- 更新頻率：官方頁面未載明（連線被重設、未取得任何頁面，無更新日期或更新頻率文字可記錄）
+- 實際抓取證據：https://ba.npa.gov.tw/robots.txt — 無法連線：HTTPS GET 送出後連線被重設（curl exit 56，Recv failure: Connection was reset，http_code=000），未取得 HTTP 狀態碼、Content-Type 與回應主體；DNS 解析正常（210.69.154.84、122.146.27.84、2001:4420:601e:331:210:69:154:84）；本次探測僅此 1 次請求
+- 建議下一步：需 owner 決定：ba.npa.gov.tw 的 HTTPS 在收到 GET 請求後即重設連線（與 ou3.npa.gov.tw 情況相同，疑為邊界防火牆／WAF 阻擋非瀏覽器連線），robots、授權與更新頻率皆無法查證，待可連線管道或站方確認後重新探測；若接入，本站僅顯示標題、日期、發布機關及官方連結，不顯示完整統計表或全文
