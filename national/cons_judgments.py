@@ -120,10 +120,12 @@ def list_judgment_items(page_html):
             continue
         cells = [_cell_text(m.group(1)) for m in CELL_RE.finditer(row)]
         case_number = None
-        for text in cells:
+        case_index = None
+        for i, text in enumerate(cells):
             compact = text.replace(" ", "")
             if CASE_NUMBER_RE.fullmatch(compact):
                 case_number = compact
+                case_index = i
                 break
         if case_number is None:
             continue
@@ -133,10 +135,8 @@ def list_judgment_items(page_html):
             if decided is not None:
                 break
         title = None
-        for text in cells:
-            if not text:
-                continue
-            if CASE_NUMBER_RE.fullmatch(text.replace(" ", "")):
+        for i, text in enumerate(cells):
+            if not text or i == case_index:
                 continue
             if DATE_RE.fullmatch(text):
                 continue
