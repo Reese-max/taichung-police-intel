@@ -478,6 +478,7 @@ const PROCUREMENT_FOLLOW_UP_CANDIDATES = ["警政署法規命令", "立法院議
   .map(label => ({ label, question: CHAT_STARTER_QUESTIONS.find(item => item.label === label).question }));
 const CONSTITUTIONAL_FOLLOW_UP_CANDIDATES = ["警政署法規命令", "立法院議案", "警政署新聞稿"]
   .map(label => ({ label, question: CHAT_STARTER_QUESTIONS.find(item => item.label === label).question }));
+const CONSTITUTIONAL_KEYWORDLESS_QUESTION = "憲法法庭最近有哪些判決？";
 
 export function chatFollowUpSuggestions(question, data) {
   if (!data || typeof data !== "object" || !Array.isArray(data.records) || data.records.length === 0) return [];
@@ -654,6 +655,7 @@ export function chatEmptyRetrySuggestions(question, data) {
       const lawCandidate = LAW_FOLLOW_UP_CANDIDATES.find(item => item.kinds.has(kind));
       if (lawCandidate) candidates.push({ label: "不限關鍵字", question: lawCandidate.question });
     }
+    if (kind === "constitutional_judgment") candidates.push({ label: "不限關鍵字", question: CONSTITUTIONAL_KEYWORDLESS_QUESTION });
     const khhCatalog = jurisdiction === "高雄市" && (kind === "" || COUNCIL_KINDS.has(kind));
     if (khhCatalog) {
       candidates.push({ label: "最近一次質詢", question: "高雄市議會最近一次質詢是哪一天？有哪些議員列名？" });
