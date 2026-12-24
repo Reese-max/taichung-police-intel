@@ -54,7 +54,14 @@ jobs:
         run: |
           test "$DRILL_UPLOAD_OUTCOME" = success
           python scripts/publication-alert-drill-health.py --outcome "$DRILL_UPLOAD_OUTCOME" --output runtime-evidence/alert-drill/recovery-health.json
-          python scripts/publication-alert.py --health runtime-evidence/alert-drill/recovery-health.json --scope ISOLATED_ARTIFACT_UPLOAD_DRILL --output runtime-evidence/alert-drill/recovery-delivery.json
+          # GitHub lists a new issue only after a few seconds; until then recovery finds nothing to close.
+          for attempt in 1 2 3 4 5 6; do
+            sleep 10
+            python scripts/publication-alert.py --health runtime-evidence/alert-drill/recovery-health.json --scope ISOLATED_ARTIFACT_UPLOAD_DRILL --output runtime-evidence/alert-drill/recovery-delivery.json
+            grep -q '"action": "CLOSED"' runtime-evidence/alert-drill/recovery-delivery.json && exit 0
+          done
+          echo '::error::The drill issue was not closed.'
+          exit 1
       - name: Retain exact delivery receipts
         if: always()
         uses: actions/upload-artifact@v7
