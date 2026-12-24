@@ -3,11 +3,11 @@ import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import worker from "../../../workers/query-gateway/src/index.js";
-import { emptyResultHintSentence, EMPTY_COVERAGE_NOTE } from "../../../workers/query-gateway/src/national-empty-hint.js";
+import { emptyResultHintSentence, EMPTY_COVERAGE_NOTE, KHH_CATALOG_KEYWORD_NOTE, KHH_CATALOG_KEYWORD_SUGGESTION } from "../../../workers/query-gateway/src/national-empty-hint.js";
 
 test("emptyResultHintSentence suggests rephrasing from the searched filters", () => {
   assert.deepEqual(emptyResultHintSentence({ q: "詐騙", jurisdiction: "高雄市" }),
-    { text: "可以改這樣問：換較短的關鍵字或同義詞（原關鍵字「詐騙」）；拿掉轄區「高雄市」改查全國。" + EMPTY_COVERAGE_NOTE, record_ids: [] });
+    { text: "可以改這樣問：" + KHH_CATALOG_KEYWORD_SUGGESTION + "；換較短的關鍵字或同義詞（原關鍵字「詐騙」）；拿掉轄區「高雄市」改查全國。" + KHH_CATALOG_KEYWORD_NOTE + EMPTY_COVERAGE_NOTE, record_ids: [] });
   assert.equal(
     emptyResultHintSentence({ q: "酒駕", region: "six", from: "2025-01-01", to: "2025-12-31", topic: "police", scope: "council" }).text,
     "可以改這樣問：換較短的關鍵字或同義詞（原關鍵字「酒駕」）；拿掉六都限制改查全國；放寬或拿掉日期範圍；拿掉警政主題限制；不限議案與質詢類紀錄。" + EMPTY_COVERAGE_NOTE);
