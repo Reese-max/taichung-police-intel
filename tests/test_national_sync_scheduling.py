@@ -90,24 +90,40 @@ class NationalSyncSchedulingTests(unittest.TestCase):
             self.assertNotEqual(report["runs"][0].get("reason"), "DAILY_BUDGET")
             constructor.assert_called_once()
 
-    def test_skip_if_ran_today_ignores_other_runner_sources(self):
-        self.record_run("N-COUNCIL-TPE")  # runner=xisx-pc
-        _, report, constructor, _ = self.invoke(["--skip-if-ran-today"])
-        self.assertNotEqual(report.get("status"), "ALREADY_RAN")
-        constructor.assert_called_once()
-
-    def test_skip_if_ran_today_is_runner_scoped_and_dry_run_is_exempt(self):
+    def test_second_run_of_the_day_retries_only_the_failed_source(self):
         self.record_run("N-COUNCIL-TXG")
-        code, report, constructor, load_call = self.invoke(["--skip-if-ran-today"])
-        self.assertEqual(code, 0)
-        self.assertEqual(report["status"], "ALREADY_RAN")
-        self.assertEqual(report["runs"][0]["reason"], "ALREADY_RAN")
-        constructor.assert_not_called()
-        load_call.assert_not_called()
-        code, _, constructor, load_call = self.invoke(["--skip-if-ran-today", "--dry-run"])
-        self.assertEqual(code, 0)
-        constructor.assert_called_once()
-        load_call.assert_called_once()
+        self.record_run("N-LY-ID20-BILLS")
+        self.record_run("N-PCC-WEB", status="ERROR")
+        self.record_run("N-PCC-GPA", status="BUDGET_STOPPED", cursor_after="cursor")
+        names = {"N-COUNCIL-TXG": "txg", "N-LY-ID20-BILLS": "ly20", "N-PCC-WEB": "pcc_web", "N-PCC-GPA": "pcc_gpa"}
+        attempted = []
+
+        def load(store, source, adapter, **kwargs):
+            attempted.append(source["national_source_id"])
+            failed = source["national_source_id"] == "N-PCC-WEB"
+            return {"source_id": source["national_source_id"], "status": "ERROR" if failed else "OK",
+                    "exit_code": int(failed), "warnings": []}
+
+        output = io.StringIO()
+        with patch.object(self.cli, "ADAPTERS", {name: Mock() for name in names.values()}), \
+                patch.object(self.cli, "SOURCE_ADAPTERS", names), \
+                patch.object(self.cli, "SqliteStore", return_value=self.store), \
+                patch.object(self.store, "close"), \
+                patch.object(self.cli, "load", side_effect=load), \
+                patch.dict(self.cli.os.environ, {"NATIONAL_RUNNER": "github-actions"}), \
+                patch.object(self.cli.sys, "argv", ["national-sync", "--store", "sqlite::memory:"]), \
+                contextlib.redirect_stdout(output), contextlib.redirect_stderr(io.StringIO()):
+            code = self.cli.main()
+        self.assertCountEqual(attempted, ["N-PCC-WEB", "N-PCC-GPA"])
+        runs = {run["source_id"]: run for run in json.loads(output.getvalue())["runs"]}
+        self.assertEqual((runs["N-COUNCIL-TXG"]["reason"], runs["N-LY-ID20-BILLS"]["reason"]), ("FRESH", "FRESH"))
+        self.assertEqual(code, 1)  # a source that still fails keeps the retry red
+
+    def test_workflow_retries_run_the_same_command_as_the_first_schedule(self):
+        for name in ("national-sync.yml", "national-sync-xisx.yml"):
+            text = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
+            self.assertNotIn("skip-if-ran-today", text)
+            self.assertNotIn("github.event.schedule", text)
 
     def test_explicit_source_keeps_selected_order_and_reserve_is_passed_to_loader(self):
         _, _, _, load_call = self.invoke(["--reserve-rows", "20000"])

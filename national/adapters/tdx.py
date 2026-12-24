@@ -12,6 +12,7 @@ class TdxAdapter(HttpAdapter):
         ("臺北市", "新北市", "桃園市", "臺中市", "臺南市", "高雄市")))
     EVENT_TYPES = dict(enumerate(("事故", "施工", "壅塞", "特殊管制", "天氣", "災害", "活動", "其它"), 1))
     MAX_BYTES = 8 * 1024 * 1024
+    empty_ok = True  # live events: six cities may really have none
 
     def __init__(self, source, *, session=None):
         super().__init__(source, session=session)

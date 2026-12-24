@@ -75,6 +75,11 @@ SOURCE_ADAPTERS = {**{"N-COUNCIL-" + code.upper(): code for code in ("txg", "kee
                    NPA_NEWS_SOURCE_ID: "npa_news", NPA_FRAUD_SOURCE_ID: "npa_fraud",
                    NPA_LAW_ORDER_SOURCE_ID: "npa_law_order",
                    NPA_LAW_DRAFT_SOURCE_ID: "npa_law_draft"}
+# Reported as SKIPPED/PAUSED by the default sync; an explicit --source still runs them.
+PAUSED_SOURCES = {
+    # 2026-12-24: of 88 sampled reply PDFs, 83 were page scans without a text layer; no run ever stored a row.
+    NTP_QA_SOURCE_ID: "新北書面答復 PDF 幾乎全是掃描影像、沒有文字層，需要 OCR 才能擷取，暫停每日同步",
+}
 # With less than one full batch (~100 records) of budget left, a source would fetch everything and then stop.
 MIN_SOURCE_BUDGET = 100 * RECORD_WRITE_ESTIMATE
 
@@ -100,8 +105,6 @@ def main():
     parser.add_argument("--reserve-rows", type=int, default=0,
                         help="Keep this many rows outside the daily write budget")
     parser.add_argument("--ignore-fresh", action="store_true", help="Run sources even if recently synchronized")
-    parser.add_argument("--skip-if-ran-today", action="store_true",
-                        help="Skip when this runner already synchronized one of its sources today (UTC)")
     parser.add_argument("--report", type=Path)
     parser.add_argument("--stop-after-minutes", type=float,
                         help="Do not start another source after this many minutes")
@@ -178,24 +181,6 @@ def main():
             report["runs"].append(result)
             report["exit_code"] = result["exit_code"]
         elif args.adapter or not args.apply_schema:
-            if args.skip_if_ran_today and not args.dry_run:
-                open_store()
-                eligible = [source for source in sources
-                            if source["runner"] == runner and source["national_source_id"] in SOURCE_ADAPTERS]
-                if store.has_run_today((source["national_source_id"] for source in eligible),
-                                       datetime.now(timezone.utc).date().isoformat()):
-                    report.update(status="ALREADY_RAN", message="runner already synchronized a source today (UTC)")
-                    report["runs"] = [{"source_id": source["national_source_id"], "status": "SKIPPED",
-                                       "reason": "ALREADY_RAN", "warnings": [], "exit_code": 0}
-                                      for source in eligible]
-                    print("SKIP ALL ALREADY_RAN", file=sys.stderr, flush=True)
-                    return_code = 0
-                    output = json.dumps(report, ensure_ascii=False, indent=2)
-                    if args.report:
-                        args.report.parent.mkdir(parents=True, exist_ok=True)
-                        args.report.write_text(output + "\n", encoding="utf-8")
-                    print(output)
-                    return return_code
             for source in sources:
                 adapter_name = SOURCE_ADAPTERS.get(source["national_source_id"])
                 if source["runner"] != runner or adapter_name is None:
@@ -203,6 +188,12 @@ def main():
                         report["runs"].append({"source_id": source["national_source_id"],
                                                "status": "NOT_CONFIGURED", "warnings": [],
                                                "reason": "RUNNER_MISMATCH" if source["runner"] != runner else "NO_ADAPTER"})
+                    continue
+                if not args.source and source["national_source_id"] in PAUSED_SOURCES:
+                    report["runs"].append({"source_id": source["national_source_id"], "status": "SKIPPED",
+                                           "reason": "PAUSED",
+                                           "warnings": [PAUSED_SOURCES[source["national_source_id"]]],
+                                           "exit_code": 0})
                     continue
                 if adapter_name == "tdx" and not TdxAdapter.configured():
                     report["runs"].append({"source_id": source["national_source_id"],

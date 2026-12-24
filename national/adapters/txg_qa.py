@@ -218,8 +218,12 @@ class TxgQaAdapter(HttpAdapter):
                     f"TXG QA rotation meeting cap reached: kept {len(rot_meetings)} of {total} (sub-window {sub + 1} of {windows})")
             for pid, day in rot_meetings:
                 records.extend(self._safe_meeting_records(pid, day))
+            # No police meeting published in either window (recess) is a real empty answer;
+            # meetings that yield no exchange are not.
+            self.empty_ok = not meetings and not rot_meetings
             next_cursor = None
         else:
+            self.empty_ok = not meetings
             previous = since - timedelta(days=1)
             next_cursor = (previous.isoformat()
                            if previous >= self.today - timedelta(days=self.BACKFILL_DAYS)

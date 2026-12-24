@@ -145,12 +145,14 @@ class TaoQaAdapter(HttpAdapter):
         if found:
             self._gi_with_police += 1
         for exchange in parse_exchanges(text):
+            self.base_records += 1
             label = exchange["answerer"].strip()
             if label and label not in self._gi_labels:
                 self._gi_labels.append(label)
         return found
 
     def fetch(self, source, cursor):
+        self.base_records = 0
         self._gi_parsed = 0
         self._gi_with_police = 0
         self._gi_labels = []
