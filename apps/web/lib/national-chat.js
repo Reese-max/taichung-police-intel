@@ -668,6 +668,7 @@ export function chatEmptyRetrySuggestions(question, data) {
     }
     if (kind === "constitutional_judgment") candidates.push({ label: "不限關鍵字", question: CONSTITUTIONAL_KEYWORDLESS_QUESTION });
     if (kind === "constitutional_interpretation") candidates.push({ label: "不限關鍵字", question: CONSTITUTIONAL_INTERPRETATION_KEYWORDLESS_QUESTION });
+    if (kind === "constitutional_interpretation") candidates.push({ label: "憲法法庭判決", question: `憲法法庭有哪些和${keyword}相關的判決？` });
     const khhCatalog = jurisdiction === "高雄市" && (kind === "" || COUNCIL_KINDS.has(kind));
     if (khhCatalog) {
       candidates.push({ label: "最近一次質詢", question: "高雄市議會最近一次質詢是哪一天？有哪些議員列名？" });
