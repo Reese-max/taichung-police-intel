@@ -52,6 +52,7 @@ const CONSTITUTIONAL_INTERPRETATION_QUESTION = /大法官|釋字|釋憲/;
 const CONSTITUTIONAL_INTERPRETATION_EXCLUDE = /提案|質詢|議案|法案|修法|議員|立法院|立委/;
 const CONSTITUTIONAL_INTERPRETATION_WORDS = /大法官解釋|大法官釋憲|大法官會議|大法官|釋憲|釋字|解釋文|解釋|做出了|做出|作出了|作出|公布了|公布/g;
 const INTERPRETATION_NUMBER = /釋字\s*第?\s*([0-9０-９]{1,4})\s*號?/;
+const JUDGMENT_NUMBER = /(?<![0-9０-９])([0-9０-９]{2,3})\s*年?\s*度?\s*憲判字\s*第?\s*([0-9０-９]{1,3})\s*號?/;
 const LAW_ORDER_NAME_CHANGE = /修正|修訂|訂定|廢止|發布|公布/;
 const LAW_ORDER_NAME_SUFFIX = /[一-鿿]+?(?:辦法|標準|規則|細則)/;
 const LAW_ORDER_NAME_SPLIT = /的|了|哪些|什麼|那些|這些|哪個|有/;
@@ -343,6 +344,14 @@ function rulesFilters(question, modelKeyword = false) {
     if (number) {
       const digits = number[1].replace(/[０-９]/g, char => String(char.charCodeAt(0) - 0xFF10)).replace(/^0+/, "");
       if (digits !== "") q = "釋字第" + digits + "號";
+    }
+  }
+  if (constitutional) {
+    const number = question.match(JUDGMENT_NUMBER);
+    if (number) {
+      const ascii = value => value.replace(/[０-９]/g, char => String(char.charCodeAt(0) - 0xFF10)).replace(/^0+/, "");
+      const year = ascii(number[1]), num = ascii(number[2]);
+      if (year !== "" && num !== "") q = year + "年憲判字第" + num + "號";
     }
   }
   return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police && !bulletin && !press && !fraud && !dataset && !lawOrder && !lawDraft && !constitutional && !interpretation ? { topic: "police" } : {}), ...(/六都/.test(question) && !bulletin && !press && !fraud && !lawOrder && !lawDraft && !constitutional && !interpretation ? { region: "six" } : {}), ...(bulletin ? { kind: "stats_bulletin" } : press ? { kind: "police_press_release" } : fraud ? { kind: "fraud_statistic" } : dataset ? { kind: "dataset" } : lawOrder ? { kind: "police_law_order" } : lawDraft ? { kind: "police_law_draft" } : constitutional ? { kind: "constitutional_judgment" } : interpretation ? { kind: "constitutional_interpretation" } : {}) };
