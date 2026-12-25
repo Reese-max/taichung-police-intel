@@ -583,3 +583,16 @@
 - 更新頻率：官方頁面未載明（列表頁無更新頻率文字；最新條目解釋公布日期 2021-12-24，即大法官解釋末號釋字第813號）
 - 實際抓取證據：https://cons.judicial.gov.tw/robots.txt — HTTP 200，text/html，3318 bytes（「憲法法庭 - 404 Error」HTML 錯誤頁，非 robots.txt 內容）；https://cons.judicial.gov.tw/judcurrent.aspx?fid=2195 — HTTP 200，text/html; charset=utf-8，498665 bytes，頁面標題「解釋 - 憲法法庭網站」
 - 建議下一步：接進每日同步：robots.txt 不存在（soft-404 視為無限制）、全站宣告（fid=2122）明定無償、非專屬、得再授權之公眾利用（須註明出處）、解釋列表第 1 頁固定列 20 筆且條目連結為穩定 id 參數；惟頁面為 ul.tcont 結構、字號為 釋字第N號、條目連結 fid=100，需新增解析器不能沿用 cons_judgments.py；若接入，本站僅顯示字號、日期、解釋爭點與官方連結，不顯示解釋全文
+
+## 刑事警察局破案快訊與 openData 探測結果
+- 探測日期：2026-12-25
+- 請求次數：3（GET https://www.cib.npa.gov.tw/robots.txt、GET https://www.cib.npa.gov.tw/ch/app/news/list?module=news&id=1885、GET https://www.cib.npa.gov.tw/ch/app/openData/news/list?module=news&mserno=6b024107-8a78-4f4e-b103-d570e5ea6a02&type=json 各 1 次，間隔 ≥1 秒；未請求 XML 變體、未開啟個別新聞頁）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html; charset=UTF-8，回應為 HTML 錯誤頁（標題「錯誤訊息頁面」），無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 列表網址：https://www.cib.npa.gov.tw/ch/app/news/list?module=news&id=1885（頁面標題「破案快訊-內政部警政署刑事警察局全球資訊網」，列表標題「破案快訊列表」，分頁顯示「頁數 1/52 共有770筆」，每頁 15 筆）
+- 列表前三筆：1. 刑事局破獲洗錢犯罪集團設立大量電商人頭公司案（115-12-24）；2. 糖果藏毒！檢警關聯手偵破跨境走私毒品海洛因、依托咪酯集團案（115-12-23）；3. 分批寄炸雞粉躲查緝 刑事局南打識破跨國運毒 截獲3公斤海洛因（115-12-23）
+- openData 網址：https://www.cib.npa.gov.tw/ch/app/openData/news/list?module=news&mserno=6b024107-8a78-4f4e-b103-d570e5ea6a02&type=json（列表頁中第一個含 /ch/app/openData/news/list 且 type=json 的連結；同位置另有 type=xml 變體，未請求）
+- openData 格式：JSON：HTTP 200，Content-Type: application/json; charset=UTF-8，345213 bytes；頂層為 array 共 100 筆，首筆鍵名 subject、dataClassName、pubUnitName、posterDate、updateDate、detailContent、liaisonper、liaisontel、liaisonfax、liaisonemail、docs、images、videos、audios、resources（detailContent 含新聞內文 HTML，依探測規則不複製內文）
+- 授權：官方頁面未載明（列表頁與 JSON 回應皆無授權條款文字，頁尾有「政府網站資料開放宣告」連結 /ch/app/artwebsite/view?module=artwebsite&id=1448&serno=4a4f6936-a1ab-45d2-afe5-c5018f726b10，宣告全文未請求）
+- 更新頻率：官方頁面未載明；（估計）首頁 15 筆發布日期分佈於 115-12-09 至 115-12-24，約每工作天 1 筆，更新頻繁
+- 實際抓取證據：https://www.cib.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.cib.npa.gov.tw/ch/app/news/list?module=news&id=1885 — HTTP 200，text/html; charset=UTF-8，129188 bytes；https://www.cib.npa.gov.tw/ch/app/openData/news/list?module=news&mserno=6b024107-8a78-4f4e-b103-d570e5ea6a02&type=json — HTTP 200，application/json; charset=UTF-8，345213 bytes
+- 建議下一步：需 owner 決定：破案快訊列表可匿名 GET 取得、770 筆分 52 頁，openData JSON 輸出穩定可用（頂層 array、含 subject/posterDate/updateDate/detailContent 等 15 鍵，detailContent 為全文 HTML 不存入），約每工作天 1 筆更新頻繁；惟與已同步之警政署新聞列表可能部分重疊，是否接進每日同步需 owner 決定；若接入，網站僅顯示標題、日期及官方連結，不儲存新聞內文
