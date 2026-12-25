@@ -582,6 +582,11 @@ export function chatFollowUpSuggestions(question, data) {
       if (record !== null && typeof record === "object" && typeof record.kind === "string") kinds.add(record.kind);
     }
     if (kinds.size > 0) candidates = candidates.filter(candidate => ![...kinds].every(kind => candidate.kinds.has(kind)));
+    if (kinds.size > 0 && [...kinds].every(kind => kind === "constitutional_judgment")) {
+      candidates = [...candidates.slice(0, 1), { label: "大法官解釋", question: `大法官有哪些和${keyword}相關的解釋？` }, ...candidates.slice(1)];
+    } else if (kinds.size > 0 && [...kinds].every(kind => kind === "constitutional_interpretation")) {
+      candidates = [...candidates.slice(0, 1), { label: "憲法法庭判決", question: `憲法法庭有哪些和${keyword}相關的判決？` }, ...candidates.slice(1)];
+    }
   } else {
     const kinds = new Set();
     for (const record of data.records) {
