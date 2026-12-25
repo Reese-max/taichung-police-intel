@@ -350,6 +350,13 @@ function rulesFilters(question, modelKeyword = false) {
     const trimmed = q.replace(/(?<![刑專])(?:案件|案)$/, "");
     if ([...trimmed].length >= 2) q = trimmed;
   }
+  if (cibNews && jurisdiction !== undefined) {
+    if (jurisdiction !== "全國" && jurisdiction !== "立法院") {
+      const city = jurisdiction.replace(/[市縣]$/, "");
+      if (!q.includes(city)) q = q ? `${q} ${city}` : city;
+    }
+    jurisdiction = undefined;
+  }
   if (lawOrder && lawName !== null) q = lawName;
   if (interpretation) {
     const number = question.match(INTERPRETATION_NUMBER);
