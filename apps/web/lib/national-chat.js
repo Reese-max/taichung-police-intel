@@ -590,7 +590,7 @@ export function chatFollowUpSuggestions(question, data) {
         candidates = LY_FOLLOW_UP_CANDIDATES;
       } else if ([...kinds].some(kind => PROCUREMENT_KINDS.has(kind))) {
         candidates = PROCUREMENT_FOLLOW_UP_CANDIDATES;
-      } else if ([...kinds].some(kind => kind === "constitutional_judgment")) {
+      } else if ([...kinds].some(kind => kind === "constitutional_judgment" || kind === "constitutional_interpretation")) {
         candidates = CONSTITUTIONAL_FOLLOW_UP_CANDIDATES;
       } else {
         return [];
