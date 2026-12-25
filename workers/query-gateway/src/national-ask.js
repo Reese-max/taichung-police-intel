@@ -35,7 +35,7 @@ const STATS_BULLETIN_EXCLUDE = /提案|質詢|議案|法案|修法|議員|議會
 const STATS_BULLETIN_WORDS = /內政部|警政署|警政統計通報|統計通報|警政統計|統計數字|統計|公布了|公布|發布了|發布/g;
 const PRESS_RELEASE_QUESTION = /新聞稿|新聞發布/;
 const PRESS_RELEASE_EXCLUDE = /提案|質詢|議案|法案|修法|議員|議會|立法院|立委/;
-const PRESS_RELEASE_WORDS = /內政部|警政署|各警察機關|警察機關|新聞稿|新聞發布|發布了|發布|公布了|公布/g;
+const PRESS_RELEASE_WORDS = /內政部|警政署|各警察機關|警察機關|政府警察局|警察局|警局|新聞稿|新聞發布|發布了|發布|公布了|公布/g;
 const FRAUD_STATISTIC_QUESTION = /打詐儀[錶表]板|打詐(?:執行)?成效/;
 const FRAUD_STATISTIC_EXCLUDE = /提案|質詢|議案|法案|修法|議員|議會|立法院|立委/;
 const FRAUD_STATISTIC_WORDS = /內政部|警政署|打詐儀[錶表]板|打詐執行成效|打詐成效|執行成效|成效|統計數字|統計|數據|公布了|公布|發布了|發布/g;
@@ -350,7 +350,7 @@ function rulesFilters(question, modelKeyword = false) {
     const trimmed = q.replace(/(?<![刑專])(?:案件|案)$/, "");
     if ([...trimmed].length >= 2) q = trimmed;
   }
-  if (cibNews && jurisdiction !== undefined) {
+  if ((cibNews || press) && jurisdiction !== undefined) {
     if (jurisdiction !== "全國" && jurisdiction !== "立法院") {
       const city = jurisdiction.replace(/[市縣]$/, "");
       if (!q.includes(city)) q = q ? `${q} ${city}` : city;
