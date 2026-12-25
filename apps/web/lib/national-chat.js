@@ -479,6 +479,8 @@ const PROCUREMENT_FOLLOW_UP_CANDIDATES = ["警政署法規命令", "立法院議
   .map(label => ({ label, question: CHAT_STARTER_QUESTIONS.find(item => item.label === label).question }));
 const CONSTITUTIONAL_FOLLOW_UP_CANDIDATES = ["警政署法規命令", "立法院議案", "警政署新聞稿"]
   .map(label => ({ label, question: CHAT_STARTER_QUESTIONS.find(item => item.label === label).question }));
+const CIB_FOLLOW_UP_CANDIDATES = ["警政署新聞稿", "打詐成效", "警政統計"]
+  .map(label => ({ label, question: CHAT_STARTER_QUESTIONS.find(item => item.label === label).question }));
 const CONSTITUTIONAL_KEYWORDLESS_QUESTION = "憲法法庭最近有哪些判決？";
 const CONSTITUTIONAL_INTERPRETATION_KEYWORDLESS_QUESTION = "大法官最近有哪些解釋？";
 
@@ -603,6 +605,8 @@ export function chatFollowUpSuggestions(question, data) {
         candidates = PROCUREMENT_FOLLOW_UP_CANDIDATES;
       } else if ([...kinds].some(kind => kind === "constitutional_judgment" || kind === "constitutional_interpretation")) {
         candidates = CONSTITUTIONAL_FOLLOW_UP_CANDIDATES;
+      } else if ([...kinds].some(kind => kind === "cib_case_news")) {
+        candidates = CIB_FOLLOW_UP_CANDIDATES;
       } else {
         return [];
       }
