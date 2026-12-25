@@ -289,3 +289,19 @@ export function uncoveredCouncilorProfileSentence(question) {
   if (!UNCOVERED_COUNCILOR_PROFILE_PATTERN.test(question)) return null;
   return { text: UNCOVERED_COUNCILOR_PROFILE_NOTE, record_ids: [] };
 }
+
+// 依 docs/govintel/POLICE_KNOWLEDGE_SOURCES.md「大法官解釋列表（cons.judicial.gov.tw）探測結果」：釋字第1–813號俱全，最新公布於 2021-12-24。
+export const LAST_INTERPRETATION_NUMBER = 813;
+
+const INTERPRETATION_NUMBER_PATTERN = /釋字\s*第?\s*([0-9０-９]{1,4})\s*號?/;
+
+export function interpretationBeyondLastSentence(question) {
+  if (typeof question !== "string") return null;
+  const match = question.match(INTERPRETATION_NUMBER_PATTERN);
+  if (match === null) return null;
+  const digits = match[1].replace(/[０-９]/g, char => String(char.charCodeAt(0) - 0xFF10)).replace(/^0+/, "");
+  if (digits === "") return null;
+  const n = Number.parseInt(digits, 10);
+  if (n <= LAST_INTERPRETATION_NUMBER) return null;
+  return { text: "大法官解釋只到釋字第813號（2021-12-24 公布），沒有釋字第" + n + "號；111 年起改由憲法法庭以「憲判字」作出判決，可改問「憲法法庭最近有哪些判決？」。", record_ids: [] };
+}
