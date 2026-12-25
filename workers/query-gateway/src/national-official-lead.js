@@ -22,9 +22,17 @@ export function officialLatestLeadSentence(records) {
     return true;
   });
   if (!eligible.length) return null;
-  const shown = [...eligible]
-    .sort((a, b) => b.event_date.slice(0, 10).localeCompare(a.event_date.slice(0, 10)))
-    .slice(0, 3);
+  const sorted = [...eligible]
+    .sort((a, b) => b.event_date.slice(0, 10).localeCompare(a.event_date.slice(0, 10)));
+  const shown = [];
+  const shownKeys = new Set();
+  for (const record of sorted) {
+    if (shown.length === 3) break;
+    const key = record.event_date.slice(0, 10) + "|" + record.title.trim();
+    if (shownKeys.has(key)) continue;
+    shownKeys.add(key);
+    shown.push(record);
+  }
   const items = shown.map(record => {
     const chars = Array.from(record.title.trim());
     const title = chars.length > 40 ? chars.slice(0, 39).join("") + "…" : chars.join("");
