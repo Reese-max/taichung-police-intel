@@ -346,6 +346,10 @@ function rulesFilters(question, modelKeyword = false) {
       q = pool.sort((a, b) => b.length - a.length)[0] || "";
     }
   }
+  if (cibNews) {
+    const trimmed = q.replace(/(?<![刑專])(?:案件|案)$/, "");
+    if ([...trimmed].length >= 2) q = trimmed;
+  }
   if (lawOrder && lawName !== null) q = lawName;
   if (interpretation) {
     const number = question.match(INTERPRETATION_NUMBER);
