@@ -607,3 +607,17 @@
 - 適用範圍：宣告明定適用「刑事警察局全球資訊網站上刊載之所有資料與素材」，涵蓋 www.cib.npa.gov.tw 全站；破案快訊列表（/ch/app/news/list）與 openData 輸出（/ch/app/openData/news/list）皆刊載於該網站，屬適用範圍；授權僅及於著作權保護範圍，不及專利、商標及機關標誌，經機關特別聲明須同意之影音圖像等與個人資料除外
 - 實際抓取證據：https://www.cib.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8，3575 bytes（HTML 錯誤頁，無 robots 指令行）；https://www.cib.npa.gov.tw/ch/app/artwebsite/view?module=artwebsite&id=1448&serno=4a4f6936-a1ab-45d2-afe5-c5018f726b10 — HTTP 200，text/html; charset=UTF-8，77569 bytes，頁面標題「政府網站資料開放宣告-內政部警政署刑事警察局全球資訊網」
 - 建議下一步：需 owner 決定：資料開放宣告確認全站資料以無償、非專屬、得再授權方式提供公眾使用（應註明出處、不得惡意變更），授權疑慮已解除；惟破案快訊與已同步之警政署新聞列表可能部分重疊，是否接進每日同步仍需 owner 決定；若接入，網站僅顯示標題、日期及官方連結，不儲存新聞內文
+
+## 刑事警察局破案快訊列表條目格式探測結果
+- 探測日期：2026-12-25
+- 請求次數：3（GET https://www.cib.npa.gov.tw/robots.txt、GET https://www.cib.npa.gov.tw/ch/app/news/list?module=news&id=1885、GET https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139 各 1 次，間隔 ≥1 秒；未開啟個別新聞頁）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html; charset=UTF-8，3575 bytes，回應為 HTML 錯誤頁（標題「錯誤訊息頁面」），無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 列表網址：https://www.cib.npa.gov.tw/ch/app/news/list?module=news&id=1885（頁面標題「破案快訊-內政部警政署刑事警察局全球資訊網」，列表標題「破案快訊列表」，分頁顯示「頁數 1/52 共有770筆」，每頁 15 筆）
+- 條目連結格式：/ch/app/news/view?module=news&id=1885&serno=<UUID>（相對路徑，HTML 中 & 以 &amp; 編碼；例：/ch/app/news/view?module=news&id=1885&serno=fb1f7f6c-15b0-440e-b58b-c1d4ae6d42e6）
+- 日期標示：每筆條目依序標示「發布日期：」與「更新日期：」兩個日期（首個日期標示為發布日期），年份為民國（例 115-12-24＝2026-12-24）
+- 前三筆條目：刑事局破獲洗錢犯罪集團設立大量電商人頭公司案｜115-12-24｜fb1f7f6c-15b0-440e-b58b-c1d4ae6d42e6；糖果藏毒！檢警關聯手偵破跨境走私毒品海洛因、依托咪酯集團案｜115-12-23｜d79abdce-a97a-47cd-93a5-b9f0e99deb77；分批寄炸雞粉躲查緝 刑事局南打識破跨國運毒 截獲3公斤海洛因｜115-12-23｜ad424ef3-1085-4fe2-9210-67c07f307e0f
+- 分頁格式：列表頁無 GET 分頁連結（頁碼按鈕皆 javascript:void(0)）；HTML 內分頁為 #filterForm 以 POST 送出至 /ch/app/news/query?module=news&id=1885，欄位 page（0 起，第 1 頁=0、末頁=51）與 pageSize（15/25/50/100）
+- 是否可沿用 npa_news.py：需參數化：path /ch/app/news/view、module=news、UUID 形狀 serno 與「更新日期：」標示皆相同；惟 news_serno() 限定 host www.npa.gov.tw 且 id=2139，本站為 www.cib.npa.gov.tw、id=1885，news_url() 亦寫死 NPA_BASE，須將 host 與 id 參數化方可沿用；CIB 每筆先列「發布日期：」再列「更新日期：」，現有更新日期正則不受影響
+- 與警政署新聞重疊：3/15（破案快訊第 1 頁 15 筆中 3 筆標題亦出現在警政署 id=2139 第 1 頁；該 3 筆兩站 serno 完全相同，為同一筆資料同時刊於兩站）
+- 實際抓取證據：https://www.cib.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8，3575 bytes（HTML 錯誤頁，無 robots 指令行）；https://www.cib.npa.gov.tw/ch/app/news/list?module=news&id=1885 — HTTP 200，text/html; charset=UTF-8，129188 bytes；https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139 — HTTP 200，text/html; charset=UTF-8，150431 bytes
+- 建議下一步：需 owner 決定：列表條目連結、日期標示與警政署新聞同構，npa_news.py 參數化 host/id 即可沿用；惟第 1 頁已有 3/15 與已同步警政署新聞重疊且 serno 跨站相同，接入前需先定 dedup 策略（external_id 應含站別前綴）；若接入，網站僅顯示標題、日期及官方連結，不儲存新聞內文
