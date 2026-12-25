@@ -24,8 +24,8 @@ test("new paragraph appears after the daily-update paragraph", () => {
   assert.ok(notice.indexOf(NEW_P) > anchor);
 });
 
-test("notice block keeps the unchanged summary", () => {
-  assert.ok(notice.includes('<summary><span>目前能查：六都議會質詢與答復、立法院議案與質詢、政府採購、警政統計通報、警政署新聞稿、打詐執行成效、警政署開放資料集、警政署法規命令、警政署法規草案預告</span><span>了解更多</span></summary>'));
+test("notice block shows the coverage summary", () => {
+  assert.ok(notice.includes('<summary><span>目前能查：六都議會質詢與答復、立法院議案與質詢、政府採購、警政統計通報、警政署新聞稿、刑事局破案快訊、打詐執行成效、警政署開放資料集、警政署法規命令、警政署法規草案預告、憲法法庭判決、大法官解釋</span><span>了解更多</span></summary>'));
 });
 
 test("notice block contains exactly two paragraphs", () => {
