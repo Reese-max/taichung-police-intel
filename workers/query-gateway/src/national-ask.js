@@ -31,8 +31,10 @@ const JURISDICTION_TEXT = /(?:[台臺](?:北|中|南|東)|新北|桃園|高雄|�
 const CROSS_COUNCIL = /全國各?縣?市?議會|全國各縣市|各縣市|各議會|哪些縣市|六都/;
 const CROSS_COUNCIL_ALL = /全國各?縣?市?議會|全國各縣市|各縣市|各議會|哪些縣市|六都/g;
 const STATS_BULLETIN_QUESTION = /統計通報/;
+const STATS_BULLETIN_EXCLUDE = /提案|質詢|議案|法案|修法|議員|立法院|立委/;
 const STATS_BULLETIN_WORDS = /內政部|警政署|警政統計通報|統計通報|警政統計|統計數字|統計|公布了|公布|發布了|發布/g;
 const PRESS_RELEASE_QUESTION = /新聞稿|新聞發布/;
+const PRESS_RELEASE_EXCLUDE = /提案|質詢|議案|法案|修法|議員|立法院|立委/;
 const PRESS_RELEASE_WORDS = /內政部|警政署|各警察機關|警察機關|新聞稿|新聞發布|發布了|發布|公布了|公布/g;
 const FRAUD_STATISTIC_QUESTION = /打詐儀[錶表]板|打詐(?:執行)?成效/;
 const FRAUD_STATISTIC_EXCLUDE = /提案|質詢|議案|法案|修法|議員|立法院|立委/;
@@ -292,8 +294,8 @@ async function reserve(env, day, ip) {
 
 function rulesFilters(question, modelKeyword = false) {
   const police = /(?:警政|警察|治安)(?:相關|有關|議題|方面)/.test(question);
-  const bulletin = STATS_BULLETIN_QUESTION.test(question);
-  const press = !bulletin && PRESS_RELEASE_QUESTION.test(question);
+  const bulletin = STATS_BULLETIN_QUESTION.test(question) && !STATS_BULLETIN_EXCLUDE.test(question);
+  const press = !bulletin && PRESS_RELEASE_QUESTION.test(question) && !PRESS_RELEASE_EXCLUDE.test(question);
   const fraud = !bulletin && !press && FRAUD_STATISTIC_QUESTION.test(question) && !FRAUD_STATISTIC_EXCLUDE.test(question);
   const dataset = !bulletin && !press && !fraud && DATASET_QUESTION.test(question) && !DATASET_EXCLUDE.test(question);
   const lawDraft = !bulletin && !press && !fraud && !dataset && LAW_DRAFT_QUESTION.test(question) && !LAW_DRAFT_EXCLUDE.test(question);
@@ -778,7 +780,7 @@ export async function handleNationalAsk(request, env, responseJson) {
         if (/六都/.test(question)) filters.region = "six";
         if (ruleTopic) filters.topic = ruleTopic;
         if (filters.topic === "police" && typeof filters.q === "string" && /^(?:警政|警察|治安)$/.test(filters.q.trim())) delete filters.q;
-        if (STATS_BULLETIN_QUESTION.test(question) || PRESS_RELEASE_QUESTION.test(question) || (FRAUD_STATISTIC_QUESTION.test(question) && !FRAUD_STATISTIC_EXCLUDE.test(question)) || (DATASET_QUESTION.test(question) && !DATASET_EXCLUDE.test(question)) || (LAW_ORDER_QUESTION.test(question) && !LAW_ORDER_EXCLUDE.test(question)) || (LAW_DRAFT_QUESTION.test(question) && !LAW_DRAFT_EXCLUDE.test(question)) || (CONSTITUTIONAL_JUDGMENT_QUESTION.test(question) && !CONSTITUTIONAL_JUDGMENT_EXCLUDE.test(question)) || (CONSTITUTIONAL_INTERPRETATION_QUESTION.test(question) && !CONSTITUTIONAL_INTERPRETATION_EXCLUDE.test(question)) || (CIB_CASE_NEWS_QUESTION.test(question) && !CIB_CASE_NEWS_EXCLUDE.test(question)) || lawOrderName(question) !== null) filters = rulesFilters(question);
+        if ((STATS_BULLETIN_QUESTION.test(question) && !STATS_BULLETIN_EXCLUDE.test(question)) || (PRESS_RELEASE_QUESTION.test(question) && !PRESS_RELEASE_EXCLUDE.test(question)) || (FRAUD_STATISTIC_QUESTION.test(question) && !FRAUD_STATISTIC_EXCLUDE.test(question)) || (DATASET_QUESTION.test(question) && !DATASET_EXCLUDE.test(question)) || (LAW_ORDER_QUESTION.test(question) && !LAW_ORDER_EXCLUDE.test(question)) || (LAW_DRAFT_QUESTION.test(question) && !LAW_DRAFT_EXCLUDE.test(question)) || (CONSTITUTIONAL_JUDGMENT_QUESTION.test(question) && !CONSTITUTIONAL_JUDGMENT_EXCLUDE.test(question)) || (CONSTITUTIONAL_INTERPRETATION_QUESTION.test(question) && !CONSTITUTIONAL_INTERPRETATION_EXCLUDE.test(question)) || (CIB_CASE_NEWS_QUESTION.test(question) && !CIB_CASE_NEWS_EXCLUDE.test(question)) || lawOrderName(question) !== null) filters = rulesFilters(question);
         parser = { kind: "llm", model: MODEL }; }
       catch (error) {
         modelSnippet = error?.modelSnippet;
