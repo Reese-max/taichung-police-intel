@@ -6,6 +6,7 @@ export const OFFICIAL_LEAD_LABELS = Object.freeze({
   fraud_statistic: "打詐執行成效",
   constitutional_judgment: "憲法法庭判決",
   constitutional_interpretation: "大法官解釋",
+  cib_case_news: "刑事局破案快訊",
 });
 
 export function officialLatestLeadSentence(records) {
