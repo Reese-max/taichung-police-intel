@@ -26,6 +26,7 @@ const EXAMPLE_QUESTIONS = [
   { label: "警政署新聞稿", question: "警政署最近發布了哪些新聞稿？" },
   { label: "開放資料集", question: "警政署有哪些開放資料集？" },
   { label: "警政署法規命令", question: "警政署最近發布了哪些法規命令？" },
+  { label: "憲法法庭判決", question: "憲法法庭最近有哪些判決？" },
 ];
 
 export default function NationalPage() {
