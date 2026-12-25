@@ -24,8 +24,11 @@ CASE_NUMBER_RE = re.compile(r"^釋字第\d{1,4}號$")
 CASE_NUMBER_PREFIX_RE = re.compile(r"釋字第\d{1,4}號")
 BRACKET_TITLE_RE = re.compile(r"【(.*?)】", re.DOTALL)
 BLOCK_RE = re.compile(
-    r"<ul\b(?=[^>]*\sclass\s*=\s*[\"'][^\"'>]*\btcont\b)[^>]*>"
-    r"(.*?)</ul\s*>",
+    r"<ul\b(?=[^>]*\sclass\s*=\s*(?:"
+    r"\"[^\"]*\btcont\b[^\"]*\""
+    r"|'[^']*\btcont\b[^']*'"
+    r"|[^\s\"'>]*\btcont\b[^\s\"'>]*"
+    r"))[^>]*>(.*?)</ul\s*>",
     re.IGNORECASE | re.DOTALL,
 )
 CELL_RE = re.compile(r"<li\b[^>]*>(.*?)</li\s*>", re.IGNORECASE | re.DOTALL)
@@ -114,6 +117,7 @@ def list_interpretation_items(page_html):
                 break
         if iid is None or iid in seen:
             continue
+        seen.add(iid)
         cells = [_cell_text(m.group(1)) for m in CELL_RE.finditer(block)]
         case_number = None
         case_index = None
@@ -150,7 +154,6 @@ def list_interpretation_items(page_html):
                 break
         if title is None:
             title = case_number
-        seen.add(iid)
         items.append(
             {
                 "id": iid,
