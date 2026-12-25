@@ -5,7 +5,7 @@ import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGapSentences, replyStatusLabel, applyPendingReplyLead } from "./national-reply-gap.js";
 import { applyFollowupCommitmentLead } from "./national-followup-lead.js";
 import { applyReaskLead } from "./national-reask-lead.js";
-import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence, uncoveredJudgmentSentence, uncoveredBudgetSentence, uncoveredPersonalDataSentence, uncoveredPersonnelSentence, uncoveredInternalDocSentence, uncoveredContactSentence, uncoveredTrafficCaseSentence, uncoveredRemedySentence, uncoveredOversightSentence, uncoveredForeignSentence, uncoveredServiceSentence, uncoveredOfficialsSentence, uncoveredCouncilorProfileSentence, interpretationBeyondLastSentence } from "./national-empty-hint.js";
+import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence, uncoveredJudgmentSentence, uncoveredBudgetSentence, uncoveredPersonalDataSentence, uncoveredPersonnelSentence, uncoveredInternalDocSentence, uncoveredContactSentence, uncoveredTrafficCaseSentence, uncoveredRemedySentence, uncoveredOversightSentence, uncoveredForeignSentence, uncoveredServiceSentence, uncoveredOfficialsSentence, uncoveredCouncilorProfileSentence, interpretationBeyondLastSentence, cibCaseNewsTitleOnlySentence } from "./national-empty-hint.js";
 import { leadIntentSentence } from "./national-lead.js";
 import { leadTemplateAnswer } from "./national-lead.js";
 import { applyEarlierReplies } from "./national-lead.js";
@@ -1230,6 +1230,8 @@ export async function handleNationalAsk(request, env, responseJson) {
     const uncovered = uncoveredSourceSentence(question, result.records);
     uncoveredNote = uncovered;
     if (uncovered !== null) answer.sentences.unshift(uncovered);
+    const cibTitleOnly = cibCaseNewsTitleOnlySentence(filters, result.records);
+    if (cibTitleOnly !== null) answer.sentences.unshift(cibTitleOnly);
     missingCouncilor = councilorNotFoundSentence(councilorName, result.records);
     if (missingCouncilor !== null) answer.sentences.unshift(missingCouncilor);
   }

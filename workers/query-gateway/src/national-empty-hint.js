@@ -308,3 +308,13 @@ export function interpretationBeyondLastSentence(question) {
   if (n <= LAST_INTERPRETATION_NUMBER) return null;
   return { text: "大法官解釋只到釋字第813號（2021-12-24 公布），沒有釋字第" + n + "號；111 年起改由憲法法庭以「憲判字」作出判決，可改問「憲法法庭最近有哪些判決？」。", record_ids: [] };
 }
+
+export const CIB_CASE_NEWS_TITLE_ONLY_NOTE = "刑事局破案快訊只收錄刑事警察局網站公布的標題、發布日期與官方連結，不含新聞內文；嫌犯人數、查扣物品與案情細節請開啟下列各筆官方原文查證。";
+
+export function cibCaseNewsTitleOnlySentence(filters, records) {
+  if (filters === null || typeof filters !== "object") return null;
+  if (filters.kind !== "cib_case_news") return null;
+  if (!Array.isArray(records)) return null;
+  if (!records.some(record => record !== null && typeof record === "object" && record.kind === "cib_case_news")) return null;
+  return { text: CIB_CASE_NEWS_TITLE_ONLY_NOTE, record_ids: [] };
+}
