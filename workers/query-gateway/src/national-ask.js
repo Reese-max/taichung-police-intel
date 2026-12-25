@@ -51,6 +51,9 @@ const CONSTITUTIONAL_JUDGMENT_WORDS = /憲法法庭判決|憲法法庭|憲法判
 const CONSTITUTIONAL_INTERPRETATION_QUESTION = /大法官|釋字|釋憲/;
 const CONSTITUTIONAL_INTERPRETATION_EXCLUDE = /提案|質詢|議案|法案|修法|議員|立法院|立委/;
 const CONSTITUTIONAL_INTERPRETATION_WORDS = /大法官解釋|大法官釋憲|大法官會議|大法官|釋憲|釋字|解釋文|解釋|做出了|做出|作出了|作出|公布了|公布/g;
+const CIB_CASE_NEWS_QUESTION = /破案快訊|刑事警察局|刑事局/;
+const CIB_CASE_NEWS_EXCLUDE = /提案|質詢|議案|法案|修法|議員|立法院|立委/;
+const CIB_CASE_NEWS_WORDS = /內政部|警政署|刑事警察局|刑事局|破案快訊|快訊|破獲了|破獲|偵破了|偵破|破案|公布了|公布|發布了|發布/g;
 const INTERPRETATION_NUMBER = /釋字\s*第?\s*([0-9０-９]{1,4})\s*號?/;
 const JUDGMENT_NUMBER = /(?<![0-9０-９])([0-9０-９]{2,3})\s*年?\s*度?\s*憲判字\s*第?\s*([0-9０-９]{1,3})\s*號?/;
 const LAW_ORDER_NAME_CHANGE = /修正|修訂|訂定|廢止|發布|公布/;
@@ -297,6 +300,7 @@ function rulesFilters(question, modelKeyword = false) {
   const lawOrder = !bulletin && !press && !fraud && !dataset && !lawDraft && ((LAW_ORDER_QUESTION.test(question) && !LAW_ORDER_EXCLUDE.test(question)) || lawName !== null);
   const constitutional = !bulletin && !press && !fraud && !dataset && !lawDraft && !lawOrder && CONSTITUTIONAL_JUDGMENT_QUESTION.test(question) && !CONSTITUTIONAL_JUDGMENT_EXCLUDE.test(question);
   const interpretation = !bulletin && !press && !fraud && !dataset && !lawDraft && !lawOrder && !constitutional && CONSTITUTIONAL_INTERPRETATION_QUESTION.test(question) && !CONSTITUTIONAL_INTERPRETATION_EXCLUDE.test(question);
+  const cibNews = !bulletin && !press && !fraud && !dataset && !lawDraft && !lawOrder && !constitutional && !interpretation && CIB_CASE_NEWS_QUESTION.test(question) && !CIB_CASE_NEWS_EXCLUDE.test(question);
   const cross = CROSS_COUNCIL.test(question);
   const match = cross ? null : question.match(JURISDICTION_TEXT);
   const base = match?.[0].replace(/^台/, "臺");
@@ -316,6 +320,7 @@ function rulesFilters(question, modelKeyword = false) {
   if (lawDraft) text = text.replace(LAW_DRAFT_WORDS, "");
   if (constitutional) text = text.replace(CONSTITUTIONAL_JUDGMENT_WORDS, "");
   if (interpretation) text = text.replace(CONSTITUTIONAL_INTERPRETATION_WORDS, "");
+  if (cibNews) text = text.replace(CIB_CASE_NEWS_WORDS, "");
   const words = Array.from(new Intl.Segmenter("zh-Hant", { granularity: "word" }).segment(text), item => item.segment);
   let q = words.filter((word, i) => !/^(?:跟|對|和|與|及|或|有沒有|有哪些|哪些|是否|什麼|嗎)$/.test(word)
       && !(word === "有" && words[i + 1] === "哪些")
@@ -354,7 +359,7 @@ function rulesFilters(question, modelKeyword = false) {
       if (year !== "" && num !== "") q = year + "年憲判字第" + num + "號";
     }
   }
-  return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police && !bulletin && !press && !fraud && !dataset && !lawOrder && !lawDraft && !constitutional && !interpretation ? { topic: "police" } : {}), ...(/六都/.test(question) && !bulletin && !press && !fraud && !lawOrder && !lawDraft && !constitutional && !interpretation ? { region: "six" } : {}), ...(bulletin ? { kind: "stats_bulletin" } : press ? { kind: "police_press_release" } : fraud ? { kind: "fraud_statistic" } : dataset ? { kind: "dataset" } : lawOrder ? { kind: "police_law_order" } : lawDraft ? { kind: "police_law_draft" } : constitutional ? { kind: "constitutional_judgment" } : interpretation ? { kind: "constitutional_interpretation" } : {}) };
+  return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police && !bulletin && !press && !fraud && !dataset && !lawOrder && !lawDraft && !constitutional && !interpretation && !cibNews ? { topic: "police" } : {}), ...(/六都/.test(question) && !bulletin && !press && !fraud && !lawOrder && !lawDraft && !constitutional && !interpretation && !cibNews ? { region: "six" } : {}), ...(bulletin ? { kind: "stats_bulletin" } : press ? { kind: "police_press_release" } : fraud ? { kind: "fraud_statistic" } : dataset ? { kind: "dataset" } : lawOrder ? { kind: "police_law_order" } : lawDraft ? { kind: "police_law_draft" } : constitutional ? { kind: "constitutional_judgment" } : interpretation ? { kind: "constitutional_interpretation" } : cibNews ? { kind: "cib_case_news" } : {}) };
 }
 
 const FOLLOWUP_MARK = /^(?:那麼|那|還有|改查|換成|換)/;
@@ -543,7 +548,7 @@ function validateFilters(content) {
     || (data.from !== undefined && !validDate(data.from)) || (data.to !== undefined && !validDate(data.to))
     || (data.from && data.to && data.from > data.to)) throw new Error("invalid output");
   const parsed = rulesFilters(data.q, true);
-  if (!parsed.q && parsed.topic !== "police" && parsed.kind !== "stats_bulletin" && parsed.kind !== "police_press_release" && parsed.kind !== "fraud_statistic" && parsed.kind !== "dataset" && parsed.kind !== "police_law_order" && parsed.kind !== "police_law_draft" && parsed.kind !== "constitutional_judgment" && parsed.kind !== "constitutional_interpretation") throw new Error("invalid output");
+  if (!parsed.q && parsed.topic !== "police" && parsed.kind !== "stats_bulletin" && parsed.kind !== "police_press_release" && parsed.kind !== "fraud_statistic" && parsed.kind !== "dataset" && parsed.kind !== "police_law_order" && parsed.kind !== "police_law_draft" && parsed.kind !== "constitutional_judgment" && parsed.kind !== "constitutional_interpretation" && parsed.kind !== "cib_case_news") throw new Error("invalid output");
   const jurisdiction = typeof data.jurisdiction === "string" ? data.jurisdiction.trim().replace(/^台/, "臺") : data.jurisdiction;
   return { ...(parsed.q ? { q: parsed.q } : {}), ...(JURISDICTIONS.has(jurisdiction) ? { jurisdiction } : {}),
     ...(data.from !== undefined ? { from: data.from } : {}), ...(data.to !== undefined ? { to: data.to } : {}),
@@ -772,7 +777,7 @@ export async function handleNationalAsk(request, env, responseJson) {
         if (/六都/.test(question)) filters.region = "six";
         if (ruleTopic) filters.topic = ruleTopic;
         if (filters.topic === "police" && typeof filters.q === "string" && /^(?:警政|警察|治安)$/.test(filters.q.trim())) delete filters.q;
-        if (STATS_BULLETIN_QUESTION.test(question) || PRESS_RELEASE_QUESTION.test(question) || FRAUD_STATISTIC_QUESTION.test(question) || (DATASET_QUESTION.test(question) && !DATASET_EXCLUDE.test(question)) || (LAW_ORDER_QUESTION.test(question) && !LAW_ORDER_EXCLUDE.test(question)) || (LAW_DRAFT_QUESTION.test(question) && !LAW_DRAFT_EXCLUDE.test(question)) || (CONSTITUTIONAL_JUDGMENT_QUESTION.test(question) && !CONSTITUTIONAL_JUDGMENT_EXCLUDE.test(question)) || (CONSTITUTIONAL_INTERPRETATION_QUESTION.test(question) && !CONSTITUTIONAL_INTERPRETATION_EXCLUDE.test(question)) || lawOrderName(question) !== null) filters = rulesFilters(question);
+        if (STATS_BULLETIN_QUESTION.test(question) || PRESS_RELEASE_QUESTION.test(question) || FRAUD_STATISTIC_QUESTION.test(question) || (DATASET_QUESTION.test(question) && !DATASET_EXCLUDE.test(question)) || (LAW_ORDER_QUESTION.test(question) && !LAW_ORDER_EXCLUDE.test(question)) || (LAW_DRAFT_QUESTION.test(question) && !LAW_DRAFT_EXCLUDE.test(question)) || (CONSTITUTIONAL_JUDGMENT_QUESTION.test(question) && !CONSTITUTIONAL_JUDGMENT_EXCLUDE.test(question)) || (CONSTITUTIONAL_INTERPRETATION_QUESTION.test(question) && !CONSTITUTIONAL_INTERPRETATION_EXCLUDE.test(question)) || (CIB_CASE_NEWS_QUESTION.test(question) && !CIB_CASE_NEWS_EXCLUDE.test(question)) || lawOrderName(question) !== null) filters = rulesFilters(question);
         parser = { kind: "llm", model: MODEL }; }
       catch (error) {
         modelSnippet = error?.modelSnippet;
