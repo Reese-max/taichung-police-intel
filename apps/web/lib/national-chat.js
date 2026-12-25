@@ -586,6 +586,10 @@ export function chatFollowUpSuggestions(question, data) {
       candidates = [...candidates.slice(0, 1), { label: "大法官解釋", question: `大法官有哪些和${keyword}相關的解釋？` }, ...candidates.slice(1)];
     } else if (kinds.size > 0 && [...kinds].every(kind => kind === "constitutional_interpretation")) {
       candidates = [...candidates.slice(0, 1), { label: "憲法法庭判決", question: `憲法法庭有哪些和${keyword}相關的判決？` }, ...candidates.slice(1)];
+    } else if (kinds.size > 0 && [...kinds].every(kind => kind === "police_law_order")) {
+      candidates = [...candidates.slice(0, 1), { label: "法規草案預告", question: `警政署有哪些和${keyword}相關的法規草案預告？` }, ...candidates.slice(1)];
+    } else if (kinds.size > 0 && [...kinds].every(kind => kind === "police_law_draft")) {
+      candidates = [...candidates.slice(0, 1), { label: "警政署法規命令", question: `警政署有哪些和${keyword}相關的法規命令？` }, ...candidates.slice(1)];
     }
   } else {
     const kinds = new Set();
