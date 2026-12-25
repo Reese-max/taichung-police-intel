@@ -641,7 +641,7 @@ export function chatEmptyRetrySuggestions(question, data) {
       }
     } else if (LY_KINDS.has(kind)) {
       for (const candidate of LY_FOLLOW_UP_CANDIDATES) candidates.push({ label: candidate.label, question: candidate.question });
-    } else if (kind === "constitutional_judgment") {
+    } else if (kind === "constitutional_judgment" || kind === "constitutional_interpretation") {
       for (const candidate of CONSTITUTIONAL_FOLLOW_UP_CANDIDATES) candidates.push({ label: candidate.label, question: candidate.question });
     } else {
       return [];
