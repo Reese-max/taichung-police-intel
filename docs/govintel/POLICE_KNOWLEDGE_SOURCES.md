@@ -596,3 +596,14 @@
 - 更新頻率：官方頁面未載明；（估計）首頁 15 筆發布日期分佈於 115-12-09 至 115-12-24，約每工作天 1 筆，更新頻繁
 - 實際抓取證據：https://www.cib.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.cib.npa.gov.tw/ch/app/news/list?module=news&id=1885 — HTTP 200，text/html; charset=UTF-8，129188 bytes；https://www.cib.npa.gov.tw/ch/app/openData/news/list?module=news&mserno=6b024107-8a78-4f4e-b103-d570e5ea6a02&type=json — HTTP 200，application/json; charset=UTF-8，345213 bytes
 - 建議下一步：需 owner 決定：破案快訊列表可匿名 GET 取得、770 筆分 52 頁，openData JSON 輸出穩定可用（頂層 array、含 subject/posterDate/updateDate/detailContent 等 15 鍵，detailContent 為全文 HTML 不存入），約每工作天 1 筆更新頻繁；惟與已同步之警政署新聞列表可能部分重疊，是否接進每日同步需 owner 決定；若接入，網站僅顯示標題、日期及官方連結，不儲存新聞內文
+
+## 刑事警察局資料開放宣告探測結果
+- 探測日期：2026-12-25
+- 請求次數：2（GET https://www.cib.npa.gov.tw/robots.txt、GET https://www.cib.npa.gov.tw/ch/app/artwebsite/view?module=artwebsite&id=1448&serno=4a4f6936-a1ab-45d2-afe5-c5018f726b10 各 1 次，間隔 ≥1 秒；未請求其他頁面）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html; charset=UTF-8，3575 bytes，回應為 HTML 錯誤頁，無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 宣告頁網址：https://www.cib.npa.gov.tw/ch/app/artwebsite/view?module=artwebsite&id=1448&serno=4a4f6936-a1ab-45d2-afe5-c5018f726b10（頁面標題「政府網站資料開放宣告-內政部警政署刑事警察局全球資訊網」，頁面更新日期 109-12-01，發布單位：刑事警察局）
+- 授權：政府資料開放授權條款-第1版（宣告頁未明載條款名稱，惟「一、授權方式及範圍」起之條文結構與用語和該條款第 1 版一致：無償、非專屬、得再授權、授權不撤回、不限時間及地域重製改作編輯公開傳輸或以其他方式利用，使用時應註明出處）
+- 授權原文：「中華民國內政部警政署刑事警察局全球資訊網站上刊載之所有資料與素材，其得受著作權保護之範圍，以無償、非專屬，得再授權之方式提供公眾使用」（使用時應註明出處）
+- 適用範圍：宣告明定適用「刑事警察局全球資訊網站上刊載之所有資料與素材」，涵蓋 www.cib.npa.gov.tw 全站；破案快訊列表（/ch/app/news/list）與 openData 輸出（/ch/app/openData/news/list）皆刊載於該網站，屬適用範圍；授權僅及於著作權保護範圍，不及專利、商標及機關標誌，經機關特別聲明須同意之影音圖像等與個人資料除外
+- 實際抓取證據：https://www.cib.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8，3575 bytes（HTML 錯誤頁，無 robots 指令行）；https://www.cib.npa.gov.tw/ch/app/artwebsite/view?module=artwebsite&id=1448&serno=4a4f6936-a1ab-45d2-afe5-c5018f726b10 — HTTP 200，text/html; charset=UTF-8，77569 bytes，頁面標題「政府網站資料開放宣告-內政部警政署刑事警察局全球資訊網」
+- 建議下一步：需 owner 決定：資料開放宣告確認全站資料以無償、非專屬、得再授權方式提供公眾使用（應註明出處、不得惡意變更），授權疑慮已解除；惟破案快訊與已同步之警政署新聞列表可能部分重疊，是否接進每日同步仍需 owner 決定；若接入，網站僅顯示標題、日期及官方連結，不儲存新聞內文
