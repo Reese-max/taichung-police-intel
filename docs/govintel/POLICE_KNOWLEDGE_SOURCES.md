@@ -568,3 +568,18 @@
 - 更新頻率：官方頁面未載明（列表頁無更新頻率文字；最新條目判決日期 2026-12-11）
 - 實際抓取證據：https://cons.judicial.gov.tw/robots.txt — HTTP 200，text/html，3318 bytes（「憲法法庭 - 404 Error」HTML 錯誤頁，非 robots.txt 內容）；https://cons.judicial.gov.tw/docdata.aspx?fid=2122 — HTTP 200，text/html; charset=utf-8，114308 bytes；https://cons.judicial.gov.tw/judcurrentNew1.aspx?fid=38 — HTTP 200，text/html; charset=utf-8，162515 bytes
 - 建議下一步：接進每日同步：robots.txt 不存在（soft-404 視為無限制）、宣告明定無償、非專屬、得再授權之公眾利用（須註明出處）、列表首頁固定列 20 筆字號＋日期＋案由且條目連結為穩定 id 參數；若接入，本站僅顯示字號、日期、標題與官方連結，不顯示裁判全文
+
+## 大法官解釋列表（cons.judicial.gov.tw）探測結果
+- 探測日期：2026-12-25
+- 請求次數：2（GET https://cons.judicial.gov.tw/robots.txt、GET https://cons.judicial.gov.tw/judcurrent.aspx?fid=2195 各 1 次，請求間隔 ≥1 秒；robots.txt 為 soft-404 視為無限制故繼續，列表第 1 頁已含解釋條目故未發出第 3 次請求；未執行 JavaScript、未開啟個別解釋頁、未翻頁）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html，3318 bytes，回應為「憲法法庭 - 404 Error」HTML 錯誤頁（soft-404），無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 解釋列表網址：https://cons.judicial.gov.tw/judcurrent.aspx?fid=2195（頁面標題「解釋 - 憲法法庭網站」，即首頁「解釋及不受理決議」連結之解釋列表，分頁參數 tab=1）
+- 授權：其他：全站資料開放宣告 https://cons.judicial.gov.tw/docdata.aspx?fid=2122（前次探測已取得，本次未重複請求）未點名「政府資料開放授權條款」，其「授權方式及範圍」為無償、非專屬、得再授權，得不限時間及地域重製、改作、編輯、公開傳輸或為其他方式之利用，授權不撤回，惟使用時應註明出處、不得惡意變更；本列表頁未另載授權條款
+- 條目數：20（列表第 1 頁列 20 筆；頁面標示「總計 813 筆」，分頁連結 page=1–41&tab=1，本次僅取第 1 頁）
+- 前三筆條目：釋字第813號｜2021-12-24｜歷史建築所定著之土地為第三人所有之補償案；釋字第812號｜2021-12-10｜強制工作案；釋字第811號｜2021-10-22｜復職（聘）者公保養老給付年資採認案
+- 字號格式：釋字第N號（如釋字第813號；解釋字號欄位完整文字為「釋字第N號【案由】」，釋字第1–813號俱全）
+- 條目連結格式：/docdata.aspx?fid=100&id=<數字>（相對路徑、target=_blank 另開視窗），如 /docdata.aspx?fid=100&id=325335；分頁格式 /judcurrent.aspx?fid=2195&page=<頁碼>&tab=1
+- 是否可沿用判決解析器：不可以：national/cons_judgments.py 的 list_judgment_items() 要求 <tr> 列、/docdata.aspx?fid=38 連結與「NNN年憲判字第N號」字號；本頁為 <ul class="tcont flex"> 結構（全頁無 <tr>）、條目連結為 fid=100、字號為 釋字第N號，三項條件皆不符，需另寫解析器或將 fid 與字號正則參數化
+- 更新頻率：官方頁面未載明（列表頁無更新頻率文字；最新條目解釋公布日期 2021-12-24，即大法官解釋末號釋字第813號）
+- 實際抓取證據：https://cons.judicial.gov.tw/robots.txt — HTTP 200，text/html，3318 bytes（「憲法法庭 - 404 Error」HTML 錯誤頁，非 robots.txt 內容）；https://cons.judicial.gov.tw/judcurrent.aspx?fid=2195 — HTTP 200，text/html; charset=utf-8，498665 bytes，頁面標題「解釋 - 憲法法庭網站」
+- 建議下一步：接進每日同步：robots.txt 不存在（soft-404 視為無限制）、全站宣告（fid=2122）明定無償、非專屬、得再授權之公眾利用（須註明出處）、解釋列表第 1 頁固定列 20 筆且條目連結為穩定 id 參數；惟頁面為 ul.tcont 結構、字號為 釋字第N號、條目連結 fid=100，需新增解析器不能沿用 cons_judgments.py；若接入，本站僅顯示字號、日期、解釋爭點與官方連結，不顯示解釋全文
