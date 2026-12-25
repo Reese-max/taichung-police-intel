@@ -22,7 +22,7 @@ LIST_PAGE = (
     "<span>發布日期：115-12-24</span><span>更新日期：115-12-25</span>"
     '<a href="/ch/app/news/view?module=news&amp;id=1885&amp;serno='
     'D79ABDCE-A97A-47CD-93A5-B9F0E99DEB77" '
-    'title="糖果藏毒！檢警關聯手偵破跨境走私毒品海洛因、依托咪酯集團案"'
+    'title="糖果藏毒"'
     ">x</a>"
     "<span>更新日期：115-12-23</span>"
     '<a href="/ch/app/news/view?module=news&amp;id=1885&amp;serno='
@@ -54,6 +54,7 @@ class ListCaseNewsItemsTest(unittest.TestCase):
             "&id=1885&serno=" + SERNO_A,
         )
         self.assertEqual(b["serno"], SERNO_B)
+        self.assertEqual(b["title"], "糖果藏毒")
         self.assertIsNone(b["published"])
         self.assertEqual(c["serno"], SERNO_C)
         self.assertEqual(c["title"], "標題 & 測試")
