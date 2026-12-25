@@ -31,8 +31,8 @@ async function ask(env, question) {
   }), env)).json();
 }
 
-test("chat starters list eleven questions and the dataset starter is tenth", () => {
-  assert.equal(CHAT_STARTER_QUESTIONS.length, 11);
+test("chat starters list twelve questions and the dataset starter is tenth", () => {
+  assert.equal(CHAT_STARTER_QUESTIONS.length, 12);
   assert.deepEqual(CHAT_STARTER_QUESTIONS[9], { label: "開放資料集", question: "警政署有哪些開放資料集？" });
 });
 
