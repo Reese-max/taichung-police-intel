@@ -357,6 +357,7 @@ function rulesFilters(question, modelKeyword = false) {
     }
     jurisdiction = undefined;
   }
+  if ((bulletin || fraud) && jurisdiction !== undefined) jurisdiction = undefined;
   if (lawOrder && lawName !== null) q = lawName;
   if (interpretation) {
     const number = question.match(INTERPRETATION_NUMBER);
@@ -374,6 +375,16 @@ function rulesFilters(question, modelKeyword = false) {
     }
   }
   return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police && !bulletin && !press && !fraud && !dataset && !lawOrder && !lawDraft && !constitutional && !interpretation && !cibNews ? { topic: "police" } : {}), ...(/六都/.test(question) && !bulletin && !press && !fraud && !lawOrder && !lawDraft && !constitutional && !interpretation && !cibNews ? { region: "six" } : {}), ...(bulletin ? { kind: "stats_bulletin" } : press ? { kind: "police_press_release" } : fraud ? { kind: "fraud_statistic" } : dataset ? { kind: "dataset" } : lawOrder ? { kind: "police_law_order" } : lawDraft ? { kind: "police_law_draft" } : constitutional ? { kind: "constitutional_judgment" } : interpretation ? { kind: "constitutional_interpretation" } : cibNews ? { kind: "cib_case_news" } : {}) };
+}
+
+export function nationalStatsCityNote(question, filters) {
+  if (filters?.kind !== "stats_bulletin" && filters?.kind !== "fraud_statistic") return null;
+  if (typeof question !== "string") return null;
+  if (CROSS_COUNCIL.test(question)) return null;
+  const match = question.match(JURISDICTION_TEXT);
+  if (match === null || match[0] === "全國" || match[0] === "立法院") return null;
+  const city = match[0].replace(/^台/, "臺");
+  return { text: `警政統計通報與打詐儀錶板是內政部警政署發布的全國統計，本站未依縣市分開收錄；以下列出全國資料，「${city}」的數字請點各筆官方原文查看。`, record_ids: [] };
 }
 
 const FOLLOWUP_MARK = /^(?:那麼|那|還有|改查|換成|換)/;
@@ -1246,6 +1257,8 @@ export async function handleNationalAsk(request, env, responseJson) {
     if (uncovered !== null) answer.sentences.unshift(uncovered);
     const cibTitleOnly = cibCaseNewsTitleOnlySentence(filters, result.records);
     if (cibTitleOnly !== null) answer.sentences.unshift(cibTitleOnly);
+    const statsCity = nationalStatsCityNote(question, filters);
+    if (statsCity !== null) answer.sentences.unshift(statsCity);
     missingCouncilor = councilorNotFoundSentence(councilorName, result.records);
     if (missingCouncilor !== null) answer.sentences.unshift(missingCouncilor);
   }
