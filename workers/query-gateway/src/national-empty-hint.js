@@ -84,6 +84,7 @@ export const LAW_ORDER_KIND_SUGGESTION = "不限警政署法規命令，改查�
 export const LAW_DRAFT_KIND_SUGGESTION = "不限警政署法規草案預告，改查議會質詢、立法院與採購等全部紀錄";
 export const CONSTITUTIONAL_JUDGMENT_KIND_SUGGESTION = "不限憲法法庭判決，改查議會質詢、立法院與採購等全部紀錄";
 export const CONSTITUTIONAL_INTERPRETATION_KIND_SUGGESTION = "不限大法官解釋，改查議會質詢、立法院與採購等全部紀錄";
+export const CIB_CASE_NEWS_KIND_SUGGESTION = "不限刑事局破案快訊，改查議會質詢、立法院與採購等全部紀錄";
 export const NATIONAL_JURISDICTION_SUGGESTION = "拿掉轄區「全國」，改查各縣市與中央機關的全部紀錄";
 export const LY_JURISDICTION_SUGGESTION = "拿掉「立法院」限制，改查議會質詢、採購與警政署等全部紀錄";
 
@@ -136,6 +137,8 @@ export function emptyResultHintSentence(filters, question, councilor) {
     suggestions.push(CONSTITUTIONAL_JUDGMENT_KIND_SUGGESTION);
   } else if (filters.kind === "constitutional_interpretation") {
     suggestions.push(CONSTITUTIONAL_INTERPRETATION_KIND_SUGGESTION);
+  } else if (filters.kind === "cib_case_news") {
+    suggestions.push(CIB_CASE_NEWS_KIND_SUGGESTION);
   }
   if (suggestions.length === 0) {
     suggestions.push("寫出轄區（例如臺中市）、議員姓名或具體主題（例如酒駕、詐騙）");
