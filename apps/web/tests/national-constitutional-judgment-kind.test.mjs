@@ -3,12 +3,13 @@ import test from "node:test";
 import { KIND_LABELS, filtersFromQuery, filtersShareSearch, emptyResultHint } from "../lib/national-search.js";
 import { chatSourceDetails } from "../lib/national-chat.js";
 
-test("KIND_LABELS has constitutional_judgment as the last frozen entry", () => {
+test("KIND_LABELS keeps constitutional_judgment right before constitutional_interpretation", () => {
   assert.equal(KIND_LABELS.constitutional_judgment, "憲法法庭判決");
   assert.equal(Object.isFrozen(KIND_LABELS), true);
   const keys = Object.keys(KIND_LABELS);
-  assert.equal(keys.at(-1), "constitutional_judgment");
-  assert.equal(keys.at(-2), "traffic_event");
+  assert.equal(keys.at(-1), "constitutional_interpretation");
+  assert.equal(keys.at(-2), "constitutional_judgment");
+  assert.equal(keys.at(-3), "traffic_event");
 });
 
 test("filtersFromQuery accepts constitutional_judgment and rejects look-alike kinds", () => {
