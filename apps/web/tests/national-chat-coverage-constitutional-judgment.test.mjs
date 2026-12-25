@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { KIND_LABELS } from "../lib/national-search.js";
 
-const CHAT_COVERAGE_LINE = 'const CHAT_COVERAGE_TEXT = "目前能查：六都議會質詢與答復、立法院議案與質詢、政府採購、警政統計通報、警政署新聞稿、打詐執行成效、開放資料集、警政署法規命令、警政署法規草案預告、憲法法庭判決、大法官解釋";';
+const CHAT_COVERAGE_LINE = 'const CHAT_COVERAGE_TEXT = "目前能查：六都議會質詢與答復、立法院議案與質詢、政府採購、警政統計通報、警政署新聞稿、刑事局破案快訊、打詐執行成效、開放資料集、警政署法規命令、警政署法規草案預告、憲法法庭判決、大法官解釋";';
 const OLD_ENDING = '警政署法規命令、警政署法規草案預告";';
 
 test("national ask page coverage line lists constitutional_judgment records", async () => {
