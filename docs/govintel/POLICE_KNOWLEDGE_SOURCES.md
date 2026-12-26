@@ -621,3 +621,16 @@
 - 與警政署新聞重疊：3/15（破案快訊第 1 頁 15 筆中 3 筆標題亦出現在警政署 id=2139 第 1 頁；該 3 筆兩站 serno 完全相同，為同一筆資料同時刊於兩站）
 - 實際抓取證據：https://www.cib.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8，3575 bytes（HTML 錯誤頁，無 robots 指令行）；https://www.cib.npa.gov.tw/ch/app/news/list?module=news&id=1885 — HTTP 200，text/html; charset=UTF-8，129188 bytes；https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139 — HTTP 200，text/html; charset=UTF-8，150431 bytes
 - 建議下一步：需 owner 決定：列表條目連結、日期標示與警政署新聞同構，npa_news.py 參數化 host/id 即可沿用；惟第 1 頁已有 3/15 與已同步警政署新聞重疊且 serno 跨站相同，接入前需先定 dedup 策略（external_id 應含站別前綴）；若接入，網站僅顯示標題、日期及官方連結，不儲存新聞內文
+
+## 臺北市法規查詢系統 sitemap（laws.gov.taipei）探測結果
+- 探測日期：2026-12-26
+- 請求次數：2（GET https://laws.gov.taipei/robots.txt、GET https://laws.gov.taipei/sitemap_law.xml 各 1 次，間隔 ≥1 秒；第一個 Sitemap 為 <urlset> 且成功，依探測規則不發第 3 次請求）
+- robots.txt：允許：HTTP 200，text/plain，493 bytes；User-agent: *，Allow: /；Disallow 10 條：/Law/LawDecision/{LawDecisionSearchContent,ContentExport,ContentPrint}、/Law/LawSearch/{LawExport,LawPrint}、/Law/Interpretation/{ContentExport,ContentPrint}、/Law/Judge、/lawsystem、/lawatt；Sitemap: https://www.laws.taipei.gov.tw/sitemap_law.xml、Sitemap: https://www.laws.taipei.gov.tw/sitemap.xml
+- Sitemap 網址：https://laws.gov.taipei/sitemap_law.xml（robots.txt 第一條 Sitemap 行指向 https://www.laws.taipei.gov.tw/sitemap_law.xml，www 主機重新導向至 laws.gov.taipei，對 canonical 主機同路徑直接 GET；HTTP 200，text/xml，819134 bytes）
+- 網址數：6449 筆 <loc>（根元素為 <urlset>，非 sitemapindex；每筆 <url> 含 <loc> 與 <lastmod>）
+- 前三筆網址：1. https://www.laws.taipei.gov.tw/Law/LawSearch/LawInformation/FL000001；2. https://www.laws.taipei.gov.tw/Law/LawSearch/LawInformation/FL000002；3. https://www.laws.taipei.gov.tw/Law/LawSearch/LawInformation/FL000209
+- 網址格式：https://www.laws.taipei.gov.tw/Law/LawSearch/LawInformation/<FL 代碼>（FL 後接 6 位數字，6449 筆全部同格式）
+- 最新 lastmod：2024-07-08（全部 6449 筆 lastmod 皆為 2024-07-08）
+- 授權：官方頁面未載明（robots.txt 與 sitemap_law.xml 皆無授權條款或資料開放宣告文字）
+- 實際抓取證據：https://laws.gov.taipei/robots.txt — HTTP 200，text/plain，493 bytes（回應標頭 Date: Sat, 26 Dec 2026）；https://laws.gov.taipei/sitemap_law.xml — HTTP 200，text/xml，819134 bytes（Last-Modified: Mon, 08 Jul 2024）
+- 建議下一步：需 owner 決定：sitemap_law.xml 可匿名 GET 取得，6449 筆 /Law/LawSearch/LawInformation/<FL 代碼> 提供全臺北市法規頁網址，不需經 403 首頁即可取得各法規頁入口（應含臺北市政府警察局主管法規，惟 sitemap 未標主管機關、逐筆對應未驗證）；lastmod 皆 2024-07-08 疑為批次重建日期；授權未載明，接進每日同步前需確認授權與機關篩選方式；若接入，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
