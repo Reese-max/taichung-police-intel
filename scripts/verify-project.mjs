@@ -426,6 +426,7 @@ if (["quick", "full"].includes(mode) && !failures.length) {
       ["national-cons-tests", ["-X", "utf8", "-m", "unittest", "discover", "-s", "tests", "-p", "test_national_cons*.py", "-v"]],
       ["national-tao-catalog-tests", ["-X", "utf8", "-m", "unittest", "discover", "-s", "tests", "-p", "test_national_tao_catalog*.py", "-v"]],
       ["national-tao-qa-tests", ["-X", "utf8", "-m", "unittest", "discover", "-s", "tests", "-p", "test_national_tao_qa*.py", "-v"]],
+      ["national-sync-tao-qa-tests", ["-X", "utf8", "-m", "unittest", "discover", "-s", "tests", "-p", "test_national_sync_tao_qa.py", "-v"]],
       ["publication-alert-tests", ["-X", "utf8", "-m", "unittest", "discover", "-s", "tests", "-p", "test_publication_alert.py", "-v"]],
       ...(publicationWorkflow ? [] : [["current-checkout-tests", ["-X", "utf8", "scripts/verify-current-checkout.py", "--mode", "core"]]]),
       ["retention-policy-tests", ["-X", "utf8", "-m", "unittest", "discover", "-s", "tests", "-p", "test_retention_policy.py", "-v"]],

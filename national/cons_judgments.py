@@ -33,8 +33,9 @@ BLOCK_RE = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 CELL_RE = re.compile(r"<li\b[^>]*>(.*?)</li\s*>", re.IGNORECASE | re.DOTALL)
-# Each cell opens with its column name, e.g. <span>判決日期</span>.
-CELL_LABEL_RE = re.compile(r"^\s*<span\b[^>]*>.*?</span\s*>", re.IGNORECASE | re.DOTALL)
+# Each cell is its column name, then the value: <span>判決日期</span><div>…</div>.
+CELL_LABEL_RE = re.compile(
+    r"^\s*<span\b[^>]*>[^<]*</span\s*>(?=\s*<div\b)", re.IGNORECASE)
 
 
 def judgment_id(url):

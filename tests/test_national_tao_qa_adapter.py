@@ -115,7 +115,7 @@ class TaoQaAdapterTests(unittest.TestCase):
 
     def test_new_term_without_pdfs_reads_previous_term(self):
         source, adapter, mock_response, responses = self.adapter()
-        mock_response.side_effect = [Mock(content=EMPTY_PAGE.encode("utf-8")), *responses]
+        mock_response.side_effect = [Mock(content="目前並無相關資料!!".encode("utf-8")), *responses]
         with patch("national.adapters.tao_qa.pdf_text", return_value=TEXT):
             records, _ = adapter.fetch(source, None)
         self.assertEqual(len(records), 3)

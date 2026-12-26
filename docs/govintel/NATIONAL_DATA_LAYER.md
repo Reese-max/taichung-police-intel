@@ -38,7 +38,7 @@
 
 ## 執行位置
 
-來源登記的 `runner` 僅接受 `github-actions` 與 `xisx-pc`。臺北、新北、桃園、屏東、宜蘭議會指定由 Windows 主機 **xisx-pc**（台灣 IP）排程擷取；其他來源維持 GitHub Actions。
+來源登記的 `runner` 僅接受 `github-actions` 與 `xisx-pc`。臺北、新北、桃園、屏東、宜蘭議會，以及憲法法庭判決與大法官解釋，指定由 Windows 主機 **xisx-pc**（台灣 IP）排程擷取；其他來源維持 GitHub Actions。
 
 2026-11-19 起，xisx-pc 以 GitHub 自架 runner（Windows 服務，`NT AUTHORITY\NETWORK SERVICE`，標籤 `xisx-pc`）執行 `.github/workflows/national-sync-xisx.yml`：
 - 每日 00:20 UTC（臺北 08:20）同步 `runner=xisx-pc` 的來源，在每日額度重設後、02:17 UTC 的 GitHub Actions 同步之前執行，讓只能由 xisx-pc 抓取的臺北議會先取得額度（2026-11-20 起；原為 06:30 UTC 排在 GitHub 之後，回填期間分不到額度）。

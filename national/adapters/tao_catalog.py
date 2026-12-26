@@ -1,5 +1,7 @@
 """Taoyuan council meeting page: emit catalog-only records for police report PDFs."""
 import copy
+import re
+from urllib.parse import unquote
 
 from national.tao_qa import list_report_pdfs, report_pdf_records
 from .http import HttpAdapter
@@ -7,7 +9,7 @@ from .http import HttpAdapter
 CATALOG_SOURCE_ID = "N-COUNCIL-TAO-CAT"
 MEETING_URL = "https://www.tycc.gov.tw/TC/meeting.aspx?mid=41"
 # The default list shows only the newest council term, which is empty until that term publishes.
-# shortcut: c=20 is the third term; use c=21 once the fifth term starts (2030-12).
+# shortcut: c=20 is the third term; use c=21 here and in tao_qa.older_list_url once the fifth starts (2030-12).
 PREVIOUS_TERM_URL = "https://www.tycc.gov.tw/TC/meeting.aspx?pn=1&mid=41&c=20&b=&s=&key="
 ROBOTS_REDIRECT = "https://www.tycc.gov.tw/TC/404.html"
 
@@ -29,19 +31,37 @@ def catalog_source(tao_source):
     return result
 
 
+EMPTY_LIST_TEXT = "目前並無相關資料"
+PDF_HREF_RE = re.compile(r"href\s*=\s*[\"']([^\"']*/upload/41/[^\"']+\.pdf)[\"']", re.IGNORECASE)
+
+
+def _term_has_no_police_pdfs_yet(page):
+    """True for the site's own empty list, or a list of PDFs that are all about something else.
+
+    An error page, a new layout or a renamed police PDF returns False, so the sync still fails.
+    """
+    names = [unquote(href) for href in PDF_HREF_RE.findall(page)]
+    if not names:
+        return EMPTY_LIST_TEXT in page
+    return not any("警" in name or "質詢" in name for name in names)
+
+
 def current_report_pdfs(adapter, *, max_bytes):
     """Police PDFs on the meeting list; the previous term's while the newest term has none."""
     for url in (MEETING_URL, PREVIOUS_TERM_URL):
         response = adapter.response(url, max_bytes=max_bytes)
         try:
-            items = list_report_pdfs(response.content.decode("utf-8-sig"))
+            page = response.content.decode("utf-8-sig")
         finally:
             response.close()
+        items = list_report_pdfs(page)
         if items:
             if url == PREVIOUS_TERM_URL:
                 adapter.warnings.append(
                     "TAO newest council term listed no police PDFs; read the previous term")
             return items
+        if not _term_has_no_police_pdfs_yet(page):
+            break
     return []
 
 
