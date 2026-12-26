@@ -216,7 +216,7 @@ export default function NationalPage() {
   try { if (GATEWAY) feedUrl = buildFeedUrl(GATEWAY, draft); } catch { /* Invalid conditions cannot form a feed URL. */ }
   const fallbackReasons = {
     DISABLED: "AI 解析功能未啟用", KEY_MISSING: "AI 解析服務尚未設定",
-    DAILY_BUDGET_EXCEEDED: "今日 AI 解析額度已用完", PARSER_UNAVAILABLE: "AI 解析服務暫時無法使用",
+    DAILY_BUDGET_EXCEEDED: "今日 AI 解析額度已用完，每天上午 8 點重新計算", PARSER_UNAVAILABLE: "AI 解析服務暫時無法使用",
     MODEL_NO_RESULTS: "AI 解析的條件查無結果", MODEL_TIMEOUT: "AI 解析逾時",
     MODEL_OUTPUT_INVALID: "AI 解析結果格式不正確", BUDGET_STORE_ERROR: "AI 額度紀錄暫時無法使用",
   };
@@ -317,7 +317,7 @@ export default function NationalPage() {
             {watchNotice?.text || "這個搜尋已在我的追蹤中。"} <a href={`${BASE_PATH}/tracking/`}>查看我的追蹤</a>
           </span>}
         </p>}
-        {results?.parser && <p>{results.parser.kind === "llm" ? "AI 解析（MiniMax-M2.7）" : `規則解析${results.parser.fallback_reason ? `（${fallbackReasons[results.parser.fallback_reason] || "AI 解析暫時無法使用"}）` : ""}`}</p>}
+        {results?.parser && <p>{results.parser.kind === "llm" ? `AI 解析（${results.parser.model ?? "模型"}）` : `規則解析${results.parser.fallback_reason ? `（${fallbackReasons[results.parser.fallback_reason] || "AI 解析暫時無法使用"}）` : ""}`}</p>}
         {results && standaloneQuestionNote(results.question, results.standalone_question) && <p className="national-standalone-question">{standaloneQuestionNote(results.question, results.standalone_question)}</p>}
         {results?.notice !== undefined && <p>{results.notice}</p>}
         {changed && <p>條件已修改，請重新搜尋；「載入更多」仍沿用上次搜尋條件。</p>}

@@ -27,7 +27,7 @@ test("README national section describes the one-sentence ask and its record-boun
   for (const text of [
     "一句話查詢",
     "POST /national/ask",
-    "MiniMax-M2.7",
+    "Gemma 4 26B",
     "規則解析",
     "parser.kind",
     "answer.sentences",

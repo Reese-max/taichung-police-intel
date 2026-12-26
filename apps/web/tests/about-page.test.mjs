@@ -33,15 +33,16 @@ test("about page metadata and guided-tour links match the required routes", () =
 test("AI disclosure facts stay in sync with query gateway configuration", () => {
   const dailyCalls = wranglerVar("NATIONAL_ASK_DAILY_CALLS");
   const ipDailyCalls = wranglerVar("NATIONAL_ASK_IP_DAILY_CALLS");
-  const model = nationalAsk.match(/const MODEL = "([^"]+)"/)?.[1];
+  const model = nationalAsk.match(/const PARSE_MODEL_NAME = "([^"]+)"/)?.[1];
   assert.match(dailyCalls || "", /^\d+$/);
   assert.match(ipDailyCalls || "", /^\d+$/);
   assert.equal(wranglerVar("RESEARCH_ENABLED"), "false");
   assert.ok(page.includes(`dailyCalls: "${dailyCalls}"`));
   assert.ok(page.includes(`ipDailyCalls: "${ipDailyCalls}"`));
-  assert.equal(model, "MiniMax-M2.7");
+  assert.equal(JSON.parse(wrangler).ai?.binding, "AI");
+  assert.equal(model, "Gemma 4 26B");
   assert.ok(page.includes(`model: "${model}"`));
-  assert.ok(page.includes("全站每日最多 {ASK_DISCLOSURE.dailyCalls} 次，每個 IP 每日最多 {ASK_DISCLOSURE.ipDailyCalls} 次。"));
+  assert.ok(page.includes("全站每日最多 {ASK_DISCLOSURE.dailyCalls} 次，每個 IP 每日最多 {ASK_DISCLOSURE.ipDailyCalls} 次，每天上午 8 點重新計算。"));
   assert.ok(page.includes("公開研究的模型功能目前關閉，因此本頁不把這些功能描述為可使用功能。"));
   assert.doesNotMatch(page, /NATIONAL_ASK_DAILY_CALLS|NATIONAL_ASK_IP_DAILY_CALLS|RESEARCH_ENABLED=false/);
   assert.match(page, /模型不決定資料類型；類型由你在搜尋表單選擇/);
