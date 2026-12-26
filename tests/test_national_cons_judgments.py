@@ -12,46 +12,29 @@ from national.cons_judgments import (
 )
 
 
+def block(href, case_number, decided, title):
+    """One list entry, laid out as the site served it on 2026-12-26."""
+    return (
+        '<ul class="tcont flex">\n <li>\n  <span>判決日期</span>\n'
+        f'  <div class="cont">\n   {decided}\n  </div>\n </li>\n'
+        ' <li>\n  <span>判決字號</span>\n'
+        f'  <div class="cont" title="{case_number}【{title}】">'
+        f'<a target="_blank" href="{href}" title="判決內容(另開新視窗)" '
+        f"style=''>{case_number}【{title}】</a></div>\n </li>\n</ul>\n"
+    )
+
+
 FIXTURE = (
-    "<table>"
-    "<tr><th>字號</th><th>日期</th><th>案由</th></tr>"
-    "<tr>"
-    '<td><a href="/docdata.aspx?fid=38&amp;id=352825" '
-    'target="_blank">115年憲判字第8號</a></td>'
-    "<td>2026-12-11</td>"
-    "<td>收養兒少強制媒合服務案</td>"
-    "</tr>"
-    "<tr>"
-    '<td><a href="/docdata.aspx?fid=38&amp;id=352700">'
-    "115年 憲判字第7號</a></td>"
-    "<td>115/10/08</td>"
-    "<td>移民業務廣告事前審查案 &amp; 附帶</td>"
-    "</tr>"
-    "<tr>"
-    '<td><a href="https://evil.example/docdata.aspx?fid=38&amp;id=1">'
-    "115年憲判字第6號</a></td>"
-    "<td>2026-09-01</td>"
-    "<td>外站假連結案</td>"
-    "</tr>"
-    "<tr>"
-    '<td><a href="/docdata.aspx?fid=2122&amp;id=5">'
-    "115年憲判字第5號</a></td>"
-    "<td>2026-08-01</td>"
-    "<td>其他列表連結</td>"
-    "</tr>"
-    "<tr>"
-    '<td><a href="/docdata.aspx?fid=38&amp;id=352600">'
-    "114年憲判字第3號</a></td>"
-    "<td>114-13-40</td>"
-    "<td>某案</td>"
-    "</tr>"
-    "<tr>"
-    '<td><a href="/docdata.aspx?fid=38&amp;id=352825">'
-    "115年憲判字第8號</a></td>"
-    "<td>2026-12-11</td>"
-    "<td>重複列不同標題</td>"
-    "</tr>"
-    "</table>"
+    # The page also links every judgment from a number index; those are not entries.
+    '<ul class="judgmentList"><li><a href="/docdata.aspx?fid=38&id=352999" '
+    'title="115年憲判字第9號"><p>115年憲判字</p><p>第9號</p></a></li></ul>'
+    '<ul class="thead flex"><li>判決日期</li><li>判決字號</li></ul>'
+    + block('/docdata.aspx?fid=38&id=352825', "115年憲判字第8號", "2026-12-11", "收養兒少強制媒合服務案")
+    + block('/docdata.aspx?fid=38&amp;id=352700', "115年 憲判字第7號", "115/10/08", "移民業務廣告事前審查案 &amp; 附帶")
+    + block('https://evil.example/docdata.aspx?fid=38&amp;id=1', "115年憲判字第6號", "2026-09-01", "外站假連結案")
+    + block('/docdata.aspx?fid=2122&amp;id=5', "115年憲判字第5號", "2026-08-01", "其他列表連結")
+    + block('/docdata.aspx?fid=38&amp;id=352600', "114年憲判字第3號", "114-13-40", "某案")
+    + block('/docdata.aspx?fid=38&amp;id=352825', "115年憲判字第8號", "2026-12-11", "重複列不同標題")
 )
 
 

@@ -12,7 +12,7 @@ from national.tao_qa import (
     report_qa_records,
 )
 from .http import HttpAdapter
-from .tao_catalog import MEETING_URL, ROBOTS_REDIRECT
+from .tao_catalog import MEETING_URL, ROBOTS_REDIRECT, current_report_pdfs
 
 QA_SOURCE_ID = "N-COUNCIL-TAO-QA"
 
@@ -175,12 +175,7 @@ class TaoQaAdapter(HttpAdapter):
         if cursor is not None:
             raise ValueError("TAO QA has no resume cursor")
         self.warnings = []
-        response = self.response(MEETING_URL, max_bytes=self.PAGE_MAX_BYTES)
-        try:
-            page = response.content.decode("utf-8-sig")
-        finally:
-            response.close()
-        items = list_report_pdfs(page)
+        items = current_report_pdfs(self, max_bytes=self.PAGE_MAX_BYTES)
         sort_key = lambda item: (item["uploaded_on"] or "", item["url"])
         reports = [item for item in items if item["kind"] == "police_report"]
         reports.sort(key=sort_key, reverse=True)

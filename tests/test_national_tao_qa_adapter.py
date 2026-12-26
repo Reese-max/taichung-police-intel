@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from national.adapters.tao_qa import QA_SOURCE_ID, TaoQaAdapter, pdf_text, qa_source
-from national.adapters.tao_catalog import MEETING_URL
+from national.adapters.tao_catalog import MEETING_URL, PREVIOUS_TERM_URL
 from national.loader import normalize
 from national.store import ROOT
 
@@ -112,6 +112,15 @@ class TaoQaAdapterTests(unittest.TestCase):
         self.assertEqual((records, cursor), ([], None))
         self.assertTrue(any("could not read PDF text" in warning
                             for warning in adapter.warnings))
+
+    def test_new_term_without_pdfs_reads_previous_term(self):
+        source, adapter, mock_response, responses = self.adapter()
+        mock_response.side_effect = [Mock(content="目前並無相關資料!!".encode("utf-8")), *responses]
+        with patch("national.adapters.tao_qa.pdf_text", return_value=TEXT):
+            records, _ = adapter.fetch(source, None)
+        self.assertEqual(len(records), 3)
+        urls = [call.args[0] for call in mock_response.call_args_list]
+        self.assertEqual(urls, [MEETING_URL, PREVIOUS_TERM_URL, PDF_NEW, PDF_OLD, PDF_GI])
 
     def test_page_without_police_pdfs_warns(self):
         source, adapter, _, _ = self.adapter(page=EMPTY_PAGE)

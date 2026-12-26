@@ -109,6 +109,7 @@ def cons_judgment_source():
                   "on a short page or a page with no new judgments, and "
                   "stores 字號, date, 案由 and official link "
                   "(POLICE_KNOWLEDGE_SOURCES.md probe, 2026-12-25)."],
-        "runner": "github-actions",
+        # The site never answered GitHub-hosted runners (2026-12-25); it answers from Taiwan.
+        "runner": "xisx-pc",
         "documented_open_api": False,
     }

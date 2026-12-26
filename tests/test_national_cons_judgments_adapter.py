@@ -19,15 +19,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def judgment_row(jid, case_number, decided="2026-12-11", title="某案"):
-    return ('<tr><td><a href="/docdata.aspx?fid=38&amp;id={jid}">'
-            '{case}</a></td><td>{decided}</td><td>{title}</td></tr>'
+    return ('<ul class="tcont flex">'
+            '<li><span>判決日期</span><div class="cont"> {decided} </div></li>'
+            '<li><span>判決字號</span><div class="cont" title="x">'
+            '<a target="_blank" href="/docdata.aspx?fid=38&amp;id={jid}">'
+            '{case}【{title}】</a></div></li></ul>'
             ).format(jid=jid, case=case_number, decided=decided,
                      title=title)
 
 
 def list_page(rows):
-    return ("<html><body><table>" + "".join(rows) +
-            "</table></body></html>")
+    return "<html><body>" + "".join(rows) + "</body></html>"
 
 
 def load_cli():
@@ -97,7 +99,7 @@ class ConsJudgmentSourceTests(unittest.TestCase):
 
     def test_source_runner_and_robots(self):
         source = cons_judgment_source()
-        self.assertEqual(source["runner"], "github-actions")
+        self.assertEqual(source["runner"], "xisx-pc")
         self.assertIn(source["robots"]["status"],
                       intel_v2.http_fetch.RobotsPolicy.ALLOWED)
         self.assertGreaterEqual(
@@ -134,7 +136,7 @@ class NationalSyncConsJudgmentsTests(unittest.TestCase):
                     "source_id": "N-CONS-JUDGMENT", "status": "OK",
                     "exit_code": 0, "warnings": []}) as load_call, \
                 patch.dict(self.cli.os.environ,
-                           {"NATIONAL_RUNNER": "github-actions"}), \
+                           {"NATIONAL_RUNNER": "xisx-pc"}), \
                 patch.object(self.cli.sys, "argv",
                              ["national-sync", "--store", "sqlite::memory:",
                               "--source", "N-CONS-JUDGMENT", "--dry-run"]), \

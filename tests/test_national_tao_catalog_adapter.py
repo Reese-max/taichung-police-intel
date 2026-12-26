@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from national.adapters.tao_catalog import (
-    CATALOG_SOURCE_ID, MEETING_URL, TaoCatalogAdapter, catalog_source)
+    CATALOG_SOURCE_ID, MEETING_URL, PREVIOUS_TERM_URL, TaoCatalogAdapter, catalog_source)
 from national.loader import normalize
 from national.store import ROOT
 
@@ -80,6 +80,25 @@ class TaoCatalogAdapterTests(unittest.TestCase):
         records, cursor = adapter.fetch(source, None)
         self.assertEqual((records, cursor), ([], None))
         self.assertTrue(adapter.warnings)
+
+    def test_new_term_without_pdfs_reads_previous_term(self):
+        source, adapter, mock_response, _ = self.adapter()
+        other = '<a href="/upload/41/20270105000000000第1次會議：教育局工作報告.pdf">x</a>'
+        for newest in ("<p>目前並無相關資料!!</p>", other):
+            pages = {MEETING_URL: newest, PREVIOUS_TERM_URL: PAGE}
+            mock_response.side_effect = lambda url, **_: Mock(content=pages[url].encode("utf-8"))
+            records, _ = adapter.fetch(source, None)
+            self.assertEqual(len(records), 2)
+            self.assertEqual(adapter.warnings, [
+                "TAO newest council term listed no police PDFs; read the previous term"])
+
+    def test_broken_or_renamed_list_does_not_fall_back(self):
+        source, adapter, mock_response, _ = self.adapter()
+        renamed = '<a href="/upload/41/20270105000000000第1次會議：警政工作報告.pdf">x</a>'
+        for newest in ("<html>Server busy</html>", renamed):
+            pages = {MEETING_URL: newest, PREVIOUS_TERM_URL: PAGE}
+            mock_response.side_effect = lambda url, **_: Mock(content=pages[url].encode("utf-8"))
+            self.assertEqual(adapter.fetch(source, None), ([], None))
 
     def test_resume_cursor_is_rejected(self):
         source, adapter, _, _ = self.adapter()
