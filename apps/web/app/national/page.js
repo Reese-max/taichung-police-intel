@@ -317,7 +317,7 @@ export default function NationalPage() {
             {watchNotice?.text || "這個搜尋已在我的追蹤中。"} <a href={`${BASE_PATH}/tracking/`}>查看我的追蹤</a>
           </span>}
         </p>}
-        {results?.parser && <p>{results.parser.kind === "llm" ? "AI 解析（MiniMax-M2.7）" : `規則解析${results.parser.fallback_reason ? `（${fallbackReasons[results.parser.fallback_reason] || "AI 解析暫時無法使用"}）` : ""}`}</p>}
+        {results?.parser && <p>{results.parser.kind === "llm" ? `AI 解析（${results.parser.model ?? "模型"}）` : `規則解析${results.parser.fallback_reason ? `（${fallbackReasons[results.parser.fallback_reason] || "AI 解析暫時無法使用"}）` : ""}`}</p>}
         {results && standaloneQuestionNote(results.question, results.standalone_question) && <p className="national-standalone-question">{standaloneQuestionNote(results.question, results.standalone_question)}</p>}
         {results?.notice !== undefined && <p>{results.notice}</p>}
         {changed && <p>條件已修改，請重新搜尋；「載入更多」仍沿用上次搜尋條件。</p>}
