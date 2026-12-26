@@ -6,6 +6,9 @@ from .http import HttpAdapter
 
 CATALOG_SOURCE_ID = "N-COUNCIL-TAO-CAT"
 MEETING_URL = "https://www.tycc.gov.tw/TC/meeting.aspx?mid=41"
+# The default list shows only the newest council term, which is empty until that term publishes.
+# shortcut: c=20 is the third term; use c=21 once the fifth term starts (2030-12).
+PREVIOUS_TERM_URL = "https://www.tycc.gov.tw/TC/meeting.aspx?pn=1&mid=41&c=20&b=&s=&key="
 ROBOTS_REDIRECT = "https://www.tycc.gov.tw/TC/404.html"
 
 
@@ -26,10 +29,26 @@ def catalog_source(tao_source):
     return result
 
 
-class TaoCatalogAdapter(HttpAdapter):
-    """Single-page adapter over the TYCC meeting listing page.
+def current_report_pdfs(adapter, *, max_bytes):
+    """Police PDFs on the meeting list; the previous term's while the newest term has none."""
+    for url in (MEETING_URL, PREVIOUS_TERM_URL):
+        response = adapter.response(url, max_bytes=max_bytes)
+        try:
+            items = list_report_pdfs(response.content.decode("utf-8-sig"))
+        finally:
+            response.close()
+        if items:
+            if url == PREVIOUS_TERM_URL:
+                adapter.warnings.append(
+                    "TAO newest council term listed no police PDFs; read the previous term")
+            return items
+    return []
 
-    Fetches only the listing page; PDF files themselves are never downloaded.
+
+class TaoCatalogAdapter(HttpAdapter):
+    """Adapter over the TYCC meeting listing page.
+
+    Fetches only listing pages; PDF files themselves are never downloaded.
     """
 
     REQUEST_PATHS = {"/TC/meeting.aspx"}
@@ -39,12 +58,7 @@ class TaoCatalogAdapter(HttpAdapter):
         if cursor is not None:
             raise ValueError("TAO catalog has no resume cursor")
         self.warnings = []
-        response = self.response(MEETING_URL, max_bytes=self.MAX_BYTES)
-        try:
-            page = response.content.decode("utf-8-sig")
-        finally:
-            response.close()
-        records = report_pdf_records(list_report_pdfs(page))
+        records = report_pdf_records(current_report_pdfs(self, max_bytes=self.MAX_BYTES))
         if not records:
             self.warnings.append(
                 "TAO catalog page listed no police report or general interpellation PDFs")

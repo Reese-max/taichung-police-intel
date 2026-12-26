@@ -23,10 +23,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def interpretation_block(iid, number, decided="2021-12-24"):
-    return ('<ul class="tcont flex"><li>'
-            '<a href="/docdata.aspx?fid=100&amp;id={iid}">'
-            '釋字第{number}號【某案{number}】</a></li>'
-            '<li>{decided}</li></ul>'
+    return ('<ul class="tcont flex">'
+            '<li><span>解釋公布日期</span><div class="cont"> {decided} </div></li>'
+            '<li><span>解釋字號</span><div class="cont" title="x">'
+            '<a target="_blank" href="/docdata.aspx?fid=100&amp;id={iid}">'
+            ' 釋字第{number}號【某案{number}】 </a></div></li></ul>'
             ).format(iid=iid, number=number, decided=decided)
 
 
@@ -133,7 +134,7 @@ class ConsInterpretationSourceTests(unittest.TestCase):
 
     def test_source_scope_runner_and_robots(self):
         source = cons_interpretation_source()
-        self.assertEqual(source["runner"], "github-actions")
+        self.assertEqual(source["runner"], "xisx-pc")
         self.assertEqual(source["scope"]["refresh_days"], 7)
         self.assertIn(source["robots"]["status"],
                       intel_v2.http_fetch.RobotsPolicy.ALLOWED)
@@ -171,7 +172,7 @@ class NationalSyncConsInterpretationsTests(unittest.TestCase):
                     "source_id": "N-CONS-INTERP", "status": "OK",
                     "exit_code": 0, "warnings": []}) as load_call, \
                 patch.dict(self.cli.os.environ,
-                           {"NATIONAL_RUNNER": "github-actions"}), \
+                           {"NATIONAL_RUNNER": "xisx-pc"}), \
                 patch.object(self.cli.sys, "argv",
                              ["national-sync", "--store", "sqlite::memory:",
                               "--source", "N-CONS-INTERP", "--dry-run"]), \

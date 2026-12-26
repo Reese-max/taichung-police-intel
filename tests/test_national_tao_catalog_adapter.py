@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from national.adapters.tao_catalog import (
-    CATALOG_SOURCE_ID, MEETING_URL, TaoCatalogAdapter, catalog_source)
+    CATALOG_SOURCE_ID, MEETING_URL, PREVIOUS_TERM_URL, TaoCatalogAdapter, catalog_source)
 from national.loader import normalize
 from national.store import ROOT
 
@@ -80,6 +80,15 @@ class TaoCatalogAdapterTests(unittest.TestCase):
         records, cursor = adapter.fetch(source, None)
         self.assertEqual((records, cursor), ([], None))
         self.assertTrue(adapter.warnings)
+
+    def test_new_term_without_pdfs_reads_previous_term(self):
+        source, adapter, mock_response, _ = self.adapter()
+        pages = {MEETING_URL: EMPTY_PAGE, PREVIOUS_TERM_URL: PAGE}
+        mock_response.side_effect = lambda url, **_: Mock(content=pages[url].encode("utf-8"))
+        records, _ = adapter.fetch(source, None)
+        self.assertEqual(len(records), 2)
+        self.assertEqual(adapter.warnings, [
+            "TAO newest council term listed no police PDFs; read the previous term"])
 
     def test_resume_cursor_is_rejected(self):
         source, adapter, _, _ = self.adapter()

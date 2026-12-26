@@ -8,12 +8,10 @@ national record. Never fetches or stores page bodies; records hold
 only the 字號, the date, the 案由 title and the official link —
 never the interpretation full text (copyright rule).
 """
-import html
 import re
-from urllib.parse import parse_qs, urljoin, urlsplit
+from urllib.parse import parse_qs, urlsplit
 
-from national.cons_judgments import DATE_RE, ID_RE, _cell_date, _cell_text
-from national.npa_news import ANCHOR_RE, _anchor_attrs
+from national.cons_judgments import ID_RE, list_court_items
 
 CONS_BASE = "https://cons.judicial.gov.tw"
 INTERPRETATION_LIST_URL = CONS_BASE + "/judcurrent.aspx?fid=2195"
@@ -22,16 +20,6 @@ TITLE_MAX = 120
 
 CASE_NUMBER_RE = re.compile(r"^釋字第\d{1,4}號$")
 CASE_NUMBER_PREFIX_RE = re.compile(r"釋字第\d{1,4}號")
-BRACKET_TITLE_RE = re.compile(r"【(.*?)】", re.DOTALL)
-BLOCK_RE = re.compile(
-    r"<ul\b(?=[^>]*\sclass\s*=\s*(?:"
-    r"\"[^\"]*\btcont\b[^\"]*\""
-    r"|'[^']*\btcont\b[^']*'"
-    r"|[^\s\"'>]*\btcont\b[^\s\"'>]*"
-    r"))[^>]*>(.*?)</ul\s*>",
-    re.IGNORECASE | re.DOTALL,
-)
-CELL_RE = re.compile(r"<li\b[^>]*>(.*?)</li\s*>", re.IGNORECASE | re.DOTALL)
 
 
 def interpretation_id(url):
@@ -85,85 +73,10 @@ def interpretation_list_page_url(page):
 
 
 def list_interpretation_items(page_html):
-    """List interpretation entries on a 解釋 list-page HTML.
-
-    Splits the page into <ul> blocks whose class holds the token
-    tcont. In each block the first anchor resolving to an official
-    /docdata.aspx?fid=100 link wins; blocks without one, or without
-    a cell starting with the 釋字第N號 字號 (whitespace ignored),
-    are skipped. decided is the first cell that parses as a date
-    (None when none does); title is the 【案由】 bracket text inside
-    the 字號 cell when non-empty, else the first non-empty cell that
-    is neither the 字號 cell nor a date-shaped cell, falling back to
-    the case number. Deduplicates by id, the first block in page
-    order winning. Returns dicts with id, case_number, title,
-    decided (ISO date or None) and url.
-    """
-    if not isinstance(page_html, str):
-        raise ValueError("page_html must be a str")
-    items = []
-    seen = set()
-    for block_match in BLOCK_RE.finditer(page_html):
-        block = block_match.group(1)
-        iid = None
-        for anchor in ANCHOR_RE.finditer(block):
-            href = _anchor_attrs(anchor.group(1)).get("href")
-            if href is None:
-                continue
-            iid = interpretation_id(
-                urljoin(INTERPRETATION_LIST_URL, html.unescape(href))
-            )
-            if iid is not None:
-                break
-        if iid is None or iid in seen:
-            continue
-        seen.add(iid)
-        cells = [_cell_text(m.group(1)) for m in CELL_RE.finditer(block)]
-        case_number = None
-        case_index = None
-        bracket_title = None
-        for i, text in enumerate(cells):
-            compact = "".join(text.split())
-            match = CASE_NUMBER_PREFIX_RE.match(compact)
-            if match is None or not CASE_NUMBER_RE.fullmatch(
-                match.group(0)
-            ):
-                continue
-            case_number = match.group(0)
-            case_index = i
-            if BRACKET_TITLE_RE.search(compact[match.end():]) is not None:
-                bracket = BRACKET_TITLE_RE.search(text)
-                if bracket is not None:
-                    bracket_title = bracket.group(1).strip()
-            break
-        if case_number is None:
-            continue
-        decided = None
-        for text in cells:
-            decided = _cell_date(text)
-            if decided is not None:
-                break
-        title = bracket_title or None
-        if title is None:
-            for i, text in enumerate(cells):
-                if not text or i == case_index:
-                    continue
-                if DATE_RE.fullmatch(text):
-                    continue
-                title = text
-                break
-        if title is None:
-            title = case_number
-        items.append(
-            {
-                "id": iid,
-                "case_number": case_number,
-                "title": title[:TITLE_MAX],
-                "decided": decided,
-                "url": interpretation_url(iid),
-            }
-        )
-    return items
+    """List interpretation entries on a 解釋 list-page HTML; see list_court_items()."""
+    return list_court_items(
+        page_html, list_url=INTERPRETATION_LIST_URL, item_id=interpretation_id,
+        item_url=interpretation_url, number_re=CASE_NUMBER_PREFIX_RE)
 
 
 def interpretation_record(item):

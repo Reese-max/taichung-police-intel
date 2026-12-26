@@ -20,12 +20,21 @@ JUDGMENT_PAGE_SIZE = 20
 TITLE_MAX = 120
 
 CASE_NUMBER_RE = re.compile(r"^\d{2,3}年憲判字第\d+號$")
+CASE_NUMBER_PREFIX_RE = re.compile(r"\d{2,3}年憲判字第\d+號")
 DATE_RE = re.compile(r"^(\d{2,4})[-/.](\d{1,2})[-/.](\d{1,2})$")
 ID_RE = re.compile(r"[1-9]\d{0,9}")
-ROW_RE = re.compile(r"<tr\b[^>]*>(.*?)</tr\s*>", re.IGNORECASE | re.DOTALL)
-CELL_RE = re.compile(
-    r"<t[dh]\b[^>]*>(.*?)</t[dh]\s*>", re.IGNORECASE | re.DOTALL
+BRACKET_TITLE_RE = re.compile(r"【(.*?)】", re.DOTALL)
+BLOCK_RE = re.compile(
+    r"<ul\b(?=[^>]*\sclass\s*=\s*(?:"
+    r"\"[^\"]*\btcont\b[^\"]*\""
+    r"|'[^']*\btcont\b[^']*'"
+    r"|[^\s\"'>]*\btcont\b[^\s\"'>]*"
+    r"))[^>]*>(.*?)</ul\s*>",
+    re.IGNORECASE | re.DOTALL,
 )
+CELL_RE = re.compile(r"<li\b[^>]*>(.*?)</li\s*>", re.IGNORECASE | re.DOTALL)
+# Each cell opens with its column name, e.g. <span>判決日期</span>.
+CELL_LABEL_RE = re.compile(r"^\s*<span\b[^>]*>.*?</span\s*>", re.IGNORECASE | re.DOTALL)
 
 
 def judgment_id(url):
@@ -98,50 +107,59 @@ def _cell_date(text):
 
 
 def _cell_text(cell_html):
-    text = re.sub(r"<[^>]*>", " ", cell_html)
+    text = re.sub(r"<[^>]*>", " ", CELL_LABEL_RE.sub("", cell_html))
     return " ".join(html.unescape(text).split())
 
 
-def list_judgment_items(page_html):
-    """List judgment entries on a list-page HTML.
+def list_court_items(page_html, *, list_url, item_id, item_url, number_re):
+    """List the entries of a cons.judicial.gov.tw 判決 or 解釋 list page.
 
-    Splits the page into <tr> rows. In each row the first anchor
-    resolving to an official /docdata.aspx?fid=38 link wins; rows
-    without one, or without a cell matching 字號 CASE_NUMBER_RE
-    (spaces ignored), are skipped. decided is the first cell that
-    parses as a date (None when none does); title is the first
+    Splits the page into <ul> blocks whose class holds the token
+    tcont. In each block the first anchor item_id() accepts wins;
+    blocks without one, or without a cell starting with a number_re
+    字號 (whitespace ignored), are skipped. decided is the first cell
+    that parses as a date (None when none does); title is the 【案由】
+    bracket text inside the 字號 cell when non-empty, else the first
     non-empty cell that is neither the 字號 cell nor a date-shaped
     cell, falling back to the case number. Deduplicates by id, the
-    first row in page order winning. Returns dicts with id,
+    first block in page order winning. Returns dicts with id,
     case_number, title, decided (ISO date or None) and url.
     """
     if not isinstance(page_html, str):
         raise ValueError("page_html must be a str")
     items = []
     seen = set()
-    for row_match in ROW_RE.finditer(page_html):
-        row = row_match.group(1)
-        jid = None
-        for anchor in ANCHOR_RE.finditer(row):
+    for block_match in BLOCK_RE.finditer(page_html):
+        block = block_match.group(1)
+        found = None
+        for anchor in ANCHOR_RE.finditer(block):
             href = _anchor_attrs(anchor.group(1)).get("href")
             if href is None:
                 continue
-            jid = judgment_id(
-                urljoin(JUDGMENT_LIST_URL, html.unescape(href))
+            found = item_id(
+                urljoin(list_url, html.unescape(href))
             )
-            if jid is not None:
+            if found is not None:
                 break
-        if jid is None or jid in seen:
+        if found is None or found in seen:
             continue
-        cells = [_cell_text(m.group(1)) for m in CELL_RE.finditer(row)]
+        seen.add(found)
+        cells = [_cell_text(m.group(1)) for m in CELL_RE.finditer(block)]
         case_number = None
         case_index = None
+        bracket_title = None
         for i, text in enumerate(cells):
-            compact = text.replace(" ", "")
-            if CASE_NUMBER_RE.fullmatch(compact):
-                case_number = compact
-                case_index = i
-                break
+            compact = "".join(text.split())
+            match = number_re.match(compact)
+            if match is None:
+                continue
+            case_number = match.group(0)
+            case_index = i
+            if BRACKET_TITLE_RE.search(compact[match.end():]) is not None:
+                bracket = BRACKET_TITLE_RE.search(text)
+                if bracket is not None:
+                    bracket_title = bracket.group(1).strip()
+            break
         if case_number is None:
             continue
         decided = None
@@ -149,25 +167,34 @@ def list_judgment_items(page_html):
             decided = _cell_date(text)
             if decided is not None:
                 break
-        title = None
-        for i, text in enumerate(cells):
-            if not text or i == case_index:
-                continue
-            if DATE_RE.fullmatch(text):
-                continue
-            title = text[:TITLE_MAX]
-            break
-        seen.add(jid)
+        title = bracket_title or None
+        if title is None:
+            for i, text in enumerate(cells):
+                if not text or i == case_index:
+                    continue
+                if DATE_RE.fullmatch(text):
+                    continue
+                title = text
+                break
+        if title is None:
+            title = case_number
         items.append(
             {
-                "id": jid,
+                "id": found,
                 "case_number": case_number,
-                "title": title if title is not None else case_number,
+                "title": title[:TITLE_MAX],
                 "decided": decided,
-                "url": judgment_url(jid),
+                "url": item_url(found),
             }
         )
     return items
+
+
+def list_judgment_items(page_html):
+    """List judgment entries on a 判決 list-page HTML; see list_court_items()."""
+    return list_court_items(
+        page_html, list_url=JUDGMENT_LIST_URL, item_id=judgment_id,
+        item_url=judgment_url, number_re=CASE_NUMBER_PREFIX_RE)
 
 
 def judgment_record(item):

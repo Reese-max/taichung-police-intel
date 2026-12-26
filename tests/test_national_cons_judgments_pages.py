@@ -14,14 +14,15 @@ from national.cons_judgments import (
 
 
 def judgment_row(jid):
-    return ('<tr><td><a href="/docdata.aspx?fid=38&amp;id={jid}">'
-            '115年憲判字第{jid}號</a></td><td>2026-12-11</td>'
-            '<td>某案{jid}</td></tr>').format(jid=jid)
+    return ('<ul class="tcont flex">'
+            '<li><span>判決日期</span><div class="cont"> 2026-12-11 </div></li>'
+            '<li><span>判決字號</span><div class="cont" title="x">'
+            '<a target="_blank" href="/docdata.aspx?fid=38&amp;id={jid}">'
+            '115年憲判字第{jid}號【某案{jid}】</a></div></li></ul>').format(jid=jid)
 
 
 def list_page(rows):
-    return ("<html><body><table>" + "".join(rows) +
-            "</table></body></html>")
+    return "<html><body>" + "".join(rows) + "</body></html>"
 
 
 def page_url(page):
