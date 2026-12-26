@@ -574,7 +574,7 @@ function firstObject(content) {
   throw new Error("invalid output");
 }
 
-function validateFilters(content, asked) {
+function validateFilters(content) {
   const data = JSON.parse(firstObject(content));
   for (const key of ["jurisdiction", "from", "to"]) if (data?.[key] === null || data?.[key] === "") delete data[key];
   if (!data || typeof data !== "object" || Array.isArray(data)
@@ -584,12 +584,26 @@ function validateFilters(content, asked) {
   const parsed = rulesFilters(data.q, true);
   if (!parsed.q && parsed.topic !== "police" && parsed.kind !== "stats_bulletin" && parsed.kind !== "police_press_release" && parsed.kind !== "fraud_statistic" && parsed.kind !== "dataset" && parsed.kind !== "police_law_order" && parsed.kind !== "police_law_draft" && parsed.kind !== "constitutional_judgment" && parsed.kind !== "constitutional_interpretation" && parsed.kind !== "cib_case_news") throw new Error("invalid output");
   const place = typeof data.jurisdiction === "string" ? data.jurisdiction.trim().replace(/^台/, "臺") : "";
-  const places = [place, `${place}市`, `${place}縣`].filter(name => JURISDICTIONS.has(name));
-  const jurisdiction = places.find(name => asked.includes(name)) ?? places[0]; // 嘉義 alone can be two places: the one the user wrote, or the city
+  const jurisdiction = [place, `${place}市`, `${place}縣`].find(name => JURISDICTIONS.has(name));
   if ((parsed.q ?? "").split(/\s+/).length > 5) throw new Error("invalid output"); // more terms than one search takes: the rules answer
   return { ...(parsed.q ? { q: parsed.q } : {}), ...(jurisdiction ? { jurisdiction } : {}),
     ...(data.from !== undefined ? { from: data.from } : {}), ...(data.to !== undefined ? { to: data.to } : {}),
     ...(parsed.topic === "police" && !parsed.q ? { topic: "police" } : {}) };
+}
+
+// 嘉義 and 新竹 are a city and a county. The one the user's own words name, newest question first: 「嘉義縣」, or only 「那縣呢？」 after 「嘉義…」.
+// undefined when they leave it open (「嘉義」, 「嘉義縣市」); a name they never wrote (竹北 is in 新竹縣) is the model's knowledge and stays.
+function writtenPlace(place, asked) {
+  const name = place.slice(0, 2);
+  let open = false;
+  for (const text of asked) {
+    const full = new Set(text.match(new RegExp(`${name}(?:市|縣(?!市))`, "g")));
+    if (full.size > 0) return full.size === 1 ? [...full][0] : undefined;
+    open ||= text.includes(name);
+    const kind = open ? null : text.match(/(?:^|[那改查換看問、，,\s])([市縣])(?=$|[的呢那裡府長？?！!。，,\s]|政府|議|警)/);
+    if (kind) return name + kind[1];
+  }
+  return open ? undefined : place;
 }
 
 const STANDALONE_FIELD = `訊息若含「先前的問題」，另加欄位 "standalone_question"：把目前的問題改寫成不需前文就能理解的一句完整問題（200 字內），q 與 jurisdiction 依改寫後的問題產生。`;
@@ -652,7 +666,7 @@ async function parseWithModel(question, day, env, history = []) {
       }
       const content = payload?.choices?.[0]?.message?.content;
       try {
-        const filters = validateFilters(content, [question, ...history].join("\n"));
+        const filters = validateFilters(content);
         let standaloneQuestion;
         if (history.length > 0) {
           try {
@@ -844,7 +858,9 @@ export async function handleNationalAsk(request, env, responseJson) {
         if (/六都/.test(question)) filters.region = "six";
         if (ruleTopic) filters.topic = ruleTopic;
         if (filters.topic === "police" && typeof filters.q === "string" && /^(?:警政|警察|治安)$/.test(filters.q.trim())) delete filters.q;
-        if ((STATS_BULLETIN_QUESTION.test(question) && !STATS_BULLETIN_EXCLUDE.test(question)) || (PRESS_RELEASE_QUESTION.test(question) && !PRESS_RELEASE_EXCLUDE.test(question)) || (FRAUD_STATISTIC_QUESTION.test(question) && !FRAUD_STATISTIC_EXCLUDE.test(question)) || (DATASET_QUESTION.test(question) && !DATASET_EXCLUDE.test(question)) || (LAW_ORDER_QUESTION.test(question) && !LAW_ORDER_EXCLUDE.test(question)) || (LAW_DRAFT_QUESTION.test(question) && !LAW_DRAFT_EXCLUDE.test(question)) || (CONSTITUTIONAL_JUDGMENT_QUESTION.test(question) && !CONSTITUTIONAL_JUDGMENT_EXCLUDE.test(question)) || (CONSTITUTIONAL_INTERPRETATION_QUESTION.test(question) && !CONSTITUTIONAL_INTERPRETATION_EXCLUDE.test(question)) || (CIB_CASE_NEWS_QUESTION.test(question) && !CIB_CASE_NEWS_EXCLUDE.test(question)) || lawOrderName(question) !== null) filters = rulesFilters(question);
+        if ((STATS_BULLETIN_QUESTION.test(question) && !STATS_BULLETIN_EXCLUDE.test(question)) || (PRESS_RELEASE_QUESTION.test(question) && !PRESS_RELEASE_EXCLUDE.test(question)) || (FRAUD_STATISTIC_QUESTION.test(question) && !FRAUD_STATISTIC_EXCLUDE.test(question)) || (DATASET_QUESTION.test(question) && !DATASET_EXCLUDE.test(question)) || (LAW_ORDER_QUESTION.test(question) && !LAW_ORDER_EXCLUDE.test(question)) || (LAW_DRAFT_QUESTION.test(question) && !LAW_DRAFT_EXCLUDE.test(question)) || (CONSTITUTIONAL_JUDGMENT_QUESTION.test(question) && !CONSTITUTIONAL_JUDGMENT_EXCLUDE.test(question)) || (CONSTITUTIONAL_INTERPRETATION_QUESTION.test(question) && !CONSTITUTIONAL_INTERPRETATION_EXCLUDE.test(question)) || (CIB_CASE_NEWS_QUESTION.test(question) && !CIB_CASE_NEWS_EXCLUDE.test(question)) || lawOrderName(question) !== null
+          // 「某議員提過哪些提案」: q is then the name alone, but bill titles do not name the proposer; the rules ask by proposer.
+          || (filters.q === councilorNameFromQuestion(question) && /提案|議案/.test(question))) filters = rulesFilters(question);
         parser = { kind: "llm", model: parseModel }; }
       catch (error) {
         modelSnippet = error?.modelSnippet;
@@ -859,11 +875,18 @@ export async function handleNationalAsk(request, env, responseJson) {
     }
   }
   if (parser.fallback_reason) console.error(`national ask fallback: ${parser.fallback_reason}${fetchError !== undefined ? ` error: ${fetchError}` : ""}${modelSnippet !== undefined ? ` reply: ${modelSnippet}` : ""}`);
-  // 嘉義 and 新竹 are a city and a county. Unless the user wrote which, a search that finds nothing in the one is repeated in the other;
-  // when both have nothing the answer says so, because the rules do not know the place and would list records of other cities.
-  const twin = parser.kind === "llm" && /^(?:嘉義|新竹)/.test(filters.jurisdiction)
-    && ![rawQuestion, ...historyQuestions].some(text => text.includes(filters.jurisdiction))
-    ? filters.jurisdiction.slice(0, 2) + (filters.jurisdiction.endsWith("市") ? "縣" : "市") : undefined;
+  // Where the user's words leave open which 嘉義 or 新竹, a search that finds nothing in the one is repeated in the other.
+  const bareName = parser.kind === "llm" ? /^(?:嘉義|新竹)/.exec(filters.jurisdiction)?.[0] : undefined;
+  let firstPlace, twin, rulesQuestion = question;
+  if (bareName) {
+    const place = writtenPlace(filters.jurisdiction, [rawQuestion, ...[...historyQuestions].reverse()]);
+    firstPlace = filters.jurisdiction = place ?? filters.jurisdiction;
+    if (place === undefined) twin = bareName + (firstPlace.endsWith("市") ? "縣" : "市");
+    const mention = new RegExp(`${bareName}(?:縣市|[市縣])?`, "g");
+    // The page sends this question back as history: a full name that only the model wrote would pass there for the user's own.
+    if (writtenPlace(firstPlace, [question]) !== place) question = question.replace(mention, place ?? bareName);
+    rulesQuestion = question.replace(mention, firstPlace); // the rules know full names only and would list other cities
+  }
   const searchWith = async (searchFilters, sort, options) => {
     const url = new URL("/national/search", request.url);
     for (const [key, value] of Object.entries(searchFilters)) url.searchParams.set(key, value);
@@ -872,8 +895,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     url.searchParams.set("limit", "20");
     if (!searchFilters.jurisdiction) url.searchParams.set("facet", "jurisdiction");
     const found = await handleNational(new Request(url), env, responseJson, options);
-    if (twin === undefined || !searchFilters.jurisdiction || searchFilters.jurisdiction === twin || !found.ok
-      || (await found.clone().json()).records.length > 0) return found;
+    if (twin === undefined || searchFilters.jurisdiction !== firstPlace || !found.ok || (await found.clone().json()).records.length > 0) return found;
     return searchWith({ ...searchFilters, jurisdiction: twin }, sort, options);
   };
   let search = await searchWith(filters);
@@ -932,10 +954,17 @@ export async function handleNationalAsk(request, env, responseJson) {
   // 指名議員且帶日期範圍時，單一詞重試挪到捨棄日期範圍的分支內、排在議員姓名重試之後；
   // 不然關鍵字若命中他人的紀錄，不限日期的議員姓名查詢就沒有機會執行。
   const deferSingleTerm = councilorName !== null && (filters.from !== undefined || filters.to !== undefined);
+  // In 嘉義 and 新竹 the words of a q such as 「毒品 詐騙」 or 「嘉義警察局 裝備」 are tried too, without the place: 「兩個都查不到」 must not hide what one of them finds.
+  const singleTerms = q => {
+    const split = splitKeyword(q);
+    if (!bareName || councilorName !== null || typeof q !== "string") return split;
+    const words = (split ?? q).replaceAll(bareName, "").split(/\s+/).filter(Boolean).join(" ");
+    return words !== "" && (words !== q || words.includes(" ")) ? words : null;
+  };
   if (parser.kind === "llm" && result.records.length === 0 && !deferSingleTerm) {
-    const split = splitKeyword(filters.q);
-    if (split !== null) {
-      const single = await retrySingleTerms(filters, split);
+    const terms = singleTerms(filters.q);
+    if (terms !== null) {
+      const single = await retrySingleTerms(filters, terms);
       if (single.error) return single.error;
       if (single.result) {
         const singleFrom = filters.q;
@@ -973,8 +1002,9 @@ export async function handleNationalAsk(request, env, responseJson) {
         const named = await searchByName(byName, retryFilters.q, termSort);
         if (named) ({ filters: retryFilters, result } = named);
       }
-      if (result.records.length === 0 && split !== null) {
-        const single = await retrySingleTerms(retryFilters, split, termSort);
+      const terms = singleTerms(retryFilters.q);
+      if (result.records.length === 0 && terms !== null) {
+        const single = await retrySingleTerms(retryFilters, terms, termSort);
         if (single.error) return single.error;
         if (single.result) {
           notice += ` 原關鍵字「${retryFilters.q}」查無結果，已改為比對單一詞「${single.filters.q}」。`;
@@ -988,16 +1018,16 @@ export async function handleNationalAsk(request, env, responseJson) {
       filters = retryFilters;
       termSorted = termSort === "term";
       notice += " 因許多紀錄缺少日期，已捨棄日期範圍重試。";
-    } else if (twin === undefined) {
-      filters = rulesFilters(question);
+    } else {
+      filters = rulesFilters(rulesQuestion);
       parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS", llm_filters: llmFilters, llm_retry: llmRetry };
       console.error("national ask fallback: MODEL_NO_RESULTS");
       search = await searchWith(filters);
       if (!search.ok) return search;
       result = await search.json();
     }
-  } else if (parser.kind === "llm" && result.records.length === 0 && twin === undefined) {
-    filters = rulesFilters(question);
+  } else if (parser.kind === "llm" && result.records.length === 0) {
+    filters = rulesFilters(rulesQuestion);
     parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS", llm_filters: llmFilters, llm_retry: llmRetry };
     console.error("national ask fallback: MODEL_NO_RESULTS");
     search = await searchWith(filters);
@@ -1048,10 +1078,12 @@ export async function handleNationalAsk(request, env, responseJson) {
       }
     }
   }
-  if (twin !== undefined) {
-    const name = twin.slice(0, 2), found = result.records[0]?.jurisdiction;
+  let bothPlaces;
+  if (twin !== undefined && filters.jurisdiction === firstPlace) {
+    const found = result.records[0]?.jurisdiction;
     if (found) filters.jurisdiction = found;
-    notice += ` 「${name}」可能是${name}市或${name}縣，${found ? `這裡只列${found}的紀錄；要查另一個請寫全名。` : "兩個都查不到符合條件的紀錄。"}`;
+    else bothPlaces = { jurisdiction: `${bareName}市、${bareName}縣` };
+    notice += ` 「${bareName}」可能是${bareName}市或${bareName}縣，${found ? `這裡只列${found}的紀錄；要查另一個請寫全名。` : "兩個都查不到符合條件的紀錄。"}`;
   }
   let outsideRange;
   if (droppedRange === undefined && !filters.jurisdiction
@@ -1091,7 +1123,7 @@ export async function handleNationalAsk(request, env, responseJson) {
       }
     }
   } catch { source_synced = undefined; }
-  const answer = buildAskAnswer(result.records, { ...total, has_more: typeof result.next_cursor === "string", dropped_range: droppedRange, term_sorted: termSorted, filters: { ...filters, ...(councilScope ? { scope: "council" } : {}) }, jurisdiction_counts: result.jurisdiction_counts, outside_range_counts: outsideRange, asks_interpellation: /質詢/.test(question), source_synced, meeting_type: meetingTypeFromQuestion(question), councilor: councilorName });
+  const answer = buildAskAnswer(result.records, { ...total, has_more: typeof result.next_cursor === "string", dropped_range: droppedRange, term_sorted: termSorted, filters: { ...filters, ...bothPlaces, ...(councilScope ? { scope: "council" } : {}) }, jurisdiction_counts: result.jurisdiction_counts, outside_range_counts: outsideRange, asks_interpellation: /質詢/.test(question), source_synced, meeting_type: meetingTypeFromQuestion(question), councilor: councilorName });
   const countSentence = answer.sentences[0];
   const syncSentence = answer.sentences.find(sentence => typeof sentence?.text === "string" && sentence.text.startsWith("這些紀錄最近一次同步於")) ?? null;
   const forecast = councilQaTopicSentence(result.records, { councilor: councilorName, meetingType: meetingTypeFromQuestion(question) });
