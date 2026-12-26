@@ -624,7 +624,24 @@ from、to 只在問題寫出可換算的時間時才填（今年、最近半年�
 屏東縣警察局在上次業務質詢答應了哪些事？ → {"q":"警察局","jurisdiction":"屏東縣"}${history.length > 0 ? `\n${STANDALONE_FIELD}` : ""}`;
 }
 
-async function parseWithModel(question, day, env, history = []) {
+// Some calls hang for 10 to 20 seconds (10 of 78 in the evening of 2026-12-26) while the same call sent again answers in about one.
+// Without a reply after 3 seconds it is sent once more, if the daily caps allow it, and the first good reply is used.
+async function runWorkersAi(env, input, signal, reserveCall) {
+  const run = () => env.AI.run(PARSE_MODEL, input, { returnRawResponse: true, signal });
+  const first = run();
+  let timer;
+  const slow = await Promise.race([first.then(() => false, () => false), new Promise(resolve => { timer = setTimeout(resolve, 3000, true); })]);
+  clearTimeout(timer);
+  if (!slow) return first;
+  const second = reserveCall().then(reserved => reserved ? run() : first, () => first);
+  return Promise.any([first, second].map(async call => {
+    const response = await call;
+    if (!response.ok) throw new Error("not usable");
+    return response;
+  })).catch(() => first);
+}
+
+async function parseWithModel(question, day, env, history, reserveCall) {
   const controller = new AbortController();
   let timer;
   const timeout = new Promise((_, reject) => { timer = setTimeout(() => { controller.abort(); reject(new Error("MODEL_TIMEOUT")); }, 10000); });
@@ -637,8 +654,8 @@ async function parseWithModel(question, day, env, history = []) {
       ];
       let response;
       try { response = workersAi
-        ? await env.AI.run(PARSE_MODEL, { messages, temperature: 0, max_completion_tokens: 400, chat_template_kwargs: { enable_thinking: false } },
-          { returnRawResponse: true, signal: controller.signal })
+        ? await runWorkersAi(env, { messages, temperature: 0, max_completion_tokens: 400, chat_template_kwargs: { enable_thinking: false } },
+          controller.signal, reserveCall)
         : await fetch(ENDPOINT, { method: "POST", redirect: "manual", signal: controller.signal,
           headers: { Authorization: `Bearer ${env.MINIMAX_API_KEY}`, "Content-Type": "application/json" },
           body: JSON.stringify({ model: MODEL, temperature: 0, max_tokens: 1024, messages }) }); } catch (error) {
@@ -846,7 +863,8 @@ export async function handleNationalAsk(request, env, responseJson) {
     catch { parser.fallback_reason = "BUDGET_STORE_ERROR"; }
     if (reserved === false) parser.fallback_reason = "DAILY_BUDGET_EXCEEDED";
     else if (reserved) {
-      try { const parsed = await parseWithModel(historyQuestions.length > 0 ? rawQuestion : question, day, env, historyQuestions);
+      try { const parsed = await parseWithModel(historyQuestions.length > 0 ? rawQuestion : question, day, env, historyQuestions,
+          () => reserve(env, utc.slice(0, 10), ip));
         filters = parsed.filters;
         if (typeof parsed.standaloneQuestion === "string") question = parsed.standaloneQuestion;
         llmFilters = { ...filters };
