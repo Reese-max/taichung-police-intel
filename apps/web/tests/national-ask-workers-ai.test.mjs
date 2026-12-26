@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import worker from "../../../workers/query-gateway/src/index.js";
+import { chatQueryAdjustments } from "../lib/national-chat-adjustments.js";
 
 const says = content => () => Response.json({ choices: [{ message: { content } }] });
 
@@ -74,8 +75,6 @@ test("replies the search cannot use, or that would hide records, end in the rule
   // The search takes five terms at most.
   assert.deepEqual((await parsed("臺中市議會有沒有詐騙、毒品、酒駕、交通事故、幫派、監視器的質詢？", { q: "詐騙 毒品 酒駕 交通事故 幫派 監視器", jurisdiction: "臺中市" })).parser, rules);
 
-  // 嘉義 is a city and a county: the rules search both. 臺中 can only be the city.
-  assert.deepEqual((await parsed("嘉義警察局買了什麼裝備？", { q: "裝備", jurisdiction: "嘉義" })).parser, rules);
   assert.deepEqual((await parsed("台中的酒駕議案", { q: "酒駕", jurisdiction: "台中" })).filters, { q: "酒駕", jurisdiction: "臺中市" });
 
   // 全國 holds the national agencies only; for 全台灣 the model writes it too.
@@ -94,6 +93,46 @@ test("replies the search cannot use, or that would hide records, end in the rule
   const byName = await parsed("臺中市議會張耀中議員對無人機提過什麼提案？", { q: "張耀中 無人機", jurisdiction: "臺中市" });
   assert.deepEqual(byName.records.map(row => row.id).sort(), [4, 5]);
   assert.ok(byName.notice.includes("已改依議員姓名查詢"));
+});
+
+test("嘉義 and 新竹 are a city and a county: the other one is searched when the first has nothing, unless the user wrote which", async t => {
+  const { ask, insert, state } = await gateway(t, "2026-12-26T20:00:00Z", "100");
+  const parsed = async (question, reply, history) => { state.reply = says(JSON.stringify(reply)); return ask({ question, ...(history ? { history } : {}) }); };
+  insert.run(6, "嘉義縣", "防護裝備採購", null);
+  insert.run(7, "新竹市", "竊盜防制", null);
+
+  for (const dates of [{}, { from: "2025-01-01", to: "2025-12-31" }]) { // also in the search without the dates
+    const county = await parsed("嘉義警察局買了什麼裝備？", { q: "裝備", jurisdiction: "嘉義", ...dates });
+    assert.equal(county.parser.kind, "llm");
+    assert.deepEqual(county.records.map(row => row.id), [6]);
+    assert.deepEqual(county.filters, { q: "裝備", jurisdiction: "嘉義縣" });
+    assert.equal(chatQueryAdjustments(county.notice).at(-1), "「嘉義」可能是嘉義市或嘉義縣，這裡只列嘉義縣的紀錄；要查另一個請寫全名。"); // what the chat page shows
+  }
+  const city = await parsed("新竹議員問過哪些竊盜問題？", { q: "竊盜", jurisdiction: "新竹縣" });
+  assert.deepEqual(city.records.map(row => row.id), [7]);
+  assert.deepEqual(city.filters, { q: "竊盜", jurisdiction: "新竹市" });
+
+  insert.run(8, "嘉義市", "裝備汰換", null);
+  const first = await parsed("嘉義警察局買了什麼裝備？", { q: "裝備", jurisdiction: "嘉義" });
+  assert.deepEqual(first.records.map(row => row.id), [8]);
+  assert.ok(first.notice.includes("這裡只列嘉義市的紀錄"));
+
+  // Nothing in both: no records of other cities, which the rules answer would list because it does not know the place.
+  insert.run(9, "花蓮縣", "監視器設置", null);
+  for (const dates of [{}, { from: "2025-01-01", to: "2025-12-31" }]) {
+    const none = await parsed("嘉義警察局對監視器有什麼規劃？", { q: "監視器", jurisdiction: "嘉義", ...dates });
+    assert.deepEqual(none.records, []);
+    assert.deepEqual(chatQueryAdjustments(none.notice), ["「嘉義」可能是嘉義市或嘉義縣，兩個都查不到符合條件的紀錄。"]);
+  }
+
+  // Written out, now or in an earlier question, only that one is searched, also when the model shortens it, and the notice says nothing about the other.
+  for (const [question, history] of [["新竹縣議員問過哪些竊盜問題？"], ["改問竊盜的部分", [{ question: "新竹縣詐騙質詢" }]]]) {
+    for (const jurisdiction of ["新竹縣", "新竹"]) {
+      const written = await parsed(question, { q: "竊盜", jurisdiction }, history);
+      assert.deepEqual(written.records, []);
+      assert.ok(!written.notice.includes("可能是新竹市"));
+    }
+  }
 });
 
 test("no model call in the last 30 seconds of the UTC day, so that none is booked on the next day", async t => {

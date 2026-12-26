@@ -574,7 +574,7 @@ function firstObject(content) {
   throw new Error("invalid output");
 }
 
-function validateFilters(content) {
+function validateFilters(content, asked) {
   const data = JSON.parse(firstObject(content));
   for (const key of ["jurisdiction", "from", "to"]) if (data?.[key] === null || data?.[key] === "") delete data[key];
   if (!data || typeof data !== "object" || Array.isArray(data)
@@ -585,9 +585,9 @@ function validateFilters(content) {
   if (!parsed.q && parsed.topic !== "police" && parsed.kind !== "stats_bulletin" && parsed.kind !== "police_press_release" && parsed.kind !== "fraud_statistic" && parsed.kind !== "dataset" && parsed.kind !== "police_law_order" && parsed.kind !== "police_law_draft" && parsed.kind !== "constitutional_judgment" && parsed.kind !== "constitutional_interpretation" && parsed.kind !== "cib_case_news") throw new Error("invalid output");
   const place = typeof data.jurisdiction === "string" ? data.jurisdiction.trim().replace(/^台/, "臺") : "";
   const places = [place, `${place}市`, `${place}縣`].filter(name => JURISDICTIONS.has(name));
-  // The rules answer what one search cannot: more than five terms, and 嘉義 or 新竹, which are a city and a county.
-  if ((parsed.q ?? "").split(/\s+/).length > 5 || places.length > 1) throw new Error("invalid output");
-  return { ...(parsed.q ? { q: parsed.q } : {}), ...(places.length > 0 ? { jurisdiction: places[0] } : {}),
+  const jurisdiction = places.find(name => asked.includes(name)) ?? places[0]; // 嘉義 alone can be two places: the one the user wrote, or the city
+  if ((parsed.q ?? "").split(/\s+/).length > 5) throw new Error("invalid output"); // more terms than one search takes: the rules answer
+  return { ...(parsed.q ? { q: parsed.q } : {}), ...(jurisdiction ? { jurisdiction } : {}),
     ...(data.from !== undefined ? { from: data.from } : {}), ...(data.to !== undefined ? { to: data.to } : {}),
     ...(parsed.topic === "police" && !parsed.q ? { topic: "police" } : {}) };
 }
@@ -652,7 +652,7 @@ async function parseWithModel(question, day, env, history = []) {
       }
       const content = payload?.choices?.[0]?.message?.content;
       try {
-        const filters = validateFilters(content);
+        const filters = validateFilters(content, [question, ...history].join("\n"));
         let standaloneQuestion;
         if (history.length > 0) {
           try {
@@ -859,6 +859,11 @@ export async function handleNationalAsk(request, env, responseJson) {
     }
   }
   if (parser.fallback_reason) console.error(`national ask fallback: ${parser.fallback_reason}${fetchError !== undefined ? ` error: ${fetchError}` : ""}${modelSnippet !== undefined ? ` reply: ${modelSnippet}` : ""}`);
+  // 嘉義 and 新竹 are a city and a county. Unless the user wrote which, a search that finds nothing in the one is repeated in the other;
+  // when both have nothing the answer says so, because the rules do not know the place and would list records of other cities.
+  const twin = parser.kind === "llm" && /^(?:嘉義|新竹)/.test(filters.jurisdiction)
+    && ![rawQuestion, ...historyQuestions].some(text => text.includes(filters.jurisdiction))
+    ? filters.jurisdiction.slice(0, 2) + (filters.jurisdiction.endsWith("市") ? "縣" : "市") : undefined;
   const searchWith = async (searchFilters, sort, options) => {
     const url = new URL("/national/search", request.url);
     for (const [key, value] of Object.entries(searchFilters)) url.searchParams.set(key, value);
@@ -866,7 +871,10 @@ export async function handleNationalAsk(request, env, responseJson) {
     if (councilScope) url.searchParams.set("scope", "council");
     url.searchParams.set("limit", "20");
     if (!searchFilters.jurisdiction) url.searchParams.set("facet", "jurisdiction");
-    return handleNational(new Request(url), env, responseJson, options);
+    const found = await handleNational(new Request(url), env, responseJson, options);
+    if (twin === undefined || !searchFilters.jurisdiction || searchFilters.jurisdiction === twin || !found.ok
+      || (await found.clone().json()).records.length > 0) return found;
+    return searchWith({ ...searchFilters, jurisdiction: twin }, sort, options);
   };
   let search = await searchWith(filters);
   if (!search.ok) return search;
@@ -980,7 +988,7 @@ export async function handleNationalAsk(request, env, responseJson) {
       filters = retryFilters;
       termSorted = termSort === "term";
       notice += " 因許多紀錄缺少日期，已捨棄日期範圍重試。";
-    } else {
+    } else if (twin === undefined) {
       filters = rulesFilters(question);
       parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS", llm_filters: llmFilters, llm_retry: llmRetry };
       console.error("national ask fallback: MODEL_NO_RESULTS");
@@ -988,7 +996,7 @@ export async function handleNationalAsk(request, env, responseJson) {
       if (!search.ok) return search;
       result = await search.json();
     }
-  } else if (parser.kind === "llm" && result.records.length === 0) {
+  } else if (parser.kind === "llm" && result.records.length === 0 && twin === undefined) {
     filters = rulesFilters(question);
     parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS", llm_filters: llmFilters, llm_retry: llmRetry };
     console.error("national ask fallback: MODEL_NO_RESULTS");
@@ -1039,6 +1047,11 @@ export async function handleNationalAsk(request, env, responseJson) {
         termSorted = true;
       }
     }
+  }
+  if (twin !== undefined) {
+    const name = twin.slice(0, 2), found = result.records[0]?.jurisdiction;
+    if (found) filters.jurisdiction = found;
+    notice += ` 「${name}」可能是${name}市或${name}縣，${found ? `這裡只列${found}的紀錄；要查另一個請寫全名。` : "兩個都查不到符合條件的紀錄。"}`;
   }
   let outsideRange;
   if (droppedRange === undefined && !filters.jurisdiction
