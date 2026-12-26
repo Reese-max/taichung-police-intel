@@ -259,7 +259,7 @@ export function impliedDateRange(question, day, jurisdiction) {
 }
 
 // The owner's machines (Cloudflare secret NATIONAL_ASK_IP_ALLOWLIST, comma-separated IPs, never in this public repo)
-// skip the daily caps and are not counted against them.
+// skip the daily caps and are not counted against them, except on Workers AI: calls above its free quota cost money.
 function allowlisted(env, ip) {
   return typeof env.NATIONAL_ASK_IP_ALLOWLIST === "string" && env.NATIONAL_ASK_IP_ALLOWLIST.split(",").map(value => value.trim()).filter(Boolean).includes(ip);
 }
@@ -583,8 +583,11 @@ function validateFilters(content) {
     || (data.from && data.to && data.from > data.to)) throw new Error("invalid output");
   const parsed = rulesFilters(data.q, true);
   if (!parsed.q && parsed.topic !== "police" && parsed.kind !== "stats_bulletin" && parsed.kind !== "police_press_release" && parsed.kind !== "fraud_statistic" && parsed.kind !== "dataset" && parsed.kind !== "police_law_order" && parsed.kind !== "police_law_draft" && parsed.kind !== "constitutional_judgment" && parsed.kind !== "constitutional_interpretation" && parsed.kind !== "cib_case_news") throw new Error("invalid output");
-  const jurisdiction = typeof data.jurisdiction === "string" ? data.jurisdiction.trim().replace(/^台/, "臺") : data.jurisdiction;
-  return { ...(parsed.q ? { q: parsed.q } : {}), ...(JURISDICTIONS.has(jurisdiction) ? { jurisdiction } : {}),
+  const place = typeof data.jurisdiction === "string" ? data.jurisdiction.trim().replace(/^台/, "臺") : "";
+  const places = [place, `${place}市`, `${place}縣`].filter(name => JURISDICTIONS.has(name));
+  // The rules answer what one search cannot: more than five terms, and 嘉義 or 新竹, which are a city and a county.
+  if ((parsed.q ?? "").split(/\s+/).length > 5 || places.length > 1) throw new Error("invalid output");
+  return { ...(parsed.q ? { q: parsed.q } : {}), ...(places.length > 0 ? { jurisdiction: places[0] } : {}),
     ...(data.from !== undefined ? { from: data.from } : {}), ...(data.to !== undefined ? { to: data.to } : {}),
     ...(parsed.topic === "police" && !parsed.q ? { topic: "police" } : {}) };
 }
@@ -823,7 +826,9 @@ export async function handleNationalAsk(request, env, responseJson) {
     const ip = request.headers.get("CF-Connecting-IP") || "anonymous";
     // Workers AI is free up to 10,000 Neurons per UTC day and billed above that: there the caps count UTC days and hold for
     // the owner's machines too. 200 calls of at most about 39 Neurons (longest question, history and reply) stay below it.
-    try { reserved = workersAi ? await reserve(env, new Date().toISOString().slice(0, 10), ip) : allowlisted(env, ip) || await reserve(env, day, ip); }
+    // None starts in the last 30 seconds of the day, so none can be booked on the next one.
+    const utc = new Date().toISOString();
+    try { reserved = workersAi ? utc.slice(11, 19) < "23:59:30" && await reserve(env, utc.slice(0, 10), ip) : allowlisted(env, ip) || await reserve(env, day, ip); }
     catch { parser.fallback_reason = "BUDGET_STORE_ERROR"; }
     if (reserved === false) parser.fallback_reason = "DAILY_BUDGET_EXCEEDED";
     else if (reserved) {
@@ -831,6 +836,8 @@ export async function handleNationalAsk(request, env, responseJson) {
         filters = parsed.filters;
         if (typeof parsed.standaloneQuestion === "string") question = parsed.standaloneQuestion;
         llmFilters = { ...filters };
+        // In the records 全國 means the national agencies only, but the model also writes it for 全台灣; the rules set it when the question says 全國.
+        if (filters.jurisdiction === "全國") delete filters.jurisdiction;
         if (filters.jurisdiction === undefined && ruleJurisdiction !== undefined) filters.jurisdiction = ruleJurisdiction;
         if (filters.from === undefined && filters.to === undefined) Object.assign(filters, impliedDateRange(question, day, filters.jurisdiction));
         if (CROSS_COUNCIL.test(question)) delete filters.jurisdiction;
@@ -896,17 +903,23 @@ export async function handleNationalAsk(request, env, responseJson) {
   let notice = `篩選條件可能由 AI（${parseModel}）解析；每筆紀錄均為官方來源資料，請透過官方連結查證。`;
   if (splitFrom !== undefined) notice += ` 原關鍵字「${splitFrom}」查無結果，已改為同時比對「${filters.q}」的各個詞。`;
   const councilorName = councilorNameFromQuestion(question);
-  if (parser.kind === "llm" && result.records.length === 0 && councilorName !== null) {
-    const byName = { ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.from !== undefined ? { from: filters.from } : {}), ...(filters.to !== undefined ? { to: filters.to } : {}), proposer: councilorName };
-    const retry = await searchWith(byName);
-    if (retry.ok) {
-      const retryResult = await retry.json();
-      if (Array.isArray(retryResult.records) && retryResult.records.length > 0) {
-        filters = byName;
-        result = retryResult;
-        notice += ` 原條件查不到列名「${councilorName}」議員的紀錄，已改依議員姓名查詢。`;
+  // The model writes 「姓名 主題」, but bill titles do not name the proposer: try the topic among that member's records before the name alone.
+  const searchByName = async (byName, q, sort) => {
+    const topic = q?.includes(councilorName) ? q.replace(councilorName, "").trim() : "";
+    for (const candidate of topic ? [{ ...byName, q: topic }, byName] : [byName]) {
+      const retry = await searchWith(candidate, sort);
+      const found = retry.ok ? await retry.json() : {};
+      if (Array.isArray(found.records) && found.records.length > 0) {
+        notice += ` 原條件查不到列名「${councilorName}」議員的紀錄，已改依議員姓名${candidate.q ? `並保留關鍵字「${topic}」` : ""}查詢。`;
+        return { filters: candidate, result: found };
       }
     }
+    return null;
+  };
+  if (parser.kind === "llm" && result.records.length === 0 && councilorName !== null) {
+    const byName = { ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.from !== undefined ? { from: filters.from } : {}), ...(filters.to !== undefined ? { to: filters.to } : {}), proposer: councilorName };
+    const named = await searchByName(byName, filters.q);
+    if (named) ({ filters, result } = named);
   }
   // 指名議員且帶日期範圍時，單一詞重試挪到捨棄日期範圍的分支內、排在議員姓名重試之後；
   // 不然關鍵字若命中他人的紀錄，不限日期的議員姓名查詢就沒有機會執行。
@@ -949,15 +962,8 @@ export async function handleNationalAsk(request, env, responseJson) {
       }
       if (result.records.length === 0 && councilorName !== null) {
         const byName = { ...(retryFilters.jurisdiction ? { jurisdiction: retryFilters.jurisdiction } : {}), proposer: councilorName };
-        const retry = await searchWith(byName, termSort);
-        if (retry.ok) {
-          const retryResult = await retry.json();
-          if (Array.isArray(retryResult.records) && retryResult.records.length > 0) {
-            notice += ` 原條件查不到列名「${councilorName}」議員的紀錄，已改依議員姓名查詢。`;
-            retryFilters = byName;
-            result = retryResult;
-          }
-        }
+        const named = await searchByName(byName, retryFilters.q, termSort);
+        if (named) ({ filters: retryFilters, result } = named);
       }
       if (result.records.length === 0 && split !== null) {
         const single = await retrySingleTerms(retryFilters, split, termSort);
@@ -1439,5 +1445,5 @@ export async function handleNationalAskUsage(request, env, responseJson) {
     const visitors = await env.NATIONAL_DB.prepare("SELECT day, COUNT(*) AS visitors FROM national_ask_visitors WHERE day >= ? AND day <= ? GROUP BY day ORDER BY day DESC").bind(since, day).all();
     visitorDays = (visitors?.results ?? []).map(row => ({ day: String(row.day), visitors: Number(row.visitors) }));
   } catch { return reply({ error: "USAGE_UNAVAILABLE" }, 503); }
-  return reply({ schema_version: 1, today: day, since, days, visitor_days: visitorDays, note: "days 只計入經模型解析額度登記的提問；visitor_days 計入每一個有效提問的不同來源；站長允許清單的 IP 都不計入；僅提供每日彙總數字，不含任何使用者識別資料。" }, 200);
+  return reply({ schema_version: 1, today: day, since, days, visitor_days: visitorDays, note: "days 只計入經模型解析額度登記的提問（使用 Workers AI 時按 UTC 日計，站長允許清單的 IP 也計入）；visitor_days 計入每一個有效提問的不同來源，站長允許清單的 IP 不計入；僅提供每日彙總數字，不含任何使用者識別資料。" }, 200);
 }

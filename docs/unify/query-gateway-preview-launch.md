@@ -1,6 +1,6 @@
 # query gateway preview 上線核准清單
 
-preview Worker 存在的唯一目的，是讓 ask-vs-gpt 評測能量到 AI 撰寫回答的實際表現。它與正式環境共用同一個 D1 資料庫與 `national_ask_budget` 每日額度（每天 200 次、每個 IP 150 次）。建立與部署它屬於對外發布行為，需 XISX 核准並由 XISX 本人執行；PM 與各代理迴圈不得代為部署。至於正式環境 Worker 是否開啟 `NATIONAL_ASK_LLM_ANSWER`，是另一個獨立決策，不在本清單範圍內。
+preview Worker 存在的唯一目的，是讓 ask-vs-gpt 評測能量到 AI 撰寫回答的實際表現。它與正式環境共用同一個 D1 資料庫與 `national_ask_budget` 每日額度（每天 200 次、每個 IP 150 次；線上現有的 preview Worker 要重新部署才會套用）。建立與部署它屬於對外發布行為，需 XISX 核准並由 XISX 本人執行；PM 與各代理迴圈不得代為部署。至於正式環境 Worker 是否開啟 `NATIONAL_ASK_LLM_ANSWER`，是另一個獨立決策，不在本清單範圍內。
 
 ## 設定內容
 
