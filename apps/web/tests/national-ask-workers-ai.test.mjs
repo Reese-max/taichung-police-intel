@@ -207,6 +207,36 @@ test("which 嘉義 or 新竹 is meant comes from the user's own words, newest qu
   }
 });
 
+test("a model call without a reply after 3 seconds is sent once more, inside the same caps", async t => {
+  const { ask, runs, sqlite, state } = await gateway(t, "2026-12-26T12:00:00Z", "9");
+  const originalTimeout = globalThis.setTimeout;
+  t.after(() => { globalThis.setTimeout = originalTimeout; });
+  globalThis.setTimeout = (fn, ms, ...args) => originalTimeout(fn, { 3000: 0, 10000: 200 }[ms] ?? ms, ...args);
+  const good = says('{"q":"詐騙","jurisdiction":"臺中市"}'), stall = () => new Promise(() => {});
+  const late = (reply, ms = 30) => () => new Promise(resolve => originalTimeout(resolve, ms)).then(reply);
+  const refused = () => new Response("{}", { status: 429 }), broken = () => { throw new TypeError("network"); };
+  // Whichever call gives a good reply is used, also when the other one hangs or fails.
+  for (const [first, second, parser] of [
+    [stall, good, { kind: "llm", model: "Gemma 4 26B" }],
+    [late(good), refused, { kind: "llm", model: "Gemma 4 26B" }],
+    [late(refused), late(good, 90), { kind: "llm", model: "Gemma 4 26B" }],
+    [late(refused), broken, { kind: "rules", fallback_reason: "MODEL_HTTP_429" }],
+  ]) {
+    const calls = [first, second];
+    state.reply = () => calls.shift()();
+    assert.deepEqual((await ask({ question: "臺中市詐騙質詢" })).parser, parser);
+    assert.equal(calls.length, 0);
+    assert.deepEqual(runs.at(-1), runs.at(-2)); // the same question, with the same limits
+  }
+  const counted = () => sqlite.prepare("SELECT calls FROM national_ask_budget").get().calls;
+  assert.equal(counted(), 8); // the second calls count too
+
+  state.reply = stall; // one call left for today: no second one
+  assert.equal((await ask({ question: "臺中市詐騙質詢" })).parser.fallback_reason, "MODEL_TIMEOUT");
+  assert.equal(counted(), 9);
+  assert.equal(runs.length, 9);
+});
+
 test("no model call in the last 30 seconds of the UTC day, so that none is booked on the next day", async t => {
   const { ask, runs, sqlite, state } = await gateway(t, "2026-12-26T23:59:45Z", "100");
   state.reply = says('{"q":"詐騙","jurisdiction":"臺中市"}');
