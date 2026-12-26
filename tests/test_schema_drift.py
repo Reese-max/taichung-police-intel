@@ -1169,7 +1169,7 @@ class SchemaDriftTests(unittest.TestCase):
                 self.assertEqual(drift.main([
                     "--live", "--preserve-state", "--state", str(state_path), "--output", str(output_path),
                 ]), 0)
-            live.assert_called_once_with()
+            live.assert_called_once_with(relay={})
             self.assertEqual(state_path.read_bytes(), raw_state)
             self.assertEqual(json.loads(state_path.read_bytes()), state)
             receipt = json.loads(output_path.read_text(encoding="utf-8"))
@@ -1234,6 +1234,10 @@ class SchemaDriftTests(unittest.TestCase):
 
 
 S001_LIST_URL = online_collect.NEWS_LIST_SOURCES["S-001"]["list_url"]
+
+
+def _download_url(resource_id: str) -> str:
+    return f"https://newdatacenter.taichung.gov.tw/api/v1/no-auth/resource.download?rid={resource_id}"
 
 
 def _relay_payload(body: bytes = b"<html>relayed list</html>", **overrides):
@@ -1362,7 +1366,96 @@ class SourceRelayTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "relay.json"
             path.write_text("{not json", encoding="utf-8")
-            self.assertEqual(drift.load_relay(path), {"S-001": "RELAY_UNREADABLE_JSONDECODEERROR"})
+            unreadable = "RELAY_UNREADABLE_JSONDECODEERROR"
+            self.assertEqual(drift.load_relay(path), {source_id: unreadable for source_id in drift.RELAY_SOURCES})
+            # one unreadable file never replaces what another file says about its source
+            good = Path(tmp) / "good.json"
+            good.write_text(json.dumps(_relay_payload()), encoding="utf-8")
+            for order in ([path, good], [good, path]):
+                merged = drift.load_relays(order)
+                self.assertEqual(merged["S-001"]["observation_origin"], "TAIWAN_RELAY")
+                self.assertEqual(merged["S-028"], unreadable)
+
+    def _live_download(self, relay_url, *, source_id="S-028", failure=None, listing_fails=False, body=b"[]"):
+        """Run the real probe: data.gov.tw answers, the download host does not."""
+        import requests
+
+        newest, older = {"S-028": ("2026-09_x.JSON", "2026-08_x.JSON"), "CTX-POP": ("2025_x.JSON", "2024_x.JSON")}[source_id]
+        listed = [
+            {"resource_id": "a" * 36, "label": newest, "url": _download_url("a" * 36)},
+            {"resource_id": "b" * 36, "label": older, "url": _download_url("b" * 36)},
+        ]
+        relay = self._relay(_relay_payload(body, source_id=source_id, requested_url=relay_url, final_url=relay_url))
+        session = self._counting()
+        canary = drift._load_s028_module()
+
+        def listing(probe, *_args):
+            if listing_fails:
+                raise requests.ConnectionError("data.gov.tw is down")
+            probe._govintel_response_count += 1
+            return {"resources": listed}
+
+        def download(probe, *_args):
+            raise (failure(probe) if failure else requests.ReadTimeout("no answer abroad"))
+
+        with (mock.patch.object(drift, "_source_deadline", return_value=mock.MagicMock()),
+              mock.patch.object(drift, "CONTRACTS", {source_id: drift.CONTRACTS[source_id]}),
+              mock.patch.object(drift, "_load_s028_module", return_value=canary),
+              mock.patch.object(canary, "fetch_dataset_page", listing), mock.patch.object(canary, "get", download)):
+            session._govintel_retry_budget_owned = True
+            return drift.live_observations(session=session, relay=relay)[0]
+
+    def test_a_download_no_foreign_host_can_reach_is_relayed_though_its_listing_answered(self):
+        for source_id in sorted(drift.RELAY_DOWNLOAD_SOURCES):
+            with self.subTest(source_id=source_id):
+                used = self._live_download(_download_url("a" * 36), source_id=source_id, body=b'[{"x": 1}]')
+                self.assertEqual(used["observation_origin"], "TAIWAN_RELAY")
+                self.assertEqual(used["live_error_reason"], "LIVE_FETCH_READTIMEOUT")
+                self.assertEqual(used["resource_id"], "a" * 36)
+                self.assertEqual(used["body"], b'[{"x": 1}]')
+        # the source deadline may expire while the download still waits
+        late = self._live_download(_download_url("a" * 36), failure=lambda _probe: drift._SourceDeadlineExceeded())
+        self.assertEqual(late["observation_origin"], "TAIWAN_RELAY")
+        self.assertEqual(late["live_error_reason"], "LIVE_SOURCE_DEADLINE_EXCEEDED")
+        # a release that came out after the last capture is still listed next to the relayed one
+        self.assertEqual(self._live_download(_download_url("b" * 36))["resource_id"], "b" * 36)
+
+    def test_a_relayed_download_must_be_one_the_live_listing_names(self):
+        for kept in (self._live_download(_download_url("c" * 36)),
+                     self._live_download(_download_url("a" * 36), listing_fails=True)):
+            self.assertEqual(kept["http_status"], 0)
+            self.assertEqual(kept["relay_rejected"], "RELAY_RESOURCE_NOT_LISTED")
+
+    def test_a_url_this_repository_refuses_is_not_relayed(self):
+        kept = self._live_download(_download_url("a" * 36), failure=lambda _probe: RuntimeError("not an approved source"))
+        self.assertEqual(kept["error_reason"], "LIVE_FETCH_RUNTIMEERROR")
+        self.assertNotIn("observation_origin", kept)
+
+    def test_the_command_line_hands_every_relay_file_to_the_live_probe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            argv = ["--live", "--preserve-state", "--state", str(Path(tmp) / "state.json"), "--output", str(Path(tmp) / "out.json")]
+            url = _download_url("a" * 36)
+            for payload in (_relay_payload(), _relay_payload(source_id="S-028", requested_url=url, final_url=url)):
+                path = Path(tmp) / f"{payload['source_id']}.json"
+                path.write_text(json.dumps(payload), encoding="utf-8")
+                argv += ["--relay", str(path)]
+            with mock.patch.object(drift, "live_observations", return_value=[]) as live:
+                self.assertEqual(drift.main(argv), 0)
+        relay = live.call_args.kwargs["relay"]
+        self.assertEqual({key: value["observation_origin"] for key, value in relay.items()},
+                         {"S-001": "TAIWAN_RELAY", "S-028": "TAIWAN_RELAY"})
+
+    def test_a_download_host_that_answered_keeps_its_own_evidence(self):
+        import requests
+
+        def answered_then_cut(probe):
+            probe._govintel_response_count += 1
+            return requests.ConnectionError("body timed out")
+
+        kept = self._live_download(_download_url("a" * 36), failure=answered_then_cut)
+        self.assertEqual(kept["http_status"], 0)
+        self.assertNotIn("observation_origin", kept)
+        self.assertNotIn("relay_rejected", kept)
 
     def test_a_probe_that_got_any_answer_keeps_it_over_the_relay(self):
         # the list answered 503, then the fallback list timed out: no response is left,
@@ -1466,7 +1559,7 @@ class SourceRelayTests(unittest.TestCase):
             path = Path(tmp) / "relay.json"
             path.write_bytes(b" " * (drift.RELAY_MAX_FILE_BYTES + 1))
             with mock.patch.object(Path, "read_text", side_effect=AssertionError("read")):
-                self.assertEqual(drift.load_relay(path), {"S-001": "RELAY_FILE_OVERSIZED"})
+                self.assertEqual(drift.load_relay(path), {source_id: "RELAY_FILE_OVERSIZED" for source_id in drift.RELAY_SOURCES})
 
     def test_relay_provenance_is_kept_in_state_history_and_review_evidence(self):
         from intel_v2.review import schema_drift_candidates

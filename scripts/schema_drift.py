@@ -43,11 +43,17 @@ MAX_SIGNATURE_NAMES = 500
 MAX_OBSERVATION_TEXT = 4096
 LIVE_SOURCE_BUDGET_SECONDS = 60
 LIVE_REQUEST_TIMEOUT = (5, 15)
-# A source the hosted runner cannot reach (S-001 refuses non-Taiwan addresses)
-# may be observed by a Taiwan host and relayed. A relay only stands in when the
-# live fetch got no response at all, and only while it is recent.
+# A source the hosted runner cannot reach (S-001 and Taichung's download host
+# refuse non-Taiwan addresses) may be observed by a Taiwan host and relayed. A
+# relay only stands in when the live fetch got no response at all, and only
+# while it is recent.
 RELAY_SCHEMA = "govintel-source-relay/v1"
-RELAY_SOURCES = frozenset({"S-001"})
+# Files listed on data.gov.tw but served by Taichung's download host. Each release
+# has its own URL, so the live listing decides which URLs a relay may carry.
+RELAY_DOWNLOAD_SOURCES = frozenset({"S-028", "CTX-POP"})
+RELAY_DOWNLOAD_URL = re.compile(
+    r"https://newdatacenter\.taichung\.gov\.tw/api/v1/no-auth/resource\.download\?rid=([0-9A-Fa-f-]{36})")
+RELAY_SOURCES = frozenset({"S-001"}) | RELAY_DOWNLOAD_SOURCES
 # Captures land 12h apart and GitHub starts the schedule 6.5-10h late; under 24h a relay that missed one capture is still rejected.
 RELAY_MAX_AGE_SECONDS = 13 * 3600
 RELAY_MAX_FUTURE_SECONDS = 300
@@ -1020,6 +1026,23 @@ def _load_s028_module():
     return module
 
 
+def _download_listed(session, canary, dataset: dict[str, Any], resource: dict[str, Any]):
+    """Download one listed file; a failure carries what a relay is judged against.
+
+    data.gov.tw has already answered with the listing, so only answers from the
+    download itself may keep a relay out. Only a transport failure or the source
+    deadline carries it: a URL this repository refuses to fetch is never relayed.
+    """
+    import requests
+
+    answered = getattr(session, "_govintel_response_count", None)
+    try:
+        return canary.get(session, resource["url"], {"newdatacenter.taichung.gov.tw"}, 120), resource["resource_id"]
+    except (requests.RequestException, _SourceDeadlineExceeded) as error:
+        error._govintel_relay_listing = (answered, frozenset(item["url"] for item in dataset["resources"]))
+        raise
+
+
 def _fetch_live_source(session, source_id: str):
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
@@ -1051,7 +1074,7 @@ def _fetch_live_source(session, source_id: str):
             "newdatacenter.taichung.gov.tw",
         )
         resource = canary.latest_dated_resource(dataset["resources"], r"\b(20\d{2})-(\d{2})_")
-        return canary.get(session, resource["url"], {"newdatacenter.taichung.gov.tw"}, 120), resource["resource_id"]
+        return _download_listed(session, canary, dataset, resource)
     if source_id == "CTX-POP":
         dataset = canary.fetch_dataset_page(
             session,
@@ -1060,7 +1083,7 @@ def _fetch_live_source(session, source_id: str):
             "newdatacenter.taichung.gov.tw",
         )
         resource = canary.latest_dated_resource(dataset["resources"], r"\b(20\d{2})_")
-        return canary.get(session, resource["url"], {"newdatacenter.taichung.gov.tw"}, 120), resource["resource_id"]
+        return _download_listed(session, canary, dataset, resource)
     if source_id == "CTX-165":
         dataset = canary.fetch_dataset_page(
             session,
@@ -1120,6 +1143,18 @@ def _relay_urls(source_id: str) -> set[str]:
     return {url for url in (config.get("list_url"), config.get("fallback_list_url")) if url}
 
 
+def load_relays(paths: list[Path], *, now: datetime | None = None) -> dict[str, dict[str, Any] | str]:
+    """Merge one relay file per source; a file that names no source never hides another's."""
+    merged: dict[str, dict[str, Any] | str] = {}
+    for path in paths:
+        found = load_relay(path, now=now)
+        if len(found) == 1:
+            merged.update(found)
+        else:
+            merged = {**found, **merged}
+    return merged
+
+
 def load_relay(path: Path | None, *, now: datetime | None = None) -> dict[str, dict[str, Any] | str]:
     """Each relayed source's observation, or why its relay cannot stand in.
 
@@ -1158,9 +1193,15 @@ def _read_relay(path: Path, now: datetime) -> dict[str, dict[str, Any] | str]:
             return rejected(f"RELAY_FIELD_INVALID_{key.upper()}")
     if type(payload.get("http_status")) is not int or payload["http_status"] != 200:
         return rejected("RELAY_HTTP_STATUS_NOT_200")
-    urls = _relay_urls(source_id)
-    if payload["requested_url"] not in urls or payload["final_url"] not in urls:
-        return rejected("RELAY_URL_NOT_IN_CATALOG")
+    download = None
+    if source_id in RELAY_DOWNLOAD_SOURCES:
+        download = RELAY_DOWNLOAD_URL.fullmatch(payload["requested_url"])
+        if download is None or payload["final_url"] != payload["requested_url"]:
+            return rejected("RELAY_URL_NOT_IN_CATALOG")
+    else:
+        urls = _relay_urls(source_id)
+        if payload["requested_url"] not in urls or payload["final_url"] not in urls:
+            return rejected("RELAY_URL_NOT_IN_CATALOG")
     if len(payload["captured_by"]) > 64 or len(payload["content_type"]) > 256:
         return rejected("RELAY_METADATA_OVERSIZED")
     try:
@@ -1189,7 +1230,7 @@ def _read_relay(path: Path, now: datetime) -> dict[str, dict[str, Any] | str]:
         "body": body,
         "http_status": 200,
         "content_type": payload["content_type"],
-        "resource_id": None,
+        "resource_id": download.group(1) if download else None,
         "observed_at": observed.astimezone(timezone.utc).isoformat(timespec="seconds"),
         "requested_url": payload["requested_url"],
         "final_url": payload["final_url"],
@@ -1203,12 +1244,15 @@ def _with_relay(
     relay: dict[str, dict[str, Any] | str],
     *,
     responded: bool,
+    listed: frozenset[str] = frozenset(),
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """A live probe that got no HTTP response at all may be stood in for by a valid relay.
 
     `responded` is whether any request of the probe (a fallback or a redirect
-    included) got an answer; one that did keeps its own evidence.
+    included) got an answer; one that did keeps its own evidence. `listed` is what
+    data.gov.tw lists for a download source right now; a relay of anything else is
+    refused.
     """
     source_id = observation["source_id"]
     candidate = relay.get(source_id)
@@ -1219,6 +1263,8 @@ def _with_relay(
         age = ((now or datetime.now(timezone.utc)) - datetime.fromisoformat(candidate["observed_at"])).total_seconds()
         if age > RELAY_MAX_AGE_SECONDS:
             candidate = "RELAY_STALE"
+        elif source_id in RELAY_DOWNLOAD_SOURCES and candidate["requested_url"] not in listed:
+            candidate = "RELAY_RESOURCE_NOT_LISTED"
     if isinstance(candidate, str):
         print(f"SCHEMA_DRIFT_RELAY_REJECTED source={source_id} reason={candidate}", flush=True)
         return {**observation, "relay_rejected": candidate}
@@ -1265,16 +1311,19 @@ def live_observations(*, session=None, fetch_source=None, relay=None) -> list[di
                             time.sleep(1)
                             continue
                         break
-        except _SourceDeadlineExceeded:
+        except _SourceDeadlineExceeded as expired:
             error = TimeoutError("source contract probe wall-clock deadline exceeded")
+            if hasattr(expired, "_govintel_relay_listing"):
+                error._govintel_relay_listing = expired._govintel_relay_listing
             deadline_exceeded = True
         if error is not None:
             observation = _failed_observation(source_id, error)
             if deadline_exceeded:
                 observation["error_reason"] = "LIVE_SOURCE_DEADLINE_EXCEEDED"
+            responses_before, listed = getattr(error, "_govintel_relay_listing", (responses_before, frozenset()))
             responses_after = getattr(session, "_govintel_response_count", None)
             responded = responses_before is None or responses_after is None or responses_after != responses_before
-            observation = _with_relay(observation, relay or {}, responded=responded)
+            observation = _with_relay(observation, relay or {}, responded=responded, listed=listed)
         observations.append(observation)
         print(
             f"SCHEMA_DRIFT_SOURCE_END source={source_id} "
@@ -1365,18 +1414,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--preserve-state", action="store_true",
                         help="Write a fresh observation receipt without advancing durable schema state")
-    parser.add_argument("--relay", type=Path,
-                        help="A Taiwan-host relay observation; used with --live only when a source got no response")
+    parser.add_argument("--relay", type=Path, action="append", default=[],
+                        help="A Taiwan-host relay observation (repeatable); used with --live only when a source got no response")
     parser.add_argument("--self-check", action="store_true")
     args = parser.parse_args(argv)
-    if args.relay is not None and not args.live:
+    if args.relay and not args.live:
         parser.error("--relay requires --live")
     if args.self_check:
         self_check()
         return 0
     state = json.loads(args.state.read_text(encoding="utf-8")) if args.state.exists() else empty_state()
     observations = (
-        (live_observations(relay=load_relay(args.relay)) if args.relay is not None else live_observations()) if args.live
+        live_observations(relay=load_relays(args.relay)) if args.live
         else interrupted_live_observations() if args.live_interrupted_receipt
         else _load_observations(args.input) if args.input
         else []
