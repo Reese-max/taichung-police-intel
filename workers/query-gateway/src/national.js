@@ -1,3 +1,4 @@
+import { councilSynonyms } from "./national-synonyms.js";
 import { BILL_KINDS, INTERPELLATION_KINDS } from "./national-council-type.js";
 // Public metadata only. The national store is independent of publication snapshots.
 export const FIELDS = "id source_id kind jurisdiction external_id title case_number event_date authority official_url provider_url license rights_class fetched_at proposer cosigners committee outcome".split(" ");
@@ -69,10 +70,13 @@ function searchQuery(params, feed = false) {
       const jurisdiction = params.get("jurisdiction");
       const hasJurisdiction = typeof jurisdiction === "string" && jurisdiction !== "";
       for (const term of longTerms) {
-        conditions.push(`r.id IN (SELECT rowid FROM records_fts WHERE records_fts MATCH ? UNION SELECT id FROM records WHERE kind = 'council_qa'${hasJurisdiction ? " AND jurisdiction = ?" : ""} AND instr(outcome, ?) > 0)`);
+        const synonyms = councilSynonyms(term);
+        const extra = synonyms.map(() => " OR instr(title, ?) > 0 OR instr(outcome, ?) > 0").join("");
+        const match = synonyms.length ? `(instr(outcome, ?) > 0${extra})` : "instr(outcome, ?) > 0";
+        conditions.push(`r.id IN (SELECT rowid FROM records_fts WHERE records_fts MATCH ? UNION SELECT id FROM records WHERE kind = 'council_qa'${hasJurisdiction ? " AND jurisdiction = ?" : ""} AND ${match})`);
         values.push('"' + term.replaceAll('"', '""') + '"');
         if (hasJurisdiction) values.push(jurisdiction);
-        values.push(term);
+        values.push(term, ...synonyms.flatMap(synonym => [synonym, synonym]));
       }
     } else {
       conditions.push("r.id IN (SELECT rowid FROM records_fts WHERE records_fts MATCH ?)");
@@ -81,8 +85,11 @@ function searchQuery(params, feed = false) {
   }
   for (const term of shortTerms) {
     if (scopeCouncil) {
-      conditions.push("(r.title LIKE ? ESCAPE '\\' OR (r.kind = 'council_qa' AND instr(r.outcome, ?) > 0))");
-      values.push(`%${term.replace(/[\\%_]/g, "\\$&")}%`, term);
+      const synonyms = councilSynonyms(term);
+      const extra = synonyms.map(() => " OR instr(r.title, ?) > 0 OR instr(r.outcome, ?) > 0").join("");
+      const match = synonyms.length ? `(instr(r.outcome, ?) > 0${extra})` : "instr(r.outcome, ?) > 0";
+      conditions.push(`(r.title LIKE ? ESCAPE '\\' OR (r.kind = 'council_qa' AND ${match}))`);
+      values.push(`%${term.replace(/[\\%_]/g, "\\$&")}%`, term, ...synonyms.flatMap(synonym => [synonym, synonym]));
     } else {
       conditions.push("r.title LIKE ? ESCAPE '\\'");
       values.push(`%${term.replace(/[\\%_]/g, "\\$&")}%`);

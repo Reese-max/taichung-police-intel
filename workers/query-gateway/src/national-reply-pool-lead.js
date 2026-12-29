@@ -1,3 +1,4 @@
+import { councilSynonyms } from "./national-synonyms.js";
 import { councilQaIntentPrefix, COUNCIL_QA_FIGURES_PREFIX, TERM_ANSWER_PREFIX } from "./national-forecast.js";
 import { asksHowPoliceAnswered } from "./national-lead.js";
 import { firstMatch, quoteAround, quoteFromStart, clipExcerpt } from "./national-council-case-list.js";
@@ -106,7 +107,7 @@ export function replyPoolLeadSentence(records, question, keyword) {
   }
 
   if (terms.length > 0) {
-    const topical = pool.filter(record => typeof record.title === "string" && terms.every(term => record.title.includes(term)));
+    const topical = pool.filter(record => typeof record.title === "string" && terms.every(term => [term, ...councilSynonyms(term)].some(word => record.title.includes(word))));
     if (new Set(topical.map(dayOf)).size >= 2) pool = topical;
   }
   if (pool.length === 0) return null;
@@ -172,7 +173,7 @@ export function replyPoolLeadSentence(records, question, keyword) {
       const strings = figureStrings(outcome);
       if (strings.length > 0) tail = `，提到「${strings.join("」「")}」`;
     } else {
-      const hit = firstMatch(outcome, terms);
+      const hit = firstMatch(outcome, terms.flatMap(term => [term, ...councilSynonyms(term)]));
       quote = hit === null ? quoteFromStart(outcome, quoteLimit) : quoteAround(outcome, hit.index, hit.length, quoteLimit);
     }
     return `${term === undefined ? "" : `第${term}屆 `}${dayOf(record)} ${name !== "" ? `${name}議員問` : "被問到"}「${clipExcerpt(excerpt, excerptLimit)}」，${who}答「${quote}」${tail}`;
