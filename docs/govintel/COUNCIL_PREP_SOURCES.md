@@ -350,3 +350,40 @@
 - 臺北書面質詢的答復欄與穩定連結沒核對。
 - 臺中議員個人質詢 VOD 與 agenda-vod 的內容沒看到。
 - 各站授權聲明只重核了臺中與研考會，其他沿用 `docs/govintel/NATIONAL_COUNCIL_EXPANSION.md`。
+
+### 警察局答復抽查
+
+`scripts/national-answer-audit.py` 是唯讀抽查程式：從查詢 gateway 讀出各城市已存的 `council_qa` 紀錄，逐城抽樣，重新下載官方頁面／PDF 比對引文、答復機關與日期，不寫入、不刪除任何資料庫，也不儲存或印出官方全文（只輸出紀錄 id、標籤、日期、官方連結與筆數）。
+
+```
+python scripts/national-answer-audit.py --gateway-url https://govintel-query-gateway.irisx-tracker.workers.dev [--sample 30] [--seed N] [--city txg] [--out report.json]
+```
+
+- `--sample`：每城抽查筆數上限（預設 30）。`--seed`：整數種子（預設當天序數），同種子抽出同批。
+- `--city`：可重複，`txg tpe tao tnn nwt khh`，預設六都全跑。
+- 桃園每次最多抓 4 份不同 PDF、臺南最多 1 份（單檔約 300 MB），其餘不限文件數。
+- 輸出：stdout 與 `--out` 為 JSON；stderr 每城一行 `checked / wrong_agency / needs_review / date_mismatch / quote_not_found`。
+- 結束碼：0＝跑完（含發現錯誤）；1＝有任一指定城市的 gateway 讀取失敗。
+- 新北、高雄目前沒有存到警方答復，只回報 `stored`；若有紀錄以 `unsupported` 計數，不視為失敗。
+
+發現種類（`findings[].kind`）：
+- `wrong_agency`：引文落在非警察局機關（或議員、主席等）的發言段。
+- `needs_review`：引文所在段落的答復機關無法判定（無標記或標記不含機關關鍵字）。
+- `quote_not_found`：存的答復摘錄在官方原文找不到。
+- `question_not_found`：標題冒號後的質詢摘錄在官方原文找不到（臺北不檢查）。
+- `date_missing`：紀錄沒有 `event_date`。
+- `date_unverified`：官方原文找不到可對照的日期。
+- `date_mismatch`：存的日期與官方日期不符；臺北存的為質詢日、官方為答復日，質詢日晚於答復日或早於答復日 366 天以上才算。
+
+實跑結果（2026-12-30，`--seed 1`，對 public gateway）：
+
+| 城市 | source_id | stored | sampled | checked | wrong_agency | 其他發現 |
+|---|---|---|---|---|---|---|
+| 臺中市 | N-COUNCIL-TXG-QA | 211 | 30 | 30 | 0 | 無 |
+| 臺北市 | N-COUNCIL-TPE-QA | 172 | 30 | 30 | **24** | 無 |
+| 桃園市 | N-COUNCIL-TAO-QA | 141 | 30 | 30 | 0 | 無 |
+| 臺南市 | N-COUNCIL-TNN-QA | 713 | 30 | 30 | 0 | 無 |
+| 新北市 | N-COUNCIL-NWT-QA | 0 | 0 | 0 | 0 | 無存量 |
+| 高雄市 | N-COUNCIL-KHH-CAT | 0 | 0 | 0 | 0 | 無存量 |
+
+臺北 24 筆 `wrong_agency` 紀錄 id（官方字號皆為衛生、消防、地政、環保、民政等 `府授…` 非警字號）：141114、141115、141117、140955、140877、140960、139920、139255、139253、139249、139250、138805、138720、138715、138010、138006、137781、137776、139082、138007、137189、137182、137175、137171。
