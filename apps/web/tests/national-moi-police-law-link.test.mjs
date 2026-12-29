@@ -27,8 +27,8 @@ test("law marker repeated in two sentences yields the MOI link exactly once", ()
   assert.equal(links.filter(link => link.url.includes("glrs.moi.gov.tw")).length, 1);
 });
 
-test("UNCOVERED_SOURCE_LINKS has five entries with a frozen MOI entry at index 2", () => {
-  assert.equal(UNCOVERED_SOURCE_LINKS.length, 5);
+test("UNCOVERED_SOURCE_LINKS has nine entries with a frozen MOI entry at index 2", () => {
+  assert.equal(UNCOVERED_SOURCE_LINKS.length, 9);
   assert.ok(Object.isFrozen(UNCOVERED_SOURCE_LINKS[2]));
   assert.deepEqual(UNCOVERED_SOURCE_LINKS[2], {
     marker: "本站目前還沒有收錄法規條文",

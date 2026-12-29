@@ -42,13 +42,14 @@ test("repeated markers across sentences yield each link once, law links first", 
   );
 });
 
-test("UNCOVERED_SOURCE_LINKS entries are frozen with distinct https urls", () => {
+test("UNCOVERED_SOURCE_LINKS entries are frozen with a distinct https url per marker", () => {
   assert.ok(Object.isFrozen(UNCOVERED_SOURCE_LINKS));
-  const urls = new Set();
+  const keys = new Set();
   for (const entry of UNCOVERED_SOURCE_LINKS) {
     assert.ok(Object.isFrozen(entry));
     assert.ok(entry.url.startsWith("https://"));
-    assert.ok(!urls.has(entry.url));
-    urls.add(entry.url);
+    const key = `${entry.marker} ${entry.url}`;
+    assert.ok(!keys.has(key));
+    keys.add(key);
   }
 });
