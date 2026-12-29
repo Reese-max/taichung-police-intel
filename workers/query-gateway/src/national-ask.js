@@ -1,3 +1,4 @@
+import { councilSynonyms } from "./national-synonyms.js";
 import { billSessionRequest, fetchTxgPoliceBills, billSessionSentences } from "./national-bill-session.js";
 import { BILL_KINDS, INTERPELLATION_KINDS, billPoliceTopic, councilRecordType } from "./national-council-type.js";
 import { handleNational } from "./national.js";
@@ -1762,6 +1763,22 @@ export async function handleNationalAsk(request, env, responseJson) {
     } catch { /* Keep the existing answer if the extra query fails. */ }
   }
   const responseRecords = [...result.records, ...crossCityExtras, ...citedExtras, ...councilPoolExtras, ...billSessionExtras];
+  if (councilScope && typeof filters.q === "string" && filters.q.trim()) {
+    for (const term of filters.q.trim().split(/\s+/)) {
+      const synonyms = councilSynonyms(term);
+      if (synonyms.length === 0) continue;
+      const matches = result.records.filter(record => {
+        if (record.kind !== "council_qa") return false;
+        const title = record.title ?? "", outcome = record.outcome ?? "";
+        return !title.includes(term) && !outcome.includes(term)
+          && synonyms.some(word => title.includes(word) || outcome.includes(word));
+      });
+      if (matches.length) {
+        const found = synonyms.filter(word => matches.some(record => (record.title ?? "").includes(word) || (record.outcome ?? "").includes(word)));
+        notice += ` 關鍵字「${term}」另以同義詞${found.map(word => `「${word}」`).join("")}比對到本頁 ${matches.length} 筆紀錄。`;
+      }
+    }
+  }
   return reply({ parser, filters, standalone_question: question, records: responseRecords, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...(billSessionEmpty ? { total: responseRecords.length, total_capped: false } : total), ...(councilScope ? { scope: "council" } : {}), ...(resultCouncilType !== null ? { council_type: resultCouncilType } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
 }
 
