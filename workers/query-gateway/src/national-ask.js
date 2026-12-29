@@ -23,6 +23,7 @@ import { applyCouncilorAskedCountLead } from "./national-councilor-count-lead.js
 import { applyEarliestAskedLead } from "./national-earliest-lead.js";
 import { applyCatalogCouncilorLead, applyCatalogCouncilorRankLead, applyCatalogForecastLead } from "./national-catalog-councilor-lead.js";
 import { usesCouncilPool, applyCouncilPool } from "./national-council-pool.js";
+import { usesReplyPool, applyReplyPool } from "./national-reply-pool-lead.js";
 
 export const MODEL = "MiniMax-M2.7";
 export const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
@@ -1678,6 +1679,37 @@ export async function handleNationalAsk(request, env, responseJson) {
           present.add(record.id);
           councilPoolExtras.push(record);
         }
+      }
+    }
+    if (councilScope && usesReplyPool(question)
+      && typeof filters.jurisdiction === "string" && filters.jurisdiction !== "") {
+      const seen = new Set(result.records.map(record => record?.id));
+      const pool = [...result.records];
+      let cursor = typeof result.next_cursor === "string" ? result.next_cursor : null;
+      let pageFailed = false;
+      for (let page = 0; page < 4 && cursor !== null; page++) {
+        let data = null;
+        try {
+          const res = await searchWith(filters, termSorted ? "term" : undefined, { skipTotals: true, limit: 50, cursor });
+          if (res.ok) data = await res.json();
+        } catch { data = null; }
+        if (data === null || typeof data !== "object") { pageFailed = true; break; }
+        const rows = Array.isArray(data.records) ? data.records : [];
+        cursor = typeof data.next_cursor === "string" ? data.next_cursor : null;
+        for (const record of rows) {
+          if (!Number.isSafeInteger(record?.id) || seen.has(record.id)) continue;
+          seen.add(record.id);
+          pool.push(record);
+        }
+      }
+      const applied = applyReplyPool(answer.sentences, result.records, pool, question,
+        filters.q ?? "", { more: pageFailed || cursor !== null });
+      answer.sentences = applied.sentences;
+      const present = new Set([...result.records, ...crossCityExtras, ...citedExtras, ...councilPoolExtras].map(record => record?.id));
+      for (const record of applied.extras) {
+        if (present.has(record.id)) continue;
+        present.add(record.id);
+        councilPoolExtras.push(record);
       }
     }
   }
