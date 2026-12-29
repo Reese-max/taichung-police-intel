@@ -1,4 +1,4 @@
-import { catalogMeetingKeywords, councilQaIntentPrefix } from "./national-forecast.js";
+import { catalogMeetingKeywords, councilQaIntentPrefix, withoutReviewMeetings } from "./national-forecast.js";
 import { asksHowPoliceAnswered } from "./national-lead.js";
 
 // Catalog-only councils (kind "council_transcript", e.g. the Kaohsiung catalog)
@@ -73,6 +73,7 @@ export function catalogCouncilorRankLeadSentence(records, question) {
   if (compact.includes("議案")) return null;
   if (records.some(record => record !== null && typeof record === "object"
     && (record.kind === "council_qa" || record.kind === "council_written_interpellation"))) return null;
+  records = withoutReviewMeetings(records, question);
   const eligible = [];
   const seenIds = new Set();
   for (const record of records) {

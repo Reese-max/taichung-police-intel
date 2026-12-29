@@ -1105,8 +1105,23 @@ export function catalogMeetingKeywords(compact) {
   return keywords;
 }
 
+// 業務質詢 and 分組審查 meetings share the same Kaohsiung case_number, so
+// questions about 業務質詢/部門質詢 must skip transcripts titled 審查 — unless
+// filtering would leave no transcript at all.
+export function withoutReviewMeetings(records, question) {
+  if (!Array.isArray(records) || typeof question !== "string") return records;
+  if (!/業務質詢|部門質詢/.test(question.replace(/\s+/g, ""))) return records;
+  const filtered = records.filter(record =>
+    !(record !== null && typeof record === "object" && record.kind === "council_transcript"
+      && typeof record.title === "string" && record.title.includes("審查")));
+  if (!filtered.some(record => record !== null && typeof record === "object"
+    && record.kind === "council_transcript")) return records;
+  return filtered;
+}
+
 export function councilCatalogSpeakerSentence(records, question) {
   if (!Array.isArray(records)) return null;
+  records = withoutReviewMeetings(records, question);
   const eligible = [];
   for (const record of records) {
     if (record === null || typeof record !== "object" || !Number.isSafeInteger(record.id)) continue;
@@ -1227,6 +1242,7 @@ export function asksEveryMeeting(question) {
 
 export function councilCatalogEveryDateSentence(records, question) {
   if (!asksEveryMeeting(question) || !Array.isArray(records)) return null;
+  records = withoutReviewMeetings(records, question);
   const eligible = [];
   for (const record of records) {
     if (record === null || typeof record !== "object" || !Number.isSafeInteger(record.id)) continue;
