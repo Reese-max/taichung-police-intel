@@ -24,6 +24,7 @@ MAIN_MEETING = "11111111-1111-1111-1111-111111111111"
 THIRD_TERM_MEETING = "66666666-6666-6666-6666-666666666666"
 
 # 2026-12-29 - 150 days, and the first day the 48 x 30-day rotation misses.
+LOOKBACK_DAYS = 150
 MAIN_START = "2026-08-01"
 OLDEST_DAY = date(2018, 12, 25)
 FIRST_UNROTATED_DAY = date(2022, 8, 21)
@@ -78,7 +79,7 @@ class TxgQaOlderTermsTests(unittest.TestCase):
                 rows_for_window=None, timeout_starts=()):
         source = copy.deepcopy(SOURCES["N-COUNCIL-TXG"])
         kwargs = {"session": Mock(headers={}), "today": today,
-                  "lookback_days": 30, "backfill": backfill}
+                  "lookback_days": LOOKBACK_DAYS, "backfill": backfill}
         if older_terms is not None:
             kwargs["older_terms"] = older_terms
         adapter = TxgQaAdapter(source, **kwargs)
