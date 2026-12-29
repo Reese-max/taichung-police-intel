@@ -245,6 +245,8 @@ def main():
                     options["today"] = datetime.now(timezone.utc).date()
                 if adapter_name == "tao_qa" and not args.backfill:
                     options["older_pages"] = True
+                if adapter_name == "txg_qa" and not args.backfill:
+                    options["older_terms"] = True
                 if adapter_name in ("ly20", "ly6"):
                     # shortcut: a missed Monday run delays the full LY scan a week; track last full scan if that matters.
                     options = {"full": args.backfill or datetime.now(timezone.utc).weekday() == 0}
