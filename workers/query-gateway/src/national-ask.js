@@ -1,3 +1,4 @@
+import { billSessionRequest, fetchTxgPoliceBills, billSessionSentences } from "./national-bill-session.js";
 import { BILL_KINDS, INTERPELLATION_KINDS, billPoliceTopic, councilRecordType } from "./national-council-type.js";
 import { handleNational } from "./national.js";
 import { buildAskAnswer, POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
@@ -1733,7 +1734,35 @@ export async function handleNationalAsk(request, env, responseJson) {
       }
     }
   }
-  return reply({ parser, filters, standalone_question: question, records: [...result.records, ...crossCityExtras, ...citedExtras, ...councilPoolExtras], next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(resultCouncilType !== null ? { council_type: resultCouncilType } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
+  const billSessionExtras = [];
+  let billSessionEmpty = false;
+  if (answer.kind === "template") {
+    try {
+      const billRequest = billSessionRequest(question, filters, councilorName);
+      if (billRequest !== null) {
+        // The rules parser can extract the session type as a keyword, not a bill subject.
+        if (billRequest.session && filters.q === "定期" && question.includes("定期會")) billRequest.terms = [];
+        if (billRequest.session && filters.q === "臨時" && question.includes("臨時會")) billRequest.terms = [];
+        const billSession = billSessionSentences(await fetchTxgPoliceBills(env.NATIONAL_DB), billRequest);
+        if (billSession !== null) {
+          billSessionEmpty = billSession.records.length === 0;
+          const oldSentences = billSessionEmpty ? [] : answer.sentences.filter(sentence =>
+            Array.isArray(sentence?.record_ids) && sentence.record_ids.length === 0
+            && !["共找到 ", "本頁列出 ", "查詢條件：", "以上統計本次查詢"].some(prefix => sentence.text?.startsWith(prefix)));
+          const present = new Set([...result.records, ...crossCityExtras, ...citedExtras, ...councilPoolExtras].map(record => record.id));
+          for (const record of billSession.records) {
+            if (!present.has(record.id)) {
+              present.add(record.id);
+              billSessionExtras.push(record);
+            }
+          }
+          answer.sentences = [...billSession.sentences, ...oldSentences];
+        }
+      }
+    } catch { /* Keep the existing answer if the extra query fails. */ }
+  }
+  const responseRecords = [...result.records, ...crossCityExtras, ...citedExtras, ...councilPoolExtras, ...billSessionExtras];
+  return reply({ parser, filters, standalone_question: question, records: responseRecords, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...(billSessionEmpty ? { total: responseRecords.length, total_capped: false } : total), ...(councilScope ? { scope: "council" } : {}), ...(resultCouncilType !== null ? { council_type: resultCouncilType } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
 }
 
 export async function handleNationalAskUsage(request, env, responseJson) {
