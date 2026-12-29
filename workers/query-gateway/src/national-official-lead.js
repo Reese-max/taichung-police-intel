@@ -4,6 +4,9 @@ export const OFFICIAL_LEAD_LABELS = Object.freeze({
   stats_bulletin: "警政統計通報",
   police_press_release: "警政署新聞稿",
   fraud_statistic: "打詐執行成效",
+  constitutional_judgment: "憲法法庭判決",
+  constitutional_interpretation: "大法官解釋",
+  cib_case_news: "刑事局破案快訊",
 });
 
 export function officialLatestLeadSentence(records) {
@@ -19,9 +22,17 @@ export function officialLatestLeadSentence(records) {
     return true;
   });
   if (!eligible.length) return null;
-  const shown = [...eligible]
-    .sort((a, b) => b.event_date.slice(0, 10).localeCompare(a.event_date.slice(0, 10)))
-    .slice(0, 3);
+  const sorted = [...eligible]
+    .sort((a, b) => b.event_date.slice(0, 10).localeCompare(a.event_date.slice(0, 10)));
+  const shown = [];
+  const shownKeys = new Set();
+  for (const record of sorted) {
+    if (shown.length === 3) break;
+    const key = record.event_date.slice(0, 10) + "|" + record.title.trim();
+    if (shownKeys.has(key)) continue;
+    shownKeys.add(key);
+    shown.push(record);
+  }
   const items = shown.map(record => {
     const chars = Array.from(record.title.trim());
     const title = chars.length > 40 ? chars.slice(0, 39).join("") + "…" : chars.join("");

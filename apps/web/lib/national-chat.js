@@ -13,6 +13,7 @@ export const CHAT_STARTER_QUESTIONS = [
   { label: "警政署新聞稿", question: "警政署最近發布了哪些新聞稿？" },
   { label: "開放資料集", question: "警政署有哪些開放資料集？" },
   { label: "警政署法規命令", question: "警政署最近發布了哪些法規命令？" },
+  { label: "憲法法庭判決", question: "憲法法庭最近有哪些判決？" },
 ];
 
 export const CHAT_QUESTION_LIMIT = 200;
@@ -280,8 +281,9 @@ export const CITY_LAW_LINKS = Object.freeze({
   "高雄市": Object.freeze({ label: "高雄市政府主管法規共用系統", url: "https://outlaw.kcg.gov.tw/" }),
 });
 
-// 網址來自 docs/govintel/POLICE_KNOWLEDGE_SOURCES.md 的高雄市與新北市警察局主管法規清單探測結果。
+// 網址來自 docs/govintel/POLICE_KNOWLEDGE_SOURCES.md 的臺中市、新北市與高雄市警察局主管法規清單探測結果。
 export const CITY_POLICE_LAW_LINKS = Object.freeze({
+  "臺中市": Object.freeze({ label: "臺中市政府警察局主管法規（警察類）", url: "https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M&CategoryID=0313" }),
   "新北市": Object.freeze({ label: "新北市政府警察局主管法規（警政類）", url: "https://web.law.ntpc.gov.tw/Scripts/Query2.aspx?no=C012&name=%E8%AD%A6%E6%94%BF%E9%A1%9E" }),
   "高雄市": Object.freeze({ label: "高雄市政府警察局主管法規", url: "https://outlaw.kcg.gov.tw/LawCategoryContentList.aspx?CategoryID=08" }),
 });
@@ -329,7 +331,7 @@ export function chatArrivalAnnouncement(data) {
   return message;
 }
 
-const NATIONAL_ONLY_KINDS = new Set(["stats_bulletin", "fraud_statistic", "police_press_release", "dataset", "police_law_order", "police_law_draft"]);
+const NATIONAL_ONLY_KINDS = new Set(["stats_bulletin", "fraud_statistic", "police_press_release", "dataset", "police_law_order", "police_law_draft", "cib_case_news"]);
 
 export const CHAT_NO_ANSWER_FALLBACK = "查不到可直接回答的官方紀錄，請換個關鍵字或指定縣市再問一次。";
 
@@ -351,9 +353,9 @@ export function chatNoAnswerMessage(data) {
   if (parts.length === 0) return CHAT_NO_ANSWER_FALLBACK;
   const records = Array.isArray(data.records) ? data.records : [];
   if (records.length === 0) {
-    const tips = ["換個關鍵字"];
+    const tips = [q !== "" ? "換個關鍵字" : "加上關鍵字"];
     if (from !== "" || to !== "") tips.push("放寬日期");
-    if (NATIONAL_ONLY_KINDS.has(kind)) {
+    if (NATIONAL_ONLY_KINDS.has(kind) || LY_KINDS.has(kind) || kind === "constitutional_judgment" || kind === "constitutional_interpretation") {
       tips.push("不限資料類型");
     } else {
       tips.push(jurisdiction !== "" ? "不指定縣市" : "指定縣市");
@@ -450,6 +452,7 @@ export function chatCopyButtonLabel(question, index) {
 }
 
 const COUNCIL_CITIES = JURISDICTIONS.filter(city => city !== "立法院" && city !== "全國");
+const SIX_COUNCIL_CITIES = new Set(["臺北市", "新北市", "桃園市", "臺中市", "臺南市", "高雄市"]);
 const COUNCIL_KINDS = new Set(["council_qa", "council_transcript", "council_written_interpellation", "bill", "bill_gov", "bill_other"]);
 const CHAT_ANSWER_INTENT = /怎麼答|如何答|怎麼回|答復|答覆|回答|回應|答詢/;
 const CHAT_FOLLOWUP_INTENT = /追蹤|承諾|會後|列管|結案|辦結|研究辦理|研議/;
@@ -474,6 +477,13 @@ const LY_FOLLOW_UP_CANDIDATES = ["警政署法規命令", "警政署新聞稿", 
   .map(label => ({ label, question: CHAT_STARTER_QUESTIONS.find(item => item.label === label).question }));
 const PROCUREMENT_FOLLOW_UP_CANDIDATES = ["警政署法規命令", "立法院議案", "警政署新聞稿"]
   .map(label => ({ label, question: CHAT_STARTER_QUESTIONS.find(item => item.label === label).question }));
+const CONSTITUTIONAL_FOLLOW_UP_CANDIDATES = ["警政署法規命令", "立法院議案", "警政署新聞稿"]
+  .map(label => ({ label, question: CHAT_STARTER_QUESTIONS.find(item => item.label === label).question }));
+const CIB_FOLLOW_UP_CANDIDATES = ["警政署新聞稿", "打詐成效", "警政統計"]
+  .map(label => ({ label, question: CHAT_STARTER_QUESTIONS.find(item => item.label === label).question }));
+const CONSTITUTIONAL_KEYWORDLESS_QUESTION = "憲法法庭最近有哪些判決？";
+const CONSTITUTIONAL_INTERPRETATION_KEYWORDLESS_QUESTION = "大法官最近有哪些解釋？";
+const CIB_CASE_NEWS_KEYWORDLESS_QUESTION = "刑事局破案快訊有哪些？";
 
 export function chatFollowUpSuggestions(question, data) {
   if (!data || typeof data !== "object" || !Array.isArray(data.records) || data.records.length === 0) return [];
@@ -575,6 +585,15 @@ export function chatFollowUpSuggestions(question, data) {
       if (record !== null && typeof record === "object" && typeof record.kind === "string") kinds.add(record.kind);
     }
     if (kinds.size > 0) candidates = candidates.filter(candidate => ![...kinds].every(kind => candidate.kinds.has(kind)));
+    if (kinds.size > 0 && [...kinds].every(kind => kind === "constitutional_judgment")) {
+      candidates = [...candidates.slice(0, 1), { label: "大法官解釋", question: `大法官有哪些和${keyword}相關的解釋？` }, ...candidates.slice(1)];
+    } else if (kinds.size > 0 && [...kinds].every(kind => kind === "constitutional_interpretation")) {
+      candidates = [...candidates.slice(0, 1), { label: "憲法法庭判決", question: `憲法法庭有哪些和${keyword}相關的判決？` }, ...candidates.slice(1)];
+    } else if (kinds.size > 0 && [...kinds].every(kind => kind === "police_law_order")) {
+      candidates = [...candidates.slice(0, 1), { label: "法規草案預告", question: `警政署有哪些和${keyword}相關的法規草案預告？` }, ...candidates.slice(1)];
+    } else if (kinds.size > 0 && [...kinds].every(kind => kind === "police_law_draft")) {
+      candidates = [...candidates.slice(0, 1), { label: "警政署法規命令", question: `警政署有哪些和${keyword}相關的法規命令？` }, ...candidates.slice(1)];
+    }
   } else {
     const kinds = new Set();
     for (const record of data.records) {
@@ -585,6 +604,10 @@ export function chatFollowUpSuggestions(question, data) {
         candidates = LY_FOLLOW_UP_CANDIDATES;
       } else if ([...kinds].some(kind => PROCUREMENT_KINDS.has(kind))) {
         candidates = PROCUREMENT_FOLLOW_UP_CANDIDATES;
+      } else if ([...kinds].some(kind => kind === "constitutional_judgment" || kind === "constitutional_interpretation")) {
+        candidates = CONSTITUTIONAL_FOLLOW_UP_CANDIDATES;
+      } else if ([...kinds].some(kind => kind === "cib_case_news")) {
+        candidates = CIB_FOLLOW_UP_CANDIDATES;
       } else {
         return [];
       }
@@ -614,17 +637,28 @@ export function chatEmptyRetrySuggestions(question, data) {
   const kind = typeof data.filters?.kind === "string" ? data.filters.kind.trim() : "";
   const rawKeyword = typeof data.filters?.q === "string" ? data.filters.q.trim() : "";
   const keyword = rawKeyword.length >= 1 && rawKeyword.length <= 20 && !rawKeyword.includes("\0") ? rawKeyword : "";
+  const rawJurisdiction = typeof data.filters?.jurisdiction === "string" ? data.filters.jurisdiction.trim().replace(/^台/, "臺") : "";
+  const nonSixCouncil = COUNCIL_CITIES.includes(rawJurisdiction) && !SIX_COUNCIL_CITIES.has(rawJurisdiction) && (kind === "" || COUNCIL_KINDS.has(kind));
   const candidates = [];
   if (keyword === "") {
     const jurisdiction = typeof data.filters?.jurisdiction === "string" ? data.filters.jurisdiction.trim() : "";
     const from = typeof data.filters?.from === "string" ? data.filters.from.trim() : "";
     const to = typeof data.filters?.to === "string" ? data.filters.to.trim() : "";
-    if ((from !== "" || to !== "") && COUNCIL_CITIES.includes(jurisdiction) && (kind === "" || COUNCIL_KINDS.has(kind))) {
+    if (nonSixCouncil) {
+      candidates.push({ label: "改查六都議會", question: "六都議會議員最近有哪些警察局質詢？" });
+      candidates.push({ label: "警政署新聞稿", question: CHAT_STARTER_QUESTIONS.find(item => item.label === "警政署新聞稿").question });
+    } else if ((from !== "" || to !== "") && COUNCIL_CITIES.includes(jurisdiction) && (kind === "" || COUNCIL_KINDS.has(kind))) {
       candidates.push({ label: "不限日期", question: `${jurisdiction}議會議員質詢過警察局哪些議題？` });
+    } else if (COUNCIL_CITIES.includes(rawJurisdiction) && COUNCIL_KINDS.has(kind)) {
+      candidates.push({ label: "不限資料類型", question: `${rawJurisdiction}議會議員質詢過警察局哪些議題？` });
     } else if (NATIONAL_ONLY_KINDS.has(kind)) {
       for (const candidate of [...(LAW_KINDS.has(kind) ? LAW_FOLLOW_UP_CANDIDATES : []), ...NATIONAL_FOLLOW_UP_CANDIDATES]) {
         if (!candidate.kinds.has(kind)) candidates.push({ label: candidate.label, question: candidate.question });
       }
+    } else if (LY_KINDS.has(kind)) {
+      for (const candidate of LY_FOLLOW_UP_CANDIDATES) candidates.push({ label: candidate.label, question: candidate.question });
+    } else if (kind === "constitutional_judgment" || kind === "constitutional_interpretation") {
+      for (const candidate of CONSTITUTIONAL_FOLLOW_UP_CANDIDATES) candidates.push({ label: candidate.label, question: candidate.question });
     } else {
       return [];
     }
@@ -633,11 +667,21 @@ export function chatEmptyRetrySuggestions(question, data) {
     const jurisdiction = typeof filtered === "string" && filtered !== "" ? filtered : "";
     const from = typeof data.filters?.from === "string" ? data.filters.from.trim() : "";
     const to = typeof data.filters?.to === "string" ? data.filters.to.trim() : "";
+    if (LAW_KINDS.has(kind)) {
+      const lawCandidate = LAW_FOLLOW_UP_CANDIDATES.find(item => item.kinds.has(kind));
+      if (lawCandidate) candidates.push({ label: "不限關鍵字", question: lawCandidate.question });
+    }
+    if (kind === "constitutional_judgment") candidates.push({ label: "不限關鍵字", question: CONSTITUTIONAL_KEYWORDLESS_QUESTION });
+    if (kind === "constitutional_interpretation") candidates.push({ label: "不限關鍵字", question: CONSTITUTIONAL_INTERPRETATION_KEYWORDLESS_QUESTION });
+    if (kind === "constitutional_interpretation") candidates.push({ label: "憲法法庭判決", question: `憲法法庭有哪些和${keyword}相關的判決？` });
+    if (kind === "cib_case_news") candidates.push({ label: "不限關鍵字", question: CIB_CASE_NEWS_KEYWORDLESS_QUESTION });
     const khhCatalog = jurisdiction === "高雄市" && (kind === "" || COUNCIL_KINDS.has(kind));
     if (khhCatalog) {
       candidates.push({ label: "最近一次質詢", question: "高雄市議會最近一次質詢是哪一天？有哪些議員列名？" });
     }
-    if (!khhCatalog && (from !== "" || to !== "") && (kind === "" || COUNCIL_KINDS.has(kind))) {
+    if (nonSixCouncil) {
+      candidates.push({ label: "改查六都議會", question: `六都議會議員有哪些${keyword}相關的警察局質詢？` });
+    } else if (!khhCatalog && (from !== "" || to !== "") && (kind === "" || COUNCIL_KINDS.has(kind))) {
       if (COUNCIL_CITIES.includes(jurisdiction)) {
         candidates.push({ label: "不限日期", question: `${jurisdiction}議會議員有哪些${keyword}相關的警察局質詢？` });
       } else if (jurisdiction === "") {
@@ -647,7 +691,7 @@ export function chatEmptyRetrySuggestions(question, data) {
     if (COUNCIL_RETRY_KINDS.has(kind)) {
       candidates.push({ label: "改查議會質詢", question: `各縣市議會議員有哪些${keyword}相關的警察局質詢？` });
     }
-    if (jurisdiction !== "" && jurisdiction !== "全國" && jurisdiction !== "立法院") {
+    if (!nonSixCouncil && jurisdiction !== "" && jurisdiction !== "全國" && jurisdiction !== "立法院") {
       candidates.push({ label: "改查各縣市", question: `各縣市議會議員有哪些${keyword}相關的警察局質詢？` });
     }
     if (kind !== "ly_bill" && kind !== "ly_interp") {

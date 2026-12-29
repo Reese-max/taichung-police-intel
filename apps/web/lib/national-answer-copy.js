@@ -33,3 +33,30 @@ export function answerCopyText(question, answer, records) {
   lines.push("資料來源：警察工作知識查詢；請以官方原文為準。");
   return lines.join("\n");
 }
+
+export function withOfficialLinks(text, links) {
+  if (typeof text !== "string" || text === "") return "";
+  if (!Array.isArray(links)) return text;
+  const seen = new Set();
+  const kept = [];
+  for (const link of links) {
+    if (!link || typeof link !== "object" || Array.isArray(link)) continue;
+    const proto = Object.getPrototypeOf(link);
+    if (proto !== Object.prototype && proto !== null) continue;
+    if (typeof link.label !== "string" || link.label.trim() === "") continue;
+    if (typeof link.url !== "string" || !link.url.startsWith("https://")) continue;
+    if (seen.has(link.url)) continue;
+    seen.add(link.url);
+    kept.push(link);
+    if (kept.length >= 10) break;
+  }
+  if (kept.length === 0) return text;
+  const block = ["", "查官方網站：", ...kept.map(l => `${l.label.trim()} ${l.url}`)];
+  const lines = text.split("\n");
+  if (lines[lines.length - 1] === "資料來源：警察工作知識查詢；請以官方原文為準。") {
+    lines.splice(lines.length - 1, 0, ...block);
+  } else {
+    lines.push(...block);
+  }
+  return lines.join("\n");
+}

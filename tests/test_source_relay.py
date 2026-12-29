@@ -40,7 +40,9 @@ def capture(body: bytes = b"<html>list</html>", **overrides):
 class SourceRelayHostTests(unittest.TestCase):
     def test_the_relay_host_check_matches_the_catalog_and_the_pages_reader(self):
         self.assertEqual(check_relay.SCHEMA, drift.RELAY_SCHEMA)
-        self.assertEqual(set(check_relay.URLS), set(drift.RELAY_SOURCES))
+        self.assertEqual(set(check_relay.URLS) | check_relay.DOWNLOAD_SOURCES, set(drift.RELAY_SOURCES))
+        self.assertEqual(check_relay.DOWNLOAD_SOURCES, drift.RELAY_DOWNLOAD_SOURCES)
+        self.assertEqual(check_relay.DOWNLOAD_URL.pattern, drift.RELAY_DOWNLOAD_URL.pattern)
         for source_id, urls in check_relay.URLS.items():
             self.assertEqual(urls, drift._relay_urls(source_id))
         self.assertLessEqual(check_relay.MAX_AGE_SECONDS, drift.RELAY_MAX_AGE_SECONDS)
@@ -48,18 +50,43 @@ class SourceRelayHostTests(unittest.TestCase):
 
     def test_a_fresh_capture_passes_both_checks(self):
         payload = capture()
-        self.assertIsNone(check_relay.problem(payload))
+        self.assertIsNone(check_relay.problem(payload, "S-001"))
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "relay.json"
             path.write_text(json.dumps(payload), encoding="utf-8")
-            self.assertEqual(check_relay.main([str(path)]), 0)
+            self.assertEqual(check_relay.main(["S-001", str(path)]), 0)
             self.assertEqual(drift.load_relay(path)["S-001"]["observation_origin"], "TAIWAN_RELAY")
+
+    def test_a_download_capture_passes_both_checks_only_from_its_own_host(self):
+        url = "https://newdatacenter.taichung.gov.tw/api/v1/no-auth/resource.download?rid=e9ad23b4-ec5a-476e-a866-d276af1200ac"
+        for source_id in sorted(check_relay.DOWNLOAD_SOURCES):
+            payload = capture(b"[]", source_id=source_id, requested_url=url, final_url=url)
+            self.assertIsNone(check_relay.problem(payload, source_id))
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "relay.json"
+                path.write_text(json.dumps(payload), encoding="utf-8")
+                self.assertEqual(drift.load_relay(path)[source_id]["resource_id"], "e9ad23b4-ec5a-476e-a866-d276af1200ac")
+            for bad in (url + "&x=1", url.replace("newdatacenter", "evil"), url.replace("https", "http"), url[:-1]):
+                with self.subTest(source_id=source_id, bad=bad):
+                    for refused in ({**payload, "requested_url": bad, "final_url": bad}, {**payload, "final_url": bad}):
+                        self.assertEqual(check_relay.problem(refused, source_id), "url")
+                        with tempfile.TemporaryDirectory() as tmp:
+                            path = Path(tmp) / "relay.json"
+                            path.write_text(json.dumps(refused), encoding="utf-8")
+                            self.assertEqual(drift.load_relay(path), {source_id: "RELAY_URL_NOT_IN_CATALOG"})
+            error_body = b'{"success":false,"code":500,"s_message":"Type error"}'
+            self.assertEqual(check_relay.problem(
+                capture(error_body, source_id=source_id, requested_url=url, final_url=url), source_id), "source_error")
+            # a real format change is still published, for the drift check to judge
+            self.assertIsNone(check_relay.problem(
+                capture(b'{"rows":[]}', source_id=source_id, requested_url=url, final_url=url), source_id))
 
     def test_the_relay_host_refuses_what_it_must_not_publish(self):
         now = datetime.now(timezone.utc)
         cases = {
             "fields": capture(extra="x"),
-            "schema": capture(source_id="S-007"),
+            "schema": capture(schema="other/v1"),
+            "source": capture(source_id="S-028"),
             "http_status": capture(http_status=500),
             "types": capture(captured_by=1),
             "types ": capture(source_id=["S-001"]),
@@ -71,13 +98,14 @@ class SourceRelayHostTests(unittest.TestCase):
         }
         for reason, payload in cases.items():
             with self.subTest(reason=reason):
-                self.assertEqual(check_relay.problem(payload, now=now), reason.strip())
+                self.assertEqual(check_relay.problem(payload, "S-001", now=now), reason.strip())
+        self.assertEqual(check_relay.problem(capture(source_id="S-007"), "S-007", now=now), "schema")
 
     def test_an_oversized_capture_is_refused_before_it_is_read(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "relay.json"
             path.write_bytes(b" " * (check_relay.MAX_FILE_BYTES + 1))
-            self.assertEqual(check_relay.main([str(path)]), 1)
+            self.assertEqual(check_relay.main(["S-001", str(path)]), 1)
         self.assertEqual(check_relay.MAX_FILE_BYTES, drift.RELAY_MAX_FILE_BYTES)
         # the relay host and the Pages download cut a capture off at the same size
         script = (RELAY_DIR / "relay-s001.sh").read_text(encoding="utf-8")
@@ -106,9 +134,21 @@ class SourceRelayHostTests(unittest.TestCase):
         self.assertFalse(re.search(rb"[^\x00-\x7f]", text))
         source = text.decode("ascii")
         urls = set(re.findall(r"'(https://[^']+)'", source))
-        self.assertEqual(urls, drift._relay_urls("S-001"))
+        prefix = "https://newdatacenter.taichung.gov.tw/api/v1/no-auth/resource.download?rid="
+        self.assertEqual(urls, drift._relay_urls("S-001") | {prefix, "https://data.gov.tw/api/v2/rest/dataset/"})
+        self.assertTrue(drift.RELAY_DOWNLOAD_URL.fullmatch(prefix + "e9ad23b4-ec5a-476e-a866-d276af1200ac"))
+        for source_id in drift.RELAY_DOWNLOAD_SOURCES:
+            self.assertRegex(source, rf"'{source_id}'\s+= @\('{drift.CONTRACTS[source_id]['dataset_id']}'")
         self.assertIn("'govintel-source-relay/v1'", source)
         self.assertIn("--max-redirs 0", source)
+
+    def test_every_step_of_the_relay_names_the_same_sources(self):
+        capture_script = (RELAY_DIR / "capture-s001.ps1").read_text(encoding="ascii")
+        allowed = re.search(r"if \(@\(([^)]*)\) -cnotcontains \$Source\)", capture_script).group(1)
+        self.assertEqual(set(re.findall(r"'([^']+)'", allowed)), set(drift.RELAY_SOURCES))
+        for path, loop in ((RELAY_DIR / "relay-s001.sh", r"for source in (.*); do"),
+                           (ROOT / ".github/workflows/pages.yml", r"for relay_source in (.*); do")):
+            self.assertEqual(set(re.search(loop, path.read_text(encoding="utf-8")).group(1).split()), set(drift.RELAY_SOURCES))
 
     def test_the_relay_host_script_checks_before_it_publishes(self):
         text = (RELAY_DIR / "relay-s001.sh").read_text(encoding="utf-8")

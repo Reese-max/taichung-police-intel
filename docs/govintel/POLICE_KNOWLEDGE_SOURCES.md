@@ -500,3 +500,137 @@
 - 更新頻率：官方頁面未載明（頁面未標更新頻率；頁尾載明系統版本 115.09.10、系統更新日期 115.09.14、瀏覽人數 103,440,696）
 - 實際抓取證據：https://law.taichung.gov.tw/robots.txt — HTTP 404，text/html，1161 bytes；https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M — HTTP 200，text/html; charset=utf-8，23905 bytes；https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M&CategoryID=03 — HTTP 200，text/html; charset=utf-8，26454 bytes
 - 建議下一步：需 owner 決定：robots.txt 不存在（404 視為無限制）、類別頁可匿名 GET 取得，臺中市法規以業務別分類、與警察局主管法規對應者為「警察類」（CategoryID=0313），惟頁面無授權或資料開放宣告文字，接進每日同步前需確認授權；若接入，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
+
+## 臺中市警察類法規清單（law.taichung.gov.tw）探測結果
+- 探測日期：2026-12-24
+- 請求次數：2（GET https://law.taichung.gov.tw/robots.txt、GET https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M&CategoryID=0313 各 1 次，間隔 ≥1 秒；未翻頁、未開啟法規內容頁）
+- robots.txt：無 robots.txt：HTTP 404，text/html（IIS 錯誤頁，1161 bytes），無 User-agent/Disallow/Allow 行，依 RFC 9309 之 4xx 規則視為無 robots.txt 即無限制，繼續後續請求
+- 分類清單網址：https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M&CategoryID=0313（實際取得，頁面標題 [臺中市政府主管法規共用系統-法規體系-臺中市法規 - 警察類]）
+- 條目數：官方頁面未載明（本頁未列法規條目，改列 5 個子類別：自治條例、自治規則、行政規則、公告、實質意義法規命令；頁面無總筆數或頁次文字）
+- 前三筆條目：本頁僅列子類別，前三筆為 1. 自治條例（CategoryID=031301）；2. 自治規則（CategoryID=031302）；3. 行政規則（CategoryID=031303）
+- 條目連結格式：相對路徑 LawCategoryContentList.aspx?CategoryID=NNNNNN（如 LawCategoryContentList.aspx?CategoryID=031301）；另有列印版 LawCategoryContentList.aspx?media=print&CategoryID=0313&size=10&page=1（未請求）
+- 授權：官方頁面未載明（本頁無版權聲明、授權條款或政府資料開放宣告連結；頁尾僅臺中市政府地址電話、系統版本、系統更新日期與瀏覽人數）
+- 更新頻率：官方頁面未載明（頁面未標更新頻率；頁尾載明系統版本 115.09.10、系統更新日期 115.09.14、瀏覽人數 103,442,737）
+- 實際抓取證據：https://law.taichung.gov.tw/robots.txt — HTTP 404，text/html，1161 bytes；https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M&CategoryID=0313 — HTTP 200，text/html; charset=utf-8，24237 bytes
+- 建議下一步：需 owner 決定：「警察類」頁為子類別目錄（5 個子類別）而非直接法規清單，實際條目散在 LawCategoryContentList.aspx?CategoryID=031301–031305，且頁面無授權或資料開放宣告文字；確認授權後可如高雄、新北在 /national/ask 法規問答中連到臺中警察法規，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文
+
+## 司法院資料開放平臺（opendata.judicial.gov.tw）探測結果
+- 探測日期：2026-12-24
+- 請求次數：2（GET https://opendata.judicial.gov.tw/robots.txt、GET https://opendata.judicial.gov.tw/ 各 1 次，間隔 ≥1 秒；未請求其他頁面、未執行 JavaScript）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html，3619 bytes，回應內容為 SPA index.html（與首頁完全相同，ETag "1dcee1ce0a9e3a3"），無 User-agent/Disallow/Allow 行，視為無有效規則即無限制，繼續後續請求
+- 資料集列表網址：官方頁面未載明（首頁靜態 HTML 無任何連結，僅 <div id=app> 空殼與 noscript「需啟用 JavaScript」提示；預載 JS 模組名含 dataset、dataset-detail，推測有資料集列表路由，但未執行 JS 無法確認實際網址）
+- 裁判書取得方式：官方頁面未載明（首頁靜態 HTML 無裁判書資料集或下載說明；預載 JS 模組名含 member-login、member-create、member-verify、development-guide 等，顯示設有會員註冊登入與開發指南機制，並載入 Cloudflare Turnstile 驗證腳本，是否需會員登入或 API 授權無法在不執行 JS 下確認）
+- 授權：官方頁面未載明（首頁靜態 HTML 無授權條款或政府資料開放宣告文字；預載 JS 模組名含 license-terms，推測設有授權條款頁，依探測規則未請求）
+- 更新頻率：官方頁面未載明（首頁靜態 HTML 無更新頻率文字；回應標頭 Last-Modified: 2026-05-27）
+- 實際抓取證據：https://opendata.judicial.gov.tw/robots.txt — HTTP 200，text/html，3619 bytes（內容為 SPA index.html，非 robots.txt）；https://opendata.judicial.gov.tw/ — HTTP 200，text/html，3619 bytes，頁面標題「司法院資料開放平台」，回應內容與 robots.txt 完全相同
+- 建議下一步：需 owner 決定：/robots.txt 與首頁皆回同一份 SPA 空殼（無實質 robots.txt、無任何連結），全站需 JavaScript 運作且設 Cloudflare Turnstile 與會員登入機制，裁判書資料集是否存在、下載或 API 授權方式均無法在不執行 JS 下確認；若接入，本站僅顯示案號、法院、裁判日期與官方連結，不顯示裁判全文與當事人姓名（個人資料）
+
+## 法務部主管法規查詢系統（mojlaw.moj.gov.tw）探測結果
+- 探測日期：2026-12-25
+- 請求次數：1（僅對 https://mojlaw.moj.gov.tw/robots.txt 發出 1 次 GET，取得 HTTP 302 回應後依規則停止，未再發出其他請求）
+- robots.txt：無法取得；HTTP 302，Content-Type: text/html; charset=UTF-8（Location: https://mojlaw.moj.gov.tw/Error.aspx，回應為「物件已移動」HTML 轉址頁，非 robots.txt 內容），無 User-agent/Disallow/Allow 行可判定，存取政策未知，依規則停止後續請求
+- 函釋查詢網址：官方頁面未載明（robots.txt 回 HTTP 302 轉址、存取政策未知，依探測規則停止，未請求首頁，無法查證有無函釋／解釋連結）
+- 授權：官方頁面未載明（robots.txt 回 HTTP 302、依規則停止，未取得任何官方頁面，無法查證授權條款）
+- 更新頻率：官方頁面未載明（robots.txt 回 HTTP 302、依規則停止，未取得任何官方頁面，無法查證更新頻率）
+- 實際抓取證據：https://mojlaw.moj.gov.tw/robots.txt — HTTP 302，Content-Type: text/html; charset=UTF-8，159 bytes（轉址 https://mojlaw.moj.gov.tw/Error.aspx 之「物件已移動」HTML 頁，非 robots.txt 內容）；本次探測僅此 1 次請求
+- 建議下一步：需 owner 決定：robots.txt 回 HTTP 302 轉址 Error.aspx（非「允許」亦非 4xx，存取政策未知），依探測規則停止、未請求首頁；待以瀏覽器或站方確認 robots 與授權後重新探測函釋查詢入口；若接入，本站僅顯示標題、日期、發布機關及官方連結，不顯示全文
+
+## 警政統計查詢網（ba.npa.gov.tw）探測結果
+- 探測日期：2026-12-25
+- 請求次數：1（僅對 https://ba.npa.gov.tw/robots.txt 發出 1 次 GET；連線於請求送出後被重設、未取得 HTTP 回應，依規則停止，未再發出其他請求）
+- robots.txt：無法取得：HTTPS GET https://ba.npa.gov.tw/robots.txt 於請求送出後連線被重設（curl exit 56，Recv failure: Connection was reset），未取得 HTTP 狀態碼與 Content-Type，無 User-agent/Disallow/Allow 行可判定，存取政策未知，依規則停止後續請求
+- 統計查詢網址：官方頁面未載明（robots.txt 無法取得、依探測規則停止，未請求首頁，無從檢視可見文字含「統計」或「查詢」的同站連結）
+- 授權：官方頁面未載明（連線被重設、未取得任何頁面，無法查證授權條款或「政府網站資料開放宣告」連結）
+- 更新頻率：官方頁面未載明（連線被重設、未取得任何頁面，無更新日期或更新頻率文字可記錄）
+- 實際抓取證據：https://ba.npa.gov.tw/robots.txt — 無法連線：HTTPS GET 送出後連線被重設（curl exit 56，Recv failure: Connection was reset，http_code=000），未取得 HTTP 狀態碼、Content-Type 與回應主體；DNS 解析正常（210.69.154.84、122.146.27.84、2001:4420:601e:331:210:69:154:84）；本次探測僅此 1 次請求
+- 建議下一步：需 owner 決定：ba.npa.gov.tw 的 HTTPS 在收到 GET 請求後即重設連線（與 ou3.npa.gov.tw 情況相同，疑為邊界防火牆／WAF 阻擋非瀏覽器連線），robots、授權與更新頻率皆無法查證，待可連線管道或站方確認後重新探測；若接入，本站僅顯示標題、日期、發布機關及官方連結，不顯示完整統計表或全文
+
+## 憲法法庭網站（cons.judicial.gov.tw）探測結果
+- 探測日期：2026-12-25
+- 請求次數：2（GET https://cons.judicial.gov.tw/robots.txt、GET https://cons.judicial.gov.tw/ 各 1 次，間隔 ≥1 秒；robots.txt 為 soft-404 視為無限制故繼續，未請求其他頁面、未執行 JavaScript）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html，3318 bytes，回應為「憲法法庭 - 404 Error」HTML 錯誤頁（soft-404），無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 解釋判決列表網址：https://cons.judicial.gov.tw/judcurrentNew1.aspx?fid=38（首頁可見文字「解釋及裁判」連結，未請求；同站另有「解釋及不受理決議」/judcurrent.aspx?fid=2195、「統一解釋法律及命令案件」/docdata.aspx?fid=27、「憲法法庭裁判彙編/大法官解釋彙編」/pubsearch.aspx?fid=3202）
+- 授權：官方頁面未載明（首頁有「憲法法庭全球資訊網網站資料開放宣告」連結 https://cons.judicial.gov.tw/docdata.aspx?fid=2122，宣告全文未請求；首頁本頁無版權或授權條款文字）
+- 更新頻率：官方頁面未載明（首頁無更新頻率文字；首頁公告最新日期 2026-12-24、判決摘要最新為 115年憲判字第8號）
+- 實際抓取證據：https://cons.judicial.gov.tw/robots.txt — HTTP 200，text/html，3318 bytes（「憲法法庭 - 404 Error」HTML 錯誤頁，非 robots.txt 內容）；https://cons.judicial.gov.tw/ — HTTP 200，text/html; charset=utf-8，209199 bytes，頁面標題「憲法法庭網站」
+- 建議下一步：需 owner 決定：robots.txt 不存在（soft-404 視為無限制）、首頁可匿名 GET 取得且設「憲法法庭全球資訊網網站資料開放宣告」連結（fid=2122），判決與解釋列表 judcurrentNew1.aspx?fid=38 未於本次額度內請求，接進每日同步前需先確認宣告內容與列表頁格式；若接入，本站僅顯示字號、日期、標題與官方連結，不顯示判決或解釋全文
+
+## 憲法法庭資料開放宣告與裁判列表（cons.judicial.gov.tw）探測結果
+- 探測日期：2026-12-25
+- 請求次數：3（GET https://cons.judicial.gov.tw/robots.txt、GET https://cons.judicial.gov.tw/docdata.aspx?fid=2122、GET https://cons.judicial.gov.tw/judcurrentNew1.aspx?fid=38 各 1 次，請求間隔 ≥1 秒；未執行 JavaScript、未開啟個別裁判頁、未翻頁）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html，3318 bytes，回應為「憲法法庭 - 404 Error」HTML 錯誤頁（soft-404），無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 資料開放宣告網址：https://cons.judicial.gov.tw/docdata.aspx?fid=2122（頁面標題「網站著作權說明 - 憲法法庭網站」，內容標題「憲法法庭全球資訊網網站資料開放宣告」）
+- 授權：其他：宣告未點名「政府資料開放授權條款」，其「授權方式及範圍」為無償、非專屬、得再授權，使用者得不限時間及地域重製、改作、編輯、公開傳輸或為其他方式之利用，授權不會嗣後撤回，惟使用時應註明出處、不得惡意變更
+- 裁判列表網址：https://cons.judicial.gov.tw/judcurrentNew1.aspx?fid=38（頁面標題「判決 - 憲法法庭網站」）
+- 條目數：20（首頁表格列 20 筆；頁面標示「總計 60 筆資料」，分頁連結 page=1–3，本案僅取第 1 頁；頁面另含 60 個不重複裁判連結，涵蓋 111–115 年度）
+- 前三筆條目：115年憲判字第8號｜2026-12-11｜收養兒少強制媒合服務案；115年憲判字第7號｜2026-10-08｜移民業務廣告事前審查案；115年憲判字第6號｜2026-08-14｜被害人為兒少之性犯罪追訴權時效案
+- 條目連結格式：/docdata.aspx?fid=38&id=<數字>（相對路徑、target=_blank 另開視窗），如 /docdata.aspx?fid=38&id=352825；分頁格式 /judcurrentNew1.aspx?fid=38&page=<頁碼>&tab=1
+- 更新頻率：官方頁面未載明（列表頁無更新頻率文字；最新條目判決日期 2026-12-11）
+- 實際抓取證據：https://cons.judicial.gov.tw/robots.txt — HTTP 200，text/html，3318 bytes（「憲法法庭 - 404 Error」HTML 錯誤頁，非 robots.txt 內容）；https://cons.judicial.gov.tw/docdata.aspx?fid=2122 — HTTP 200，text/html; charset=utf-8，114308 bytes；https://cons.judicial.gov.tw/judcurrentNew1.aspx?fid=38 — HTTP 200，text/html; charset=utf-8，162515 bytes
+- 建議下一步：接進每日同步：robots.txt 不存在（soft-404 視為無限制）、宣告明定無償、非專屬、得再授權之公眾利用（須註明出處）、列表首頁固定列 20 筆字號＋日期＋案由且條目連結為穩定 id 參數；若接入，本站僅顯示字號、日期、標題與官方連結，不顯示裁判全文
+
+## 大法官解釋列表（cons.judicial.gov.tw）探測結果
+- 探測日期：2026-12-25
+- 請求次數：2（GET https://cons.judicial.gov.tw/robots.txt、GET https://cons.judicial.gov.tw/judcurrent.aspx?fid=2195 各 1 次，請求間隔 ≥1 秒；robots.txt 為 soft-404 視為無限制故繼續，列表第 1 頁已含解釋條目故未發出第 3 次請求；未執行 JavaScript、未開啟個別解釋頁、未翻頁）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html，3318 bytes，回應為「憲法法庭 - 404 Error」HTML 錯誤頁（soft-404），無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 解釋列表網址：https://cons.judicial.gov.tw/judcurrent.aspx?fid=2195（頁面標題「解釋 - 憲法法庭網站」，即首頁「解釋及不受理決議」連結之解釋列表，分頁參數 tab=1）
+- 授權：其他：全站資料開放宣告 https://cons.judicial.gov.tw/docdata.aspx?fid=2122（前次探測已取得，本次未重複請求）未點名「政府資料開放授權條款」，其「授權方式及範圍」為無償、非專屬、得再授權，得不限時間及地域重製、改作、編輯、公開傳輸或為其他方式之利用，授權不撤回，惟使用時應註明出處、不得惡意變更；本列表頁未另載授權條款
+- 條目數：20（列表第 1 頁列 20 筆；頁面標示「總計 813 筆」，分頁連結 page=1–41&tab=1，本次僅取第 1 頁）
+- 前三筆條目：釋字第813號｜2021-12-24｜歷史建築所定著之土地為第三人所有之補償案；釋字第812號｜2021-12-10｜強制工作案；釋字第811號｜2021-10-22｜復職（聘）者公保養老給付年資採認案
+- 字號格式：釋字第N號（如釋字第813號；解釋字號欄位完整文字為「釋字第N號【案由】」，釋字第1–813號俱全）
+- 條目連結格式：/docdata.aspx?fid=100&id=<數字>（相對路徑、target=_blank 另開視窗），如 /docdata.aspx?fid=100&id=325335；分頁格式 /judcurrent.aspx?fid=2195&page=<頁碼>&tab=1
+- 是否可沿用判決解析器：不可以：national/cons_judgments.py 的 list_judgment_items() 要求 <tr> 列、/docdata.aspx?fid=38 連結與「NNN年憲判字第N號」字號；本頁為 <ul class="tcont flex"> 結構（全頁無 <tr>）、條目連結為 fid=100、字號為 釋字第N號，三項條件皆不符，需另寫解析器或將 fid 與字號正則參數化
+- 更新頻率：官方頁面未載明（列表頁無更新頻率文字；最新條目解釋公布日期 2021-12-24，即大法官解釋末號釋字第813號）
+- 實際抓取證據：https://cons.judicial.gov.tw/robots.txt — HTTP 200，text/html，3318 bytes（「憲法法庭 - 404 Error」HTML 錯誤頁，非 robots.txt 內容）；https://cons.judicial.gov.tw/judcurrent.aspx?fid=2195 — HTTP 200，text/html; charset=utf-8，498665 bytes，頁面標題「解釋 - 憲法法庭網站」
+- 建議下一步：接進每日同步：robots.txt 不存在（soft-404 視為無限制）、全站宣告（fid=2122）明定無償、非專屬、得再授權之公眾利用（須註明出處）、解釋列表第 1 頁固定列 20 筆且條目連結為穩定 id 參數；惟頁面為 ul.tcont 結構、字號為 釋字第N號、條目連結 fid=100，需新增解析器不能沿用 cons_judgments.py；若接入，本站僅顯示字號、日期、解釋爭點與官方連結，不顯示解釋全文
+
+## 刑事警察局破案快訊與 openData 探測結果
+- 探測日期：2026-12-25
+- 請求次數：3（GET https://www.cib.npa.gov.tw/robots.txt、GET https://www.cib.npa.gov.tw/ch/app/news/list?module=news&id=1885、GET https://www.cib.npa.gov.tw/ch/app/openData/news/list?module=news&mserno=6b024107-8a78-4f4e-b103-d570e5ea6a02&type=json 各 1 次，間隔 ≥1 秒；未請求 XML 變體、未開啟個別新聞頁）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html; charset=UTF-8，回應為 HTML 錯誤頁（標題「錯誤訊息頁面」），無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 列表網址：https://www.cib.npa.gov.tw/ch/app/news/list?module=news&id=1885（頁面標題「破案快訊-內政部警政署刑事警察局全球資訊網」，列表標題「破案快訊列表」，分頁顯示「頁數 1/52 共有770筆」，每頁 15 筆）
+- 列表前三筆：1. 刑事局破獲洗錢犯罪集團設立大量電商人頭公司案（115-12-24）；2. 糖果藏毒！檢警關聯手偵破跨境走私毒品海洛因、依托咪酯集團案（115-12-23）；3. 分批寄炸雞粉躲查緝 刑事局南打識破跨國運毒 截獲3公斤海洛因（115-12-23）
+- openData 網址：https://www.cib.npa.gov.tw/ch/app/openData/news/list?module=news&mserno=6b024107-8a78-4f4e-b103-d570e5ea6a02&type=json（列表頁中第一個含 /ch/app/openData/news/list 且 type=json 的連結；同位置另有 type=xml 變體，未請求）
+- openData 格式：JSON：HTTP 200，Content-Type: application/json; charset=UTF-8，345213 bytes；頂層為 array 共 100 筆，首筆鍵名 subject、dataClassName、pubUnitName、posterDate、updateDate、detailContent、liaisonper、liaisontel、liaisonfax、liaisonemail、docs、images、videos、audios、resources（detailContent 含新聞內文 HTML，依探測規則不複製內文）
+- 授權：官方頁面未載明（列表頁與 JSON 回應皆無授權條款文字，頁尾有「政府網站資料開放宣告」連結 /ch/app/artwebsite/view?module=artwebsite&id=1448&serno=4a4f6936-a1ab-45d2-afe5-c5018f726b10，宣告全文未請求）
+- 更新頻率：官方頁面未載明；（估計）首頁 15 筆發布日期分佈於 115-12-09 至 115-12-24，約每工作天 1 筆，更新頻繁
+- 實際抓取證據：https://www.cib.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8（HTML 錯誤頁，無 robots 指令行）；https://www.cib.npa.gov.tw/ch/app/news/list?module=news&id=1885 — HTTP 200，text/html; charset=UTF-8，129188 bytes；https://www.cib.npa.gov.tw/ch/app/openData/news/list?module=news&mserno=6b024107-8a78-4f4e-b103-d570e5ea6a02&type=json — HTTP 200，application/json; charset=UTF-8，345213 bytes
+- 建議下一步：需 owner 決定：破案快訊列表可匿名 GET 取得、770 筆分 52 頁，openData JSON 輸出穩定可用（頂層 array、含 subject/posterDate/updateDate/detailContent 等 15 鍵，detailContent 為全文 HTML 不存入），約每工作天 1 筆更新頻繁；惟與已同步之警政署新聞列表可能部分重疊，是否接進每日同步需 owner 決定；若接入，網站僅顯示標題、日期及官方連結，不儲存新聞內文
+
+## 刑事警察局資料開放宣告探測結果
+- 探測日期：2026-12-25
+- 請求次數：2（GET https://www.cib.npa.gov.tw/robots.txt、GET https://www.cib.npa.gov.tw/ch/app/artwebsite/view?module=artwebsite&id=1448&serno=4a4f6936-a1ab-45d2-afe5-c5018f726b10 各 1 次，間隔 ≥1 秒；未請求其他頁面）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html; charset=UTF-8，3575 bytes，回應為 HTML 錯誤頁，無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 宣告頁網址：https://www.cib.npa.gov.tw/ch/app/artwebsite/view?module=artwebsite&id=1448&serno=4a4f6936-a1ab-45d2-afe5-c5018f726b10（頁面標題「政府網站資料開放宣告-內政部警政署刑事警察局全球資訊網」，頁面更新日期 109-12-01，發布單位：刑事警察局）
+- 授權：政府資料開放授權條款-第1版（宣告頁未明載條款名稱，惟「一、授權方式及範圍」起之條文結構與用語和該條款第 1 版一致：無償、非專屬、得再授權、授權不撤回、不限時間及地域重製改作編輯公開傳輸或以其他方式利用，使用時應註明出處）
+- 授權原文：「中華民國內政部警政署刑事警察局全球資訊網站上刊載之所有資料與素材，其得受著作權保護之範圍，以無償、非專屬，得再授權之方式提供公眾使用」（使用時應註明出處）
+- 適用範圍：宣告明定適用「刑事警察局全球資訊網站上刊載之所有資料與素材」，涵蓋 www.cib.npa.gov.tw 全站；破案快訊列表（/ch/app/news/list）與 openData 輸出（/ch/app/openData/news/list）皆刊載於該網站，屬適用範圍；授權僅及於著作權保護範圍，不及專利、商標及機關標誌，經機關特別聲明須同意之影音圖像等與個人資料除外
+- 實際抓取證據：https://www.cib.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8，3575 bytes（HTML 錯誤頁，無 robots 指令行）；https://www.cib.npa.gov.tw/ch/app/artwebsite/view?module=artwebsite&id=1448&serno=4a4f6936-a1ab-45d2-afe5-c5018f726b10 — HTTP 200，text/html; charset=UTF-8，77569 bytes，頁面標題「政府網站資料開放宣告-內政部警政署刑事警察局全球資訊網」
+- 建議下一步：需 owner 決定：資料開放宣告確認全站資料以無償、非專屬、得再授權方式提供公眾使用（應註明出處、不得惡意變更），授權疑慮已解除；惟破案快訊與已同步之警政署新聞列表可能部分重疊，是否接進每日同步仍需 owner 決定；若接入，網站僅顯示標題、日期及官方連結，不儲存新聞內文
+
+## 刑事警察局破案快訊列表條目格式探測結果
+- 探測日期：2026-12-25
+- 請求次數：3（GET https://www.cib.npa.gov.tw/robots.txt、GET https://www.cib.npa.gov.tw/ch/app/news/list?module=news&id=1885、GET https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139 各 1 次，間隔 ≥1 秒；未開啟個別新聞頁）
+- robots.txt：無 robots.txt：HTTP 200，Content-Type: text/html; charset=UTF-8，3575 bytes，回應為 HTML 錯誤頁（標題「錯誤訊息頁面」），無 User-agent/Disallow/Allow 行，依 RFC 9309 視為無 robots.txt 即無限制，繼續後續請求
+- 列表網址：https://www.cib.npa.gov.tw/ch/app/news/list?module=news&id=1885（頁面標題「破案快訊-內政部警政署刑事警察局全球資訊網」，列表標題「破案快訊列表」，分頁顯示「頁數 1/52 共有770筆」，每頁 15 筆）
+- 條目連結格式：/ch/app/news/view?module=news&id=1885&serno=<UUID>（相對路徑，HTML 中 & 以 &amp; 編碼；例：/ch/app/news/view?module=news&id=1885&serno=fb1f7f6c-15b0-440e-b58b-c1d4ae6d42e6）
+- 日期標示：每筆條目依序標示「發布日期：」與「更新日期：」兩個日期（首個日期標示為發布日期），年份為民國（例 115-12-24＝2026-12-24）
+- 前三筆條目：刑事局破獲洗錢犯罪集團設立大量電商人頭公司案｜115-12-24｜fb1f7f6c-15b0-440e-b58b-c1d4ae6d42e6；糖果藏毒！檢警關聯手偵破跨境走私毒品海洛因、依托咪酯集團案｜115-12-23｜d79abdce-a97a-47cd-93a5-b9f0e99deb77；分批寄炸雞粉躲查緝 刑事局南打識破跨國運毒 截獲3公斤海洛因｜115-12-23｜ad424ef3-1085-4fe2-9210-67c07f307e0f
+- 分頁格式：列表頁無 GET 分頁連結（頁碼按鈕皆 javascript:void(0)）；HTML 內分頁為 #filterForm 以 POST 送出至 /ch/app/news/query?module=news&id=1885，欄位 page（0 起，第 1 頁=0、末頁=51）與 pageSize（15/25/50/100）
+- 是否可沿用 npa_news.py：需參數化：path /ch/app/news/view、module=news、UUID 形狀 serno 與「更新日期：」標示皆相同；惟 news_serno() 限定 host www.npa.gov.tw 且 id=2139，本站為 www.cib.npa.gov.tw、id=1885，news_url() 亦寫死 NPA_BASE，須將 host 與 id 參數化方可沿用；CIB 每筆先列「發布日期：」再列「更新日期：」，現有更新日期正則不受影響
+- 與警政署新聞重疊：3/15（破案快訊第 1 頁 15 筆中 3 筆標題亦出現在警政署 id=2139 第 1 頁；該 3 筆兩站 serno 完全相同，為同一筆資料同時刊於兩站）
+- 實際抓取證據：https://www.cib.npa.gov.tw/robots.txt — HTTP 200，text/html; charset=UTF-8，3575 bytes（HTML 錯誤頁，無 robots 指令行）；https://www.cib.npa.gov.tw/ch/app/news/list?module=news&id=1885 — HTTP 200，text/html; charset=UTF-8，129188 bytes；https://www.npa.gov.tw/ch/app/news/list?module=news&id=2139 — HTTP 200，text/html; charset=UTF-8，150431 bytes
+- 建議下一步：需 owner 決定：列表條目連結、日期標示與警政署新聞同構，npa_news.py 參數化 host/id 即可沿用；惟第 1 頁已有 3/15 與已同步警政署新聞重疊且 serno 跨站相同，接入前需先定 dedup 策略（external_id 應含站別前綴）；若接入，網站僅顯示標題、日期及官方連結，不儲存新聞內文
+
+## 臺北市法規查詢系統 sitemap（laws.gov.taipei）探測結果
+- 探測日期：2026-12-26
+- 請求次數：3（GET https://laws.gov.taipei/robots.txt、GET https://www.laws.taipei.gov.tw/sitemap_law.xml（robots.txt 公告的第一個 Sitemap 網址，回 301）、GET https://laws.gov.taipei/sitemap_law.xml（前者的 redirect 目標）各 1 次，間隔 ≥1 秒；第一個 Sitemap 為 <urlset> 且成功，依探測規則不再抓 sitemap.xml）
+- robots.txt：允許：HTTP 200，text/plain，493 bytes；User-agent: *，Allow: /；Disallow 10 條：/Law/LawDecision/{LawDecisionSearchContent,ContentExport,ContentPrint}、/Law/LawSearch/{LawExport,LawPrint}、/Law/Interpretation/{ContentExport,ContentPrint}、/Law/Judge、/lawsystem、/lawatt；Sitemap: https://www.laws.taipei.gov.tw/sitemap_law.xml、Sitemap: https://www.laws.taipei.gov.tw/sitemap.xml
+- Sitemap 網址：https://laws.gov.taipei/sitemap_law.xml（robots.txt 第一條 Sitemap 行公告 https://www.laws.taipei.gov.tw/sitemap_law.xml，GET 該網址回 HTTP 301、Location: https://laws.gov.taipei/sitemap_law.xml；跟隨 redirect 後此 canonical 網址回 HTTP 200，text/xml，819134 bytes）
+- 網址數：6449 筆 <loc>（根元素為 <urlset>，非 sitemapindex；每筆 <url> 含 <loc> 與 <lastmod>）
+- 前三筆網址：1. https://www.laws.taipei.gov.tw/Law/LawSearch/LawInformation/FL000001；2. https://www.laws.taipei.gov.tw/Law/LawSearch/LawInformation/FL000002；3. https://www.laws.taipei.gov.tw/Law/LawSearch/LawInformation/FL000209
+- 網址格式：https://www.laws.taipei.gov.tw/Law/LawSearch/LawInformation/<FL 代碼>（FL 後接 6 位數字，6449 筆全部同格式）
+- 最新 lastmod：2024-07-08（全部 6449 筆 lastmod 皆為 2024-07-08）
+- 授權：官方頁面未載明（robots.txt 與 sitemap_law.xml 皆無授權條款或資料開放宣告文字）
+- 實際抓取證據：https://laws.gov.taipei/robots.txt — HTTP 200，text/plain，493 bytes；https://www.laws.taipei.gov.tw/sitemap_law.xml — HTTP 301，text/html; charset=UTF-8，162 bytes，Location: https://laws.gov.taipei/sitemap_law.xml；https://laws.gov.taipei/sitemap_law.xml — HTTP 200，text/xml，819134 bytes（Last-Modified: Mon, 08 Jul 2024）
+- 建議下一步：需 owner 決定：公告的 sitemap 網址雖在 www 主機但 301 轉至 canonical 主機後可匿名取得，6449 筆 /Law/LawSearch/LawInformation/<FL 代碼> 提供全臺北市法規頁入口，不需經 403 首頁即可找到各法規頁（應含臺北市政府警察局主管法規，惟 sitemap 未標主管機關、逐筆對應未驗證）；lastmod 皆 2024-07-08 疑為批次重建日期；授權未載明，接進每日同步前需確認授權與機關篩選方式；若接入，網站僅顯示標題、日期、主管機關及官方連結，不顯示全文

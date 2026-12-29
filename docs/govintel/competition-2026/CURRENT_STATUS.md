@@ -18,7 +18,7 @@
 
 目前可查 8 個地方議會：臺北市議會、臺中市議會、臺南市議會、高雄市議會、基隆市議會、新竹市議會、宜蘭縣議會、花蓮縣議會；另有立法院與政府採購紀錄可查。此層只保留中繼資料（標題、案號、日期、機關、授權）與官方連結，不含全文。
 
-`/national/ask`（一句話查詢）僅在 `NATIONAL_ASK_ENABLED=true` 且已設定金鑰時，才把使用者問題文字送往 `MiniMax-M2.7` 解析搜尋條件，並有全域與每 IP 每日呼叫上限；未啟用、未設定金鑰或模型失敗時一律退回規則解析。`/weekly/` 的 AI 週報僅在 `NATIONAL_BRIEF_ENABLED=true` 時，把警政相關紀錄的 ID、管轄與官方標題送往 `MiniMax-M2.7`，不含全文與個人資料；失敗時改以規則分組。
+`/national/ask`（一句話查詢）僅在 `NATIONAL_ASK_ENABLED=true` 時，才把使用者問題文字送往 Cloudflare Workers AI 上的 `Gemma 4 26B` 解析搜尋條件，並有全域與每 IP 每日呼叫上限；未啟用、超過上限或模型失敗時一律退回規則解析。`/weekly/` 的 AI 週報僅在 `NATIONAL_BRIEF_ENABLED=true` 時，把警政相關紀錄的 ID、管轄與官方標題送往 `MiniMax-M2.7`，不含全文與個人資料；失敗時改以規則分組。
 
 `/national/ask` 的回應在結果清單上方附最多 5 句摘要（`answer.sentences`），由程式依查到的紀錄組成、不由模型生成；每句都綁定紀錄 id（`record_ids`），內容為命中筆數、轄區分布、日期最新的紀錄與資料截至日期，查不到時直接寫「查不到符合條件的紀錄」。與 ChatGPT 的對照評測腳本為 `eval/ask-vs-gpt/run.mjs`，公開題目在 `eval/ask-vs-gpt/questions.jsonl`；repo 內尚未存放採計的評測結果，本文件不引用勝率。
 

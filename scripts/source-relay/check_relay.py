@@ -10,6 +10,7 @@ import base64
 import binascii
 import hashlib
 import json
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,6 +22,11 @@ URLS = {
         "https://www.police.taichung.gov.tw/ch/home.jsp?id=1",
     },
 }
+# These publish each release under its own URL; the pages build checks it against
+# the live data.gov.tw listing.
+DOWNLOAD_SOURCES = {"S-028", "CTX-POP"}
+DOWNLOAD_URL = re.compile(
+    r"https://newdatacenter\.taichung\.gov\.tw/api/v1/no-auth/resource\.download\?rid=([0-9A-Fa-f-]{36})")
 MAX_AGE_SECONDS = 15 * 60
 MAX_FUTURE_SECONDS = 300
 MAX_BODY_BYTES = 5 * 1024 * 1024
@@ -31,19 +37,23 @@ KEYS = {
 }
 
 
-def problem(payload: object, *, now: datetime | None = None) -> str | None:
-    """Why this capture must not be published, or None."""
+def problem(payload: object, source_id: str, *, now: datetime | None = None) -> str | None:
+    """Why this capture must not be published as `source_id`, or None."""
     now = now or datetime.now(timezone.utc)
     if not isinstance(payload, dict) or set(payload) != KEYS:
         return "fields"
     if not all(isinstance(payload[key], str) for key in KEYS - {"http_status"}):
         return "types"
-    if payload["schema"] != SCHEMA or payload["source_id"] not in URLS:
+    if payload["schema"] != SCHEMA or source_id not in URLS.keys() | DOWNLOAD_SOURCES:
         return "schema"
+    if payload["source_id"] != source_id:
+        return "source"
     if type(payload["http_status"]) is not int or payload["http_status"] != 200:
         return "http_status"
-    urls = URLS[payload["source_id"]]
-    if payload["requested_url"] not in urls or payload["final_url"] not in urls:
+    if source_id in DOWNLOAD_SOURCES:
+        if not DOWNLOAD_URL.fullmatch(payload["requested_url"]) or payload["final_url"] != payload["requested_url"]:
+            return "url"
+    elif not {payload["requested_url"], payload["final_url"]} <= URLS[source_id]:
         return "url"
     if len(payload["captured_by"]) > 64 or len(payload["content_type"]) > 256:
         return "metadata"
@@ -64,15 +74,24 @@ def problem(payload: object, *, now: datetime | None = None) -> str | None:
         return "body"
     if hashlib.sha256(body).hexdigest() != payload["body_sha256"]:
         return "hash"
+    if source_id in DOWNLOAD_SOURCES:
+        # The download host reports its own errors as HTTP 200 with this object.
+        try:
+            parsed = json.loads(body)
+        except ValueError:
+            parsed = None
+        if isinstance(parsed, dict) and parsed.get("success") is False:
+            return "source_error"
     return None
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 1:
-        print("usage: check_relay.py CAPTURE.json", file=sys.stderr)
+    if len(argv) != 2:
+        print("usage: check_relay.py SOURCE_ID CAPTURE.json", file=sys.stderr)
         return 2
+    source_id = argv[0]
     try:
-        path = Path(argv[0])
+        path = Path(argv[1])
         if path.stat().st_size > MAX_FILE_BYTES:
             print("RELAY_CHECK_FAILED reason=oversized", file=sys.stderr)
             return 1
@@ -80,7 +99,7 @@ def main(argv: list[str]) -> int:
     except (OSError, ValueError) as error:
         print(f"RELAY_CHECK_FAILED reason=unreadable:{type(error).__name__}", file=sys.stderr)
         return 1
-    reason = problem(payload)
+    reason = problem(payload, source_id)
     if reason is not None:
         print(f"RELAY_CHECK_FAILED reason={reason}", file=sys.stderr)
         return 1

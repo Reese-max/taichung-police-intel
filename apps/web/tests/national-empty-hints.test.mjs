@@ -24,11 +24,11 @@ describe("emptyResultHint", () => {
   });
 
   it("hints about non-national jurisdiction", () => {
-    strictEqual(emptyResultHint({ jurisdiction: "臺中市" }), "沒有符合條件的資料。目前只查「臺中市」，可改選「全國」再試。");
+    strictEqual(emptyResultHint({ jurisdiction: "臺中市" }), "沒有符合條件的資料。目前只查「臺中市」，可改選「全部」再試。");
   });
 
-  it("no hint for 全國 jurisdiction", () => {
-    strictEqual(emptyResultHint({ jurisdiction: "全國" }), generic);
+  it("hints for 全國 jurisdiction", () => {
+    strictEqual(emptyResultHint({ jurisdiction: "全國" }), "沒有符合條件的資料。目前只查「全國」，可改選「全部」再試。");
   });
 
   it("hints about kind with label from KIND_LABELS", () => {
@@ -59,7 +59,7 @@ describe("emptyResultHint", () => {
       from: "2026-01-01",
       topic: "police",
     });
-    const expected = "沒有符合條件的資料。1–2 個字只比對標題，可改用 3 個字以上的關鍵字做全文比對。目前只查「桃園市」，可改選「全國」再試。目前只查類型「議會質詢問答」，可改選「全部」再試。目前有日期限制，可放寬或清除日期再試。已勾選「只看警政相關」（依標題判斷，可能漏列），可取消勾選再試。";
+    const expected = "沒有符合條件的資料。1–2 個字只比對標題，可改用 3 個字以上的關鍵字做全文比對。目前只查「桃園市」，可改選「全部」再試。目前只查類型「議會質詢問答」，可改選「全部」再試。目前有日期限制，可放寬或清除日期再試。已勾選「只看警政相關」（依標題判斷，可能漏列），可取消勾選再試。";
     strictEqual(msg, expected);
   });
 });

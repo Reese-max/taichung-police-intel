@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { buildSearchUrl, buildAskUrl, buildAskBody, standaloneQuestionNote, buildFeedUrl, buildNewsDashboardUrl, newsDashboardHome, validateNationalResponse, validateAskResponse, answerCitations, answerKindLabel, uncoveredSourceLinks, errorMessage, KIND_LABELS, JURISDICTIONS, filtersFromQuery, questionFromQuery, wantsQuestionFocus, askShareSearch, filtersShareSearch, emptyResultHint, buildChatPath } from "../../lib/national-search.js";
 import { CHAT_ASK_TIMEOUT_MS, chatLeadFirstAnswer } from "../../lib/national-chat.js";
+import { chatCityLawLinks } from "../../lib/national-chat.js";
 import { addNationalWatch, loadNationalWatches, saveNationalWatches } from "../../lib/national-watches.js";
 import { fetchPoliceNewsFeed, selectPoliceNews } from "../../lib/police-news-feed.js";
 import { answerCopyText } from "../../lib/national-answer-copy.js";
@@ -25,6 +26,7 @@ const EXAMPLE_QUESTIONS = [
   { label: "警政署新聞稿", question: "警政署最近發布了哪些新聞稿？" },
   { label: "開放資料集", question: "警政署有哪些開放資料集？" },
   { label: "警政署法規命令", question: "警政署最近發布了哪些法規命令？" },
+  { label: "憲法法庭判決", question: "憲法法庭最近有哪些判決？" },
 ];
 
 export default function NationalPage() {
@@ -195,7 +197,7 @@ export default function NationalPage() {
   const changed = results && Object.keys(EMPTY).some(key => draft[key] !== results.filters[key]);
   const searchConditions = results && [
     results.filters.q ? `關鍵字「${results.filters.q}」` : "關鍵字不限",
-    `縣市／機關：${results.filters.jurisdiction || "全國"}`,
+    `縣市／機關：${results.filters.jurisdiction || "全部"}`,
     `類型：${KIND_LABELS[results.filters.kind] || "全部"}`,
     `主題：${results.filters.topic === "police" ? "警政相關" : "不限"}`,
     `排序：${results.filters.sort === "recent" ? "最新收錄" : "依日期"}`,
@@ -214,20 +216,20 @@ export default function NationalPage() {
   try { if (GATEWAY) feedUrl = buildFeedUrl(GATEWAY, draft); } catch { /* Invalid conditions cannot form a feed URL. */ }
   const fallbackReasons = {
     DISABLED: "AI 解析功能未啟用", KEY_MISSING: "AI 解析服務尚未設定",
-    DAILY_BUDGET_EXCEEDED: "今日 AI 解析額度已用完", PARSER_UNAVAILABLE: "AI 解析服務暫時無法使用",
+    DAILY_BUDGET_EXCEEDED: "今日 AI 解析額度已用完，每天上午 8 點重新計算", PARSER_UNAVAILABLE: "AI 解析服務暫時無法使用",
     MODEL_NO_RESULTS: "AI 解析的條件查無結果", MODEL_TIMEOUT: "AI 解析逾時",
     MODEL_OUTPUT_INVALID: "AI 解析結果格式不正確", BUDGET_STORE_ERROR: "AI 額度紀錄暫時無法使用",
   };
   const newsUrl = results && state !== "loading" ? buildNewsDashboardUrl(results.filters.q) : "";
   const newsItems = newsUrl && newsFeed ? selectPoliceNews(newsFeed, results.filters.q) : [];
-  const officialLinks = results?.answer ? uncoveredSourceLinks(results.answer.sentences) : [];
+  const officialLinks = results?.answer ? [...uncoveredSourceLinks(results.answer.sentences), ...chatCityLawLinks(results.answer, results.filters)] : [];
   const leadAnswer = results?.answer ? chatLeadFirstAnswer(results.answer) : null;
   const chatPath = results?.answer ? buildChatPath(results.standalone_question || results.question) : "";
 
   return <main className="national-page" aria-labelledby="national-title">
     <header className="national-header">
       <h1 id="national-title">警察工作知識查詢</h1>
-      <p>用一句話查議會質詢與答復、立法院議案、政府採購、警政統計通報、警政署新聞稿、打詐執行成效與開放資料集等官方公開資料；每筆結果都附官方原文連結，官方未提供日期者會註明。</p>
+      <p>用一句話查議會質詢與答復、立法院議案、政府採購、警政統計通報、警政署新聞稿、刑事局破案快訊、打詐執行成效、開放資料集、警政署法規命令、法規草案預告、憲法法庭判決與大法官解釋等官方公開資料；每筆結果都附官方原文連結，官方未提供日期者會註明。</p>
     </header>
 
     <form className="national-form" onSubmit={event => { event.preventDefault(); ask(); }}>
@@ -256,7 +258,7 @@ export default function NationalPage() {
           <div className="national-jurisdiction-control">
             <span aria-hidden="true">縣市／機關</span>
             <select id="national-jurisdiction" aria-describedby="national-jurisdiction-help" {...field("jurisdiction")}>
-              <option value="">全國</option>
+              <option value="">全部</option>
               {JURISDICTIONS.map(value => <option key={value} value={value}>{value}</option>)}
             </select>
           </div>
@@ -315,15 +317,16 @@ export default function NationalPage() {
             {watchNotice?.text || "這個搜尋已在我的追蹤中。"} <a href={`${BASE_PATH}/tracking/`}>查看我的追蹤</a>
           </span>}
         </p>}
-        {results?.parser && <p>{results.parser.kind === "llm" ? "AI 解析（MiniMax-M2.7）" : `規則解析${results.parser.fallback_reason ? `（${fallbackReasons[results.parser.fallback_reason] || "AI 解析暫時無法使用"}）` : ""}`}</p>}
+        {results?.parser && <p>{results.parser.kind === "llm" ? `AI 解析（${results.parser.model ?? "模型"}）` : `規則解析${results.parser.fallback_reason ? `（${fallbackReasons[results.parser.fallback_reason] || "AI 解析暫時無法使用"}）` : ""}`}</p>}
         {results && standaloneQuestionNote(results.question, results.standalone_question) && <p className="national-standalone-question">{standaloneQuestionNote(results.question, results.standalone_question)}</p>}
         {results?.notice !== undefined && <p>{results.notice}</p>}
         {changed && <p>條件已修改，請重新搜尋；「載入更多」仍沿用上次搜尋條件。</p>}
         {state === "error" && results && <p>目前保留先前結果，可按「載入更多」重試。</p>}
       </div>
       <details className="national-notice">
-        <summary><span>目前能查：六都議會質詢與答復、立法院議案與質詢、政府採購、警政統計通報、警政署新聞稿、打詐執行成效、警政署開放資料集、警政署法規命令、警政署法規草案預告</span><span>了解更多</span></summary>
+        <summary><span>目前能查：六都議會質詢與答復、立法院議案與質詢、政府採購、警政統計通報、警政署新聞稿、刑事局破案快訊、打詐執行成效、警政署開放資料集、警政署法規命令、警政署法規草案預告、憲法法庭判決、大法官解釋</span><span>了解更多</span></summary>
         <p>每筆結果都附官方原文連結，官方未提供日期者會註明，請以官方原文為準；本站只顯示摘要與每段不超過 120 字的引文。高雄市議會只列目錄與官方連結。警政統計只收錄內政部警政署警政統計通報的標題、日期與摘要，數字請開啟官方原文查證；警政署新聞稿只列標題、日期與官方連結；打詐執行成效為警政署打詐儀錶板的每月數字，官方未提供發布日期；開放資料集只列內政部警政署在政府資料開放平臺的資料集名稱與連結；警政署法規命令與法規草案預告只列內政部警政署全球資訊網公告的標題、日期與官方連結，不含法規條文全文。法規條文與警政署函釋尚未收錄。資料每日更新。</p>
+        <p>憲法法庭判決與大法官解釋只列司法院公布的字號、日期與案由，不含判決或解釋全文；刑事局破案快訊只列內政部警政署刑事警察局網站的標題、發布日期與官方連結，不含內文。</p>
       </details>
     </div>
 

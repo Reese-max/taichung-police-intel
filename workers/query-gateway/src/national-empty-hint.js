@@ -82,6 +82,11 @@ export const FRAUD_STATISTIC_KIND_SUGGESTION = "不限打詐執行成效，改�
 export const DATASET_KIND_SUGGESTION = "不限開放資料集，改查議會質詢、立法院與採購等全部紀錄";
 export const LAW_ORDER_KIND_SUGGESTION = "不限警政署法規命令，改查議會質詢、立法院與採購等全部紀錄";
 export const LAW_DRAFT_KIND_SUGGESTION = "不限警政署法規草案預告，改查議會質詢、立法院與採購等全部紀錄";
+export const CONSTITUTIONAL_JUDGMENT_KIND_SUGGESTION = "不限憲法法庭判決，改查議會質詢、立法院與採購等全部紀錄";
+export const CONSTITUTIONAL_INTERPRETATION_KIND_SUGGESTION = "不限大法官解釋，改查議會質詢、立法院與採購等全部紀錄";
+export const CIB_CASE_NEWS_KIND_SUGGESTION = "不限刑事局破案快訊，改查議會質詢、立法院與採購等全部紀錄";
+export const NATIONAL_JURISDICTION_SUGGESTION = "拿掉轄區「全國」，改查各縣市與中央機關的全部紀錄";
+export const LY_JURISDICTION_SUGGESTION = "拿掉「立法院」限制，改查議會質詢、採購與警政署等全部紀錄";
 
 export function emptyResultHintSentence(filters, question, councilor) {
   if (typeof filters !== "object" || filters === null) return null;
@@ -100,7 +105,13 @@ export function emptyResultHintSentence(filters, question, councilor) {
     suggestions.push(`換較短的關鍵字或同義詞（原關鍵字「${q.length > 50 ? q.slice(0, 50) : q}」）`);
   }
   if (typeof filters.jurisdiction === "string" && filters.jurisdiction) {
-    suggestions.push(`拿掉轄區「${filters.jurisdiction}」改查全國`);
+    if (filters.jurisdiction === "全國") {
+      suggestions.push(NATIONAL_JURISDICTION_SUGGESTION);
+    } else if (filters.jurisdiction === "立法院") {
+      suggestions.push(LY_JURISDICTION_SUGGESTION);
+    } else {
+      suggestions.push(`拿掉轄區「${filters.jurisdiction}」改查全國`);
+    }
   } else if (filters.region === "six") {
     suggestions.push("拿掉六都限制改查全國");
   }
@@ -122,6 +133,12 @@ export function emptyResultHintSentence(filters, question, councilor) {
     suggestions.push(LAW_ORDER_KIND_SUGGESTION);
   } else if (filters.kind === "police_law_draft") {
     suggestions.push(LAW_DRAFT_KIND_SUGGESTION);
+  } else if (filters.kind === "constitutional_judgment") {
+    suggestions.push(CONSTITUTIONAL_JUDGMENT_KIND_SUGGESTION);
+  } else if (filters.kind === "constitutional_interpretation") {
+    suggestions.push(CONSTITUTIONAL_INTERPRETATION_KIND_SUGGESTION);
+  } else if (filters.kind === "cib_case_news") {
+    suggestions.push(CIB_CASE_NEWS_KIND_SUGGESTION);
   }
   if (suggestions.length === 0) {
     suggestions.push("寫出轄區（例如臺中市）、議員姓名或具體主題（例如酒駕、詐騙）");
@@ -139,7 +156,7 @@ export function emptyResultHintSentence(filters, question, councilor) {
 }
 
 export const UNCOVERED_JUDGMENT_KEYWORDS = ["判決", "裁判書", "判例", "判刑", "判幾年", "起訴書", "不起訴", "大法官解釋", "釋字", "憲法法庭"];
-export const UNCOVERED_JUDGMENT_NOTE = "本站目前沒有收錄法院判決、裁判書與檢察機關起訴書；判決內容請以司法院裁判書查詢系統等官方網站為準，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是判決或起訴書。";
+export const UNCOVERED_JUDGMENT_NOTE = "本站目前沒有收錄法院判決、裁判書與檢察機關起訴書，只收錄憲法法庭判決與大法官解釋的字號、日期與案由（可改問「憲法法庭最近有哪些判決？」或「大法官最近有哪些解釋？」）；判決內容請以司法院裁判書查詢系統等官方網站為準，以下若有紀錄，除憲法法庭判決與大法官解釋外，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是判決或起訴書。";
 
 export function uncoveredJudgmentSentence(question) {
   if (typeof question !== "string") return null;
@@ -274,4 +291,30 @@ export function uncoveredCouncilorProfileSentence(question) {
   if (typeof question !== "string") return null;
   if (!UNCOVERED_COUNCILOR_PROFILE_PATTERN.test(question)) return null;
   return { text: UNCOVERED_COUNCILOR_PROFILE_NOTE, record_ids: [] };
+}
+
+// 依 docs/govintel/POLICE_KNOWLEDGE_SOURCES.md「大法官解釋列表（cons.judicial.gov.tw）探測結果」：釋字第1–813號俱全，最新公布於 2021-12-24。
+export const LAST_INTERPRETATION_NUMBER = 813;
+
+const INTERPRETATION_NUMBER_PATTERN = /釋字\s*第?\s*([0-9０-９]{1,4})\s*號?/;
+
+export function interpretationBeyondLastSentence(question) {
+  if (typeof question !== "string") return null;
+  const match = question.match(INTERPRETATION_NUMBER_PATTERN);
+  if (match === null) return null;
+  const digits = match[1].replace(/[０-９]/g, char => String(char.charCodeAt(0) - 0xFF10)).replace(/^0+/, "");
+  if (digits === "") return null;
+  const n = Number.parseInt(digits, 10);
+  if (n <= LAST_INTERPRETATION_NUMBER) return null;
+  return { text: "大法官解釋只到釋字第813號（2021-12-24 公布），沒有釋字第" + n + "號；111 年起改由憲法法庭以「憲判字」作出判決，可改問「憲法法庭最近有哪些判決？」。", record_ids: [] };
+}
+
+export const CIB_CASE_NEWS_TITLE_ONLY_NOTE = "刑事局破案快訊只收錄刑事警察局網站公布的標題、發布日期與官方連結，不含新聞內文；嫌犯人數、查扣物品與案情細節請開啟下列各筆官方原文查證。";
+
+export function cibCaseNewsTitleOnlySentence(filters, records) {
+  if (filters === null || typeof filters !== "object") return null;
+  if (filters.kind !== "cib_case_news") return null;
+  if (!Array.isArray(records)) return null;
+  if (!records.some(record => record !== null && typeof record === "object" && record.kind === "cib_case_news")) return null;
+  return { text: CIB_CASE_NEWS_TITLE_ONLY_NOTE, record_ids: [] };
 }

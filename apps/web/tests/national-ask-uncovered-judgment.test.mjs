@@ -6,7 +6,7 @@ import worker from "../../../workers/query-gateway/src/index.js";
 import { uncoveredJudgmentSentence, UNCOVERED_JUDGMENT_NOTE } from "../../../workers/query-gateway/src/national-empty-hint.js";
 
 test("uncoveredJudgmentSentence returns the judgment coverage note", () => {
-  assert.equal(UNCOVERED_JUDGMENT_NOTE, "本站目前沒有收錄法院判決、裁判書與檢察機關起訴書；判決內容請以司法院裁判書查詢系統等官方網站為準，以下若有紀錄，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是判決或起訴書。");
+  assert.equal(UNCOVERED_JUDGMENT_NOTE, "本站目前沒有收錄法院判決、裁判書與檢察機關起訴書，只收錄憲法法庭判決與大法官解釋的字號、日期與案由（可改問「憲法法庭最近有哪些判決？」或「大法官最近有哪些解釋？」）；判決內容請以司法院裁判書查詢系統等官方網站為準，以下若有紀錄，除憲法法庭判決與大法官解釋外，是議會、立法院、採購或警政署資料中提到相關主題的紀錄，不是判決或起訴書。");
   assert.deepEqual(uncoveredJudgmentSentence("臺中市酒駕致死的判決怎麼判？"), {
     text: UNCOVERED_JUDGMENT_NOTE,
     record_ids: [],

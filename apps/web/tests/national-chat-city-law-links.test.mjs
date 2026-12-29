@@ -10,6 +10,7 @@ const law = { sentences: [{ text: "本站目前還沒有收錄法規條文與函
 
 test("chatCityLawLinks returns the asked city's official regulation system", () => {
   assert.deepEqual(chatCityLawLinks(law, { jurisdiction: "臺中市" }), [
+    { label: "臺中市政府警察局主管法規（警察類）", url: "https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M&CategoryID=0313" },
     { label: "臺中市政府主管法規共用系統", url: "https://law.taichung.gov.tw/" },
   ]);
   assert.deepEqual(chatCityLawLinks(law, { jurisdiction: "新北市" }), [
@@ -26,9 +27,12 @@ test("chatCityLawLinks returns the asked city's official regulation system", () 
 });
 
 test("chatCityLawLinks normalizes 台 and surrounding whitespace", () => {
-  const link = { label: "臺中市政府主管法規共用系統", url: "https://law.taichung.gov.tw/" };
-  assert.deepEqual(chatCityLawLinks(law, { jurisdiction: "台中市" }), [link]);
-  assert.deepEqual(chatCityLawLinks(law, { jurisdiction: " 臺中市 " }), [link]);
+  const links = [
+    { label: "臺中市政府警察局主管法規（警察類）", url: "https://law.taichung.gov.tw/LawCategoryMain.aspx?type=M&CategoryID=0313" },
+    { label: "臺中市政府主管法規共用系統", url: "https://law.taichung.gov.tw/" },
+  ];
+  assert.deepEqual(chatCityLawLinks(law, { jurisdiction: "台中市" }), links);
+  assert.deepEqual(chatCityLawLinks(law, { jurisdiction: " 臺中市 " }), links);
 });
 
 test("chatCityLawLinks returns no link for unlisted or missing jurisdictions", () => {

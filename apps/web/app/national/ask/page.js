@@ -4,18 +4,18 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../../../lib/national-search.js";
 import { CHAT_STARTER_QUESTIONS, CHAT_ASK_TIMEOUT_MS, CHAT_QUESTION_LIMIT, chatDraftCount, chatDraftAfterSend, shouldSubmitOnKey, chatQuestionFromQuery, chatUrlWithoutQuery, chatShareUrl, chatHistory, chatAnswerSources, chatLeadFirstAnswer, chatSourceDetails, chatAnswerSections, chatAnswerFooter, chatCityLawLinks, chatErrorMessage, chatPendingStatus, chatPendingAnnouncement, retryTarget, regenerateTarget, editTarget, chatFollowUpSuggestions, chatEmptyRetrySuggestions, chatAnswerNotes, chatFocusTarget, chatSentenceRefs, chatComposerHeight, chatSearchPagePath, chatArrivalAnnouncement, chatDrawerTabTarget, chatTurnTimeLabel, chatNoAnswerMessage, chatShowsSuggestions, chatCopyButtonLabel, chatOtherRecords, chatPlainText } from "../../../lib/national-chat.js";
-import { answerCopyText } from "../../../lib/national-answer-copy.js";
+import { answerCopyText, withOfficialLinks } from "../../../lib/national-answer-copy.js";
 import { chatConversationCopyText } from "../../../lib/national-chat-export.js";
 import { chatScrollTarget, chatScrollBehavior } from "../../../lib/national-chat-scroll.js";
 import { chatQueryAdjustments } from "../../../lib/national-chat-adjustments.js";
-import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, clearConversations, conversationTitle, conversationListItems, conversationDateLabel, isChatStorageEvent, conversationFocusAfterDelete, filterConversations } from "../../../lib/national-chat-store.js";
+import { getChatStorage, loadConversations, saveConversations, upsertConversation, removeConversation, clearConversations, conversationTitle, conversationListItems, conversationDateLabel, conversationLimitNote, isChatStorageEvent, conversationFocusAfterDelete, filterConversations, chatDocumentTitle } from "../../../lib/national-chat-store.js";
 import { fetchPoliceNewsFeed } from "../../../lib/police-news-feed.js";
 import { chatRelatedNews } from "../../../lib/national-chat-news.js";
 import "../national.css";
 
 const GATEWAY = (process.env.NEXT_PUBLIC_QUERY_GATEWAY_URL || "").trim();
 
-const CHAT_COVERAGE_TEXT = "目前能查：六都議會質詢與答復、立法院議案與質詢、政府採購、警政統計通報、警政署新聞稿、打詐執行成效、開放資料集、警政署法規命令、警政署法規草案預告";
+const CHAT_COVERAGE_TEXT = "目前能查：六都議會質詢與答復、立法院議案與質詢、政府採購、警政統計通報、警政署新聞稿、刑事局破案快訊、打詐執行成效、開放資料集、警政署法規命令、警政署法規草案預告、憲法法庭判決、大法官解釋";
 
 let chatNewsFeedPromise = null;
 function loadChatNewsFeed() {
@@ -36,7 +36,7 @@ function ChatRelatedNews({ data }) {
   return <div className="national-chat-news">
     <p>相關新聞（媒體報導，不是官方資料）：<a href={dashboardUrl} target="_blank" rel="noopener noreferrer">在新聞儀表板查看「{keyword}」的報導（另開視窗）</a></p>
     {items.length > 0 && <ul aria-label="相關新聞（媒體報導，不是官方資料）">
-      {items.map(item => <li key={item.url}><a href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a>{` · ${item.publisher} · ${item.date || "日期未提供"}`}</li>)}
+      {items.map(item => <li key={item.url}><a href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`${item.title}（媒體報導，另開視窗）`}>{item.title}</a>{` · ${item.publisher} · ${item.date || "日期未提供"}`}</li>)}
     </ul>}
   </div>;
 }
@@ -68,7 +68,7 @@ function ChatAnswer({ turn }) {
     </ol>}
     {officialLinks.length > 0 && <p className="national-chat-official-links">
       查官方網站：
-      {officialLinks.map((link, index) => <Fragment key={link.url}>{index > 0 && "、"}<a href={link.url} target="_blank" rel="noopener noreferrer">{link.label}</a></Fragment>)}
+      {officialLinks.map((link, index) => <Fragment key={link.url}>{index > 0 && "、"}<a href={link.url} target="_blank" rel="noopener noreferrer" aria-label={`${link.label}（另開視窗）`}>{link.label}</a></Fragment>)}
     </p>}
     {footer.asOf !== "" && <p className="national-chat-as-of">資料截至 {footer.asOf}</p>}
     <ChatRelatedNews data={turn.data} />
@@ -159,6 +159,10 @@ export default function NationalAskPage() {
       block: "start",
       behavior: chatScrollBehavior(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true),
     });
+  }, [turns]);
+
+  useEffect(() => {
+    document.title = chatDocumentTitle(turns);
   }, [turns]);
 
   useEffect(() => {
@@ -315,7 +319,7 @@ export default function NationalAskPage() {
   }
 
   async function copyTurn(turn) {
-    const text = answerCopyText(turn.question, chatLeadFirstAnswer(turn.data?.answer), turn.data?.records);
+    const text = withOfficialLinks(answerCopyText(turn.question, chatLeadFirstAnswer(turn.data?.answer), turn.data?.records), [...chatAnswerFooter(turn.data?.answer).officialLinks, ...chatCityLawLinks(turn.data?.answer, turn.data?.filters)]);
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
@@ -387,6 +391,7 @@ export default function NationalAskPage() {
       <button type="button" className="national-chat-history-close" ref={historyCloseRef} onClick={closeHistory}>關閉對話紀錄</button>
       <h2>對話紀錄</h2>
       <p>只存在這個瀏覽器</p>
+      {conversationLimitNote(conversations) && <p className="national-chat-history-limit">{conversationLimitNote(conversations)}</p>}
       {conversations.length > 0 && <>
         <label htmlFor='national-chat-history-search'>搜尋對話紀錄</label>
         <input id='national-chat-history-search' type='search' value={historyQuery} onChange={e => setHistoryQuery(e.target.value)} />

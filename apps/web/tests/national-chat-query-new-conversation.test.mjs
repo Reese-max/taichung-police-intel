@@ -4,7 +4,7 @@ import test from "node:test";
 import { CHAT_ASK_TIMEOUT_MS, chatQuestionFromQuery, chatDraftCount, chatDraftAfterSend, chatFocusTarget, chatHistory, chatErrorMessage } from "../lib/national-chat.js";
 import { chatScrollTarget, chatScrollBehavior } from "../lib/national-chat-scroll.js";
 import { buildAskUrl, buildAskBody, validateAskResponse } from "../lib/national-search.js";
-import { filterConversations } from "../lib/national-chat-store.js";
+import { filterConversations, chatDocumentTitle } from "../lib/national-chat-store.js";
 
 const page = await readFile(new URL("../app/national/ask/page.js", import.meta.url), "utf8");
 
@@ -42,7 +42,7 @@ function chatHarness(search) {
   const render = new Function('useState', 'useRef', 'useEffect', 'getChatStorage', 'loadConversations',
     'saveConversations', 'upsertConversation', 'conversationTitle', 'chatQuestionFromQuery', 'chatFocusTarget',
     'chatScrollTarget', 'chatScrollBehavior', 'chatHistory', 'chatErrorMessage', 'buildAskUrl', 'buildAskBody',
-    'validateAskResponse', 'fetch', 'setInterval', 'clearInterval', 'document', 'window', 'GATEWAY', 'CHAT_ASK_TIMEOUT_MS', 'chatDraftCount', 'chatDraftAfterSend', 'filterConversations',
+    'validateAskResponse', 'fetch', 'setInterval', 'clearInterval', 'document', 'window', 'GATEWAY', 'CHAT_ASK_TIMEOUT_MS', 'chatDraftCount', 'chatDraftAfterSend', 'filterConversations', 'chatDocumentTitle',
     `${body}\nreturn { getTurns: () => turns, getConversationId: () => conversationId, getConversations: () => conversations };`);
   function flush() {
     do {
@@ -53,7 +53,7 @@ function chatHarness(search) {
         () => 'title', chatQuestionFromQuery, chatFocusTarget, chatScrollTarget, chatScrollBehavior,
         chatHistory, chatErrorMessage, buildAskUrl, buildAskBody, validateAskResponse,
         fetchStub, () => 0, () => {},
-        { getElementById: () => null }, { location: { search } }, 'https://gateway.example', CHAT_ASK_TIMEOUT_MS, chatDraftCount, chatDraftAfterSend, filterConversations);
+        { getElementById: () => null }, { location: { search } }, 'https://gateway.example', CHAT_ASK_TIMEOUT_MS, chatDraftCount, chatDraftAfterSend, filterConversations, chatDocumentTitle);
       const callbacks = effects;
       callbacks.forEach(effect => effect());
     } while (pending);
