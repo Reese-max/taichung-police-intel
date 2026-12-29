@@ -846,6 +846,19 @@ export async function writeLlmAnswer(question, records, env) {
   } finally { clearTimeout(timer); }
 }
 
+// 「警察局」「警政」這類泛稱只重述領域而非主題詞：高雄議會目錄與臺北書面質詢的
+// 標題不含這些字，留成 q 會把該答的質詢濾成零筆；議會範圍內改用 police 主題。
+export function genericPoliceCouncilTopic(filters, question, councilScope) {
+  if (councilScope !== true || filters.kind !== undefined || typeof filters.q !== "string"
+    || !/^(?:警政|警察|治安|警察局|警局|警方|警察局長)$/.test(filters.q.trim())
+    || /提案|議案|法案|修法|總質詢/.test(question)
+    || councilorNameFromQuestion(question) !== null) return filters;
+  const next = { ...filters };
+  delete next.q;
+  next.topic = "police";
+  return next;
+}
+
 export async function handleNationalAsk(request, env, responseJson) {
   const reply = (payload, status) => responseJson(payload, status, request, env);
   if (request.method !== "POST") return reply({ error: "NOT_FOUND" }, 404);
@@ -905,6 +918,7 @@ export async function handleNationalAsk(request, env, responseJson) {
         if ((STATS_BULLETIN_QUESTION.test(question) && !STATS_BULLETIN_EXCLUDE.test(question)) || (PRESS_RELEASE_QUESTION.test(question) && !PRESS_RELEASE_EXCLUDE.test(question)) || (FRAUD_STATISTIC_QUESTION.test(question) && !FRAUD_STATISTIC_EXCLUDE.test(question)) || (DATASET_QUESTION.test(question) && !DATASET_EXCLUDE.test(question)) || (LAW_ORDER_QUESTION.test(question) && !LAW_ORDER_EXCLUDE.test(question)) || (LAW_DRAFT_QUESTION.test(question) && !LAW_DRAFT_EXCLUDE.test(question)) || (CONSTITUTIONAL_JUDGMENT_QUESTION.test(question) && !CONSTITUTIONAL_JUDGMENT_EXCLUDE.test(question)) || (CONSTITUTIONAL_INTERPRETATION_QUESTION.test(question) && !CONSTITUTIONAL_INTERPRETATION_EXCLUDE.test(question)) || (CIB_CASE_NEWS_QUESTION.test(question) && !CIB_CASE_NEWS_EXCLUDE.test(question)) || lawOrderName(question) !== null
           // 「某議員提過哪些提案」: q is then the name alone, but bill titles do not name the proposer; the rules ask by proposer.
           || (filters.q === councilorNameFromQuestion(question) && /提案|議案/.test(question))) filters = rulesFilters(question);
+        filters = genericPoliceCouncilTopic(filters, question, councilScope);
         parser = { kind: "llm", model: parseModel }; }
       catch (error) {
         modelSnippet = error?.modelSnippet;

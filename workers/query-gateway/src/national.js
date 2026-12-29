@@ -94,7 +94,10 @@ function searchQuery(params, feed = false) {
   if (params.has("topic")) {
     const topics = params.getAll("topic");
     if (topics.length !== 1 || topics[0] !== "police") throw new Error("invalid topic");
-    conditions.push("r.id IN (SELECT record_id FROM police_records)");
+    // Kaohsiung 警消衛環 transcripts are police-committee meetings whose titles carry no police term.
+    conditions.push(scopeCouncil
+      ? "r.id IN (SELECT record_id FROM police_records UNION SELECT id FROM records WHERE source_id = 'N-COUNCIL-KHH-CAT' AND instr(case_number, '警消衛環') > 0)"
+      : "r.id IN (SELECT record_id FROM police_records)");
   }
   if (params.has("region")) {
     const regions = params.getAll("region");
