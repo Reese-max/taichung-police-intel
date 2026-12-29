@@ -1,3 +1,4 @@
+import { BILL_KINDS, INTERPELLATION_KINDS, councilRecordType, typedCouncilFilters } from "./national-council-type.js";
 import { handleNational } from "./national.js";
 import { buildAskAnswer } from "./national-answer.js";
 import { councilWrittenTopicSentence, councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilQaUnclearReplySentence, UNCLEAR_REPLY_PREFIX, councilQaImprovementPledgeSentence, IMPROVEMENT_PLEDGE_PREFIX, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence, txgBillReviewSession, councilBillReviewDatesSentence, asksTermGrowth, councilTermGrowthSentence, councilQaTermAnswerSentence, TERM_ANSWER_PREFIX, councilQaLatestDaySentence, LATEST_DAY_PREFIX, asksLatestFollowup, councilQaLatestDayFollowupSentence, meetingTypeFromQuestion, CROSS_CITY_JURISDICTIONS, asksLatestSession, councilCatalogEveryDateSentence } from "./national-forecast.js";
@@ -882,6 +883,7 @@ export async function handleNationalAsk(request, env, responseJson) {
   question = followupWithoutTopic ? `${resolvedQuestion}；${rawQuestion}` : resolvedQuestion;
   await recordVisitor(env, taipeiDay(), request.headers.get("CF-Connecting-IP") || "anonymous");
   const councilScope = asksCouncilRecords(question);
+  const councilType = councilScope ? councilRecordType(question) : null;
 
   const workersAi = usesWorkersAi(env), parseModel = workersAi ? PARSE_MODEL_NAME : MODEL;
   let filters = rulesFiltersWithPeriod(resolvedQuestion, taipeiDay()), parser = { kind: "rules" }, modelSnippet, fetchError, llmFilters;
@@ -917,7 +919,7 @@ export async function handleNationalAsk(request, env, responseJson) {
         if (filters.topic === "police" && typeof filters.q === "string" && /^(?:警政|警察|治安)$/.test(filters.q.trim())) delete filters.q;
         if ((STATS_BULLETIN_QUESTION.test(question) && !STATS_BULLETIN_EXCLUDE.test(question)) || (PRESS_RELEASE_QUESTION.test(question) && !PRESS_RELEASE_EXCLUDE.test(question)) || (FRAUD_STATISTIC_QUESTION.test(question) && !FRAUD_STATISTIC_EXCLUDE.test(question)) || (DATASET_QUESTION.test(question) && !DATASET_EXCLUDE.test(question)) || (LAW_ORDER_QUESTION.test(question) && !LAW_ORDER_EXCLUDE.test(question)) || (LAW_DRAFT_QUESTION.test(question) && !LAW_DRAFT_EXCLUDE.test(question)) || (CONSTITUTIONAL_JUDGMENT_QUESTION.test(question) && !CONSTITUTIONAL_JUDGMENT_EXCLUDE.test(question)) || (CONSTITUTIONAL_INTERPRETATION_QUESTION.test(question) && !CONSTITUTIONAL_INTERPRETATION_EXCLUDE.test(question)) || (CIB_CASE_NEWS_QUESTION.test(question) && !CIB_CASE_NEWS_EXCLUDE.test(question)) || lawOrderName(question) !== null
           // 「某議員提過哪些提案」: q is then the name alone, but bill titles do not name the proposer; the rules ask by proposer.
-          || (filters.q === councilorNameFromQuestion(question) && /提案|議案/.test(question))) filters = rulesFilters(question);
+          || (filters.q === councilorNameFromQuestion(question) && /提案|議案/.test(question))) filters = typedCouncilFilters(rulesFilters(question), councilType);
         filters = genericPoliceCouncilTopic(filters, question, councilScope);
         parser = { kind: "llm", model: parseModel }; }
       catch (error) {
@@ -950,13 +952,21 @@ export async function handleNationalAsk(request, env, responseJson) {
     for (const [key, value] of Object.entries(searchFilters)) url.searchParams.set(key, value);
     if (typeof sort === "string") url.searchParams.set("sort", sort);
     if (councilScope) url.searchParams.set("scope", "council");
+    if (councilType !== null) url.searchParams.set("council_type", councilType);
     url.searchParams.set("limit", String(Number.isSafeInteger(options?.limit) && options.limit >= 1 ? options.limit : 20));
     if (typeof options?.cursor === "string") url.searchParams.set("cursor", options.cursor);
     if (!searchFilters.jurisdiction) url.searchParams.set("facet", "jurisdiction");
-    const found = await handleNational(new Request(url), env, responseJson, options);
+    let found = await handleNational(new Request(url), env, responseJson, options);
+    if (councilType !== null && found.ok && !url.searchParams.has("cursor")
+      && !url.searchParams.has("from") && !url.searchParams.has("to")
+      && (await found.clone().json()).records.length === 0) {
+      url.searchParams.delete("council_type");
+      found = await handleNational(new Request(url), env, responseJson, options);
+    }
     if (twin === undefined || searchFilters.jurisdiction !== firstPlace || !found.ok || (await found.clone().json()).records.length > 0) return found;
     return searchWith({ ...searchFilters, jurisdiction: twin }, sort, options);
   };
+  filters = typedCouncilFilters(filters, councilType);
   let search = await searchWith(filters);
   if (!search.ok) return search;
   let result = await search.json();
@@ -1078,7 +1088,7 @@ export async function handleNationalAsk(request, env, responseJson) {
       termSorted = termSort === "term";
       notice += " 因許多紀錄缺少日期，已捨棄日期範圍重試。";
     } else {
-      filters = rulesFiltersWithPeriod(rulesQuestion, taipeiDay());
+      filters = typedCouncilFilters(rulesFiltersWithPeriod(rulesQuestion, taipeiDay()), councilType);
       parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS", llm_filters: llmFilters, llm_retry: llmRetry };
       console.error("national ask fallback: MODEL_NO_RESULTS");
       search = await searchWith(filters);
@@ -1086,7 +1096,7 @@ export async function handleNationalAsk(request, env, responseJson) {
       result = await search.json();
     }
   } else if (parser.kind === "llm" && result.records.length === 0) {
-    filters = rulesFiltersWithPeriod(rulesQuestion, taipeiDay());
+    filters = typedCouncilFilters(rulesFiltersWithPeriod(rulesQuestion, taipeiDay()), councilType);
     parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS", llm_filters: llmFilters, llm_retry: llmRetry };
     console.error("national ask fallback: MODEL_NO_RESULTS");
     search = await searchWith(filters);
@@ -1211,7 +1221,9 @@ export async function handleNationalAsk(request, env, responseJson) {
       }
     }
   } catch { source_synced = undefined; }
-  const answer = buildAskAnswer(result.records, { ...total, has_more: typeof result.next_cursor === "string", dropped_range: droppedRange, term_sorted: termSorted, filters: { ...filters, ...bothPlaces, ...(councilScope ? { scope: "council" } : {}) }, jurisdiction_counts: result.jurisdiction_counts, outside_range_counts: outsideRange, asks_interpellation: /質詢/.test(question), source_synced, meeting_type: meetingTypeFromQuestion(question), councilor: councilorName });
+  const resultCouncilType = councilType !== null && result.records.length > 0
+    && result.records.every(record => (councilType === "bill" ? BILL_KINDS : INTERPELLATION_KINDS).includes(record.kind)) ? councilType : null;
+  const answer = buildAskAnswer(result.records, { ...total, has_more: typeof result.next_cursor === "string", dropped_range: droppedRange, term_sorted: termSorted, filters: { ...filters, ...bothPlaces, ...(councilScope ? { scope: "council" } : {}), ...(resultCouncilType !== null ? { council_type: resultCouncilType } : {}) }, jurisdiction_counts: result.jurisdiction_counts, outside_range_counts: outsideRange, asks_interpellation: /質詢/.test(question), source_synced, meeting_type: meetingTypeFromQuestion(question), councilor: councilorName });
   const countSentence = answer.sentences[0];
   const syncSentence = answer.sentences.find(sentence => typeof sentence?.text === "string" && sentence.text.startsWith("這些紀錄最近一次同步於")) ?? null;
   const forecast = councilQaTopicSentence(result.records, { councilor: councilorName, meetingType: meetingTypeFromQuestion(question) });
@@ -1596,7 +1608,7 @@ export async function handleNationalAsk(request, env, responseJson) {
       }
     }
   }
-  return reply({ parser, filters, standalone_question: question, records: [...result.records, ...crossCityExtras, ...citedExtras, ...councilPoolExtras], next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
+  return reply({ parser, filters, standalone_question: question, records: [...result.records, ...crossCityExtras, ...citedExtras, ...councilPoolExtras], next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(resultCouncilType !== null ? { council_type: resultCouncilType } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
 }
 
 export async function handleNationalAskUsage(request, env, responseJson) {

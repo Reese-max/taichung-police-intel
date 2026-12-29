@@ -34,7 +34,7 @@ export function describeFilters(filters) {
     parts.push(`類型 ${DESCRIBED_KINDS[filters.kind]}`);
   }
   if (filters.topic === "police") parts.push("警政主題");
-  if (filters.scope === "council") parts.push("僅限議案與質詢類紀錄");
+  if (filters.scope === "council") parts.push(filters.council_type === "interpellation" ? "僅限質詢類紀錄" : filters.council_type === "bill" ? "僅限議案類紀錄" : "僅限議案與質詢類紀錄");
   return "查詢條件：" + parts.join("、");
 }
 
