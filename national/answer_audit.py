@@ -170,14 +170,14 @@ def tpe_document(page_html):
         marks = [(0, f"警察局（{doc_number}）")]
     else:
         items = list(_TPE_ITEM_RE.finditer(text))
-        segments = [(0, items[0].start() if items else len(text))]
-        segments += [(match.end(),
+        segments = [(0, 0, items[0].start() if items else len(text))]
+        segments += [(match.start(), match.end(),
                       items[index + 1].start() if index + 1 < len(items)
                       else len(text))
                      for index, match in enumerate(items)]
         marks = []
-        for position, end in segments:
-            segment = text[position:end]
+        for position, start, end in segments:
+            segment = text[start:end]
             if (doc_number is None or "警察局" in segment
                     or "分局" in segment):
                 marks.append((position, ""))
@@ -282,15 +282,12 @@ def _document_key(source_id, record):
             raise ValueError("invalid txg-qa external_id")
         UUID(parts[1])
         return parts[1]
-    if source_id in (TPE_QA_SOURCE, TAO_QA_SOURCE):
+    if source_id in (TPE_QA_SOURCE, TAO_QA_SOURCE, TNN_QA_SOURCE):
         url = record.get("official_url")
         if not isinstance(url, str) or not url.strip():
             raise ValueError("record has no official_url")
-        return url
-    if source_id == TNN_QA_SOURCE:
-        url = record.get("official_url")
-        if not isinstance(url, str) or not url.strip():
-            raise ValueError("record has no official_url")
+        if source_id == TPE_QA_SOURCE:
+            return url
         return url.split("#", 1)[0]
     raise ValueError("unsupported source: " + str(source_id))
 
