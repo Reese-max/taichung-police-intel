@@ -1,5 +1,5 @@
 import { handleNational } from "./national.js";
-import { buildAskAnswer } from "./national-answer.js";
+import { buildAskAnswer, POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 import { councilWrittenTopicSentence, councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilQaUnclearReplySentence, UNCLEAR_REPLY_PREFIX, councilQaImprovementPledgeSentence, IMPROVEMENT_PLEDGE_PREFIX, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence, txgBillReviewSession, councilBillReviewDatesSentence, asksTermGrowth, councilTermGrowthSentence, councilQaTermAnswerSentence, TERM_ANSWER_PREFIX, councilQaLatestDaySentence, LATEST_DAY_PREFIX, asksLatestFollowup, councilQaLatestDayFollowupSentence, meetingTypeFromQuestion, CROSS_CITY_JURISDICTIONS, asksLatestSession, councilCatalogEveryDateSentence } from "./national-forecast.js";
 import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGapSentences, replyStatusLabel, applyPendingReplyLead } from "./national-reply-gap.js";
@@ -404,9 +404,21 @@ export function rulesFiltersWithPeriod(question, day) {
   const base = rulesFilters(question);
   if (!asksCouncilRecords(question) || base.kind !== undefined || /提案|議案|法案|修法/.test(question)) return base;
   const range = impliedDateRange(question, day, base.jurisdiction, { vague: false });
-  if (range.from === undefined && range.to === undefined) return base;
+  if (range.from === undefined && range.to === undefined) return openPoliceTopicFilters(base, question);
   // 年份是期間而非關鍵字：重算前先移除，免得「2025 年」留在 q 裡
-  return { ...rulesFilters(question.replace(/(?<![0-9])(?:20\d{2}|1[01]\d)\s*年(?:度)?(?:\s*(?:1[0-2]|0?[1-9])\s*月)?/g, "")), ...range };
+  return openPoliceTopicFilters({ ...rulesFilters(question.replace(/(?<![0-9])(?:20\d{2}|1[01]\d)\s*年(?:度)?(?:\s*(?:1[0-2]|0?[1-9])\s*月)?/g, "")), ...range }, question);
+}
+
+export function openPoliceTopicFilters(filters, question) {
+  if (filters.topic !== "police" || filters.kind !== undefined || typeof filters.q !== "string" || !filters.q.trim()
+    || typeof question !== "string"
+    || !/(?:問|質詢|關心|關注)(?:過|到|了)?(?:的)?(?:哪些|什麼|哪幾[個項])?(?:警政|警察|治安)(?:相關|有關)?(?:的)?(?:議題|主題|問題|事項)/.test(question.replace(/\s/g, ""))
+    || POLICE_SUBTOPIC_TERMS.some(term => filters.q.includes(term))
+    || /對|關於|提到|提及|涉及|提案|議案|法案|修法/.test(question)
+    || councilorNameFromQuestion(question) !== null) return filters;
+  const next = { ...filters };
+  delete next.q;
+  return next;
 }
 
 export function nationalStatsCityNote(question, filters) {
@@ -429,6 +441,10 @@ const COUNT_QUANTIFIER = /^(?:[0-9０-９]{1,2}|[一二兩三四五六七八九�
 const ANSWER_QUALITY_FILLER = /^(?:事|事情|明確|具體|清楚)$/;
 const segmentWords = text => [...new Intl.Segmenter("zh-Hant", { granularity: "word" }).segment(typeof text === "string" ? text : "")]
   .filter(item => item.isWordLike).map(item => item.segment);
+export function ruleTopicWords(q) {
+  if (typeof q !== "string") return [];
+  return [...new Set(segmentWords(q).filter(word => word.length >= 2 && !FOLLOWUP_REFERENCE.test(word) && !FOLLOWUP_FILLER.test(word)))].slice(0, 3);
+}
 const followupRest = current => current.replace(FOLLOWUP_MARK, "").replace(/呢?[？?！!。\s]*$/, "").trim();
 // 回指前一題範圍或時點的詞（其中、當時、上次…），本身即是指稱，分詞前先移除以免殘留成新主題
 const FOLLOWUP_SCOPE_PHRASE = /其中|當時|那時候|那時|當初|最近一次|最新一次|最後一次|上一次|上次|下一次|下次|第一次|首次/g;
@@ -1123,6 +1139,47 @@ export async function handleNationalAsk(request, env, responseJson) {
     }
   }
   const names = found => councilorName === null || found.records.some(record => typeof record?.proposer === "string" && record.proposer.includes(councilorName));
+  const rescueRuleKeyword = async base => {
+    const words = ruleTopicWords(base.q);
+    if (words.length === 0) {
+      const generic = genericPoliceCouncilTopic(base, question, councilScope);
+      if (generic !== base) {
+        try {
+          const retry = await searchWith(generic);
+          if (retry.ok) {
+            const found = await retry.json();
+            if (found.records.length > 0) return { filters: generic, result: found };
+          }
+        } catch { /* A rescue failure must leave the original result intact. */ }
+      }
+      return null;
+    }
+    if (words.length === 1 && words[0] === base.q) return null;
+    const bases = /警察|警政|警局|警方|分局|局長/.test(question) && base.topic === undefined
+      ? [{ ...base, topic: "police" }, base] : [base];
+    for (const candidate of bases) {
+      try {
+        const found = await retrySingleTerms(candidate, words.join(" "));
+        if (!found.error && found.result) return found;
+      } catch { /* Try the next candidate. */ }
+    }
+    return null;
+  };
+  const rescueRules = async () => {
+    if (parser.kind !== "rules" || !councilScope || filters.kind !== undefined || councilorName !== null
+      || /提案|議案|法案|修法/.test(question) || typeof filters.q !== "string" || result.records.length !== 0) return false;
+    const oldQ = filters.q;
+    const rescued = await rescueRuleKeyword(filters);
+    if (!rescued) return false;
+    ({ filters, result } = rescued);
+    notice += filters.q !== undefined
+      ? ` 原關鍵字「${oldQ}」查無結果，已改為比對單一詞「${filters.q}」。`
+      : ` 原關鍵字「${oldQ}」查無結果，已改查警政主題的議會紀錄。`;
+    return true;
+  };
+  const ruleRange = { ...(filters.from !== undefined ? { from: filters.from } : {}), ...(filters.to !== undefined ? { to: filters.to } : {}) };
+  await rescueRules();
+
   // 規則解析帶上的期間查不到（或查到的都不是指名議員的）→ 去掉期間再查，並在答案裡說明期間內沒有紀錄。
   if (parser.kind === "rules" && droppedRange === undefined && (filters.from !== undefined || filters.to !== undefined)
     && (result.records.length === 0 || !names(result))) {
@@ -1150,6 +1207,10 @@ export async function handleNationalAsk(request, env, responseJson) {
       result = accepted.found;
       notice += " 指定期間內查不到符合條件的紀錄，已改列不限日期的結果。";
     } else if (result.records.length === 0) filters = wide; // 期間已試過：空結果提示不該再建議移除它
+  }
+  if (result.records.length === 0 && Object.keys(ruleRange).length > 0 && droppedRange === undefined && await rescueRules()) {
+    droppedRange = ruleRange;
+    notice += " 指定期間內查不到符合條件的紀錄，已改列不限日期的結果。";
   }
   if (!termSorted && filters.from === undefined && filters.to === undefined
     && typeof filters.jurisdiction === "string" && filters.jurisdiction
