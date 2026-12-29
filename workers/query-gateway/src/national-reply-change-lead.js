@@ -17,7 +17,8 @@ export function replyChangeLeadSentence(records, question, keyword = "") {
     const k = keyword.trim();
     if (k !== "" && Array.from(k).length <= 10 && !/[「」。！？\r\n]/.test(k)) {
       const terms = k.split(/\s+/).filter(Boolean);
-      const topical = candidates.filter(record => typeof record.title === "string" && terms.every(term => record.title.includes(term)));
+      const topical = candidates.filter(record => terms.every(term =>
+        (typeof record.title === "string" && record.title.includes(term)) || record.outcome.includes(term)));
       if (topical.length > 0) candidates = topical;
     }
   }
