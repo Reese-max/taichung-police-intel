@@ -1,7 +1,12 @@
-import { councilQaIntentPrefix, REPEAT_PREFIX } from "./national-forecast.js";
+import { councilQaIntentPrefix, REPEAT_PREFIX, REASK_PREFIX, UNCLEAR_REPLY_PREFIX, IMPROVEMENT_PLEDGE_PREFIX, asksLatestFollowup } from "./national-forecast.js";
 import { asksHowPoliceAnswered } from "./national-lead.js";
 import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 import { councilorRankLeadSentence, councilorRankExamplesSentence, forecastLeadSentence, repeatAskerLeadSentence } from "./national-forecast-lead.js";
+import { reaskLeadSentence } from "./national-reask-lead.js";
+import { unclearReplyLeadSentence } from "./national-unclear-reply-lead.js";
+import { improvementPledgeLeadSentence } from "./national-pledge-lead.js";
+import { followupCommitmentLeadSentence } from "./national-followup-lead.js";
+import { councilCaseListSentence } from "./national-council-case-list.js";
 
 const COUNCILOR_RANK_PREFIX = "依本頁質詢問答，提問議員與質詢日期：";
 const FORECAST_PREFIX = "依本頁質詢問答排序，議員較常問警察局的警政詞：";
@@ -12,11 +17,24 @@ const POOL_LEADS = new Map([
   [REPEAT_PREFIX, repeatAskerLeadSentence],
 ]);
 
+// The four follow-up intents answer from up to 220 pooled records with concrete
+// cases; their page-level lead stays the fallback when no case is found.
+const CASE_LIST_LEADS = new Map([
+  [REASK_PREFIX, reaskLeadSentence],
+  [UNCLEAR_REPLY_PREFIX, unclearReplyLeadSentence],
+  [IMPROVEMENT_PLEDGE_PREFIX, improvementPledgeLeadSentence],
+  ["答復中含會後追蹤承諾", followupCommitmentLeadSentence],
+]);
+
 // Pool ranking only pays off for the three single-jurisdiction ranking leads;
 // questions that also ask how the bureau answered keep the page's reply leads.
+// The case-list intents always use the pool, except latest-meeting follow-up
+// questions, which already have a latest-meeting answer.
 export function usesCouncilPool(question) {
   if (typeof question !== "string") return false;
-  if (!POOL_LEADS.has(councilQaIntentPrefix(question))) return false;
+  const prefix = councilQaIntentPrefix(question);
+  if (CASE_LIST_LEADS.has(prefix)) return !asksLatestFollowup(question);
+  if (!POOL_LEADS.has(prefix)) return false;
   return !asksHowPoliceAnswered(question);
 }
 
@@ -79,12 +97,27 @@ const unpage = value => typeof value === "string"
 
 export function applyCouncilPool(sentences, pageRecords, pool, question, { more } = {}) {
   const prefix = councilQaIntentPrefix(question);
-  const leadOf = typeof prefix === "string" ? POOL_LEADS.get(prefix) : undefined;
-  const pooled = leadOf === undefined || !Array.isArray(pool) ? null : leadOf(pool, question);
+  const caseLead = typeof prefix === "string" ? CASE_LIST_LEADS.get(prefix) : undefined;
+  const leadOf = typeof prefix === "string" ? (caseLead ?? POOL_LEADS.get(prefix)) : undefined;
+  let pooled = null;
+  let caseList = false;
+  if (leadOf !== undefined && Array.isArray(pool)) {
+    if (caseLead !== undefined) {
+      pooled = councilCaseListSentence(pool, question);
+      caseList = pooled !== null;
+      if (pooled === null) pooled = caseLead(pool, question);
+    } else {
+      pooled = leadOf(pool, question);
+    }
+  }
   if (pooled === null || !Array.isArray(sentences)) return { sentences, extras: [] };
   const lead = { ...pooled, text: unpage(pooled.text) };
   if (typeof pooled.source_text === "string") lead.source_text = unpage(pooled.source_text);
-  lead.record_ids = limitCitations(pooled.record_ids, pool, lead.text);
+  lead.record_ids = caseList
+    ? (Array.isArray(pooled.record_ids) ? pooled.record_ids : [])
+    : caseLead !== undefined
+      ? (Array.isArray(pooled.record_ids) ? pooled.record_ids.slice(0, 10) : [])
+      : limitCitations(pooled.record_ids, pool, lead.text);
   const pooledExamples = prefix === COUNCILOR_RANK_PREFIX ? councilorRankExamplesSentence(pool, question) : null;
   const examples = pooledExamples === null ? null : { ...pooledExamples, text: unpage(pooledExamples.text) };
   if (examples !== null && typeof pooledExamples.source_text === "string") examples.source_text = unpage(pooledExamples.source_text);
