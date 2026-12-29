@@ -1635,7 +1635,6 @@ export async function handleNationalAsk(request, env, responseJson) {
         if (data === null || typeof data !== "object") { pageFailed = true; break; }
         const rows = Array.isArray(data.records) ? data.records : [];
         cursor = typeof data.next_cursor === "string" ? data.next_cursor : null;
-        if (rows.length === 0) break;
         for (const record of rows) {
           if (!Number.isSafeInteger(record?.id) || seen.has(record.id)) continue;
           seen.add(record.id);
