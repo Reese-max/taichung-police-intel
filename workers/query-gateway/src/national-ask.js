@@ -88,7 +88,7 @@ function taipeiDay() {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
-export function impliedDateRange(question, day, jurisdiction) {
+export function impliedDateRange(question, day, jurisdiction, { vague = true } = {}) {
   if (typeof question !== "string") return {};
   const back = n => new Date(Date.parse(day + "T00:00:00Z") - n * 86400000).toISOString().slice(0, 10);
   const westernYear = value => { const n = Number(value); return n < 200 ? n + 1911 : n; };
@@ -255,7 +255,7 @@ export function impliedDateRange(question, day, jurisdiction) {
     const n = spanNumber(years[1]);
     if (Number.isInteger(n) && n >= 1 && n <= 10) return { from: back(n * 365), to: day };
   }
-  if (/最近|近期/.test(question)) return { from: back(365), to: day };
+  if (vague && /最近|近期/.test(question)) return { from: back(365), to: day };
   return {};
 }
 
@@ -395,6 +395,17 @@ export function asksCouncilRecords(question) {
     && /答復|答覆|回復|回覆|回應|回答|怎麼答|如何答|答應|承諾|被問|被追問|備詢/.test(copy)
     && !/採購|標案|招標|決標|得標|開放資料|資料集/.test(copy)) return true;
   return false;
+}
+
+// 規則解析也套用問句寫明的期間：模型逾時、額度用完或輸出無效而改走規則時，不能因此忽略「2025 年」「最近半年」。
+// 提案、議案多半沒有日期，期間過濾會把它們藏掉；裸「最近／近期」太模糊，結果本來就新的在前。
+export function rulesFiltersWithPeriod(question, day) {
+  const base = rulesFilters(question);
+  if (!asksCouncilRecords(question) || base.kind !== undefined || /提案|議案|法案|修法/.test(question)) return base;
+  const range = impliedDateRange(question, day, base.jurisdiction, { vague: false });
+  if (range.from === undefined && range.to === undefined) return base;
+  // 年份是期間而非關鍵字：重算前先移除，免得「2025 年」留在 q 裡
+  return { ...rulesFilters(question.replace(/(?<![0-9])(?:20\d{2}|1[01]\d)\s*年(?:度)?(?:\s*(?:1[0-2]|0?[1-9])\s*月)?/g, "")), ...range };
 }
 
 export function nationalStatsCityNote(question, filters) {
@@ -860,7 +871,7 @@ export async function handleNationalAsk(request, env, responseJson) {
   const councilScope = asksCouncilRecords(question);
 
   const workersAi = usesWorkersAi(env), parseModel = workersAi ? PARSE_MODEL_NAME : MODEL;
-  let filters = rulesFilters(resolvedQuestion), parser = { kind: "rules" }, modelSnippet, fetchError, llmFilters;
+  let filters = rulesFiltersWithPeriod(resolvedQuestion, taipeiDay()), parser = { kind: "rules" }, modelSnippet, fetchError, llmFilters;
   const llmRetry = { drop_date_range: false, split_keyword: false };
   const ruleTopic = filters.topic;
   const ruleJurisdiction = filters.jurisdiction;
@@ -1053,7 +1064,7 @@ export async function handleNationalAsk(request, env, responseJson) {
       termSorted = termSort === "term";
       notice += " 因許多紀錄缺少日期，已捨棄日期範圍重試。";
     } else {
-      filters = rulesFilters(rulesQuestion);
+      filters = rulesFiltersWithPeriod(rulesQuestion, taipeiDay());
       parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS", llm_filters: llmFilters, llm_retry: llmRetry };
       console.error("national ask fallback: MODEL_NO_RESULTS");
       search = await searchWith(filters);
@@ -1061,7 +1072,7 @@ export async function handleNationalAsk(request, env, responseJson) {
       result = await search.json();
     }
   } else if (parser.kind === "llm" && result.records.length === 0) {
-    filters = rulesFilters(rulesQuestion);
+    filters = rulesFiltersWithPeriod(rulesQuestion, taipeiDay());
     parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS", llm_filters: llmFilters, llm_retry: llmRetry };
     console.error("national ask fallback: MODEL_NO_RESULTS");
     search = await searchWith(filters);
@@ -1096,7 +1107,36 @@ export async function handleNationalAsk(request, env, responseJson) {
       }
     }
   }
-  if (droppedRange === undefined && filters.from === undefined && filters.to === undefined
+  const names = found => councilorName === null || found.records.some(record => typeof record?.proposer === "string" && record.proposer.includes(councilorName));
+  // 規則解析帶上的期間查不到（或查到的都不是指名議員的）→ 去掉期間再查，並在答案裡說明期間內沒有紀錄。
+  if (parser.kind === "rules" && droppedRange === undefined && (filters.from !== undefined || filters.to !== undefined)
+    && (result.records.length === 0 || !names(result))) {
+    const wide = { ...filters };
+    delete wide.from;
+    delete wide.to;
+    const candidates = [];
+    if (councilorName !== null) {
+      if (typeof wide.q === "string" && !wide.q.includes(councilorName)) candidates.push({ ...wide, proposer: councilorName });
+      candidates.push({ ...(wide.jurisdiction ? { jurisdiction: wide.jurisdiction } : {}), proposer: councilorName });
+    }
+    candidates.push(wide);
+    let accepted, wideFound;
+    for (const candidate of candidates) {
+      const retry = await searchWith(candidate);
+      if (!retry.ok) continue;
+      const found = await retry.json();
+      if (candidate === wide) wideFound = found;
+      if (Array.isArray(found.records) && found.records.length > 0 && names(found)) { accepted = { filters: candidate, found }; break; }
+    }
+    if (accepted === undefined && result.records.length === 0 && Array.isArray(wideFound?.records) && wideFound.records.length > 0) accepted = { filters: wide, found: wideFound };
+    if (accepted !== undefined) {
+      droppedRange = { ...(filters.from !== undefined ? { from: filters.from } : {}), ...(filters.to !== undefined ? { to: filters.to } : {}) };
+      filters = accepted.filters;
+      result = accepted.found;
+      notice += " 指定期間內查不到符合條件的紀錄，已改列不限日期的結果。";
+    } else if (result.records.length === 0) filters = wide; // 期間已試過：空結果提示不該再建議移除它
+  }
+  if (!termSorted && filters.from === undefined && filters.to === undefined
     && typeof filters.jurisdiction === "string" && filters.jurisdiction
     && result.records.length > 0
     && result.records.every(record => !(typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)))) {
