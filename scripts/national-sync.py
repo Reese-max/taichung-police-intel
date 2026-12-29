@@ -241,6 +241,9 @@ def main():
                            if adapter_name in ("pcc_web", "txg_qa", "tpe_dq", "ntp_qa", "tnn_qa", "tao_qa", "tpe_qa") else {})
                 if adapter_name in ("ntp_qa", "tnn_qa", "khh_cat", "tpe_qa") and not args.backfill:
                     options["today"] = datetime.now(timezone.utc).date()
+                if (adapter_name == "tpe_qa" and not args.backfill
+                        and not args.dry_run and store is not None):
+                    options["stored_ids"] = store.external_ids(source["national_source_id"])
                 if adapter_name in ("npa_stats", "npa_news"):
                     options["today"] = datetime.now(timezone.utc).date()
                 if adapter_name == "tao_qa" and not args.backfill:
