@@ -48,7 +48,7 @@ const eligibleOf = records => records
 
 // Position of the first-occurring phrase (and a deferred regex) in code points,
 // so the quote window can center on it even in long answers.
-const firstMatch = (compact, phrases, extraRe) => {
+export const firstMatch = (compact, phrases, extraRe) => {
   let best = null;
   const consider = (utf16Index, length) => {
     if (best === null || utf16Index < best.utf16) {
@@ -66,7 +66,7 @@ const firstMatch = (compact, phrases, extraRe) => {
   return best;
 };
 
-function quoteAround(compact, matchIndex, matchLength, limit) {
+export function quoteAround(compact, matchIndex, matchLength, limit) {
   const chars = Array.from(compact);
   let start = 0;
   for (let i = matchIndex - 1; i >= 0; i--) {
@@ -77,12 +77,12 @@ function quoteAround(compact, matchIndex, matchLength, limit) {
   return (start === 0 ? "" : "…") + piece + (start + limit < chars.length ? "…" : "");
 }
 
-function quoteFromStart(compact, limit) {
+export function quoteFromStart(compact, limit) {
   const chars = Array.from(compact);
   return innerBrackets(chars.slice(0, limit).join("")) + (chars.length > limit ? "…" : "");
 }
 
-function clipExcerpt(excerpt, limit) {
+export function clipExcerpt(excerpt, limit) {
   const chars = Array.from(excerpt);
   return innerBrackets(chars.slice(0, limit).join("")) + (chars.length > limit ? "…" : "");
 }
