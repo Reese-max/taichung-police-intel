@@ -14,6 +14,7 @@ import { applyForecastLead, applyCouncilorRankLead, applyCouncilorRankExamples, 
 import { applyUnclearReplyLead } from "./national-unclear-reply-lead.js";
 import { applyImprovementPledgeLead } from "./national-pledge-lead.js";
 import { applyCrossCityLead } from "./national-cross-city-lead.js";
+import { crossCityPoolSentences, applyCrossCityPool } from "./national-cross-city-pool.js";
 import { applyOfficialLatestLead } from "./national-official-lead.js";
 import { applyProcurementLatestLead } from "./national-procurement-lead.js";
 import { applyLyInterpLatestLead, applyLyBillLatestLead } from "./national-ly-lead.js";
@@ -1273,29 +1274,52 @@ export async function handleNationalAsk(request, env, responseJson) {
     }
   }
   const crossCityExtras = [];
+  let crossCityPooled = null;
   if (councilQaIntentPrefix(question) === CROSS_CITY_PREFIX) {
     let pool = result.records;
+    let more = false;
     if (!filters.jurisdiction
       && ((typeof filters.q === "string" && filters.q.trim()) || filters.topic === "police")) {
       const seen = new Set(result.records.map(record => record?.id));
       pool = [...result.records];
-      for (const city of CROSS_CITY_JURISDICTIONS) {
-        try {
-          const cityFilters = { ...filters };
-          delete cityFilters.region;
-          cityFilters.jurisdiction = city;
-          const citySearch = await searchWith(cityFilters, undefined, { skipTotals: true });
-          if (!citySearch.ok) continue;
-          const cityResult = await citySearch.json();
-          for (const record of Array.isArray(cityResult.records) ? cityResult.records : []) {
-            if (!Number.isSafeInteger(record?.id) || seen.has(record.id)) continue;
-            seen.add(record.id);
-            pool.push(record);
-          }
-        } catch { /* a failed city search is skipped, the ask still answers from the first page */ }
+      const fetched = await Promise.all(CROSS_CITY_JURISDICTIONS.map(async city => {
+        const cityFilters = { ...filters };
+        delete cityFilters.region;
+        cityFilters.jurisdiction = city;
+        const rows = [];
+        let cursor;
+        for (let page = 0; page < 2; page++) {
+          let data = null;
+          try {
+            const res = await searchWith(cityFilters, undefined, { skipTotals: true, limit: 50, cursor });
+            if (res.ok) data = await res.json();
+          } catch { data = null; }
+          if (data === null || typeof data !== "object") break;
+          const pageRows = Array.isArray(data.records) ? data.records : [];
+          rows.push(...pageRows);
+          cursor = typeof data.next_cursor === "string" ? data.next_cursor : null;
+          if (cursor === null || pageRows.length === 0) break;
+        }
+        return { rows, more: typeof cursor === "string" };
+      }));
+      for (const { rows, more: cityMore } of fetched) {
+        for (const record of rows) {
+          if (!Number.isSafeInteger(record?.id) || seen.has(record.id)) continue;
+          seen.add(record.id);
+          pool.push(record);
+        }
+        if (cityMore) more = true;
       }
     }
-    const crossCity = councilCrossCityTermSentence(pool);
+    crossCityPooled = crossCityPoolSentences(pool, question, { more });
+    if (crossCityPooled !== null) {
+      const firstPage = new Set(result.records.map(record => record?.id));
+      const cited = new Set(crossCityPooled.flatMap(sentence => Array.isArray(sentence?.record_ids) ? sentence.record_ids : []));
+      for (const record of pool) {
+        if (cited.has(record?.id) && !firstPage.has(record?.id)) crossCityExtras.push(record);
+      }
+    }
+    const crossCity = crossCityPooled === null ? councilCrossCityTermSentence(pool) : null;
     if (crossCity !== null) {
       const firstPage = new Set(result.records.map(record => record?.id));
       const cited = new Set(Array.isArray(crossCity.record_ids) ? crossCity.record_ids : []);
@@ -1558,7 +1582,11 @@ export async function handleNationalAsk(request, env, responseJson) {
     answer.sentences = applyEarliestAskedLead(answer.sentences, result.records, question, typeof result.next_cursor === "string");
     answer.sentences = applyUnclearReplyLead(answer.sentences, result.records, question);
     answer.sentences = applyImprovementPledgeLead(answer.sentences, result.records, question);
-    answer.sentences = applyCrossCityLead(answer.sentences, result.records, question);
+    if (crossCityPooled === null) {
+      answer.sentences = applyCrossCityLead(answer.sentences, result.records, question);
+    } else {
+      answer.sentences = applyCrossCityPool(answer.sentences, crossCityPooled);
+    }
     answer.sentences = applyTermGrowthLead(answer.sentences, result.records, question);
     if (councilScope && usesCouncilPool(question)
       && typeof filters.jurisdiction === "string" && filters.jurisdiction !== ""

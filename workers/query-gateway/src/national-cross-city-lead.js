@@ -8,14 +8,14 @@ const TERMS = POLICE_SUBTOPIC_TERMS.map((term, index) => ({ term, index }))
   .filter(({ term }) => !GENERIC_TERMS.has(term));
 const TOPN_DIGITS = { "二": 2, "兩": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10 };
 
-function requestedTopN(question) {
+export function requestedTopN(question, fallback = 1) {
   const match = question.replace(/\s+/g, "").match(/前([2-9]|[二兩三四五六七八九十])(?:名|大|個|項)/);
   if (match) {
     const value = TOPN_DIGITS[match[1]] ?? Number(match[1]);
     return Math.min(value, 5);
   }
   const count = requestedTopicCount(question);
-  return count === null ? 1 : Math.min(count, 5);
+  return count === null ? fallback : Math.min(count, 5);
 }
 
 export function crossCityLeadSentence(records, question) {
