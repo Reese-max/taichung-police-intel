@@ -9,6 +9,7 @@ from national.qa_shared import (
     excerpt,
     is_substantive,
     merge_qa_turns,
+    topic_qa_turns,
 )
 
 TXG_MEETING_RECORD_BASE = "https://yishi.tccc.gov.tw/meeting-records/"
@@ -40,7 +41,7 @@ def _substantive(text):
     return is_substantive(text)
 
 
-def pair_police_exchanges(paragraphs):
+def _turns(paragraphs):
     items = list(paragraphs)
     for item in items:
         if not isinstance(item, dict):
@@ -64,7 +65,10 @@ def pair_police_exchanges(paragraphs):
             "text": item["content"],
             "index": item["ordinal"],
         })
+    return turns
 
+
+def pair_police_exchanges(paragraphs):
     # A run: consecutive blocks belonging to one councilor or the police. A
     # different councilor or a non-questioning speaker (chair, other agencies)
     # ends the run, so one run covers one councilor's whole questioning.
@@ -77,7 +81,23 @@ def pair_police_exchanges(paragraphs):
             "answer_ordinal": run["answer_index"],
             "answer_excerpt": excerpt(run["answer_text"]),
         }
-        for run in merge_qa_turns(turns)
+        for run in merge_qa_turns(_turns(paragraphs))
+    ]
+
+
+def topic_exchanges(paragraphs):
+    """One extra exchange per additional police topic inside a questioning."""
+    return [
+        {
+            "councilor": run["councilor"],
+            "question_ordinal": run["first_index"],
+            "question_excerpt": run["question_text"],
+            "answerer": run["answerer"],
+            "answer_ordinal": run["answer_index"],
+            "answer_excerpt": run["answer_text"],
+            "topic": run["topic"],
+        }
+        for run in topic_qa_turns(_turns(paragraphs))
     ]
 
 
@@ -132,9 +152,14 @@ def exchange_records(meeting, exchanges):
             isinstance(value, str) for value in (councilor, question, answerer, answer)
         ):
             raise ValueError("exchange councilor, excerpts, and answerer must be str")
+        topic = item.get("topic")
+        if "topic" in item and (not isinstance(topic, str) or not topic.strip()):
+            raise ValueError("exchange topic must be a non-blank str")
         if not councilor.strip() or not question.strip() or not answer.strip():
             continue
         external_id = "txg-qa:" + proceedings_id + ":" + str(ordinal)
+        if "topic" in item:
+            external_id += ":" + topic
         if external_id in seen:
             continue
         seen.add(external_id)

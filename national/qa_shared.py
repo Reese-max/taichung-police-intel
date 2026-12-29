@@ -137,3 +137,146 @@ def merge_qa_turns(turns, *, other_breaks=True):
             "answer_text": _answer_body(joined(answer_turn)),
         })
     return exchanges
+
+
+# The first item of each tuple is the stable topic label used in record
+# external ids; renaming a label would store the same exchange under a new
+# id and duplicate records already in D1.
+QA_TOPIC_GROUPS = (
+    ("詐騙", "詐欺", "打詐"),
+    ("毒品",),
+    ("毒駕",),
+    ("酒駕", "酒測", "酒後駕車"),
+    ("監視器", "錄影監視"),
+    ("警力", "員額", "缺額"),
+    ("宿舍",),
+    ("廳舍", "重建", "整建"),
+    ("科技執法", "測速"),
+    ("檢舉",),
+    ("違停", "違規停車", "拖吊"),
+    ("交通事故", "車禍"),
+    ("行人",),
+    ("竊盜", "失竊"),
+    ("槍枝", "槍砲", "槍擊"),
+    ("家暴", "家庭暴力"),
+    ("性侵", "跟騷", "跟蹤騷擾"),
+    ("幫派", "黑道", "鬥毆"),
+    ("裝備", "警車", "密錄器", "無人機"),
+    ("派出所", "分駐所"),
+    ("少年", "校園"),
+    ("巡邏", "義警", "民防"),
+    ("噪音", "改裝車", "飆車"),
+    ("超勤", "加班"),
+)
+
+_SENTENCE_ENDS = "。！？；!?;"
+
+
+def excerpt_around(text, terms, limit=EXCERPT_LIMIT):
+    """excerpt() anchored on the sentence containing the earliest term.
+
+    The result never exceeds limit and always contains the matched term:
+    when the term would fall past the limit it is shown with a leading "…".
+    """
+    collapsed = " ".join(text.split())
+    pos = -1
+    matched = ""
+    for term in terms:
+        at = collapsed.find(term)
+        if 0 <= at < pos or pos < 0 and at >= 0:
+            pos, matched = at, term
+        elif at == pos and len(term) > len(matched):
+            matched = term
+    if pos < 0:
+        return excerpt(text, limit)
+    start = max(
+        collapsed.rfind(mark, 0, pos) for mark in _SENTENCE_ENDS) + 1
+    if pos + len(matched) - start > limit - 1:
+        start = max(0, pos - 20)
+        return "…" + excerpt(collapsed[start:], limit - 1)
+    return excerpt(collapsed[start:], limit)
+
+
+def topic_qa_turns(turns, *, limit=4):
+    """Extra exchanges for the other police topics inside one councilor run.
+
+    Same run rule as merge_qa_turns(other_breaks=True). Each run's own
+    merge_qa_turns item is the main exchange; every topic group whose terms
+    already appear in its stored excerpts is covered. Each remaining group
+    named by a councilor block yields one extra exchange paired with the
+    next police block — but only when that answer also names the topic or
+    the question block names no other group, so unrelated answers are not
+    attached to a topic. At most `limit` extras per run.
+    """
+    blocks = []
+    for turn in turns:
+        if blocks and blocks[-1][0] == turn["key"]:
+            blocks[-1][1].append(turn)
+        else:
+            blocks.append((turn["key"], [turn]))
+
+    def joined(members):
+        return "".join(member["text"] for member in members)
+
+    results = []
+    index = 0
+    while index < len(blocks):
+        key, members = blocks[index]
+        index += 1
+        if key[0] != "councilor":
+            continue
+        run = [(key, members)]
+        while index < len(blocks):
+            next_key, next_members = blocks[index]
+            if next_key == key or next_key[0] == "police":
+                run.append((next_key, next_members))
+            else:
+                break
+            index += 1
+        run_turns = [turn for _, block in run for turn in block]
+        merged = merge_qa_turns(run_turns)
+        if not merged:
+            continue
+        main = merged[0]
+        main_texts = (excerpt(main["question_text"]),
+                      excerpt(main["answer_text"]))
+        covered = {
+            number for number, group in enumerate(QA_TOPIC_GROUPS)
+            if any(term in text for term in group for text in main_texts)
+        }
+        extras = 0
+        question_block = None
+        for block_key, block_members in run:
+            if extras >= limit:
+                break
+            if block_key[0] == "councilor":
+                question_block = block_members
+                continue
+            answer_text = _answer_body(joined(block_members))
+            if not is_substantive(answer_text) or question_block is None:
+                continue
+            question_text = joined(question_block)
+            mentioned = sum(
+                any(term in question_text for term in group)
+                for group in QA_TOPIC_GROUPS)
+            for number, group in enumerate(QA_TOPIC_GROUPS):
+                if extras >= limit:
+                    break
+                if number in covered or not any(
+                        term in question_text for term in group):
+                    continue
+                if not (any(term in answer_text for term in group)
+                        or mentioned == 1):
+                    continue
+                results.append({
+                    "councilor": key[1],
+                    "first_index": run[0][1][0]["index"],
+                    "topic": group[0],
+                    "question_text": excerpt_around(question_text, group),
+                    "answerer": block_members[0]["speaker"],
+                    "answer_index": block_members[0]["index"],
+                    "answer_text": excerpt_around(answer_text, group),
+                })
+                covered.add(number)
+                extras += 1
+    return results
