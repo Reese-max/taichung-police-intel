@@ -1276,40 +1276,36 @@ export async function handleNationalAsk(request, env, responseJson) {
   const crossCityExtras = [];
   let crossCityPooled = null;
   if (councilQaIntentPrefix(question) === CROSS_CITY_PREFIX) {
-    let pool = result.records;
+    const seen = new Set();
+    const pool = [];
     let more = false;
-    if (!filters.jurisdiction
-      && ((typeof filters.q === "string" && filters.q.trim()) || filters.topic === "police")) {
-      const seen = new Set(result.records.map(record => record?.id));
-      pool = [...result.records];
-      const fetched = await Promise.all(CROSS_CITY_JURISDICTIONS.map(async city => {
-        const cityFilters = { ...filters };
-        delete cityFilters.region;
-        cityFilters.jurisdiction = city;
-        const rows = [];
-        let cursor;
-        for (let page = 0; page < 2; page++) {
-          let data = null;
-          try {
-            const res = await searchWith(cityFilters, undefined, { skipTotals: true, limit: 50, cursor });
-            if (res.ok) data = await res.json();
-          } catch { data = null; }
-          if (data === null || typeof data !== "object") break;
-          const pageRows = Array.isArray(data.records) ? data.records : [];
-          rows.push(...pageRows);
-          cursor = typeof data.next_cursor === "string" ? data.next_cursor : null;
-          if (cursor === null) break;
-        }
-        return { rows, more: typeof cursor === "string" };
-      }));
-      for (const { rows, more: cityMore } of fetched) {
-        for (const record of rows) {
-          if (!Number.isSafeInteger(record?.id) || seen.has(record.id)) continue;
-          seen.add(record.id);
-          pool.push(record);
-        }
-        if (cityMore) more = true;
+    const fetched = await Promise.all(CROSS_CITY_JURISDICTIONS.map(async city => {
+      const cityFilters = { ...filters };
+      delete cityFilters.region;
+      cityFilters.jurisdiction = city;
+      const rows = [];
+      let cursor;
+      for (let page = 0; page < 2; page++) {
+        let data = null;
+        try {
+          const res = await searchWith(cityFilters, undefined, { skipTotals: true, limit: 50, cursor });
+          if (res.ok) data = await res.json();
+        } catch { data = null; }
+        if (data === null || typeof data !== "object") break;
+        const pageRows = Array.isArray(data.records) ? data.records : [];
+        rows.push(...pageRows);
+        cursor = typeof data.next_cursor === "string" ? data.next_cursor : null;
+        if (cursor === null) break;
       }
+      return { rows, more: typeof cursor === "string" };
+    }));
+    for (const { rows, more: cityMore } of fetched) {
+      for (const record of rows) {
+        if (!Number.isSafeInteger(record?.id) || seen.has(record.id)) continue;
+        seen.add(record.id);
+        pool.push(record);
+      }
+      if (cityMore) more = true;
     }
     crossCityPooled = crossCityPoolSentences(pool, question, { more });
     if (crossCityPooled !== null) {
@@ -1319,7 +1315,7 @@ export async function handleNationalAsk(request, env, responseJson) {
         if (cited.has(record?.id) && !firstPage.has(record?.id)) crossCityExtras.push(record);
       }
     }
-    const crossCity = crossCityPooled === null ? councilCrossCityTermSentence(pool) : null;
+    const crossCity = crossCityPooled === null ? councilCrossCityTermSentence(pool.length > 0 ? pool : result.records) : null;
     if (crossCity !== null) {
       const firstPage = new Set(result.records.map(record => record?.id));
       const cited = new Set(Array.isArray(crossCity.record_ids) ? crossCity.record_ids : []);
