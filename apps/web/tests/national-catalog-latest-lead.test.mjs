@@ -23,14 +23,15 @@ test("catalog lead never contains record titles", () => {
   }
 });
 
-test("more than ten same-day councilors are truncated", () => {
-  const names = ["王", "李", "張", "陳", "林", "黃", "吳", "劉", "蔡", "楊", "許", "鄭"].map(surname => `${surname}明某`);
+test("more than forty same-day councilors are truncated", () => {
+  const surnames = "王李張陳林黃吳劉蔡楊許鄭謝郭洪邱曾廖賴周徐蘇葉莊呂江何蕭羅高潘簡朱鍾彭游詹胡施沈余盧方程柯";
+  const names = [...surnames].map(surname => `${surname}明某`);
   const sameDay = names.map((name, index) => ({ id: index + 1, kind: "council_transcript", title: `題${index}`, proposer: name, event_date: "2026-10-20", case_number: "質詢答復譯文稿（市政總質詢）" }));
   const lead = catalogLatestMeetingLeadSentence(sameDay, q2);
-  assert.ok(lead.text.includes("等 12 位"));
-  for (const name of names.slice(0, 10)) assert.ok(lead.text.includes(name));
-  assert.ok(!lead.text.includes(names[10]));
-  assert.ok(!lead.text.includes(names[11]));
+  assert.ok(lead.text.includes("等 45 位"));
+  for (const name of names.slice(0, 40)) assert.ok(lead.text.includes(name));
+  assert.ok(!lead.text.includes(names[40]));
+  assert.ok(!lead.text.includes(names[44]));
 });
 
 test("unrelated questions and ineligible records have no lead", () => {

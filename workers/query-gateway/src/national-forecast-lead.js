@@ -1,4 +1,4 @@
-import { councilQaIntentPrefix, BILL_REFERRAL_KINDS, LATEST_DAY_PREFIX, REPEAT_PREFIX, meetingTypeFromQuestion, asksLatestMeeting, asksLatestSession, asksTermGrowth, catalogMeetingKeywords } from "./national-forecast.js";
+import { councilQaIntentPrefix, BILL_REFERRAL_KINDS, LATEST_DAY_PREFIX, REPEAT_PREFIX, meetingTypeFromQuestion, asksLatestMeeting, asksLatestSession, asksTermGrowth, catalogMeetingKeywords, withoutReviewMeetings } from "./national-forecast.js";
 import { asksHowPoliceAnswered } from "./national-lead.js";
 import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 
@@ -493,6 +493,7 @@ export function catalogLatestMeetingLeadSentence(records, question) {
   const compact = question.replace(/\s+/g, "");
   if (compact.includes("議案")) return null;
   if (records.some(record => record !== null && typeof record === "object" && record.kind === "council_qa")) return null;
+  records = withoutReviewMeetings(records, question);
   const eligible = [];
   for (const record of records) {
     if (record === null || typeof record !== "object" || !Number.isSafeInteger(record.id)
@@ -519,7 +520,7 @@ export function catalogLatestMeetingLeadSentence(records, question) {
     .filter(label => label !== ""))];
   const label = labels.length <= 2 ? labels.join("、") : `${labels.slice(0, 2).join("、")}等 ${labels.length} 種場次`;
   const names = [...new Set(sameDay.flatMap(record => record.names))];
-  const text = `最近一次是 ${day}${label ? `，場次：${label}` : ""}，列名議員：${names.slice(0, 10).join("、")}${names.length > 10 ? `等 ${names.length} 位` : ""}；本站只收目錄資料，發言與答復內容請開官方原文查閱。`;
+  const text = `最近一次是 ${day}${label ? `，場次：${label}` : ""}，列名議員：${names.slice(0, 40).join("、")}${names.length > 40 ? `等 ${names.length} 位` : ""}；本站只收目錄資料，發言與答復內容請開官方原文查閱。`;
   const record_ids = [...new Set(sameDay.map(record => record.id))];
   return { text, record_ids };
 }
@@ -546,6 +547,7 @@ export function catalogEveryMeetingLeadSentence(records, question) {
     || asksHowPoliceAnswered(question)
     || compact.includes("議案")) return null;
   if (records.some(record => record !== null && typeof record === "object" && record.kind === "council_qa")) return null;
+  records = withoutReviewMeetings(records, question);
   const eligible = [];
   for (const record of records) {
     if (record === null || typeof record !== "object" || !Number.isSafeInteger(record.id)
