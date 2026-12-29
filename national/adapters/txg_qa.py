@@ -49,6 +49,13 @@ class TxgQaAdapter(HttpAdapter):
     cursor, each fetch covers one lookback_days window ending at the
     cursor and returns the previous window's end date until
     BACKFILL_DAYS of history have been walked; those runs do not rotate.
+    With older_terms=True a daily run also walks the history the
+    rotation cannot reach: up to OLDER_WINDOWS_PER_RUN
+    OLDER_WINDOW_DAYS-day windows per run between OLDEST_DATE and the
+    day just before the rotation's oldest window, chosen by
+    today.toordinal() * OLDER_WINDOWS_PER_RUN modulo the window count.
+    Over about fifteen daily runs this covers the 3rd council term,
+    which the rotation alone never reaches.
     The listing is filtered by keywordList=警察局 and by the list row's
     meetingTypeName before the meeting cap.
     """
@@ -67,9 +74,14 @@ class TxgQaAdapter(HttpAdapter):
     ROTATION_WINDOW_DAYS = 30
     ROTATION_WINDOWS = 48
     MAX_ROTATION_MEETINGS = 20
+    # The 3rd council term ran 2018-12-25..2022-12-24; the rotation never
+    # reaches it, so daily runs walk it OLDER_WINDOWS_PER_RUN windows at a time.
+    OLDEST_DATE = date(2018, 12, 25)
+    OLDER_WINDOW_DAYS = 30
+    OLDER_WINDOWS_PER_RUN = 3
 
     def __init__(self, source, *, session=None, today=None, lookback_days=30,
-                 backfill=False):
+                 backfill=False, older_terms=False):
         super().__init__(source, session=session)
         if isinstance(lookback_days, bool) or not isinstance(lookback_days, int) \
                 or not 1 <= lookback_days <= 366:
@@ -80,9 +92,12 @@ class TxgQaAdapter(HttpAdapter):
             raise ValueError("today must be a datetime.date")
         if type(backfill) is not bool:
             raise ValueError("backfill must be a bool")
+        if type(older_terms) is not bool:
+            raise ValueError("older_terms must be a bool")
         self.today = today
         self.lookback_days = lookback_days
         self.backfill = backfill
+        self.older_terms = older_terms
         origin = urlsplit(source["endpoints"][0])
         self.origin = origin.scheme + "://" + origin.netloc
 
@@ -222,7 +237,9 @@ class TxgQaAdapter(HttpAdapter):
                 rot_meetings = sorted(chosen, key=lambda item: (item[1], item[0]))
                 self.warnings.append(
                     f"TXG QA rotation meeting cap reached: kept {len(rot_meetings)} of {total} (sub-window {sub + 1} of {windows})")
+            read_ids = set(main_ids)
             for pid, day in rot_meetings:
+                read_ids.add(pid)
                 records.extend(self._safe_meeting_records(pid, day))
             if not records:
                 latest = sorted(self._meetings(
@@ -231,7 +248,50 @@ class TxgQaAdapter(HttpAdapter):
                 self.warnings.append(
                     f"TXG QA daily windows yielded nothing: re-read the newest {len(latest)} meetings")
                 for pid, day in latest:
+                    read_ids.add(pid)
                     records.extend(self._safe_meeting_records(pid, day))
+            if self.older_terms:
+                last_day = since - timedelta(
+                    days=1 + self.ROTATION_WINDOWS * self.ROTATION_WINDOW_DAYS)
+                if last_day >= self.OLDEST_DATE:
+                    windows = -(-((last_day - self.OLDEST_DATE).days + 1)
+                                // self.OLDER_WINDOW_DAYS)
+                    for step in range(min(self.OLDER_WINDOWS_PER_RUN, windows)):
+                        visit = (self.today.toordinal()
+                                 * self.OLDER_WINDOWS_PER_RUN + step)
+                        start = self.OLDEST_DATE + timedelta(
+                            days=(visit % windows) * self.OLDER_WINDOW_DAYS)
+                        end_day = min(
+                            start + timedelta(days=self.OLDER_WINDOW_DAYS - 1),
+                            last_day)
+                        try:
+                            older_listing = self._meetings(
+                                start.isoformat(), end_day.isoformat())
+                        except http_fetch.RobotsDisallowed:
+                            raise
+                        except (requests.RequestException, ValueError) as error:
+                            self.warnings.append(
+                                "TXG QA older-term list fetch failed "
+                                f"({type(error).__name__})")
+                            continue
+                        older_meetings = sorted(
+                            (item for item in older_listing.items()
+                             if item[0] not in read_ids),
+                            key=lambda item: (item[1], item[0]))
+                        if len(older_meetings) > self.MAX_ROTATION_MEETINGS:
+                            total = len(older_meetings)
+                            cap = self.MAX_ROTATION_MEETINGS
+                            newest_first = list(reversed(older_meetings))
+                            slices = -(-total // cap)
+                            sub = (visit // windows) % slices
+                            older_meetings = sorted(
+                                newest_first[sub * cap:(sub + 1) * cap],
+                                key=lambda item: (item[1], item[0]))
+                            self.warnings.append(
+                                f"TXG QA older-term meeting cap reached: kept {len(older_meetings)} of {total} (sub-window {sub + 1} of {slices})")
+                        for pid, day in older_meetings:
+                            read_ids.add(pid)
+                            records.extend(self._safe_meeting_records(pid, day))
             next_cursor = None
         else:
             previous = since - timedelta(days=1)
