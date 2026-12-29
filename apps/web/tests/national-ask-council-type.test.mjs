@@ -76,3 +76,30 @@ test("typed council searches, fallback, and paging", async () => {
     assert.equal(validateAskResponse(result).paging.council_type, "interpellation");
   } finally { globalThis.fetch = originalFetch; console.error = originalError; sqlite.close(); }
 });
+
+test("later pages of a widened search stay untyped", async () => {
+  const { sqlite, env, ask } = await setup();
+  const insert = sqlite.prepare("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class) VALUES (?, 's', 'bill', '新北市', ?, '警察勤務', ?, 'https://example.org', 't', 'h', 'METADATA_ONLY')");
+  for (let id = 100; id < 130; id++) insert.run(id, String(id), "2026-01-01");
+  const pages = [];
+  const { prepare } = env.NATIONAL_DB;
+  env.NATIONAL_DB.prepare = sql => {
+    const watch = statement => ({ ...statement, all: async () => {
+      const found = await statement.all();
+      if (/^SELECT r\.id,/.test(sql.trim())) pages.push(found.results.map(row => row.id));
+      return found;
+    }, ...(statement.bind ? { bind: (...values) => watch(statement.bind(...values)) } : {}) });
+    return watch(prepare(sql));
+  };
+  const originalFetch = globalThis.fetch, originalError = console.error;
+  console.error = () => {};
+  globalThis.fetch = async () => Response.json({ choices: [{ message: { content: JSON.stringify({ topic: "police", jurisdiction: "新北市" }) } }] });
+  try {
+    const result = await ask("新北市議員質詢警察局最常問什麼？");
+    assert.equal(result.council_type, undefined);
+    assert.equal(result.records.length, 20);
+    const shown = new Set(result.records.map(row => row.id));
+    const later = pages.flat().filter(id => !shown.has(id));
+    assert.ok(later.includes(8), JSON.stringify(pages)); // the undated record sorts last, on the second page
+  } finally { globalThis.fetch = originalFetch; console.error = originalError; sqlite.close(); }
+});

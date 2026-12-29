@@ -965,12 +965,15 @@ export async function handleNationalAsk(request, env, responseJson) {
     if (writtenPlace(firstPlace, [question]) !== place) question = question.replace(mention, place ?? bareName);
     rulesQuestion = question.replace(mention, firstPlace); // the rules know full names only and would list other cities
   }
+  // Cursors from searches whose council_type was dropped: their next pages must stay untyped too.
+  const widenedCursors = new Set();
   const searchWith = async (searchFilters, sort, options) => {
     const url = new URL("/national/search", request.url);
     for (const [key, value] of Object.entries(searchFilters)) url.searchParams.set(key, value);
     if (typeof sort === "string") url.searchParams.set("sort", sort);
     if (councilScope) url.searchParams.set("scope", "council");
-    if (councilType !== null) url.searchParams.set("council_type", councilType);
+    let widened = widenedCursors.has(options?.cursor);
+    if (councilType !== null && !widened) url.searchParams.set("council_type", councilType);
     url.searchParams.set("limit", String(Number.isSafeInteger(options?.limit) && options.limit >= 1 ? options.limit : 20));
     if (typeof options?.cursor === "string") url.searchParams.set("cursor", options.cursor);
     if (!searchFilters.jurisdiction) url.searchParams.set("facet", "jurisdiction");
@@ -981,6 +984,11 @@ export async function handleNationalAsk(request, env, responseJson) {
       && (await found.clone().json()).records.length === 0) {
       url.searchParams.delete("council_type");
       found = await handleNational(new Request(url), env, responseJson, options);
+      widened = true;
+    }
+    if (widened && found.ok) {
+      const next = (await found.clone().json()).next_cursor;
+      if (typeof next === "string") widenedCursors.add(next);
     }
     if (twin === undefined || searchFilters.jurisdiction !== firstPlace || !found.ok || (await found.clone().json()).records.length > 0) return found;
     return searchWith({ ...searchFilters, jurisdiction: twin }, sort, options);
