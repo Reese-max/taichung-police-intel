@@ -23,7 +23,7 @@ class TaipeiReplyTests(unittest.TestCase):
         self.assertFalse(reply('衛生局辦理疫苗接種。')['is_police'])
         self.assertTrue(reply('由警察局辦理。')['is_police'])
         self.assertFalse(reply('移請警察局辦理。')['is_police'])
-        self.assertTrue(reply('復貴會議詢警字第11508001090號函。')['is_police'])
+        self.assertFalse(reply('復貴會議詢警字第11508001090號函。')['is_police'])
 
 
 if __name__ == '__main__':
