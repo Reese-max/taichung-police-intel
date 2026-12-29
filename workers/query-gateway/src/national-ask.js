@@ -382,6 +382,20 @@ function rulesFilters(question, modelKeyword = false) {
   return { ...(jurisdiction ? { jurisdiction } : {}), ...(q ? { q } : {}), ...(police && !bulletin && !press && !fraud && !dataset && !lawOrder && !lawDraft && !constitutional && !interpretation && !cibNews ? { topic: "police" } : {}), ...(/六都/.test(question) && !bulletin && !press && !fraud && !lawOrder && !lawDraft && !constitutional && !interpretation && !cibNews ? { region: "six" } : {}), ...(bulletin ? { kind: "stats_bulletin" } : press ? { kind: "police_press_release" } : fraud ? { kind: "fraud_statistic" } : dataset ? { kind: "dataset" } : lawOrder ? { kind: "police_law_order" } : lawDraft ? { kind: "police_law_draft" } : constitutional ? { kind: "constitutional_judgment" } : interpretation ? { kind: "constitutional_interpretation" } : cibNews ? { kind: "cib_case_news" } : {}) };
 }
 
+// 問「議員問過什麼、警察局怎麼答、承諾過什麼」但沒寫提案／質詢等字眼時，也限定在議會紀錄，
+// 免得標題含警察局的資料集與標案把 20 筆頁面擠滿。有正式 kind 的問法仍走原本的 kind。
+export function asksCouncilRecords(question) {
+  if (typeof question !== "string") return false;
+  if (/提案|質詢|議案|法案|修法/.test(question)) return true;
+  if (rulesFilters(question).kind !== undefined) return false;
+  const copy = question.replace(/想請問|請問|想問|我要問|問一下|問題|訪問|顧問/g, "");
+  if (/議會|議員|立法院|立委|立法委員/.test(copy) && /問|答|發言|回應|回覆|承諾|備詢/.test(copy)) return true;
+  if (/警察局|警局|分局|局長|署長|本局|警方/.test(copy)
+    && /答復|答覆|回復|回覆|回應|回答|怎麼答|如何答|答應|承諾|被問|被追問|備詢/.test(copy)
+    && !/採購|標案|招標|決標|得標|開放資料|資料集/.test(copy)) return true;
+  return false;
+}
+
 export function nationalStatsCityNote(question, filters) {
   if (filters?.kind !== "stats_bulletin" && filters?.kind !== "fraud_statistic") return null;
   if (typeof question !== "string") return null;
@@ -842,7 +856,7 @@ export async function handleNationalAsk(request, env, responseJson) {
   const followupWithoutTopic = historyQuestions.length > 0 && topiclessFollowup(followupRest(rawQuestion) || rawQuestion);
   question = followupWithoutTopic ? `${resolvedQuestion}；${rawQuestion}` : resolvedQuestion;
   await recordVisitor(env, taipeiDay(), request.headers.get("CF-Connecting-IP") || "anonymous");
-  const councilScope = /提案|質詢|議案|法案|修法/.test(question);
+  const councilScope = asksCouncilRecords(question);
 
   const workersAi = usesWorkersAi(env), parseModel = workersAi ? PARSE_MODEL_NAME : MODEL;
   let filters = rulesFilters(resolvedQuestion), parser = { kind: "rules" }, modelSnippet, fetchError, llmFilters;
