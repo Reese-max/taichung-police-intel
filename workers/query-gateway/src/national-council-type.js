@@ -9,10 +9,9 @@ export function councilRecordType(question) {
   return null;
 }
 
-export function typedCouncilFilters(filters, type) {
-  if (type !== null && typeof filters.q === "string" && /^(?:警政|警察|警察局|警局|警方)$/.test(filters.q.trim())) {
-    const { q, ...rest } = filters;
-    return { ...rest, topic: "police" };
-  }
-  return filters;
+// Bill titles rarely contain the bare word 警政/警察局 itself, so a generic police keyword searches the police topic.
+export function billPoliceTopic(filters, type) {
+  if (type !== "bill" || filters.kind !== undefined || typeof filters.q !== "string" || !/^(?:警政|警察|警察局|警局|警方)$/.test(filters.q.trim())) return filters;
+  const { q, ...rest } = filters;
+  return { ...rest, topic: "police" };
 }

@@ -12,7 +12,9 @@ async function setup() {
   sqlite.exec("INSERT INTO sources VALUES ('s','p','a',NULL,'r','METADATA_ONLY','l','r','h','t')");
   sqlite.exec("INSERT INTO police_terms(term) VALUES ('警察'), ('警政'), ('監視器')");
   const insert = sqlite.prepare("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,case_number,outcome,official_url,fetched_at,content_sha256,rights_class) VALUES (?, 's', ?, ?, ?, ?, ?, ?, ?, 'https://example.org', 't', 'h', 'METADATA_ONLY')");
-  insert.run(1, "council_transcript", "高雄市", "1", "115/09/24 警消衛環部門業務質詢", "2026-09-24", null, null);
+  insert.run(1, "council_transcript", "高雄市", "1", "115/09/24 警消衛環部門業務質詢", "2026-09-24", "質詢答復譯文稿（警消衛環）", null);
+  sqlite.exec("INSERT INTO sources VALUES ('N-COUNCIL-KHH-CAT','p','a','高雄市','r','METADATA_ONLY','l','r','h','t')");
+  sqlite.exec("UPDATE records SET source_id = 'N-COUNCIL-KHH-CAT' WHERE id = 1");
   insert.run(2, "bill", "高雄市", "2", "警察局宿舍整建", null, null, null);
   insert.run(3, "bill", "臺中市", "3", "請警察局增設監視器", null, "第4屆第8次定期會 議警字第020號", "送市府研究辦理");
   insert.run(4, "council_qa", "臺中市", "4", "王小明議員問警察局：警政監視器", "2026-12-01", null, null);
