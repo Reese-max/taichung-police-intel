@@ -26,15 +26,15 @@ test("statistics marker repeated in two sentences yields the bulletin link exact
   assert.equal(links.filter(link => link.url.includes("wg057")).length, 1);
 });
 
-test("UNCOVERED_SOURCE_LINKS has five frozen entries with distinct https urls", () => {
+test("UNCOVERED_SOURCE_LINKS has nine frozen entries with a distinct https url per marker", () => {
   assert.ok(Object.isFrozen(UNCOVERED_SOURCE_LINKS));
-  assert.equal(UNCOVERED_SOURCE_LINKS.length, 5);
-  const urls = new Set();
+  assert.equal(UNCOVERED_SOURCE_LINKS.length, 9);
+  const keys = new Set();
   for (const entry of UNCOVERED_SOURCE_LINKS) {
     assert.ok(Object.isFrozen(entry));
     assert.ok(entry.url.startsWith("https://"));
-    urls.add(entry.url);
+    keys.add(`${entry.marker} ${entry.url}`);
   }
-  assert.equal(urls.size, UNCOVERED_SOURCE_LINKS.length);
-  assert.equal(UNCOVERED_SOURCE_LINKS[UNCOVERED_SOURCE_LINKS.length - 1].label, "警政統計通報（內政部警政署）");
+  assert.equal(keys.size, UNCOVERED_SOURCE_LINKS.length);
+  assert.equal(UNCOVERED_SOURCE_LINKS[4].label, "警政統計通報（內政部警政署）");
 });
