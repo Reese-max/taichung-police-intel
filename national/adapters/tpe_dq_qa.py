@@ -53,6 +53,7 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
         if today is not None and type(today) is not date:
             raise ValueError("today must be a date")
         self.today = today
+        self.retracted_ids = []
 
     def _reply_records(self, rows):
         # Questions still waiting for a police reply are a legitimate empty result.
@@ -89,6 +90,11 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
                 continue
             if record is not None:
                 records.append(record)
+            elif (reply["is_police"] is False and reply["doc_number"]
+                    and reply["excerpt"]):
+                external_id = "tpe-dq-qa:" + reply_url.rsplit("=", 1)[-1]
+                if external_id not in self.retracted_ids:
+                    self.retracted_ids.append(external_id)
         return records
 
     def fetch(self, source, cursor):
@@ -97,6 +103,7 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
                      or not 2 <= cursor <= self.BACKFILL_PAGES)):
             raise ValueError("invalid TPE QA resume cursor")
         self.warnings = []
+        self.retracted_ids = []
         self.base_records = 0
         if cursor is None and not self.backfill:
             rows = []
