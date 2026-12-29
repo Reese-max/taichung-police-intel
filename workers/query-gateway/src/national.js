@@ -58,13 +58,30 @@ function searchQuery(params, feed = false) {
   if (terms.length > 5) throw new Error("invalid q");
   const longTerms = terms.filter(term => [...term].length >= 3);
   const shortTerms = terms.filter(term => [...term].length < 3);
+  const scopeCouncil = params.get("scope") === "council";
   if (longTerms.length > 0) {
-    conditions.push("r.id IN (SELECT rowid FROM records_fts WHERE records_fts MATCH ?)");
-    values.push(longTerms.map(t => '"' + t.replaceAll('"', '""') + '"').join(" AND "));
+    if (scopeCouncil) {
+      const jurisdiction = params.get("jurisdiction");
+      const hasJurisdiction = typeof jurisdiction === "string" && jurisdiction !== "";
+      for (const term of longTerms) {
+        conditions.push(`r.id IN (SELECT rowid FROM records_fts WHERE records_fts MATCH ? UNION SELECT id FROM records WHERE kind = 'council_qa'${hasJurisdiction ? " AND jurisdiction = ?" : ""} AND instr(outcome, ?) > 0)`);
+        values.push('"' + term.replaceAll('"', '""') + '"');
+        if (hasJurisdiction) values.push(jurisdiction);
+        values.push(term);
+      }
+    } else {
+      conditions.push("r.id IN (SELECT rowid FROM records_fts WHERE records_fts MATCH ?)");
+      values.push(longTerms.map(t => '"' + t.replaceAll('"', '""') + '"').join(" AND "));
+    }
   }
   for (const term of shortTerms) {
-    conditions.push("r.title LIKE ? ESCAPE '\\'");
-    values.push(`%${term.replace(/[\\%_]/g, "\\$&")}%`);
+    if (scopeCouncil) {
+      conditions.push("(r.title LIKE ? ESCAPE '\\' OR (r.kind = 'council_qa' AND instr(r.outcome, ?) > 0))");
+      values.push(`%${term.replace(/[\\%_]/g, "\\$&")}%`, term);
+    } else {
+      conditions.push("r.title LIKE ? ESCAPE '\\'");
+      values.push(`%${term.replace(/[\\%_]/g, "\\$&")}%`);
+    }
   }
   for (const key of ["jurisdiction", "kind", "source_id"]) {
     if (params.has(key)) {
