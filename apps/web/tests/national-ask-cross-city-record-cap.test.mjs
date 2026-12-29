@@ -37,10 +37,8 @@ test("national ask caps cross-city extras so every cited id stays within the fir
     assert.equal(new Set(ids).size, ids.length);
     assert.deepEqual(ids.slice(0, 20), Array.from({ length: 20 }, (_, i) => 20 - i));
     for (const city of ["新北市", "桃園市", "臺中市"]) assert.ok(result.records.some(row => row.jurisdiction === city));
-    const sentences = result.answer.sentences.filter(sentence => sentence.text.startsWith("依本頁六都紀錄，各市標題較常出現的警政詞："));
-    assert.equal(sentences.length, 1);
-    assert.ok(sentences[0].text.includes("臺中市 詐騙 20 筆"));
-    assert.ok(sentences[0].text.includes("新北市 詐騙 20 筆"));
+    assert.ok(result.answer.sentences[0].text.startsWith("六都議會質詢紀錄中，"));
+    assert.ok(result.answer.sentences.some(sentence => sentence.text.includes("新北市 詐騙 20 筆") && sentence.text.includes("臺中市 詐騙 20 筆")));
     for (const sentence of result.answer.sentences) {
       for (const id of sentence.record_ids ?? []) assert.ok(ids.includes(id));
     }
