@@ -31,6 +31,13 @@ DQ_REPLY_DATE_RE = re.compile(
 )
 DQ_DOC_NUMBER_RE = re.compile(r"([一-鿿]+)\s*(\d+)\s*號")
 DQ_EXCERPT_LABELS = ("主旨：", "說明：")
+NEW_WINDOW_PREFIX = "另開視窗至:"
+DQ_POLICE_ACT_RE = re.compile(
+    r"(?<=[一二三四五六七八九十]、)\s*(?:有關)?本府警察局"
+    r"|(?<!移)(?:由|請)(?:本府)?警察局"
+    r"|(?<!移請)(?<!移請本府)(?:本府)?警察局(?:（下稱警察局）)?"
+    r"(?:[^，。；、]{0,12}分局|(?:已|將|依|辦理|表示|說明))"
+)
 
 
 def _has_class(node, token):
@@ -161,6 +168,12 @@ def list_dq_rows(page_html):
     return result
 
 
+def _strip_new_window(title):
+    if title.startswith(NEW_WINDOW_PREFIX):
+        title = title[len(NEW_WINDOW_PREFIX):]
+    return title.strip()
+
+
 def _official_url(item, list_url):
     reply_url = item.get("reply_url")
     reply_prefix = GAZ_BASE + "/pdf/docReply.html?rid="
@@ -209,7 +222,7 @@ def dq_catalog_records(rows, list_url=POLICE_LIST_URL):
         record = {
             "kind": "council_written_interpellation",
             "external_id": external_id,
-            "title": title[:120],
+            "title": _strip_new_window(title)[:120],
             "case_number": "書面質詢 " + session if session else "書面質詢",
             "event_date": item.get("date"),
             "official_url": _official_url(item, list_url),
@@ -297,6 +310,10 @@ def parse_dq_reply(page_html):
             # Drop only a first point consisting entirely of the council letter citation.
             text = re.sub(r"^一、\s*復貴會[^。]*號函[。．]\s*(?=二、)", "", text)
             text = re.sub(r"^[一二三四五六七八九十]+、\s*", "", text)
+            if prefix and "警" not in prefix:
+                act_match = DQ_POLICE_ACT_RE.search(reply_text)
+                if act_match is not None:
+                    text = reply_text[act_match.start():].strip()
         else:
             for label in DQ_EXCERPT_LABELS:
                 text = text.replace(label, "")
@@ -306,13 +323,7 @@ def parse_dq_reply(page_html):
         "reply_date": reply_date,
         "doc_number": doc_number,
         "is_police": bool(
-            ("警" in prefix)
-            or "議詢警字" in reply_text
-            or re.search(
-                r"(?<!移)(?:由|請)(?:本府)?警察局"
-                r"|(?<!移請)(?<!移請本府)(?:本府)?警察局(?:（下稱警察局）)?(?:[^，。；、]{0,12}分局|(?:已|將|依|辦理|表示|說明))",
-                reply_text,
-            )
+            ("警" in prefix) or DQ_POLICE_ACT_RE.search(reply_text)
         ),
         "excerpt": excerpt,
     }
@@ -361,7 +372,9 @@ def dq_qa_record(row, reply_url, reply):
     return {
         "kind": "council_qa",
         "external_id": "tpe-dq-qa:" + rid,
-        "title": councilor.strip() + "議員問警察局：" + excerpt(title.strip()),
+        "title": (
+            councilor.strip() + "議員問警察局：" + excerpt(_strip_new_window(title))
+        ),
         "case_number": (
             "書面質詢 " + session.strip()
             if isinstance(session, str) and session.strip()
