@@ -139,6 +139,7 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
                 finally:
                     response.close()
                 reply = parse_dq_reply(html)
+                self._retract_not_police(external_id, reply)
             except http_fetch.RobotsDisallowed:
                 raise
             except Exception as error:
@@ -154,7 +155,6 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
                 continue
             read += 1
             consecutive_down = 0
-            self._retract_not_police(external_id, reply)
         self.warnings.append(
             f"TPE QA stored re-read: {read} of {len(due)} due today, "
             f"{len(valid)} stored, {len(self.retracted_ids) - before} not "
