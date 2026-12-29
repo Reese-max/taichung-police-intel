@@ -92,6 +92,74 @@ class TaoCatalogAdapterTests(unittest.TestCase):
             self.assertEqual(adapter.warnings, [
                 "TAO newest council term listed no police PDFs; read the previous term"])
 
+    def test_previous_term_police_pdfs_on_second_page(self):
+        source, adapter, mock_response, _ = self.adapter()
+        page1 = (
+            '<a href="/upload/41/20261201000000000第1次會議紀錄.pdf">x</a>'
+            '<a href="/upload/41/2026120200000000005.審查三讀議案及一般議案(警政衛生小組).pdf">x</a>')
+        page2 = PREVIOUS_TERM_URL.replace("pn=1&", "pn=2&")
+        pages = {
+            MEETING_URL: "<p>目前並無相關資料!!</p>",
+            PREVIOUS_TERM_URL: page1,
+            page2: PAGE,
+        }
+        requested = []
+
+        def respond(url, **_):
+            requested.append(url)
+            return Mock(content=pages[url].encode("utf-8"))
+
+        mock_response.side_effect = respond
+        records, _ = adapter.fetch(source, None)
+        self.assertEqual(len(records), 2)
+        self.assertEqual(requested, [MEETING_URL, PREVIOUS_TERM_URL, page2])
+        self.assertEqual(adapter.warnings, [
+            "TAO newest council term listed no police PDFs; read the previous term"])
+
+    def test_newest_term_with_only_committee_reviews_reads_previous_term(self):
+        source, adapter, mock_response, _ = self.adapter()
+        committee = ('<a href="/upload/41/2026120200000000005.審查三讀議案及一般議案'
+                     '(警政衛生小組).pdf">x</a>')
+        pages = {MEETING_URL: committee, PREVIOUS_TERM_URL: PAGE}
+        mock_response.side_effect = lambda url, **_: Mock(content=pages[url].encode("utf-8"))
+        records, _ = adapter.fetch(source, None)
+        self.assertEqual(len(records), 2)
+
+    def test_renamed_police_pdf_on_previous_term_does_not_continue(self):
+        source, adapter, mock_response, _ = self.adapter()
+        renamed = '<a href="/upload/41/20261201000000000第1次會議：警政工作報告.pdf">x</a>'
+        page2 = PREVIOUS_TERM_URL.replace("pn=1&", "pn=2&")
+        pages = {
+            MEETING_URL: "<p>目前並無相關資料!!</p>",
+            PREVIOUS_TERM_URL: renamed,
+            page2: PAGE,
+        }
+        requested = []
+
+        def respond(url, **_):
+            requested.append(url)
+            return Mock(content=pages[url].encode("utf-8"))
+
+        mock_response.side_effect = respond
+        self.assertEqual(adapter.fetch(source, None), ([], None))
+        self.assertEqual(requested, [MEETING_URL, PREVIOUS_TERM_URL])
+
+    def test_stops_after_previous_term_pages(self):
+        source, adapter, mock_response, _ = self.adapter()
+        minutes = '<a href="/upload/41/20261201000000000第1次會議紀錄.pdf">x</a>'
+        pages = {MEETING_URL: "<p>目前並無相關資料!!</p>"}
+        for pn in range(1, 4):
+            pages[PREVIOUS_TERM_URL.replace("pn=1&", f"pn={pn}&")] = minutes
+        requested = []
+
+        def respond(url, **_):
+            requested.append(url)
+            return Mock(content=pages[url].encode("utf-8"))
+
+        mock_response.side_effect = respond
+        self.assertEqual(adapter.fetch(source, None), ([], None))
+        self.assertEqual(len(requested), 4)
+
     def test_broken_or_renamed_list_does_not_fall_back(self):
         source, adapter, mock_response, _ = self.adapter()
         renamed = '<a href="/upload/41/20270105000000000第1次會議：警政工作報告.pdf">x</a>'
