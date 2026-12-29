@@ -1298,7 +1298,7 @@ export async function handleNationalAsk(request, env, responseJson) {
           const pageRows = Array.isArray(data.records) ? data.records : [];
           rows.push(...pageRows);
           cursor = typeof data.next_cursor === "string" ? data.next_cursor : null;
-          if (cursor === null || pageRows.length === 0) break;
+          if (cursor === null) break;
         }
         return { rows, more: typeof cursor === "string" };
       }));
