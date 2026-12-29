@@ -217,6 +217,23 @@ def load(store, source, adapter, *, capacity_limit_mb=400, daily_limit=DAILY_WRI
                     accounted += store.execute_batch(sql)
                     run["rows_written"] = accounted
                 run["changed"] += count
+            retracted = getattr(adapter, "retracted_ids", None)
+            if not dry_run and isinstance(retracted, list) and retracted:
+                stored = [external_id for external_id in
+                          store.existing_hashes(run["source_id"], retracted)
+                          if external_id not in ids]
+                if stored:
+                    if not permitted(len(stored) * RECORD_WRITE_ESTIMATE):
+                        return run
+                    for start in range(0, len(stored), 100):
+                        sql = ("DELETE FROM records WHERE source_id="
+                               + sql_value(run["source_id"]) + " AND external_id IN ("
+                               + ",".join(sql_value(external_id)
+                                          for external_id in stored[start:start + 100])
+                               + ");\n")
+                        accounted += store.execute_batch(sql)
+                        run["rows_written"] = accounted
+                    run["deleted"] = run.get("deleted", 0) + len(stored)
             cursor = next_cursor
             run["cursor_after"] = cursor
             if cursor is None:
@@ -230,7 +247,7 @@ def load(store, source, adapter, *, capacity_limit_mb=400, daily_limit=DAILY_WRI
                 emit(sql)
             else:
                 count = store.query("SELECT COUNT(*) AS n FROM records WHERE " + predicate)[0]["n"]
-                run["deleted"] = 0
+                run["deleted"] = run.get("deleted", 0)
                 # Bound each estimate so a backlog larger than one day's budget can progress.
                 for start in range(0, count, 100):
                     size = min(100, count - start)
