@@ -21,6 +21,7 @@ import { applyCouncilorAskedYesNoLead } from "./national-forecast-lead.js";
 import { applyCouncilorAskedCountLead } from "./national-councilor-count-lead.js";
 import { applyEarliestAskedLead } from "./national-earliest-lead.js";
 import { applyCatalogCouncilorLead, applyCatalogCouncilorRankLead, applyCatalogForecastLead } from "./national-catalog-councilor-lead.js";
+import { usesCouncilPool, applyCouncilPool } from "./national-council-pool.js";
 
 export const MODEL = "MiniMax-M2.7";
 export const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
@@ -924,7 +925,8 @@ export async function handleNationalAsk(request, env, responseJson) {
     for (const [key, value] of Object.entries(searchFilters)) url.searchParams.set(key, value);
     if (typeof sort === "string") url.searchParams.set("sort", sort);
     if (councilScope) url.searchParams.set("scope", "council");
-    url.searchParams.set("limit", "20");
+    url.searchParams.set("limit", String(Number.isSafeInteger(options?.limit) && options.limit >= 1 ? options.limit : 20));
+    if (typeof options?.cursor === "string") url.searchParams.set("cursor", options.cursor);
     if (!searchFilters.jurisdiction) url.searchParams.set("facet", "jurisdiction");
     const found = await handleNational(new Request(url), env, responseJson, options);
     if (twin === undefined || searchFilters.jurisdiction !== firstPlace || !found.ok || (await found.clone().json()).records.length > 0) return found;
@@ -1315,6 +1317,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     }
   }
   const citedExtras = [];
+  const councilPoolExtras = [];
   const catalogCouncilors = councilCatalogSpeakerSentence(result.records, question);
   if (catalogCouncilors !== null) answer.sentences.splice(1, 0, catalogCouncilors);
   const reviewTarget = txgBillReviewSession(result.records);
@@ -1503,8 +1506,43 @@ export async function handleNationalAsk(request, env, responseJson) {
     answer.sentences = applyImprovementPledgeLead(answer.sentences, result.records, question);
     answer.sentences = applyCrossCityLead(answer.sentences, result.records, question);
     answer.sentences = applyTermGrowthLead(answer.sentences, result.records, question);
+    if (councilScope && usesCouncilPool(question)
+      && typeof filters.jurisdiction === "string" && filters.jurisdiction !== ""
+      && typeof result.next_cursor === "string") {
+      const seen = new Set(result.records.map(record => record?.id));
+      const pool = [...result.records];
+      let cursor = result.next_cursor;
+      let pageFailed = false;
+      for (let page = 0; page < 4 && cursor !== null; page++) {
+        let data = null;
+        try {
+          const res = await searchWith(filters, termSorted ? "term" : undefined, { skipTotals: true, limit: 50, cursor });
+          if (res.ok) data = await res.json();
+        } catch { data = null; }
+        if (data === null || typeof data !== "object") { pageFailed = true; break; }
+        const rows = Array.isArray(data.records) ? data.records : [];
+        cursor = typeof data.next_cursor === "string" ? data.next_cursor : null;
+        if (rows.length === 0) break;
+        for (const record of rows) {
+          if (!Number.isSafeInteger(record?.id) || seen.has(record.id)) continue;
+          seen.add(record.id);
+          pool.push(record);
+        }
+      }
+      if (pool.length > result.records.length) {
+        const applied = applyCouncilPool(answer.sentences, result.records, pool, question,
+          { more: pageFailed || cursor !== null });
+        answer.sentences = applied.sentences;
+        const present = new Set([...result.records, ...crossCityExtras, ...citedExtras].map(record => record?.id));
+        for (const record of applied.extras) {
+          if (present.has(record.id)) continue;
+          present.add(record.id);
+          councilPoolExtras.push(record);
+        }
+      }
+    }
   }
-  return reply({ parser, filters, standalone_question: question, records: [...result.records, ...crossCityExtras, ...citedExtras], next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
+  return reply({ parser, filters, standalone_question: question, records: [...result.records, ...crossCityExtras, ...citedExtras, ...councilPoolExtras], next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...total, ...(councilScope ? { scope: "council" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
 }
 
 export async function handleNationalAskUsage(request, env, responseJson) {
