@@ -66,6 +66,11 @@ class Store:
                               + conditions + ";")
         return written + self.execute_batch("\n".join(statements))
 
+    def external_ids(self, source_id):
+        rows = self.query("SELECT external_id FROM records WHERE source_id="
+                          + sql_value(source_id) + " ORDER BY external_id")
+        return [row["external_id"] for row in rows]
+
     def existing_hashes(self, source_id, external_ids):
         found = {}
         values = [sql_value(v) for v in external_ids]

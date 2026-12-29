@@ -1,11 +1,16 @@
 """Taipei gaz.tcc.gov.tw 書面質詢 警政衛生 docReply pages become council_qa records."""
+import re
 from datetime import date
 
+import requests
+
 from intel_v2 import http_fetch
-from national.tcc_dq import dq_qa_record, parse_dq_reply
+from national.tcc_dq import GAZ_BASE, dq_qa_record, parse_dq_reply
 from .tpe_dq_catalog import TpeDqCatalogAdapter, catalog_source
 
 QA_SOURCE_ID = "N-COUNCIL-TPE-QA"
+STORED_ID_RE = re.compile(r"tpe-dq-qa:([0-9]+)")
+REPLY_URL = GAZ_BASE + "/pdf/docReply.html?rid="
 
 
 def qa_source(tpe_source):
@@ -47,13 +52,23 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
     MAX_REPLIES = 30
     # The 警政衛生 list has about 427 pages (measured 2026-12-08).
     ROTATION_LAST_PAGE = 120
+    REREAD_CYCLE_DAYS = 7
 
-    def __init__(self, source, *, session=None, backfill=False, today=None):
+    def __init__(self, source, *, session=None, backfill=False, today=None,
+                 stored_ids=None):
         super().__init__(source, session=session, backfill=backfill)
         if today is not None and type(today) is not date:
             raise ValueError("today must be a date")
         self.today = today
+        self.stored_ids = [] if stored_ids is None else list(stored_ids)
         self.retracted_ids = []
+        self._read_ids = set()
+
+    def _retract_not_police(self, external_id, reply):
+        # An error page or a page without a document number must never remove a record.
+        if (reply["is_police"] is False and reply["doc_number"]
+                and reply["excerpt"] and external_id not in self.retracted_ids):
+            self.retracted_ids.append(external_id)
 
     def _reply_records(self, rows):
         # Questions still waiting for a police reply are a legitimate empty result.
@@ -82,6 +97,8 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
                 self.warnings.append(
                     "TPE QA docReply fetch failed: " + reply_url)
                 continue
+            external_id = "tpe-dq-qa:" + reply_url.rsplit("=", 1)[-1]
+            self._read_ids.add(external_id)
             reply = parse_dq_reply(html)
             try:
                 record = dq_qa_record(row, reply_url, reply)
@@ -90,12 +107,58 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
                 continue
             if record is not None:
                 records.append(record)
-            elif (reply["is_police"] is False and reply["doc_number"]
-                    and reply["excerpt"]):
-                external_id = "tpe-dq-qa:" + reply_url.rsplit("=", 1)[-1]
-                if external_id not in self.retracted_ids:
-                    self.retracted_ids.append(external_id)
+            else:
+                self._retract_not_police(external_id, reply)
         return records
+
+    def _reread_stored(self):
+        # Bounds: the sync walks list pages 1..120 with 10 rows each, so about
+        # 1,200 stored records at most and ~1,200/7 = 172 requests a day; at
+        # the registry's 3-second interval that is about 9 minutes. A re-read
+        # that confirms a record writes nothing; even 172 removals are ~5,500
+        # of the 99,000 daily rows, and the loader checks the budget first.
+        valid = []
+        for external_id in self.stored_ids:
+            if not isinstance(external_id, str):
+                continue
+            match = STORED_ID_RE.fullmatch(external_id)
+            if match is not None:
+                valid.append((int(match.group(1)), external_id))
+        residue = self.today.toordinal() % self.REREAD_CYCLE_DAYS
+        due = sorted(item for item in valid
+                     if item[0] % self.REREAD_CYCLE_DAYS == residue
+                     and item[1] not in self._read_ids)
+        read = failed = consecutive_down = 0
+        before = len(self.retracted_ids)
+        for rid, external_id in due:
+            url = REPLY_URL + str(rid)
+            try:
+                response = self.response(url, max_bytes=self.MAX_BYTES)
+                try:
+                    html = response.content.decode("utf-8-sig")
+                finally:
+                    response.close()
+                reply = parse_dq_reply(html)
+            except http_fetch.RobotsDisallowed:
+                raise
+            except Exception as error:
+                failed += 1
+                self.warnings.append("TPE QA docReply fetch failed: " + url)
+                if isinstance(error, (requests.exceptions.ConnectionError,
+                                      requests.exceptions.Timeout)):
+                    consecutive_down += 1
+                    if consecutive_down >= 5:
+                        break
+                else:
+                    consecutive_down = 0
+                continue
+            read += 1
+            consecutive_down = 0
+            self._retract_not_police(external_id, reply)
+        self.warnings.append(
+            f"TPE QA stored re-read: {read} of {len(due)} due today, "
+            f"{len(valid)} stored, {len(self.retracted_ids) - before} not "
+            f"police, {failed} failed")
 
     def fetch(self, source, cursor):
         if (cursor is not None
@@ -105,6 +168,7 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
         self.warnings = []
         self.retracted_ids = []
         self.base_records = 0
+        self._read_ids = set()
         if cursor is None and not self.backfill:
             rows = []
             viewers = 0
@@ -146,6 +210,8 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
                             continue
                         seen_ids.add(record["external_id"])
                         records.append(record)
+            if self.today is not None and self.stored_ids:
+                self._reread_stored()
             if not records:
                 self.warnings.append("TPE QA found no police replies")
             return records, None
