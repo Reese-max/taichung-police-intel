@@ -1,3 +1,4 @@
+import { BILL_KINDS, INTERPELLATION_KINDS } from "./national-council-type.js";
 // Public metadata only. The national store is independent of publication snapshots.
 const FIELDS = "id source_id kind jurisdiction external_id title case_number event_date authority official_url provider_url license rights_class fetched_at proposer cosigners committee outcome".split(" ");
 const SELECT = FIELDS.map(field => `r.${field}`).join(",");
@@ -59,6 +60,10 @@ function searchQuery(params, feed = false) {
   const longTerms = terms.filter(term => [...term].length >= 3);
   const shortTerms = terms.filter(term => [...term].length < 3);
   const scopeCouncil = params.get("scope") === "council";
+  const councilTypes = params.getAll("council_type");
+  if (councilTypes.length > 1 || (councilTypes.length === 1
+    && (!scopeCouncil || !["bill", "interpellation"].includes(councilTypes[0])))) throw new Error("invalid council type");
+  const councilType = councilTypes[0];
   if (longTerms.length > 0) {
     if (scopeCouncil) {
       const jurisdiction = params.get("jurisdiction");
@@ -107,7 +112,8 @@ function searchQuery(params, feed = false) {
   if (params.has("scope")) {
     const scopes = params.getAll("scope");
     if (scopes.length !== 1 || scopes[0] !== "council") throw new Error("invalid scope");
-    conditions.push(`r.kind IN (${COUNCIL_KINDS.map(kind => `'${kind}'`).join(",")})`);
+    const kinds = councilType === "bill" ? BILL_KINDS : councilType === "interpellation" ? INTERPELLATION_KINDS : COUNCIL_KINDS;
+    conditions.push(`r.kind IN (${kinds.map(kind => `'${kind}'`).join(",")})`);
   }
   if (params.has("proposer")) {
     const proposer = params.get("proposer").trim();
