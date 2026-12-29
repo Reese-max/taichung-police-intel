@@ -7,7 +7,7 @@ from uuid import UUID
 import requests
 
 from intel_v2 import http_fetch
-from national.txg_qa import exchange_records, pair_police_exchanges
+from national.txg_qa import exchange_records, pair_police_exchanges, topic_exchanges
 from .http import HttpAdapter, text
 
 QA_SOURCE_ID = "N-COUNCIL-TXG-QA"
@@ -149,11 +149,12 @@ class TxgQaAdapter(HttpAdapter):
         if meeting_type not in self.MEETING_TYPES:
             return []
         # Only <=120-char excerpts survive in records; full paragraphs stay in memory only.
+        paragraphs = self._paragraphs(detail["proceedingContents"])
         return exchange_records(
             {"proceedings_id": pid, "date": day,
              "session_display": text(detail, "sessionDisplay") or None,
              "meeting_type": meeting_type},
-            pair_police_exchanges(self._paragraphs(detail["proceedingContents"])))
+            pair_police_exchanges(paragraphs) + topic_exchanges(paragraphs))
 
     def _safe_meeting_records(self, pid, day):
         try:
