@@ -5,8 +5,10 @@ import uuid
 
 from national.qa_shared import (
     EXCERPT_LIMIT,
+    QA_TOPIC_GROUPS,
     SUBSTANTIVE_MIN_CHARS,
     excerpt,
+    excerpt_around,
     is_substantive,
     merge_qa_turns,
     topic_qa_turns,
@@ -101,6 +103,90 @@ def topic_exchanges(paragraphs):
     ]
 
 
+_QUESTION_INTENT_RE = re.compile(
+    r"[？?嗎呢]|請|如何|為何|是否|多少|怎麼|什麼|建議|希望")
+_POLICE_WORDS = ("警察", "警局", "警方", "員警", "分局", "派出所", "分駐所")
+
+
+def unanswered_questions(paragraphs):
+    """Questions addressed to the police whose run holds no paired reply.
+
+    Same run rule as merge_qa_turns: a run starts at a councilor block and
+    continues through that councilor's and police blocks. A run is skipped
+    when merge_qa_turns already pairs a reply inside it, or when its
+    councilor has a paired exchange anywhere in this meeting. In the
+    remaining runs the first councilor turn that is substantive, asks for
+    something and is addressed to the police — by naming a police unit, or
+    by naming a QA_TOPIC_GROUPS term in a run that reaches a police block —
+    becomes one record with an empty answer; the reply is never guessed.
+    A run reaches the police when it holds a police block or the first
+    non-councilor block after it is a police block.
+    """
+    paired = pair_police_exchanges(paragraphs)
+    if not paired:
+        return []
+    answered = {item["councilor"] for item in paired}
+
+    blocks = []
+    for turn in _turns(paragraphs):
+        if blocks and blocks[-1][0] == turn["key"]:
+            blocks[-1][1].append(turn)
+        else:
+            blocks.append((turn["key"], [turn]))
+
+    results = []
+    emitted = set()
+    index = 0
+    while index < len(blocks):
+        key, members = blocks[index]
+        index += 1
+        if key[0] != "councilor":
+            continue
+        run = [(key, members)]
+        while index < len(blocks):
+            next_key, next_members = blocks[index]
+            if next_key == key or next_key[0] == "police":
+                run.append((next_key, next_members))
+            else:
+                break
+            index += 1
+        councilor = key[1]
+        if councilor in answered or councilor in emitted:
+            continue
+        run_turns = [turn for _, block in run for turn in block]
+        if merge_qa_turns(run_turns):
+            continue
+        reaches = any(block_key[0] == "police" for block_key, _ in run)
+        for block_key, _ in blocks[index:]:
+            if block_key[0] == "councilor":
+                continue
+            reaches = reaches or block_key[0] == "police"
+            break
+        for turn in run_turns:
+            if turn["key"][0] != "councilor":
+                continue
+            text = turn["text"]
+            if not is_substantive(text) or not _QUESTION_INTENT_RE.search(text):
+                continue
+            terms = [term for group in QA_TOPIC_GROUPS for term in group
+                     if term in text]
+            if not (any(word in text for word in _POLICE_WORDS)
+                    or terms and reaches):
+                continue
+            results.append({
+                "councilor": councilor,
+                "question_ordinal": run[0][1][0]["index"],
+                "question_excerpt": excerpt_around(text, terms or _POLICE_WORDS),
+                "answerer": "警察局",
+                "answer_ordinal": None,
+                "answer_excerpt": "",
+                "unanswered": True,
+            })
+            emitted.add(councilor)
+            break
+    return results
+
+
 def exchange_records(meeting, exchanges):
     """Records carrying only a <=120-char question and answer excerpt plus the official link."""
     if not isinstance(meeting, dict):
@@ -155,7 +241,11 @@ def exchange_records(meeting, exchanges):
         topic = item.get("topic")
         if "topic" in item and (not isinstance(topic, str) or not topic.strip()):
             raise ValueError("exchange topic must be a non-blank str")
-        if not councilor.strip() or not question.strip() or not answer.strip():
+        if "unanswered" in item and not isinstance(item["unanswered"], bool):
+            raise ValueError("exchange unanswered must be a bool")
+        unanswered = item.get("unanswered", False)
+        if not councilor.strip() or not question.strip() \
+                or (unanswered is not True and not answer.strip()):
             continue
         external_id = "txg-qa:" + proceedings_id + ":" + str(ordinal)
         if "topic" in item:
@@ -172,7 +262,7 @@ def exchange_records(meeting, exchanges):
                 "event_date": meeting["date"],
                 "proposer": councilor.strip(),
                 "authority": answerer.strip() or "警察局",
-                "outcome": excerpt(answer),
+                "outcome": None if unanswered is True else excerpt(answer),
                 "official_url": TXG_MEETING_RECORD_BASE + proceedings_id,
             }
         )
