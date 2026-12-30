@@ -1,6 +1,24 @@
 export const INTERPELLATION_KINDS = Object.freeze(["ly_interp", "council_transcript", "council_written_interpellation", "council_qa"]);
 export const BILL_KINDS = Object.freeze(["bill", "bill_gov", "bill_other", "ly_bill"]);
 
+// Stored case_number labels differ by council: own words identify the named meeting, other words identify
+// a different meeting. Taoyuan holds its police department questioning in the 工作報告 meeting.
+export const COUNCIL_MEETINGS = Object.freeze({
+  general: Object.freeze({ label: "市政總質詢", own: Object.freeze(["總質詢"]), other: Object.freeze(["業務質詢", "警消衛環", "工作報告", "審查議案", "書面質詢"]) }),
+  business: Object.freeze({ label: "業務質詢", own: Object.freeze(["業務質詢", "警消衛環", "工作報告"]), other: Object.freeze(["總質詢", "審查議案", "書面質詢"]) }),
+});
+
+// Bill questions and questions preparing for a future meeting name a meeting as context, not as a filter.
+export function councilMeeting(question) {
+  if (typeof question !== "string") return null;
+  const text = question.replace(/\s/g, "");
+  if (/提案|議案|法案|修法/.test(text)) return null;
+  if (/下次|下一次|下一?個?會期|可能被問|會被問|可能會?問|預測/.test(text)) return null;
+  const general = text.includes("總質詢"), business = text.includes("業務質詢");
+  if (general === business) return null;
+  return general ? "general" : "business";
+}
+
 export function councilRecordType(question) {
   if (typeof question !== "string") return null;
   const text = question.replace(/\s/g, "");

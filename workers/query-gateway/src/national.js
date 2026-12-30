@@ -1,5 +1,5 @@
 import { councilSynonyms } from "./national-synonyms.js";
-import { BILL_KINDS, INTERPELLATION_KINDS } from "./national-council-type.js";
+import { BILL_KINDS, INTERPELLATION_KINDS, COUNCIL_MEETINGS } from "./national-council-type.js";
 // Public metadata only. The national store is independent of publication snapshots.
 export const FIELDS = "id source_id kind jurisdiction external_id title case_number event_date authority official_url provider_url license rights_class fetched_at proposer cosigners committee outcome".split(" ");
 const SELECT = FIELDS.map(field => `r.${field}`).join(",");
@@ -121,6 +121,14 @@ function searchQuery(params, feed = false) {
     if (scopes.length !== 1 || scopes[0] !== "council") throw new Error("invalid scope");
     const kinds = councilType === "bill" ? BILL_KINDS : councilType === "interpellation" ? INTERPELLATION_KINDS : COUNCIL_KINDS;
     conditions.push(`r.kind IN (${kinds.map(kind => `'${kind}'`).join(",")})`);
+  }
+  if (params.has("meeting")) {
+    const meetings = params.getAll("meeting");
+    if (meetings.length !== 1 || !scopeCouncil || !Object.hasOwn(COUNCIL_MEETINGS, meetings[0])) throw new Error("invalid meeting");
+    const meeting = COUNCIL_MEETINGS[meetings[0]];
+    // Records whose case_number names a different meeting are dropped; null or unlabelled ones stay.
+    conditions.push(`((${meeting.own.map(() => "instr(COALESCE(r.case_number, ''), ?) > 0").join(" OR ")}) OR (${meeting.other.map(() => "instr(COALESCE(r.case_number, ''), ?) = 0").join(" AND ")}))`);
+    values.push(...meeting.own, ...meeting.other);
   }
   if (params.has("proposer")) {
     const proposer = params.get("proposer").trim();
