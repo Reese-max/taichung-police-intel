@@ -17,6 +17,6 @@ test("single-term retry keeps the most specific term, not a generic word that on
     const r = await (await worker.fetch(new Request("https://g.example/national/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "桃園市政府警察局在市政總質詢怎麼答復詐騙問題？" }) }), env)).json();
     assert.equal(r.filters.q, "詐騙", q);
     assert.deepEqual(r.records.map(x => x.id).sort(), [4, 5], q);
-    assert.ok(r.notice.includes("單一詞「詐騙」"), q);
+    assert.ok(r.notice.includes(q === "詐騙防制" ? "已改以主題「詐騙」查詢" : "單一詞「詐騙」"), q);
   } } finally { globalThis.fetch = of; console.error = oe; sqlite.close(); }
 });
