@@ -33,8 +33,8 @@ import { usesCouncilPool, applyCouncilPool } from "./national-council-pool.js";
 import { councilorHistoryLeads, applyCouncilorHistoryPool } from "./national-councilor-history-pool.js";
 import { usesReplyPool, applyReplyPool, replyTermSentences } from "./national-reply-pool-lead.js";
 import { COUNCIL_TOPIC_TERMS, councilTopicTerms, councilTopicLabels, mainCouncilTopic } from "./national-topic-terms.js";
-import { asciiDigits, explicitPeriod, stripExplicitPeriod, relativeSpanRange, stripRelativeSpans } from "./national-asked-period.js";
-import { splitFollowupPeriod, stripPeriods, relativeToNamedTerm } from "./national-followup-period.js";
+import { asciiDigits, explicitPeriod, stripExplicitPeriod, relativeSpanRange, stripRelativeSpans, bareMonthPeriod, stripBareMonths } from "./national-asked-period.js";
+import { splitFollowupPeriod, stripPeriods, relativeToNamedTerm, monthWithPreviousYear } from "./national-followup-period.js";
 import { precinctsFromQuestion, stripPrecincts } from "./national-precinct.js";
 import { namedCouncilCities, replaceCityLists, mergeCityAnswers } from "./national-named-cities.js";
 import { namedCouncilYears, replaceYearLists } from "./national-named-years.js";
@@ -279,6 +279,10 @@ export function impliedDateRange(question, day, jurisdiction, { vague = true } =
     const n = spanNumber(years[1]);
     if (Number.isInteger(n) && n >= 1 && n <= 10) return { from: back(n * 365), to: day };
   }
+  if (asksCouncilRecords(question) && !/提案|議案|法案|修法/.test(question)) {
+    const bare = bareMonthPeriod(question, day);
+    if (bare !== null) return bare;
+  }
   if (vague && /最近|近期/.test(question) && !/(?:最近|近期)這?(?:幾|數)年/.test(question)) return { from: back(365), to: day };
   return {};
 }
@@ -450,7 +454,7 @@ export function rulesFiltersWithPeriod(question, day) {
   const range = impliedDateRange(question, day, base.jurisdiction, { vague: false });
   if (range.from === undefined && range.to === undefined) return openPoliceTopicFilters(base, question);
   // 年份是期間而非關鍵字：重算前先移除，免得「2025 年」留在 q 裡
-  return openPoliceTopicFilters({ ...rulesFilters(stripExplicitPeriod(question).replace(/(?<![0-9])(?:20\d{2}|1[01]\d)\s*年(?:度)?(?:\s*(?:1[0-2]|0?[1-9])\s*月)?/g, "")), ...range }, question);
+  return openPoliceTopicFilters({ ...rulesFilters(stripExplicitPeriod(stripBareMonths(question)).replace(/(?<![0-9])(?:20\d{2}|1[01]\d)\s*年(?:度)?(?:\s*(?:1[0-2]|0?[1-9])\s*月)?/g, "")), ...range }, question);
 }
 
 export function openPoliceTopicFilters(filters, question) {
@@ -528,7 +532,7 @@ function periodFollowup(text, previous) {
   if (segmentWords(residue).some(word => !FOLLOWUP_REFERENCE.test(word) && !FOLLOWUP_FILLER.test(word))) return null;
   const base = inheritPreviousTopic(split.rest, previous);
   const jurisdiction = namedCouncilCities(split.rest).join("和") || rulesFilters(split.rest).jurisdiction;
-  const period = jurisdiction === undefined ? relativeToNamedTerm(split.period, previous) : split.period;
+  const period = monthWithPreviousYear(jurisdiction === undefined ? relativeToNamedTerm(split.period, previous) : split.period, previous);
   return period + stripPeriods(base).trim();
 }
 
@@ -1173,6 +1177,17 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
             delete filters.from;
             delete filters.to;
             Object.assign(filters, stated);
+          } else if (stated === null) {
+            const bare = bareMonthPeriod(question, day);
+            if (bare !== null) {
+              delete filters.from;
+              delete filters.to;
+              Object.assign(filters, bare);
+              if (typeof filters.q === "string") {
+                filters.q = stripBareMonths(filters.q).trim();
+                if (!filters.q) delete filters.q;
+              }
+            }
           }
         }
         if (CROSS_COUNCIL.test(question)) delete filters.jurisdiction;
