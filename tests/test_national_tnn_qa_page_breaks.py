@@ -83,9 +83,10 @@ class PageBreakTests(unittest.TestCase):
         pages = [page(QUESTION, 2744), page(
             LABEL + "本局加強毒品查緝及毒品防制，持續守護社區安全。", 2745)]
         retracted = []
-        self.assertEqual(self.records(pages, retracted), [])
-        self.assertEqual(len(retracted), 1)
-        self.assertTrue(retracted[0].endswith(":1:0"))
+        records = self.records(pages, retracted)
+        self.assertEqual(len(records), 1)
+        self.assertIsNone(records[0]["outcome"])
+        self.assertEqual(retracted, [])
 
 
 if __name__ == "__main__":

@@ -111,7 +111,7 @@ def meeting_date(text):
     return found
 
 
-def parse_exchanges(text, dropped=None):
+def parse_exchanges(text, dropped=None, unpaired=None):
     if not isinstance(text, str):
         raise ValueError("text must be a str")
     # Furniture lines hold no colon, so marker order and turn_index — and the
@@ -152,6 +152,13 @@ def parse_exchanges(text, dropped=None):
     # reply: a substantive reply by another titled official followed by a
     # councilor turn bounds the search to turns after it. Runs whose
     # police answers are all non-substantive (<15 real chars) yield nothing.
+    unpaired_runs = []
+    runs = merge_qa_turns(turns, other_breaks=False, dropped=dropped,
+                          unpaired=unpaired_runs)
+    if isinstance(unpaired, list):
+        unpaired.extend({"councilor": run["councilor"],
+                         "question_excerpt": excerpt_clean(run["question_text"]),
+                         "turn_index": run["first_index"]} for run in unpaired_runs)
     return [
         {
             "councilor": run["councilor"],
@@ -160,7 +167,7 @@ def parse_exchanges(text, dropped=None):
             "answer_excerpt": excerpt_clean(run["answer_text"]),
             "turn_index": run["first_index"],
         }
-        for run in merge_qa_turns(turns, other_breaks=False, dropped=dropped)
+        for run in runs
     ]
 
 
@@ -213,6 +220,8 @@ def proceedings_qa_records(pages, url, event_date=None, retracted=None):
                 current = found
         page_date = current if event_date is None else event_date
         dropped = []
+        unpaired = []
+        page_start = len(records)
         own = strip_page_furniture(page_text)
         after = following_text(pages, n)
         own_marks = list(MARKER_RE.finditer(own))
@@ -222,7 +231,7 @@ def proceedings_qa_records(pages, url, event_date=None, retracted=None):
             if not tail or tail[-1] not in "。！？!?」":
                 next_marker = MARKER_RE.search(after)
                 page_input += "\n" + after[:next_marker.start() if next_marker else None]
-        exchanges = parse_exchanges(page_input, dropped=dropped)
+        exchanges = parse_exchanges(page_input, dropped=dropped, unpaired=unpaired)
 
         combined = own + "\n" + after
         marks = list(MARKER_RE.finditer(combined))
@@ -241,12 +250,18 @@ def proceedings_qa_records(pages, url, event_date=None, retracted=None):
                     if marker.start() >= len(own) + 1:
                         end = (marks[next_index + 1].start()
                                if next_index + 1 < len(marks) else len(combined))
-                        cross_page = parse_exchanges(combined[question_mark.start():end])
+                        cross_unpaired = []
+                        cross_page = parse_exchanges(combined[question_mark.start():end],
+                                                     unpaired=cross_unpaired)
                         if cross_page:
                             cross_page[0]["turn_index"] = councilor_index
                             exchanges.append(cross_page[0])
-                        elif isinstance(retracted, list):
-                            dropped.append(councilor_index)
+                        else:
+                            for item in cross_unpaired:
+                                item["turn_index"] = councilor_index
+                                unpaired.append(item)
+                            if isinstance(retracted, list):
+                                dropped.append(councilor_index)
                     break
                 speaker = marker.group("other") or ""
                 end = (marks[next_index + 1].start()
@@ -262,6 +277,9 @@ def proceedings_qa_records(pages, url, event_date=None, retracted=None):
             answer = exchange["answer_excerpt"].strip()
             answerer = exchange["answerer"].strip()
             if not councilor or not question or not answer or is_page_furniture_answer(answer):
+                continue
+            external_id = "tnn-qa:" + url_hash + ":" + str(n) + ":" + str(exchange["turn_index"])
+            if any(record["external_id"] == external_id for record in records[page_start:]):
                 continue
             records.append(
                 {
@@ -281,8 +299,24 @@ def proceedings_qa_records(pages, url, event_date=None, retracted=None):
                     "official_url": url + "#page=" + str(n),
                 }
             )
+        used = {record["external_id"] for record in records[page_start:]}
+        for item in unpaired:
+            external_id = "tnn-qa:" + url_hash + ":" + str(n) + ":" + str(item["turn_index"])
+            if external_id in used:
+                continue
+            councilor = item["councilor"].strip()
+            question = item["question_excerpt"].strip()
+            if not councilor or not question:
+                continue
+            records.append({"kind": "council_qa", "external_id": external_id,
+                            "title": councilor + "議員問警察局：" + question,
+                            "case_number": TNN_QA_CASE_NUMBER, "event_date": page_date,
+                            "proposer": councilor, "authority": "警察局", "outcome": None,
+                            "official_url": url + "#page=" + str(n)})
+            used.add(external_id)
         if isinstance(retracted, list):
             for index in dropped:
-                retracted.append(
-                    "tnn-qa:" + url_hash + ":" + str(n) + ":" + str(index))
+                external_id = "tnn-qa:" + url_hash + ":" + str(n) + ":" + str(index)
+                if external_id not in used:
+                    retracted.append(external_id)
     return records

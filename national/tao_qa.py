@@ -47,7 +47,7 @@ def report_date(text):
         return None
 
 
-def _pairs(text, dropped=None):
+def _pairs(text, dropped=None, unpaired=None):
     if not isinstance(text, str):
         raise ValueError("text must be a str")
     matches = list(MARKER_RE.finditer(text))
@@ -86,6 +86,10 @@ def _pairs(text, dropped=None):
                 "index": index,
             })
 
+    unpaired_runs = []
+    runs = merge_qa_turns(turns, dropped=dropped, unpaired=unpaired_runs)
+    _collect_unpaired(unpaired, unpaired_runs)
+
     # Consecutive turns of one councilor merge into a single exchange; runs
     # whose police answers are all non-substantive (<15 real chars) yield none.
     return [
@@ -99,15 +103,22 @@ def _pairs(text, dropped=None):
             },
             run["answer_text"],
         )
-        for run in merge_qa_turns(turns, dropped=dropped)
+        for run in runs
     ]
 
 
-def parse_exchanges(text, dropped=None):
-    return [exchange for exchange, _ in _pairs(text, dropped=dropped)]
+def _collect_unpaired(unpaired, runs):
+    if isinstance(unpaired, list):
+        unpaired.extend({"councilor": run["councilor"],
+                         "question_excerpt": excerpt_clean(run["question_text"]),
+                         "turn_index": run["first_index"]} for run in runs)
 
 
-def _police_segments(text, *, label_test=lambda label: "警察" in label):
+def parse_exchanges(text, dropped=None, unpaired=None):
+    return [exchange for exchange, _ in _pairs(text, dropped=dropped, unpaired=unpaired)]
+
+
+def _police_segments(text, *, unpaired=None, label_test=lambda label: "警察" in label):
     """Exchange dicts (same keys as parse_exchanges) for 市政總質詢 text,
     where one councilor questions many bureaus in a row: only answer turns
     whose label contains 警察 count as replies, and every other bureau's
@@ -166,6 +177,9 @@ def _police_segments(text, *, label_test=lambda label: "警察" in label):
             kept.extend(turns[index:end])
         index = end
 
+    unpaired_runs = []
+    runs = merge_qa_turns(kept, unpaired=unpaired_runs)
+    _collect_unpaired(unpaired, unpaired_runs)
     return [
         {
             "councilor": run["councilor"],
@@ -174,7 +188,7 @@ def _police_segments(text, *, label_test=lambda label: "警察" in label):
             "answer_excerpt": excerpt_clean(run["answer_text"]),
             "turn_index": run["first_index"],
         }
-        for run in merge_qa_turns(kept)
+        for run in runs
     ]
 
 
@@ -242,6 +256,22 @@ def _retract_unused_questions(text, prefix, records, retracted):
             retracted.append(candidate)
 
 
+def _append_unpaired(records, items, prefix, case_number, event_date, url):
+    used = {record["external_id"] for record in records}
+    for item in items:
+        external_id = prefix + str(item["turn_index"])
+        councilor = item["councilor"].strip()
+        question = item["question_excerpt"].strip()
+        if external_id in used or not councilor or not question:
+            continue
+        records.append({"kind": "council_qa", "external_id": external_id,
+                        "title": councilor + "議員問警察局：" + question,
+                        "case_number": case_number, "event_date": event_date,
+                        "proposer": councilor, "authority": "警察局", "outcome": None,
+                        "official_url": url})
+        used.add(external_id)
+
+
 def report_qa_records(text, url, retracted=None):
     """Loader-ready council_qa records for one Taoyuan police work-report PDF.
 
@@ -257,8 +287,9 @@ def report_qa_records(text, url, retracted=None):
     dropped = []
     records = []
     joint = is_joint_report(url)
-    exchanges = (_police_segments(text, label_test=_is_police_label) if joint
-                 else parse_exchanges(text, dropped=dropped))
+    unpaired = []
+    exchanges = (_police_segments(text, label_test=_is_police_label, unpaired=unpaired) if joint
+                 else parse_exchanges(text, dropped=dropped, unpaired=unpaired))
     for exchange in exchanges:
         councilor = exchange["councilor"].strip()
         question = exchange["question_excerpt"].strip()
@@ -280,10 +311,13 @@ def report_qa_records(text, url, retracted=None):
                 "official_url": url,
             }
         )
+    _append_unpaired(records, unpaired, prefix, TAO_QA_CASE_NUMBER, event_date, url)
     if joint:
         _retract_unused_questions(text, prefix, records, retracted)
     elif isinstance(retracted, list):
-        retracted.extend(prefix + str(index) for index in dropped)
+        used = {record["external_id"] for record in records}
+        retracted.extend(prefix + str(index) for index in dropped
+                         if prefix + str(index) not in used)
     return records
 
 
@@ -305,7 +339,8 @@ def interpellation_qa_records(text, url, retracted=None):
     url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()
     prefix = "tao-gi-qa:" + url_hash + ":"
     records = []
-    for exchange in _police_segments(text):
+    unpaired = []
+    for exchange in _police_segments(text, unpaired=unpaired):
         councilor = exchange["councilor"].strip()
         question = exchange["question_excerpt"].strip()
         answer = exchange["answer_excerpt"].strip()
@@ -325,6 +360,7 @@ def interpellation_qa_records(text, url, retracted=None):
                 "official_url": url,
             }
         )
+    _append_unpaired(records, unpaired, prefix, TAO_GI_QA_CASE_NUMBER, event_date, url)
     _retract_unused_questions(text, prefix, records, retracted)
     return records
 

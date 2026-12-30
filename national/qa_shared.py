@@ -245,7 +245,15 @@ def _is_other_reply(members):
     return is_substantive("".join(member["text"] for member in members))
 
 
-def merge_qa_turns(turns, *, other_breaks=True, dropped=None):
+POLICE_QUESTION_WORDS = ("警察", "警局", "警方", "員警", "分局", "派出所", "分駐所", "警力")
+
+
+def names_police(text):
+    return isinstance(text, str) and any(
+        word in "".join(text.split()) for word in POLICE_QUESTION_WORDS)
+
+
+def merge_qa_turns(turns, *, other_breaks=True, dropped=None, unpaired=None):
     """Merge a flat turn list into one exchange per councilor run.
 
     turns: iterable of dicts {key:(role,name), speaker:str, text:str, index:int}
@@ -327,6 +335,7 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None):
                 len(" ".join(_answer_body(joined(turn)).split()))),
             reverse=True)
         exchange = None
+        rejected_question = None
         for answer_turn in ranked:
             answer_body = _answer_body(joined(answer_turn))
             police_index = answer_turn[0]["index"]
@@ -377,6 +386,8 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None):
             if _conflict(question_text, answer_body):
                 repaired = _repair_pairing(before, answer_body)
                 if repaired is None:
+                    if rejected_question is None:
+                        rejected_question = question_text
                     continue
                 question_text, answer_text = repaired
             exchange = {
@@ -390,8 +401,13 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None):
             break
         if exchange is not None:
             exchanges.append(exchange)
-        elif isinstance(dropped, list):
-            dropped.append(question_turns[0][0]["index"])
+        else:
+            if isinstance(dropped, list):
+                dropped.append(question_turns[0][0]["index"])
+            if isinstance(unpaired, list) and names_police(rejected_question):
+                unpaired.append({"councilor": key[1],
+                                 "first_index": question_turns[0][0]["index"],
+                                 "question_text": rejected_question})
     return exchanges
 
 
