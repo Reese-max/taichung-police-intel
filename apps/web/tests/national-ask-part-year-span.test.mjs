@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import test, { mock } from "node:test";
 import worker from "../../../workers/query-gateway/src/index.js";
 import { impliedDateRange, standaloneFromHistory } from "../../../workers/query-gateway/src/national-ask.js";
-import { explicitPeriod } from "../../../workers/query-gateway/src/national-asked-period.js";
+import { explicitPeriod, stripExplicitPeriod } from "../../../workers/query-gateway/src/national-asked-period.js";
 
 const SCHEMA = new URL("../../../national/schema.sql", import.meta.url);
 const NOW = Date.parse("2026-12-30T04:00:00Z");
@@ -64,6 +64,19 @@ test("impliedDateRange reads quarter spans and 年初/年底 edges", () => {
 test("explicitPeriod leaves single-year-ed units and non-contiguous lists to the older rules", () => {
   for (const q of ["2025年第三季", "去年下半年", "去年底", "2024年上半年和2025年上半年", "今年初任警員", "110上半年"])
     assert.equal(explicitPeriod(q, day), null, q);
+});
+
+test("stripExplicitPeriod removes the whole part-year phrase from the keyword text", () => {
+  assert.equal(stripExplicitPeriod("臺中市議會2025年下半年到現在有哪些詐騙質詢？"), "臺中市議會有哪些詐騙質詢？");
+  assert.equal(stripExplicitPeriod("臺中市議會2025下半年有哪些詐騙質詢？"), "臺中市議會有哪些詐騙質詢？");
+  assert.equal(stripExplicitPeriod("2025年下半年和2026年上半年的詐騙質詢"), "的詐騙質詢");
+  assert.equal(stripExplicitPeriod("2025年第1季到第3季的詐騙質詢"), "的詐騙質詢");
+  assert.equal(stripExplicitPeriod("去年底到現在的詐騙"), "的詐騙");
+  assert.equal(stripExplicitPeriod("2025年第三季詐騙"), "詐騙");
+  assert.equal(stripExplicitPeriod("去年下半年的詐騙"), "的詐騙");
+  assert.equal(stripExplicitPeriod("2024年上半年和2025年上半年的詐騙"), "的詐騙");
+  for (const stripped of ["2025年下半年到現在", "2025年第1季到第3季", "去年底到現在"])
+    assert.ok(!/下半年|季|底|到現在|2025|2026/.test(stripExplicitPeriod(`問${stripped}的詐騙`)), stripped);
 });
 
 test("rules parser lists only records inside the asked half-year span", async () => {

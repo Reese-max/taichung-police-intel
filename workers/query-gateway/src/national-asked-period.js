@@ -203,10 +203,20 @@ function partYearScan(text, Y, day, finish, strip = false) {
 }
 
 // stripExplicitPeriod 只用 index／length，日期有效性不影響比對，用固定假日期即可。
-const PART_YEAR_STRIP = { exec(text) {
-  const hit = partYearScan(text, 2000, "9999-12-31", range => range, true);
-  return hit === null ? null : Object.assign([text.slice(hit.index, hit.index + hit.length)], { index: hit.index });
-} };
+// 年內段的語法不是單一 regex 能寫，這裡做成同時支援 exec 與 Symbol.replace 的掃描器，
+// 讓 STRIP_RES 仍可直接丟進 String.prototype.replace 而不會被當成普通物件字串化。
+const PART_YEAR_STRIP = {
+  exec(text) {
+    const hit = partYearScan(text, 2000, "9999-12-31", range => range, true);
+    return hit === null ? null : Object.assign([text.slice(hit.index, hit.index + hit.length)], { index: hit.index });
+  },
+  [Symbol.replace](text, replacement) {
+    const match = this.exec(text);
+    if (match === null) return text;
+    const value = typeof replacement === "function" ? replacement(match[0], match.index, text) : String(replacement);
+    return text.slice(0, match.index) + value + text.slice(match.index + match[0].length);
+  },
+};
 
 const REL_YEAR = { 今年: 0, 本年: 0, 去年: -1, 前年: -2 };
 const yearOf = (token, Y) => (REL_YEAR[token] !== undefined ? Y + REL_YEAR[token] : Number(token) < 200 ? Number(token) + 1911 : Number(token));
