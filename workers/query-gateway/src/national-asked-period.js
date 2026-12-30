@@ -285,3 +285,10 @@ export function stripExplicitPeriod(question) {
     text = text.slice(0, start) + text.slice(end);
   }
 }
+export function rewriteOlderRelativeDates(text, day) {
+  if (typeof text !== "string") return text;
+  const year = Number(day.slice(0, 4));
+  const month = new Date(Date.UTC(year, Number(day.slice(5, 7)) - 3, 1));
+  return text.replace(/大前年/g, `${year - 3}年`)
+    .replace(/上上(?:個月份|個月(?!份)|月(?!份))/g, `${month.getUTCFullYear()}年${month.getUTCMonth() + 1}月`);
+}
