@@ -1,5 +1,6 @@
 import { councilSynonyms } from "./national-synonyms.js";
 import { BILL_KINDS, INTERPELLATION_KINDS, COUNCIL_MEETINGS } from "./national-council-type.js";
+import { PRECINCT_NAMES, precinctSpellings } from "./national-precinct.js";
 // Public metadata only. The national store is independent of publication snapshots.
 export const FIELDS = "id source_id kind jurisdiction external_id title case_number event_date authority official_url provider_url license rights_class fetched_at proposer cosigners committee outcome".split(" ");
 const SELECT = FIELDS.map(field => `r.${field}`).join(",");
@@ -129,6 +130,13 @@ function searchQuery(params, feed = false) {
     // Records whose case_number names a different meeting are dropped; null or unlabelled ones stay.
     conditions.push(`((${meeting.own.map(() => "instr(COALESCE(r.case_number, ''), ?) > 0").join(" OR ")}) OR (${meeting.other.map(() => "instr(COALESCE(r.case_number, ''), ?) = 0").join(" AND ")}))`);
     values.push(...meeting.own, ...meeting.other);
+  }
+  if (params.has("precinct")) {
+    const precincts = params.getAll("precinct");
+    if (precincts.length > 3 || !scopeCouncil || precincts.some(name => !PRECINCT_NAMES.includes(name))) throw new Error("invalid precinct");
+    const spellings = precincts.flatMap(name => precinctSpellings(name));
+    conditions.push(`(${spellings.map(() => "instr(COALESCE(r.title, ''), ?) > 0 OR instr(COALESCE(r.outcome, ''), ?) > 0 OR instr(COALESCE(r.authority, ''), ?) > 0").join(" OR ")})`);
+    values.push(...spellings.flatMap(spelling => [spelling, spelling, spelling]));
   }
   if (params.has("proposer")) {
     const proposer = params.get("proposer").trim();
