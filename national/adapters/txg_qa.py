@@ -36,14 +36,16 @@ class TxgQaAdapter(HttpAdapter):
     """Single-page adapter over the ProceedingsBackWeb transcript API.
 
     Daily runs fetch the last DAILY_LOOKBACK_DAYS window — transcripts go
-    public months after the meeting date — plus one rotating
-    ROTATION_WINDOW_DAYS-day window chosen by today.toordinal() modulo
+    public months after the meeting date — plus rotation_windows_per_run
+    rotating ROTATION_WINDOW_DAYS-day windows whose indexes are
+    today.toordinal() * rotation_windows_per_run + step modulo
     ROTATION_WINDOWS, walking back through pre-lookback history so the
-    whole term is covered over ROTATION_WINDOWS daily runs, and return
+    whole term is covered over ROTATION_WINDOWS /
+    rotation_windows_per_run daily runs, and return
     no cursor. When a rotation window lists more than
     MAX_ROTATION_MEETINGS meetings, successive visits to that window
     step through newest-first sub-windows of that size, chosen by
-    today.toordinal() // ROTATION_WINDOWS. When both windows yield nothing
+    the visit number // ROTATION_WINDOWS. When all windows yield nothing
     (none of these meetings took place from 2022-10 to 2023-03, around the election),
     the run re-reads the newest meetings of the last BACKFILL_DAYS, so 0
     records always mean a broken source. With backfill=True, or when
@@ -83,12 +85,17 @@ class TxgQaAdapter(HttpAdapter):
     OLDER_WINDOWS_PER_RUN = 3
 
     def __init__(self, source, *, session=None, today=None, lookback_days=30,
-                 backfill=False, older_terms=False,
+                 backfill=False, older_terms=False, rotation_windows_per_run=1,
                  stored_outcomes=None, stored_titles=None):
         super().__init__(source, session=session)
         if isinstance(lookback_days, bool) or not isinstance(lookback_days, int) \
                 or not 1 <= lookback_days <= 366:
             raise ValueError("lookback_days must be an int between 1 and 366")
+        if isinstance(rotation_windows_per_run, bool) \
+                or not isinstance(rotation_windows_per_run, int) \
+                or not 1 <= rotation_windows_per_run <= self.ROTATION_WINDOWS:
+            raise ValueError(
+                "rotation_windows_per_run must be an int between 1 and 48")
         if today is None:
             today = datetime.now(timezone.utc).date()
         elif not isinstance(today, date) or isinstance(today, datetime):
@@ -101,6 +108,7 @@ class TxgQaAdapter(HttpAdapter):
         self.lookback_days = lookback_days
         self.backfill = backfill
         self.older_terms = older_terms
+        self.rotation_windows_per_run = rotation_windows_per_run
         self.stored_outcomes = ([] if stored_outcomes is None
                                 else list(stored_outcomes))
         self.stored_titles = ({} if stored_titles is None
@@ -262,36 +270,39 @@ class TxgQaAdapter(HttpAdapter):
         for pid, day in meetings:
             records.extend(self._safe_meeting_records(pid, day))
         if cursor is None and not self.backfill:
-            index = self.today.toordinal() % self.ROTATION_WINDOWS
-            rot_until = since - timedelta(days=1 + index * self.ROTATION_WINDOW_DAYS)
-            rot_since = rot_until - timedelta(days=self.ROTATION_WINDOW_DAYS - 1)
-            try:
-                rot_listing = self._meetings(rot_since.isoformat(),
-                                             rot_until.isoformat())
-            except http_fetch.RobotsDisallowed:
-                raise
-            except (requests.RequestException, ValueError) as error:
-                self.warnings.append(
-                    f"TXG QA rotation list fetch failed ({type(error).__name__})")
-                rot_listing = {}
-            rot_meetings = sorted(
-                (item for item in rot_listing.items()
-                 if item[0] not in main_ids),
-                key=lambda item: (item[1], item[0]))
-            if len(rot_meetings) > self.MAX_ROTATION_MEETINGS:
-                total = len(rot_meetings)
-                cap = self.MAX_ROTATION_MEETINGS
-                newest_first = list(reversed(rot_meetings))
-                windows = -(-total // cap)
-                sub = (self.today.toordinal() // self.ROTATION_WINDOWS) % windows
-                chosen = newest_first[sub * cap:(sub + 1) * cap]
-                rot_meetings = sorted(chosen, key=lambda item: (item[1], item[0]))
-                self.warnings.append(
-                    f"TXG QA rotation meeting cap reached: kept {len(rot_meetings)} of {total} (sub-window {sub + 1} of {windows})")
             read_ids = set(main_ids)
-            for pid, day in rot_meetings:
-                read_ids.add(pid)
-                records.extend(self._safe_meeting_records(pid, day))
+            for step in range(self.rotation_windows_per_run):
+                visit = (self.today.toordinal() * self.rotation_windows_per_run
+                         + step)
+                index = visit % self.ROTATION_WINDOWS
+                rot_until = since - timedelta(days=1 + index * self.ROTATION_WINDOW_DAYS)
+                rot_since = rot_until - timedelta(days=self.ROTATION_WINDOW_DAYS - 1)
+                try:
+                    rot_listing = self._meetings(rot_since.isoformat(),
+                                                 rot_until.isoformat())
+                except http_fetch.RobotsDisallowed:
+                    raise
+                except (requests.RequestException, ValueError) as error:
+                    self.warnings.append(
+                        f"TXG QA rotation list fetch failed ({type(error).__name__})")
+                    continue
+                rot_meetings = sorted(
+                    (item for item in rot_listing.items()
+                     if item[0] not in read_ids),
+                    key=lambda item: (item[1], item[0]))
+                if len(rot_meetings) > self.MAX_ROTATION_MEETINGS:
+                    total = len(rot_meetings)
+                    cap = self.MAX_ROTATION_MEETINGS
+                    newest_first = list(reversed(rot_meetings))
+                    windows = -(-total // cap)
+                    sub = (visit // self.ROTATION_WINDOWS) % windows
+                    chosen = newest_first[sub * cap:(sub + 1) * cap]
+                    rot_meetings = sorted(chosen, key=lambda item: (item[1], item[0]))
+                    self.warnings.append(
+                        f"TXG QA rotation meeting cap reached: kept {len(rot_meetings)} of {total} (sub-window {sub + 1} of {windows})")
+                for pid, day in rot_meetings:
+                    read_ids.add(pid)
+                    records.extend(self._safe_meeting_records(pid, day))
             if not records:
                 latest = sorted(self._meetings(
                     (end - timedelta(days=self.BACKFILL_DAYS)).isoformat(), until.isoformat()).items(),
