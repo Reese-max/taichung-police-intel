@@ -44,7 +44,7 @@ test("untitled councilors use stored proposer names for questions and follow-ups
     assert.equal(followup.standalone_question, "臺中市議會李大華議員問過警察局哪些交通執法問題？");
     assert.ok(followup.records.length && followup.records.every(record => record.proposer === "李大華"));
 
-    for (const text of ["黃守達在臺中市議會問過什麼", "臺中市警察局長王小明怎麼答交通執法質詢", "王小明議員問過警察局什麼", "臺中市議會程序委員會審過哪些議案", "王小明在立法院質詢過什麼"]) {
+    for (const text of ["黃虛構在臺中市議會問過什麼", "臺中市警察局長王小明怎麼答交通執法質詢", "王小明議員問過警察局什麼", "臺中市議會程序委員會審過哪些議案", "王小明在立法院質詢過什麼"]) {
       assert.deepEqual(await titleStoredCouncilors(db, [text]), [text]);
     }
     const text = "王小明問過警察局什麼";
