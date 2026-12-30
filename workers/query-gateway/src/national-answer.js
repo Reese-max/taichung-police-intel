@@ -28,7 +28,8 @@ export function describeFilters(filters) {
     parts.push("轄區不限");
   }
   if (typeof filters.precinct === "string" && filters.precinct) {
-    parts.push(`分局「${filters.precinct}」`);
+    const units = filters.precinct.split("、");
+    parts.push(units.every(name => name.endsWith("分局")) ? `分局「${filters.precinct}」` : `警察單位「${filters.precinct}」`);
   }
   if (typeof filters.answerer === "string" && filters.answerer) {
     parts.push(`答復人「${filters.answerer}」`);

@@ -6,10 +6,23 @@ const TAICHUNG = ["豐原", "霧峰", "烏日", "清水", "大甲", "太平", "�
 const TAINAN = ["新營", "白河", "麻豆", "佳里", "學甲", "善化", "新化", "歸仁", "永康", "玉井"];
 const KAOHSIUNG = ["新興", "苓雅", "前鎮", "三民第一", "三民第二", "鼓山", "左營", "楠梓", "小港", "鹽埕", "鳳山", "仁武", "岡山", "林園", "旗山", "六龜", "湖內"];
 
-export const PRECINCT_NAMES = Object.freeze([...new Set(
-  [...NUMBERED, ...TAIPEI, ...NEW_TAIPEI, ...TAOYUAN, ...TAICHUNG, ...TAINAN, ...KAOHSIUNG]
-    .map(name => `${name}分局`),
-)]);
+// 議員口語與答復單位署名用的簡稱；「保大」（確保大家）與「交大」（大學）會誤判，不收。
+export const POLICE_UNIT_SPELLINGS = Object.freeze({
+  交通警察大隊: Object.freeze(["交通警察大隊", "交通大隊", "交警大隊"]),
+  刑事警察大隊: Object.freeze(["刑事警察大隊", "刑警大隊", "刑事大隊", "刑大"]),
+  保安警察大隊: Object.freeze(["保安警察大隊", "保安大隊"]),
+  婦幼警察隊: Object.freeze(["婦幼警察隊", "婦幼隊"]),
+  少年警察隊: Object.freeze(["少年警察隊", "少年隊"]),
+  捷運警察隊: Object.freeze(["捷運警察隊", "捷運隊", "捷警隊"]),
+});
+
+export const PRECINCT_NAMES = Object.freeze([
+  ...new Set(
+    [...NUMBERED, ...TAIPEI, ...NEW_TAIPEI, ...TAOYUAN, ...TAICHUNG, ...TAINAN, ...KAOHSIUNG]
+      .map(name => `${name}分局`),
+  ),
+  ...Object.keys(POLICE_UNIT_SPELLINGS),
+]);
 
 const CJK_DIGIT = { 一: "1", 二: "2", 三: "3", 四: "4", 五: "5", 六: "6" };
 
@@ -17,6 +30,7 @@ const CJK_DIGIT = { 一: "1", 二: "2", 三: "3", 四: "4", 五: "5", 六: "6" }
 // 「三分局」 is never produced: a bare 第N has no place name to stand on.
 export function precinctSpellings(name) {
   if (!PRECINCT_NAMES.includes(name)) return [];
+  if (Object.hasOwn(POLICE_UNIT_SPELLINGS, name)) return POLICE_UNIT_SPELLINGS[name];
   const base = name.slice(0, -2);
   const spellings = [name, `${base}警分局`];
   const numbered = /第([一二三四五六])/.exec(base);
@@ -64,4 +78,22 @@ export function stripPrecincts(q) {
   let text = q;
   for (const [spelling] of SPELLING_TABLE) text = text.split(spelling).join("");
   return text.replace(/\s+/g, " ").trim();
+}
+
+// All spellings of non-分局 units, longest first; 分局 names are never in this list.
+const UNIT_SPELLINGS = Object.freeze(
+  Object.values(POLICE_UNIT_SPELLINGS).flat().sort((a, b) => b.length - a.length),
+);
+
+export function stripPoliceUnits(text) {
+  if (typeof text !== "string") return "";
+  let stripped = text;
+  for (const spelling of UNIT_SPELLINGS) {
+    stripped = stripped.replace(new RegExp(`${spelling}(?:大隊長|隊長|長)?`, "g"), "");
+  }
+  return stripped.replace(/\s+/g, " ").trim();
+}
+
+export function precinctNoun(names) {
+  return Array.isArray(names) && names.every(name => typeof name === "string" && name.endsWith("分局")) ? "分局" : "單位";
 }
