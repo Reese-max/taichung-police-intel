@@ -107,7 +107,7 @@ export function buildSearchUrl(base, filters = {}, cursor = null) {
     if (filters.scope !== "council" || !["bill", "interpellation"].includes(filters.council_type)) fail("INVALID_ARGUMENTS");
     url.searchParams.set("council_type", filters.council_type);
   }
-  if (filters.meeting != null && filters.meeting !== "") {
+  if (filters.meeting != null) {
     if (filters.scope !== "council" || !["general", "business"].includes(filters.meeting)) fail("INVALID_ARGUMENTS");
     url.searchParams.set("meeting", filters.meeting);
   }

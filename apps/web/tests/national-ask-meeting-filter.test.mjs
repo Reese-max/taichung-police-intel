@@ -94,6 +94,7 @@ test("meeting argument validation", async () => {
       assert.equal(response.status, 400, query);
     }
     assert.throws(() => buildSearchUrl("https://gateway.example", { scope: "council", meeting: "x" }), { code: "INVALID_ARGUMENTS" });
+    assert.throws(() => buildSearchUrl("https://gateway.example", { scope: "council", meeting: "" }), { code: "INVALID_ARGUMENTS" });
     assert.throws(() => buildSearchUrl("https://gateway.example", { meeting: "general" }), { code: "INVALID_ARGUMENTS" });
     assert.equal(new URL(buildSearchUrl("https://gateway.example", { scope: "council", meeting: "general" })).searchParams.get("meeting"), "general");
 
