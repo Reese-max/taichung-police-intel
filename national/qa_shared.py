@@ -66,6 +66,17 @@ def _skip_courtesy(text):
     return "".join(clauses).lstrip(" 、，,。！!；;\n\t")
 
 
+def _is_question_turn(text):
+    """_QUESTION_RE match minus thanks-only closings such as 好，謝謝局長。 —
+    a turn that only thanks the speaker (no question mark or 嗎/呢, not
+    substantive, carrying a courtesy word) is not a question."""
+    if not _QUESTION_RE.search(text):
+        return False
+    if is_substantive(text) or any(mark in text for mark in "？？嗎呢"):
+        return True
+    return not any(mark in text for mark in ("謝謝", "感謝", "辛苦", "請坐"))
+
+
 def _answer_body(turn):
     return _NEXT_SPEAKER_RE.split(turn, maxsplit=1)[0]
 
@@ -212,20 +223,27 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None):
     blocks end it unless other_breaks=False (e.g. Tainan chairs interject).
     Yields {councilor, first_index, question_text, answerer, answer_index,
     answer_text}; runs without a substantive police answer yield nothing.
-    Replies are tried longest first; when the paired question and a reply name
-    disjoint topic families (a 科技執法 question with a 詐欺 reply), the nearest
-    earlier councilor turn sharing a family with the reply is excerpted from
-    the shared term instead, else a substantive topic-free turn is used, else
-    the next-longest reply is tried. Runs where no reply pairs on-topic yield
-    nothing; their first_index is appended to `dropped` when it is a list.
+    A question always comes from a turn before the reply: replies with a
+    question-like turn before them are tried first, longest first within
+    each group. The paired question is the last question-like turn before
+    the reply — thanks-only closings such as 好，謝謝局長。 do not count —
+    else the nearest earlier substantive councilor block; when no earlier
+    block is substantive and a later block is substantive or question-like,
+    the reply is skipped and the next one is tried. When the paired question
+    and a reply name disjoint topic families (a 科技執法 question with a
+    詐欺 reply), the nearest earlier councilor turn sharing a family with
+    the reply is excerpted from the shared term instead, else a substantive
+    topic-free turn is used, else the next reply is tried. Runs where no
+    reply pairs on-topic yield nothing; their first_index is appended to
+    `dropped` when it is a list.
 
     With other_breaks=False, other officials' replies stay inside the run, so
     the latest real reply by another titled official (see _OTHER_REPLY_TITLES)
     that precedes a police reply and is itself followed by a turn of the same
     councilor sets a boundary: only that councilor's turns after the boundary
     and before the police reply may supply the question — the last turn
-    matching _QUESTION_RE, else the last substantive turn, else the reply is
-    skipped and the next-longest is tried — and _repair_pairing likewise sees
+    passing _is_question_turn, else the last substantive turn, else the reply
+    is skipped and the next reply is tried — and _repair_pairing likewise sees
     only turns after the boundary. With no such boundary (e.g. a mayor hands
     the same question on to the police) pairing is unchanged.
     """
@@ -264,15 +282,15 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None):
                    if is_substantive(_answer_body(joined(turn)))]
         if not answers:
             continue
+        candidates = [member for turn in question_turns for member in turn
+                      if _is_question_turn(member["text"])]
         ranked = sorted(
             answers,
-            key=lambda turn: len(" ".join(_answer_body(joined(turn)).split())),
+            key=lambda turn: (
+                any(member["index"] < turn[0]["index"]
+                    for member in candidates),
+                len(" ".join(_answer_body(joined(turn)).split()))),
             reverse=True)
-        question_turn = next(
-            (turn for turn in question_turns if is_substantive(joined(turn))),
-            question_turns[0])
-        candidates = [member for turn in question_turns for member in turn
-                      if _QUESTION_RE.search(member["text"])]
         exchange = None
         for answer_turn in ranked:
             answer_body = _answer_body(joined(answer_turn))
@@ -286,20 +304,33 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None):
             if boundary is None:
                 preceding = [member for member in candidates
                              if member["index"] < police_index]
-                if preceding or candidates:
-                    question_text = _skip_courtesy(
-                        (preceding[-1] if preceding else candidates[0])[
-                            "text"])
-                else:
-                    question_text = joined(question_turn)
                 before = [member for turn in question_turns for member in turn
                           if member["index"] < police_index]
+                if preceding:
+                    question_text = _skip_courtesy(preceding[-1]["text"])
+                else:
+                    earlier = next(
+                        (turn for turn in reversed(question_turns)
+                         if turn[0]["index"] < police_index
+                         and is_substantive(joined(turn))),
+                        None)
+                    if earlier is not None:
+                        question_text = joined(earlier)
+                    elif any(
+                            turn[0]["index"] > police_index
+                            and (is_substantive(joined(turn))
+                                 or any(_is_question_turn(member["text"])
+                                        for member in turn))
+                            for turn in question_turns):
+                        continue
+                    else:
+                        question_text = joined(question_turns[0])
             else:
                 before = [member for turn in question_turns for member in turn
                           if boundary < member["index"] < police_index]
                 question_member = next(
                     (member for member in reversed(before)
-                     if _QUESTION_RE.search(member["text"])),
+                     if _is_question_turn(member["text"])),
                     next((member for member in reversed(before)
                           if is_substantive(member["text"])), None))
                 if question_member is None:
