@@ -250,6 +250,26 @@
 - 判定：找到警察局答復——10 份抽樣中 2 份含警察局承辦答復，冒號前有無空白兩種標示寫法解析器皆正確產出紀錄；同步警告所查的 20 份 PDF 與本批樣本不同，本次結果無法推定該批是樣本無警察局案件或解析器漏判
 - 建議下一步：取同步實際下載的 20 份 PDF 逐份跑 reply_agency_labels 比對承辦局分布，確認警告成因；解析器本身目前無需修改
 
+### 新北會議紀錄文字版探測結果
+
+- 探測日期：2026-12-31
+- 請求次數：20（robots.txt GET×2、IndexByMJ GET×1、BookAgenda GET×4（第8、7次定期會與第9、10次臨時會）、會議紀錄頁與檔案 GET×13）
+- 檢查會期：第4屆第8次定期會（ViewRecord×37、ViewExamRecord×52、ViewExamAnnex×12、/Mam/BookAgendaAnnex 直連 PDF×38、影音 BookRundownA×37／ExamVideo×52）；第4屆第7次定期會（ViewRecord×27、ViewExamRecord×37、ViewExamAnnex×9、直連 PDF×41、BookRundownA×27／ExamVideo×37）
+- 抽查紀錄1：第4屆第8次定期會市政總質詢，2026-09-16，https://ntpbook.ntp.gov.tw/Home/BookAgenda/ViewRecord?cBookAgendaID=1fe86a82-deb8-4e2d-8cdd-b666262d4def，387001 bytes，文字層：有，「警察局」15 次，警察局答詢：有
+- 抽查紀錄2：第4屆第8次定期會一至六審各機關聯合業務報告及質詢，2026-08-20，https://ntpbook.ntp.gov.tw/Home/BookAgenda/ViewRecord?cBookAgendaID=4327eaf3-65a3-4095-9ea9-aac981e7d1bf，341379 bytes，文字層：有，「警察局」34 次，警察局答詢：有
+- 抽查紀錄3：第4屆第8次定期會委員會分組審查116年度總預算案會議紀錄清單頁，2026-09-18，https://ntpbook.ntp.gov.tw/Home/BookAgenda/ViewExamAnnex?bookAgendaID=59e7b62c-4da7-4179-8438-ca495af13742，18382 bytes，文字層：有，「警察局」0 次，警察局答詢：無
+- 抽查紀錄4：第4屆第8次定期會第6審查委員會議紀錄，2026-09-18，https://ntpbook.ntp.gov.tw/Home/BookAgenda/ViewExamRecord?bookAgendaID=59e7b62c-4da7-4179-8438-ca495af13742&examId=06&examName=%E7%AC%AC6%E5%AF%A9%E6%9F%A5%E5%A7%94%E5%93%A1%E6%9C%83，152726 bytes，文字層：有，「警察局」2 次，警察局答詢：無
+- 抽查紀錄5：第4屆第7次定期會市政總質詢，2026-06-03，https://ntpbook.ntp.gov.tw/Home/BookAgenda/ViewRecord?cBookAgendaID=e7f8065e-4312-4f8f-a0b1-2860cf0a6474，488366 bytes，文字層：有，「警察局」7 次，警察局答詢：有
+- 抽查紀錄6：第4屆第7次定期會第4審查委員會議紀錄，2026-04-15，https://ntpbook.ntp.gov.tw/Home/BookAgenda/ViewExamRecord?bookAgendaID=3a1418d8-84c4-419b-b6ac-8213fb6da8db&examId=04&examName=%E7%AC%AC4%E5%AF%A9%E6%9F%A5%E5%A7%94%E5%93%A1%E6%9C%83，132320 bytes，文字層：有，「警察局」0 次，警察局答詢：無
+- 抽查紀錄7：第4屆第8次定期會市政總質詢摘要紀錄，2026-09-16，https://ntpbook.ntp.gov.tw/Mam/BookAgendaAnnex/202609/fce66f88-0f90-435b-8977-12318eb2b9e2.pdf，165390 bytes，文字層：有，「警察局」2 次，警察局答詢：無
+- 抽查紀錄8：第4屆第7次定期會市政總質詢摘要紀錄，2026-06-03，https://ntpbook.ntp.gov.tw/Mam/BookAgendaAnnex/202606/c9776828-25a6-4e45-b3db-e68f7bfe5f50.pdf，145890 bytes，文字層：有，「警察局」1 次，警察局答詢：無
+- 紀錄連結格式：院會逐字稿 `/Home/BookAgenda/ViewRecord?cBookAgendaID=<guid>`（HTML 內嵌全文）；審查會逐字稿 `/Home/BookAgenda/ViewExamRecord?bookAgendaID=<guid>&examId=NN&examName=<urlenc>`；審查會紀錄清單 `/Home/BookAgenda/ViewExamAnnex?bookAgendaID=<guid>`；摘要紀錄與審查會紀錄檔 `/Mam/BookAgendaAnnex/<YYYYMM>/<guid>.pdf`；皆同站 GUID 網址，格式穩定
+- 發言標示格式：逐字稿為單一文字流，發言者以「姓氏＋職稱＋名：」逐段標示——議員質詢如「林議員國春：」「黃議員淑君：」，官員答復如「方局長仰寧：」「侯市長友宜：」，主席台作「主 席：」；摘要紀錄列席名單載「警察局局長方仰寧」
+- 警察局答詢：46 組（方局長仰寧答復輪次：第8次定期會市政總質詢 14、一至六審業務質詢 30、第7次定期會市政總質詢 2），見抽查紀錄1、2、5
+- 授權與robots：`https://ntpbook.ntp.gov.tw/robots.txt` 回 404（無限制）；頁尾僅「新北市議會，機關地址：22044新北市板橋區文化路二段166號 電話：886-2-22521212」，無著作權聲明
+- 判定：有文字版警察局答詢——院會與審查會會議紀錄皆為含文字層的 HTML 逐字稿，3 份院會紀錄均見議員質詢後警察局長答復，例「林議員國春：……行人應該走在斑馬線上對不對？局長。 方局長仰寧：行人穿越道，是，各類的行人穿越道。」
+- 建議下一步：會期清單 `https://ntpbook.ntp.gov.tw/Home/Home/IndexByMJ` 取 book_id 開 `/Home/BookAgenda?cBookMdslID=<guid>`；紀錄頁 `ViewRecord?cBookAgendaID=<guid>`（院會）與 `ViewExamRecord?bookAgendaID=<guid>&examId=NN`（審查會）；以「<姓>議員<名>：」切質詢、「方局長仰寧：」等警察局官銜切答復；近兩年約涵蓋第4屆第5–8次定期會，按抽樣密度粗估 800–1,600 組警察局答詢可入庫
+
 ## 六、桃園市議會
 
 - **會議記錄 PDF（依日期、依局處，含警察局問答）**　已確認：`https://www.tycc.gov.tw/TC/meeting.aspx?mid=41`
