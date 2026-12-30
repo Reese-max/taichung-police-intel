@@ -73,9 +73,14 @@ function validDistricts(names) {
     && names.every(name => typeof name === "string" && /^[一-鿿]{1,3}區$/.test(name));
 }
 
+<<<<<<< HEAD
 // Precinct condition names: every …分局 plus the six canonical non-precinct unit names
 // (交通大隊、刑大等簡稱會在 gateway 端還原成這些全名)。
 const VALID_PRECINCT_NAME = /^(?:[一-鿿]{2,7}分局|交通警察大隊|刑事警察大隊|保安警察大隊|婦幼警察隊|少年警察隊|捷運警察隊)$/;
+=======
+const validAnswerers = values => Array.isArray(values) && values.length >= 1 && values.length <= 10
+  && values.every(value => typeof value === "string" && value.length <= 40 && value.includes("局長"));
+>>>>>>> origin/main
 
 export function buildSearchUrl(base, filters = {}, cursor = null) {
   if (!filters || typeof filters !== "object" || Array.isArray(filters)) fail("INVALID_ARGUMENTS");
@@ -132,6 +137,10 @@ export function buildSearchUrl(base, filters = {}, cursor = null) {
       || filters.precincts.length < 1 || filters.precincts.length > 3
       || filters.precincts.some(name => typeof name !== "string" || !VALID_PRECINCT_NAME.test(name))) fail("INVALID_ARGUMENTS");
     for (const precinct of filters.precincts) url.searchParams.append("precinct", precinct);
+  }
+  if (filters.answerers != null) {
+    if (filters.scope !== "council" || !validAnswerers(filters.answerers)) fail("INVALID_ARGUMENTS");
+    for (const answerer of filters.answerers) url.searchParams.append("answerer", answerer);
   }
   for (const [field, param, count, length] of [["exclude", "exclude", 20, 12], ["exclude_proposers", "exclude_proposer", 5, 8]]) {
     if (filters[field] != null) {
@@ -270,7 +279,11 @@ export function validateAskResponse(json) {
     }
   }
   const result = { parser: json.parser, filters: json.filters, records, notice: json.notice, next_cursor, ...total, answer: validateAskAnswer(json.answer),
+<<<<<<< HEAD
     paging: { ...(json.scope === "council" ? { scope: "council", ...(["bill", "interpellation"].includes(json.council_type) ? { council_type: json.council_type } : {}), ...(["general", "business"].includes(json.meeting) ? { meeting: json.meeting } : {}), ...(typeof json.session === "string" && /^[1-9]\d?-[1-9]\d?-(regular|extra)$/.test(json.session) ? { session: json.session } : {}), ...(Array.isArray(json.precincts) && json.precincts.length >= 1 && json.precincts.length <= 3 && json.precincts.every(name => typeof name === "string" && VALID_PRECINCT_NAME.test(name)) ? { precincts: json.precincts } : {}), ...(validDistricts(json.districts) ? { districts: json.districts } : {}), ...(json.bureau === "police" ? { bureau: "police" } : {}) } : {}), ...(json.filters.region === "six" ? { region: "six" } : {}) } };
+=======
+    paging: { ...(json.scope === "council" ? { scope: "council", ...(["bill", "interpellation"].includes(json.council_type) ? { council_type: json.council_type } : {}), ...(["general", "business"].includes(json.meeting) ? { meeting: json.meeting } : {}), ...(typeof json.session === "string" && /^[1-9]\d?-[1-9]\d?-(regular|extra)$/.test(json.session) ? { session: json.session } : {}), ...(Array.isArray(json.precincts) && json.precincts.length >= 1 && json.precincts.length <= 3 && json.precincts.every(name => typeof name === "string" && /^[一-鿿]{2,7}分局$/.test(name)) ? { precincts: json.precincts } : {}), ...(validAnswerers(json.answerers) ? { answerers: [...json.answerers] } : {}), ...(validDistricts(json.districts) ? { districts: json.districts } : {}), ...(json.bureau === "police" ? { bureau: "police" } : {}) } : {}), ...(json.filters.region === "six" ? { region: "six" } : {}) } };
+>>>>>>> origin/main
   if (json.scope === "council") {
     for (const [field, count, length] of [["exclude", 20, 12], ["exclude_proposers", 5, 8]]) {
       if (validExclusions(json[field], count, length)) result.paging[field] = [...json[field]];

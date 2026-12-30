@@ -153,6 +153,13 @@ function searchQuery(params, feed = false) {
     conditions.push(`(${spellings.map(() => "instr(COALESCE(r.title, ''), ?) > 0 OR instr(COALESCE(r.outcome, ''), ?) > 0 OR instr(COALESCE(r.authority, ''), ?) > 0").join(" OR ")})`);
     values.push(...spellings.flatMap(spelling => [spelling, spelling, spelling]));
   }
+  if (params.has("answerer")) {
+    const answerers = params.getAll("answerer");
+    if (answerers.length > 10 || !scopeCouncil
+      || answerers.some(value => !value.trim() || value.includes("\0") || value.length > 40 || !value.includes("局長"))) throw new Error("invalid answerer");
+    conditions.push(`r.authority IN (${answerers.map(() => "?").join(",")})`);
+    values.push(...answerers);
+  }
   if (params.has("session")) {
     const sessions = params.getAll("session");
     if (sessions.length !== 1 || !scopeCouncil || parseSessionKey(sessions[0]) === null) throw new Error("invalid session");

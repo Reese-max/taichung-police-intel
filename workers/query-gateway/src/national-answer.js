@@ -31,6 +31,9 @@ export function describeFilters(filters) {
     const units = filters.precinct.split("、");
     parts.push(units.every(name => name.endsWith("分局")) ? `分局「${filters.precinct}」` : `警察單位「${filters.precinct}」`);
   }
+  if (typeof filters.answerer === "string" && filters.answerer) {
+    parts.push(`答復人「${filters.answerer}」`);
+  }
   if (typeof filters.district === "string" && filters.district) {
     parts.push(`行政區「${filters.district}」`);
   }
