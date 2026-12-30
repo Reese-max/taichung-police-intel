@@ -1,4 +1,5 @@
 import { councilSynonyms } from "./national-synonyms.js";
+import { titleStoredCouncilors } from "./national-untitled-councilor.js";
 import { billSessionRequest, fetchTxgPoliceBills, billSessionSentences } from "./national-bill-session.js";
 import { BILL_KINDS, INTERPELLATION_KINDS, COUNCIL_MEETINGS, billPoliceTopic, councilRecordType, councilMeeting, asksPoliceBureau } from "./national-council-type.js";
 import { handleNational } from "./national.js";
@@ -963,6 +964,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     question = parseResearchInput({ question: body.question.trim(), public_data_only: true }).question;
     historyQuestions = (body.history ?? []).map(item => parseResearchInput({ question: item.question.trim(), public_data_only: true }).question);
   } catch (error) { return reply({ error: error.code === "INPUT_RESTRICTED" ? "INPUT_RESTRICTED" : "INVALID_ARGUMENTS" }, 400); }
+  if (!singleCity) [question, ...historyQuestions] = await titleStoredCouncilors(env.NATIONAL_DB, [question, ...historyQuestions]);
   const rawQuestion = question;
   let resolvedQuestion = standaloneFromHistory(question, historyQuestions);
   // 只換期間的追問（那上一屆呢、那2024年到2025年呢）：resolvedQuestion 已帶上指明的期間，
