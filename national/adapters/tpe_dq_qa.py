@@ -1,7 +1,5 @@
 """Taipei gaz.tcc.gov.tw 書面質詢 警政衛生 docReply pages become council_qa records."""
-import math
 import re
-from datetime import date
 
 import requests
 
@@ -60,15 +58,10 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
     # The 警政衛生 list has about 427 pages (measured 2026-12-08).
     ROTATION_LAST_PAGE = 120
     REREAD_CYCLE_DAYS = 7
-    RECENT_LAST_PAGE = 63
-    RECENT_PAGES_PER_RUN = 6
 
     def __init__(self, source, *, session=None, backfill=False, today=None,
                  stored_ids=None):
-        super().__init__(source, session=session, backfill=backfill)
-        if today is not None and type(today) is not date:
-            raise ValueError("today must be a date")
-        self.today = today
+        super().__init__(source, session=session, backfill=backfill, today=today)
         self.stored_ids = [] if stored_ids is None else list(stored_ids)
         self.retracted_ids = []
         self._read_ids = set()
@@ -119,20 +112,6 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
             else:
                 self._retract_not_police(external_id, reply)
         return records
-
-    def _recent_pages(self):
-        if (self.today is None or self.RECENT_PAGES_PER_RUN < 1
-                or self.RECENT_LAST_PAGE <= self.MAX_PAGES):
-            return []
-        windows = math.ceil(
-            (self.RECENT_LAST_PAGE - self.MAX_PAGES)
-            / self.RECENT_PAGES_PER_RUN)
-        index = self.today.toordinal() % windows
-        first = (self.MAX_PAGES + 1
-                 + index * self.RECENT_PAGES_PER_RUN)
-        last = min(first + self.RECENT_PAGES_PER_RUN - 1,
-                   self.RECENT_LAST_PAGE)
-        return list(range(first, last + 1))
 
     def _reread_stored(self):
         # Bounds: the sync walks list pages 1..120 with 10 rows each, so about

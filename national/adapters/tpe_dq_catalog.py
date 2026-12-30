@@ -1,5 +1,7 @@
 """Taipei gaz.tcc.gov.tw 書面質詢 (警政衛生) list page: catalog-only council_written_interpellation records."""
 import copy
+import math
+from datetime import date
 
 from intel_v2 import http_fetch
 from national.tcc_dq import (
@@ -50,7 +52,9 @@ class TpeDqCatalogAdapter(HttpAdapter):
     """The gaz.tcc.gov.tw 書面質詢 警政衛生 list page.
 
     Daily runs fetch the first three list pages (newest 30 by date) plus each
-    police row's doc_viewer page (at most 30); never fetches PDFs. With
+    police row's doc_viewer page (at most 30). With today, six older pages
+    are read daily, covering pages 4-63 every 10 days, with at most
+    6 x (1 list + 10 viewer) = 66 extra GETs; never fetches PDFs. With
     backfill=True — or when resuming a stopped backfill through an int page
     cursor — each fetch walks one older list page and that page's viewers,
     returning the next page number until BACKFILL_PAGES pages have been
@@ -65,12 +69,31 @@ class TpeDqCatalogAdapter(HttpAdapter):
     MAX_PAGES = 3
     MAX_VIEWERS = 30
     BACKFILL_PAGES = 30
+    RECENT_LAST_PAGE = 63
+    RECENT_PAGES_PER_RUN = 6
 
-    def __init__(self, source, *, session=None, backfill=False):
+    def __init__(self, source, *, session=None, backfill=False, today=None):
         super().__init__(source, session=session)
         if type(backfill) is not bool:
             raise ValueError("backfill must be a bool")
         self.backfill = backfill
+        if today is not None and type(today) is not date:
+            raise ValueError("today must be a date")
+        self.today = today
+
+    def _recent_pages(self):
+        if (self.today is None or self.RECENT_PAGES_PER_RUN < 1
+                or self.RECENT_LAST_PAGE <= self.MAX_PAGES):
+            return []
+        windows = math.ceil(
+            (self.RECENT_LAST_PAGE - self.MAX_PAGES)
+            / self.RECENT_PAGES_PER_RUN)
+        index = self.today.toordinal() % windows
+        first = (self.MAX_PAGES + 1
+                 + index * self.RECENT_PAGES_PER_RUN)
+        last = min(first + self.RECENT_PAGES_PER_RUN - 1,
+                   self.RECENT_LAST_PAGE)
+        return list(range(first, last + 1))
 
     def _fetch_page(self, page, viewers):
         response = self.response(page_url(page), max_bytes=self.MAX_BYTES)
@@ -115,6 +138,31 @@ class TpeDqCatalogAdapter(HttpAdapter):
                 if not page_rows:
                     break
                 rows.extend(page_rows)
+            recent_pages = self._recent_pages()
+            if recent_pages:
+                read = kept = replied = failed_streak = 0
+                for page in recent_pages:
+                    try:
+                        page_rows, _ = self._fetch_page(page, 0)
+                    except http_fetch.RobotsDisallowed:
+                        raise
+                    except Exception:
+                        self.warnings.append(f"TPE DQ recent page {page} fetch failed")
+                        failed_streak += 1
+                        if failed_streak >= 2:
+                            break
+                        continue
+                    failed_streak = 0
+                    read += 1
+                    eligible = [row for row in page_rows
+                                if row.get("reply_url") or row.get("question_pdf_url")]
+                    rows.extend(eligible)
+                    kept += len(eligible)
+                    replied += sum(bool(row.get("reply_url")) for row in eligible)
+                self.warnings.append(
+                    f"TPE DQ recent pages {recent_pages[0]}-{recent_pages[-1]} of "
+                    f"{self.MAX_PAGES + 1}-{self.RECENT_LAST_PAGE}: "
+                    f"{read} read, {kept} rows, {replied} with reply link")
             records = dq_catalog_records(rows)
             if not records:
                 self.warnings.append(
