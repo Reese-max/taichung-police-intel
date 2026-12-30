@@ -1,5 +1,6 @@
 import { councilQaIntentPrefix, asksLatestFollowup, meetingTypeFromQuestion } from "./national-forecast.js";
 import { FOLLOWUP_PHRASES } from "./national-answer.js";
+import { classifyCommitment, excludedCommitmentNote } from "./national-commitment-kind.js";
 
 export function followupCommitmentLeadSentence(records, question) {
   if (typeof question !== "string" || !Array.isArray(records)
@@ -9,17 +10,18 @@ export function followupCommitmentLeadSentence(records, question) {
     && typeof record.outcome === "string" && record.outcome.trim() !== "");
   if (qa.length === 0) return null;
   const entries = qa.map(record => {
-    const compact = record.outcome.replace(/\s+/g, "");
+    const classified = classifyCommitment(record.outcome, FOLLOWUP_PHRASES);
     return {
       record,
-      terms: FOLLOWUP_PHRASES.filter(phrase => compact.includes(phrase)),
+      classified,
+      terms: classified === null ? [] : classified.phrases,
       names: typeof record.proposer === "string"
         ? record.proposer.split(/[、，,；;\s]+/).map(name => name.replace(/議員$/, "")).filter(name => /^[\p{Script=Han}]{2,5}$/u.test(name))
         : [],
       day: typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date) ? record.event_date.slice(0, 10) : null,
     };
   });
-  const matches = entries.filter(entry => entry.terms.length > 0);
+  const matches = entries.filter(entry => entry.classified !== null);
   if (matches.length === 0) {
     return {
       text: `本頁 ${qa.length} 筆質詢問答的答復摘錄中，查不到會後提供、書面資料等追蹤承諾用語；市府後續書面答復與管考列管情形不在本站公開資料內。`,
@@ -51,11 +53,6 @@ export function followupCommitmentLeadSentence(records, question) {
     }
   }
   pool.sort((a, b) => a.day === b.day ? 0 : a.day === null ? 1 : b.day === null ? -1 : a.day < b.day ? 1 : -1);
-  const shown = pool.slice(0, 2);
-  const cut = (value, limit) => {
-    const chars = Array.from(value.trim().split(/[「」\r\n]/, 1)[0]);
-    return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : chars.join("");
-  };
   const scope = councilor !== null && typed
     ? `只計${councilor}議員、案號含「${type}」的紀錄，`
     : councilor !== null
@@ -63,6 +60,21 @@ export function followupCommitmentLeadSentence(records, question) {
       : typed
         ? `只計案號含「${type}」的紀錄，`
         : "";
+  const pledged = pool.filter(entry => entry.classified.kind === "future");
+  const note = excludedCommitmentNote(
+    pool.filter(entry => entry.classified.kind === "done").length,
+    pool.filter(entry => entry.classified.kind === "unclear").length);
+  if (pledged.length === 0) {
+    return {
+      text: `${scope}本頁質詢問答的答復中，查不到尚待追蹤的承諾。` + note,
+      record_ids: pool.slice(0, 10).map(entry => entry.record.id),
+    };
+  }
+  const shown = pledged.slice(0, 2);
+  const cut = (value, limit) => {
+    const chars = Array.from(value.trim().split(/[「」\r\n]/, 1)[0]);
+    return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : chars.join("");
+  };
   const build = (titleLimit, quoteLimit) => {
     const items = shown.map(entry => {
       const date = entry.day ?? "日期未標示";
@@ -72,7 +84,7 @@ export function followupCommitmentLeadSentence(records, question) {
       const askPart = title !== "" ? `${asker}議員問「${title}」時，` : `${asker}議員質詢時，`;
       return `${date} ${askPart}${who}答「${cut(entry.record.outcome, quoteLimit)}」（承諾用語：${entry.terms.join("、")}）`;
     });
-    return `${scope}含會後追蹤承諾的答復有 ${pool.length} 筆，最近的是：${items.join("；")}。`;
+    return `${scope}含會後追蹤承諾的答復有 ${pledged.length} 筆，最近的是：${items.join("；")}。` + note;
   };
   const text = build(20, 40);
   const full = build(60, 120);
