@@ -7,6 +7,7 @@ from national.qa_shared import (
     EXCERPT_LIMIT,
     QA_TOPIC_GROUPS,
     SUBSTANTIVE_MIN_CHARS,
+    SURNAME_PATTERN,
     excerpt,
     excerpt_around,
     is_substantive,
@@ -16,7 +17,8 @@ from national.qa_shared import (
 
 TXG_MEETING_RECORD_BASE = "https://yishi.tccc.gov.tw/meeting-records/"
 
-_COUNCILOR_RE = re.compile(r"^([一-鿿])議員([一-鿿]{1,3})$")
+_COUNCILOR_RE = re.compile(
+    r"^(" + SURNAME_PATTERN + r")議員([一-鿿]{1,3})$")
 
 
 def councilor_name(speaker):

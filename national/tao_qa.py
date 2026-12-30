@@ -8,6 +8,7 @@ from urllib.parse import urljoin, urlsplit, unquote
 from national.followup import followup_terms
 from national.qa_shared import (
     EXCERPT_LIMIT,
+    SURNAME_PATTERN,
     excerpt,
     excerpt_clean,
     merge_qa_turns,
@@ -20,7 +21,7 @@ TAO_GI_QA_CASE_NUMBER = "市政總質詢"
 DATE_RE = re.compile(r"[（(]\s*(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*[）)]")
 MARKER_RE = re.compile(
     r"(?:^|(?<=[。！？；」]))[ 　\t]*"
-    r"(?:(?P<sur>[一-鿿])議員(?P<given>[一-鿿]{1,3})問[:：]"
+    r"(?:(?P<sur>" + SURNAME_PATTERN + r")議員(?P<given>[一-鿿]{1,3})問[:：]"
     r"|再問[:：]"
     r"|(?P<label>[一-鿿]{0,8}(?:局長|隊長|科長|主任|所長))答[:：])",
     re.MULTILINE,
@@ -29,7 +30,7 @@ MARKER_RE = re.compile(
 # replies can be told apart from the 市長/處長/其他局處 turns around them.
 GI_MARKER_RE = re.compile(
     r"(?:^|(?<=[。！？；」]))[ 　\t]*"
-    r"(?:(?P<sur>[一-鿿])議員(?P<given>[一-鿿]{1,3})問[:：]"
+    r"(?:(?P<sur>" + SURNAME_PATTERN + r")議員(?P<given>[一-鿿]{1,3})問[:：]"
     r"|再問[:：]"
     r"|(?P<label>[一-鿿]{0,8}(?:市長|局長|處長|隊長|科長|主任委員|主任|主委|所長|秘書長|執行長))答[:：])",
     re.MULTILINE,

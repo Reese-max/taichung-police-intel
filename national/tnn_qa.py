@@ -4,13 +4,14 @@ import re
 from datetime import date
 from urllib.parse import urlsplit
 
-from national.qa_shared import (excerpt_clean, is_mismatched_pair,
-                                is_substantive, merge_qa_turns)
+from national.qa_shared import (SURNAME_PATTERN, excerpt_clean,
+                                is_mismatched_pair, is_substantive,
+                                merge_qa_turns)
 
 TNN_QA_CASE_NUMBER = "臺南市議會議事錄"
 
 _POLICE = r"(?P<police>警察局[一-鿿]{0,8}?(?:副局長|局長|分局長|大隊長|隊長|科長|主任)[一-鿿]{1,3})"
-_COUNCILOR = r"(?P<sur>[一-鿿])議員(?P<given>[一-鿿]{1,3})"
+_COUNCILOR = r"(?P<sur>" + SURNAME_PATTERN + r")議員(?P<given>[一-鿿]{1,3})"
 _OTHER = r"(?P<other>[一-鿿]{1,12})"
 
 MARKER_RE = re.compile(

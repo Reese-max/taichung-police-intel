@@ -6,6 +6,13 @@ import unicodedata
 EXCERPT_LIMIT = 120
 SUBSTANTIVE_MIN_CHARS = 15
 
+# Mirrors COMPOUND_SURNAMES in workers/query-gateway/src/national-ask.js.
+COMPOUND_SURNAMES = (
+    "張簡", "張廖", "簡廖", "范姜", "歐陽", "司馬",
+    "諸葛", "上官", "司徒", "皇甫", "東方", "公孫",
+)
+SURNAME_PATTERN = "(?:" + "|".join(COMPOUND_SURNAMES) + r"|[一-鿿])"
+
 
 def excerpt(text, limit=EXCERPT_LIMIT):
     collapsed = " ".join(text.split())
