@@ -60,8 +60,9 @@ test("typed council searches, fallback, and paging", async () => {
 
     model = { q: "警察人力", jurisdiction: "新北市" };
     result = await ask("新北市議會有哪些議員質詢過警察人力？");
-    assert.deepEqual(result.records.map(row => row.id), [8]);
-    assert.equal(result.council_type, undefined);
+    assert.deepEqual(result.records, []);
+    assert.equal(result.council_type, "interpellation");
+    assert.ok(result.answer.sentences.some(sentence => sentence.text.includes("議案另有 1 筆")));
 
     for (const query of ["q=監視器&council_type=bill", "q=監視器&scope=council&council_type=bogus", "scope=council&council_type=bill&council_type=bill"]) {
       const response = await worker.fetch(new Request(`https://gateway.example/national/search?${query}`), env);
@@ -79,8 +80,9 @@ test("typed council searches, fallback, and paging", async () => {
 
 test("later pages of a widened search stay untyped", async () => {
   const { sqlite, env, ask } = await setup();
-  const insert = sqlite.prepare("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class) VALUES (?, 's', 'bill', '新北市', ?, '警察勤務', ?, 'https://example.org', 't', 'h', 'METADATA_ONLY')");
+  const insert = sqlite.prepare("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class) VALUES (?, 's', 'council_qa', '桃園市', ?, '警察勤務', ?, 'https://example.org', 't', 'h', 'METADATA_ONLY')");
   for (let id = 100; id < 130; id++) insert.run(id, String(id), "2026-01-01");
+  insert.run(200, "200", null);
   const pages = [];
   const { prepare } = env.NATIONAL_DB;
   env.NATIONAL_DB.prepare = sql => {
@@ -93,13 +95,13 @@ test("later pages of a widened search stay untyped", async () => {
   };
   const originalFetch = globalThis.fetch, originalError = console.error;
   console.error = () => {};
-  globalThis.fetch = async () => Response.json({ choices: [{ message: { content: JSON.stringify({ topic: "police", jurisdiction: "新北市" }) } }] });
+  globalThis.fetch = async () => Response.json({ choices: [{ message: { content: JSON.stringify({ q: "警政", jurisdiction: "桃園市" }) } }] });
   try {
-    const result = await ask("新北市議員質詢警察局最常問什麼？");
+    const result = await ask("桃園市議會的警政議案，議員最常問什麼？");
     assert.equal(result.council_type, undefined);
     assert.equal(result.records.length, 20);
     const shown = new Set(result.records.map(row => row.id));
     const later = pages.flat().filter(id => !shown.has(id));
-    assert.ok(later.includes(8), JSON.stringify(pages)); // the undated record sorts last, on the second page
+    assert.ok(later.includes(200), JSON.stringify(pages)); // the undated record sorts last, on a later page
   } finally { globalThis.fetch = originalFetch; console.error = originalError; sqlite.close(); }
 });

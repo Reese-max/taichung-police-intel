@@ -12,7 +12,7 @@ async function setup() {
   for (const [id, kind, jurisdiction, title, date] of [
     [1, "stats_bulletin", "內政部警政署", "警政統計通報（115年第40週）：115年1-9月詐欺案件發生數", null],
     [2, "police_press_release", "內政部警政署", "警政署新聞稿：強化防詐宣導", null],
-    [3, "bill", "臺中市", "請市府說明警政統計通報與新聞稿內容", "2026-12-01"],
+    [3, "council_qa", "臺中市", "請市府說明警政統計通報與新聞稿內容", "2026-12-01"],
   ]) insert.run(id, kind, jurisdiction, String(id), title, date, `https://example.org/${id}`);
   const db = { prepare(sql) {
     const statement = sqlite.prepare(sql);

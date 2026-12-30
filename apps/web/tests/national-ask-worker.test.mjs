@@ -131,6 +131,7 @@ test("national ask removes question filler in rules and model keywords", async (
   insert.run(5, "臺北市", "5", "或者");
   insert.run(6, "臺北市", "6", "對話");
   insert.run(7, "臺北市", "7", "為什麼");
+  sqlite.exec("UPDATE records SET kind = 'council_qa' WHERE id = 2");
   sqlite.prepare("UPDATE records SET event_date = ?").run(today);
   const db = { prepare(sql) {
     const statement = sqlite.prepare(sql);

@@ -15,6 +15,7 @@ async function gateway(t, now, dailyCalls) {
   const insert = sqlite.prepare("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class,proposer) VALUES (?1, 's', 'bill', ?2, ?1, ?3, '2026-01-01', 'https://example.org/' || ?1, 't', 'h', 'METADATA_ONLY', ?4)");
   insert.run(1, "臺中市", "詐騙防制", null);
   insert.run(2, "臺中市", "酒駕防制", null);
+  sqlite.exec("UPDATE records SET kind = 'council_qa' WHERE id IN (1, 2)");
   const db = { prepare(sql) { const statement = sqlite.prepare(sql); const wrap = values => ({
     run: async () => statement.run(...values), first: async () => statement.get(...values) ?? null,
     all: async () => ({ success: true, results: statement.all(...values) }),
@@ -183,11 +184,12 @@ test("嘉義 and 新竹 are a city and a county: written without 市 or 縣, the
 });
 
 test("which 嘉義 or 新竹 is meant comes from the user's own words, newest question first, and only that one is searched", async t => {
-  const { insert, parsed } = await gateway(t, "2026-12-26T20:00:00Z", "100");
+  const { insert, parsed, sqlite } = await gateway(t, "2026-12-26T20:00:00Z", "100");
   insert.run(6, "嘉義縣", "防護裝備採購", null);
   insert.run(7, "嘉義市", "裝備汰換", null);
   insert.run(8, "新竹市", "竊盜防制", null);
   insert.run(9, "花蓮縣", "竊盜偵防", null);
+  sqlite.exec("UPDATE records SET kind = 'council_qa' WHERE id = 6");
   for (const [question, q, jurisdiction, found, standalone, ...earlier] of [
     ["嘉義縣警察局買了什麼裝備？", "裝備", "嘉義", [6]], // the model shortens the name
     ["嘉義縣警察局買了什麼裝備？", "裝備", "嘉義市", [6]], // or takes the wrong one
