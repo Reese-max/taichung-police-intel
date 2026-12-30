@@ -5,7 +5,8 @@ import { handleNational } from "./national.js";
 import { buildAskAnswer, POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 import { councilWrittenTopicSentence, councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilQaUnclearReplySentence, UNCLEAR_REPLY_PREFIX, councilQaImprovementPledgeSentence, IMPROVEMENT_PLEDGE_PREFIX, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence, txgBillReviewSession, councilBillReviewDatesSentence, asksTermGrowth, councilTermGrowthSentence, councilQaTermAnswerSentence, TERM_ANSWER_PREFIX, councilQaLatestDaySentence, LATEST_DAY_PREFIX, asksLatestFollowup, councilQaLatestDayFollowupSentence, meetingTypeFromQuestion, CROSS_CITY_JURISDICTIONS, asksLatestSession, councilCatalogEveryDateSentence } from "./national-forecast.js";
 import { parseResearchInput, readBoundedJson } from "./research.js";
-import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGapSentences, replyStatusLabel, applyPendingReplyLead } from "./national-reply-gap.js";
+import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGapSentences, replyStatusLabel, applyPendingReplyLead, asksAboutReply } from "./national-reply-gap.js";
+import { askedCouncilTerms, stripCouncilTerms, councilTermSentences } from "./national-council-terms.js";
 import { applyFollowupCommitmentLead } from "./national-followup-lead.js";
 import { applyReaskLead } from "./national-reask-lead.js";
 import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence, uncoveredJudgmentSentence, uncoveredBudgetSentence, uncoveredPersonalDataSentence, uncoveredPersonnelSentence, uncoveredInternalDocSentence, uncoveredContactSentence, uncoveredTrafficCaseSentence, uncoveredRemedySentence, uncoveredOversightSentence, uncoveredForeignSentence, uncoveredServiceSentence, uncoveredOfficialsSentence, uncoveredCouncilorProfileSentence, interpretationBeyondLastSentence, cibCaseNewsTitleOnlySentence } from "./national-empty-hint.js";
@@ -407,6 +408,12 @@ export function asksCouncilRecords(question) {
 export function rulesFiltersWithPeriod(question, day) {
   const base = rulesFilters(question);
   if (!asksCouncilRecords(question) || base.kind !== undefined || /提案|議案|法案|修法/.test(question)) return base;
+  const askedTerms = askedCouncilTerms(question, base.jurisdiction, day);
+  if (askedTerms.length > 0) {
+    // 點名多個屆期時範圍涵蓋每一屆，屆期字眼先移除才不會殘留成關鍵字。
+    const range = { from: askedTerms[0].from, to: askedTerms[askedTerms.length - 1].to };
+    return openPoliceTopicFilters({ ...rulesFilters(stripCouncilTerms(question)), ...range }, question);
+  }
   const range = impliedDateRange(question, day, base.jurisdiction, { vague: false });
   if (range.from === undefined && range.to === undefined) return openPoliceTopicFilters(base, question);
   // 年份是期間而非關鍵字：重算前先移除，免得「2025 年」留在 q 裡
@@ -942,6 +949,10 @@ export async function handleNationalAsk(request, env, responseJson) {
         if (filters.jurisdiction === "全國") delete filters.jurisdiction;
         if (filters.jurisdiction === undefined && ruleJurisdiction !== undefined) filters.jurisdiction = ruleJurisdiction;
         if (filters.from === undefined && filters.to === undefined) Object.assign(filters, impliedDateRange(question, day, filters.jurisdiction));
+        if (councilScope && !/提案|議案|法案|修法/.test(question)) {
+          const askedTerms = askedCouncilTerms(question, filters.jurisdiction, day);
+          if (askedTerms.length > 0) { filters.from = askedTerms[0].from; filters.to = askedTerms[askedTerms.length - 1].to; }
+        }
         if (CROSS_COUNCIL.test(question)) delete filters.jurisdiction;
         if (/六都/.test(question)) filters.region = "six";
         if (ruleTopic) filters.topic = ruleTopic;
@@ -1724,7 +1735,59 @@ export async function handleNationalAsk(request, env, responseJson) {
       answer.sentences = applyCrossCityPool(answer.sentences, crossCityPooled);
     }
     answer.sentences = applyTermGrowthLead(answer.sentences, result.records, question);
-    if (councilScope && usesCouncilPool(question)
+    // 點名兩個以上屆期時每一屆各查各排，不混屆排名；查不到的屆照實說，不補別屆的紀錄。
+    let councilTermsApplied = false;
+    const councilTerms = councilScope && filters.kind === undefined && !/提案|議案|法案|修法/.test(question)
+      && typeof filters.jurisdiction === "string" && filters.jurisdiction !== ""
+      && !asksAboutReply(question) && !asksTermGrowth(question)
+      ? askedCouncilTerms(question, filters.jurisdiction, taipeiDay()) : [];
+    if (councilTerms.length >= 2) {
+      const used = councilTerms.slice(-3);
+      const groups = [];
+      let aborted = false;
+      for (const term of used) {
+        const rows = [];
+        let cursor, more = false;
+        for (let page = 0; page < 5; page++) {
+          let data = null;
+          try {
+            const res = await searchWith({ ...filters, from: term.from, to: term.to }, undefined, { skipTotals: true, limit: 50, cursor });
+            if (res.ok) data = await res.json();
+          } catch { data = null; }
+          if (data === null || typeof data !== "object") {
+            if (page === 0) aborted = true; else more = true;
+            break;
+          }
+          rows.push(...(Array.isArray(data.records) ? data.records : []));
+          cursor = typeof data.next_cursor === "string" ? data.next_cursor : null;
+          if (cursor === null) break;
+        }
+        if (aborted) break;
+        if (cursor !== null) more = true;
+        groups.push({ term: term.term, from: term.from, to: term.to, records: rows, more });
+      }
+      if (!aborted) {
+        councilTermsApplied = true;
+        const termSentences = councilTermSentences(groups);
+        const omitted = councilTerms.slice(0, councilTerms.length - used.length);
+        const kept = answer.sentences.filter(sentence =>
+          (Array.isArray(sentence?.record_ids) && sentence.record_ids.length === 0)
+          || (typeof sentence?.text === "string" && sentence.text.startsWith("這些紀錄最近一次同步於")));
+        answer.sentences = [...termSentences,
+          ...(omitted.length > 0 ? [{ text: `一次最多比較 3 屆，${omitted.map(entry => `第${entry.term}屆`).join("、")}請另外查詢。`, record_ids: [] }] : []),
+          ...kept];
+        const present = new Set([...result.records, ...crossCityExtras, ...citedExtras, ...councilPoolExtras].map(record => record?.id));
+        const wanted = new Set(termSentences.flatMap(sentence => Array.isArray(sentence.record_ids) ? sentence.record_ids : []));
+        for (const group of groups) {
+          for (const record of group.records) {
+            if (record === null || typeof record !== "object" || !wanted.has(record.id) || present.has(record.id)) continue;
+            present.add(record.id);
+            councilPoolExtras.push(record);
+          }
+        }
+      }
+    }
+    if (!councilTermsApplied && councilScope && usesCouncilPool(question)
       && typeof filters.jurisdiction === "string" && filters.jurisdiction !== ""
       && typeof result.next_cursor === "string") {
       const seen = new Set(result.records.map(record => record?.id));
