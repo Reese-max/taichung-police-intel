@@ -30,6 +30,9 @@ export function describeFilters(filters) {
   if (typeof filters.precinct === "string" && filters.precinct) {
     parts.push(`分局「${filters.precinct}」`);
   }
+  if (typeof filters.answerer === "string" && filters.answerer) {
+    parts.push(`答復人「${filters.answerer}」`);
+  }
   if (typeof filters.district === "string" && filters.district) {
     parts.push(`行政區「${filters.district}」`);
   }
