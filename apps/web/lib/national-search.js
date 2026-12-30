@@ -65,6 +65,9 @@ const validCursor = value => value === null || (typeof value === "string" && val
   && value.length <= 256 && !/[^A-Za-z0-9_-]/.test(value));
 const fail = code => { throw Object.assign(new Error(errorMessage(0, code)), { code }); };
 
+const validExclusions = (values, count, length) => Array.isArray(values) && values.length >= 1 && values.length <= count
+  && values.every(value => typeof value === "string" && value.trim() && !value.includes("\0") && [...value].length >= 2 && [...value].length <= length);
+
 export function buildSearchUrl(base, filters = {}, cursor = null) {
   if (!filters || typeof filters !== "object" || Array.isArray(filters)) fail("INVALID_ARGUMENTS");
   let url;
@@ -116,6 +119,12 @@ export function buildSearchUrl(base, filters = {}, cursor = null) {
       || filters.precincts.length < 1 || filters.precincts.length > 3
       || filters.precincts.some(name => typeof name !== "string" || !/^[一-鿿]{2,7}分局$/.test(name))) fail("INVALID_ARGUMENTS");
     for (const precinct of filters.precincts) url.searchParams.append("precinct", precinct);
+  }
+  for (const [field, param, count, length] of [["exclude", "exclude", 20, 12], ["exclude_proposers", "exclude_proposer", 5, 8]]) {
+    if (filters[field] != null) {
+      if (filters.scope !== "council" || !validExclusions(filters[field], count, length)) fail("INVALID_ARGUMENTS");
+      for (const value of filters[field]) url.searchParams.append(param, value);
+    }
   }
   if (filters.bureau != null) {
     // Exact value only: the gateway accepts bureau=police under scope=council and nothing else.
@@ -249,6 +258,11 @@ export function validateAskResponse(json) {
   }
   const result = { parser: json.parser, filters: json.filters, records, notice: json.notice, next_cursor, ...total, answer: validateAskAnswer(json.answer),
     paging: { ...(json.scope === "council" ? { scope: "council", ...(["bill", "interpellation"].includes(json.council_type) ? { council_type: json.council_type } : {}), ...(["general", "business"].includes(json.meeting) ? { meeting: json.meeting } : {}), ...(typeof json.session === "string" && /^[1-9]\d?-[1-9]\d?-(regular|extra)$/.test(json.session) ? { session: json.session } : {}), ...(Array.isArray(json.precincts) && json.precincts.length >= 1 && json.precincts.length <= 3 && json.precincts.every(name => typeof name === "string" && /^[一-鿿]{2,7}分局$/.test(name)) ? { precincts: json.precincts } : {}), ...(json.bureau === "police" ? { bureau: "police" } : {}) } : {}), ...(json.filters.region === "six" ? { region: "six" } : {}) } };
+  if (json.scope === "council") {
+    for (const [field, count, length] of [["exclude", 20, 12], ["exclude_proposers", 5, 8]]) {
+      if (validExclusions(json[field], count, length)) result.paging[field] = [...json[field]];
+    }
+  }
   if (Array.isArray(json.jurisdictions) && json.jurisdictions.length >= 2 && json.jurisdictions.length <= 3
     && json.jurisdictions.every(name => typeof name === "string" && name.trim())) result.jurisdictions = json.jurisdictions;
   if (typeof json.standalone_question === "string") {

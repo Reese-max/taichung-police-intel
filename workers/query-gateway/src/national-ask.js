@@ -1,3 +1,4 @@
+import { askedExclusions, withExclusions } from "./national-exclusions.js";
 import { councilSynonyms } from "./national-synonyms.js";
 import { titleStoredCouncilors } from "./national-untitled-councilor.js";
 import { billSessionRequest, fetchTxgPoliceBills, billSessionSentences } from "./national-bill-session.js";
@@ -31,7 +32,7 @@ import { applyCatalogCouncilorLead, applyCatalogCouncilorRankLead, applyCatalogF
 import { usesCouncilPool, applyCouncilPool } from "./national-council-pool.js";
 import { councilorHistoryLeads, applyCouncilorHistoryPool } from "./national-councilor-history-pool.js";
 import { usesReplyPool, applyReplyPool, replyTermSentences } from "./national-reply-pool-lead.js";
-import { COUNCIL_TOPIC_TERMS, councilTopicTerms, mainCouncilTopic } from "./national-topic-terms.js";
+import { COUNCIL_TOPIC_TERMS, councilTopicTerms, councilTopicLabels, mainCouncilTopic } from "./national-topic-terms.js";
 import { asciiDigits, explicitPeriod, stripExplicitPeriod, relativeSpanRange, stripRelativeSpans } from "./national-asked-period.js";
 import { splitFollowupPeriod, stripPeriods, relativeToNamedTerm } from "./national-followup-period.js";
 import { precinctsFromQuestion, stripPrecincts } from "./national-precinct.js";
@@ -950,7 +951,20 @@ export function genericPoliceCouncilTopic(filters, question, councilScope) {
   return next;
 }
 
-export async function handleNationalAsk(request, env, responseJson, { singleCity = false } = {}) {
+function addExclusions(payload, exclusions, question) {
+  if (!exclusions || (!exclusions.words.length && !exclusions.councilors.length)) return payload;
+  const notes = [];
+  if (exclusions.topics.length) notes.push({ text: `依問句排除標題提到「${exclusions.topics.join("、")}」的紀錄；只在答復中提到的紀錄仍可能列出。`, record_ids: [] });
+  if (exclusions.councilors.length) notes.push({ text: `依問句不列「${exclusions.councilors.join("、")}」議員的紀錄。`, record_ids: [] });
+  payload.answer.sentences = payload.answer.sentences.filter(sentence => !sentence.text.startsWith("依問句排除標題提到「") && !sentence.text.startsWith("依問句不列「"));
+  payload.answer.sentences.splice(1, 0, ...notes);
+  payload.standalone_question = withExclusions(question, exclusions);
+  if (exclusions.words.length) payload.exclude = exclusions.words;
+  if (exclusions.councilors.length) payload.exclude_proposers = exclusions.councilors;
+  return payload;
+}
+
+export async function handleNationalAsk(request, env, responseJson, { singleCity = false, exclusions: inheritedExclusions = null } = {}) {
   const reply = (payload, status) => responseJson(payload, status, request, env);
   if (request.method !== "POST") return reply({ error: "NOT_FOUND" }, 404);
   let question, historyQuestions = [];
@@ -966,8 +980,30 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     historyQuestions = (body.history ?? []).map(item => parseResearchInput({ question: item.question.trim(), public_data_only: true }).question);
   } catch (error) { return reply({ error: error.code === "INPUT_RESTRICTED" ? "INPUT_RESTRICTED" : "INVALID_ARGUMENTS" }, 400); }
   if (!singleCity) [question, ...historyQuestions] = await titleStoredCouncilors(env.NATIONAL_DB, [question, ...historyQuestions]);
-  const rawQuestion = question;
-  let resolvedQuestion = standaloneFromHistory(question, historyQuestions);
+  const originalQuestion = question, originalHistory = historyQuestions;
+  const ownExclusions = askedExclusions(question);
+  const historyExclusions = historyQuestions.map(askedExclusions);
+  question = ownExclusions?.text ?? question;
+  historyQuestions = historyQuestions.map((item, index) => historyExclusions[index]?.text ?? item);
+  let exclusions = inheritedExclusions ?? ownExclusions;
+  let onlyExclusion = ownExclusions && historyQuestions.length && /^(?:(?:那|呢|還有|其他)|[\s\p{P}])*$/u.test(question);
+  let resolvedQuestion = onlyExclusion
+    ? standaloneFromHistory(historyQuestions.at(-1), historyQuestions.slice(0, -1))
+    : standaloneFromHistory(question, historyQuestions);
+  if (onlyExclusion) for (const word of ownExclusions.words) resolvedQuestion = resolvedQuestion.replaceAll(word, "");
+  if (!exclusions && resolvedQuestion !== question) {
+    const previous = [...historyExclusions].reverse().find(Boolean);
+    if (previous) {
+      const topics = previous.topics.filter(label => !councilTopicLabels(question).includes(label));
+      const councilors = previous.councilors.filter(name => !question.includes(name));
+      exclusions = { topics, councilors, words: previous.words.filter(word => councilTopicLabels(word).some(label => topics.includes(label))) };
+    }
+  }
+  if (!asksCouncilRecords(resolvedQuestion)) {
+    question = originalQuestion; historyQuestions = originalHistory; exclusions = null; onlyExclusion = false;
+    resolvedQuestion = standaloneFromHistory(question, historyQuestions);
+  }
+  const rawQuestion = onlyExclusion && exclusions ? resolvedQuestion : question;
   // 只換期間的追問（那上一屆呢、那2024年到2025年呢）：resolvedQuestion 已帶上指明的期間，
   // 追問本文的期間要拿掉才接進問題，免得同時點名兩個屆期或把相對屆期再換算一次。
   const resolvedHistory = historyQuestions.length > 0
@@ -978,7 +1014,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   const focus = periodOnlyFollowup ? (splitFollowupPeriod(rawQuestion)?.rest.trim() || rawQuestion) : rawQuestion;
   // 只指稱答方或前文、沒有新主題的追問（例如「本局怎麼答」）已由 resolvedQuestion 沿用前一題；
   // 問題本文保留追問焦點，讓答復類句子對應題意，但搜尋只用沿用下來的條件，不再送模型產生不存在的關鍵字。
-  const followupWithoutTopic = historyQuestions.length > 0 && topiclessFollowup(followupRest(rawQuestion) || rawQuestion);
+  const followupWithoutTopic = !onlyExclusion && historyQuestions.length > 0 && topiclessFollowup(followupRest(rawQuestion) || rawQuestion);
   question = followupWithoutTopic ? `${resolvedQuestion}；${focus}` : resolvedQuestion;
   const fanOut = async (names, replace, by) => {
     const selected = names.slice(0, 3), omitted = names.slice(3);
@@ -992,7 +1028,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         ? { question: by === "councilor" ? focus : replace(focus, name), history: [{ question: rewritten }] }
         : { question: rewritten };
       try {
-        const response = await handleNationalAsk(new Request(request.url, { method: "POST", headers, body: JSON.stringify(body) }), env, responseJson, { singleCity: true });
+        const response = await handleNationalAsk(new Request(request.url, { method: "POST", headers, body: JSON.stringify(body) }), env, responseJson, { singleCity: true, exclusions });
         if (!response.ok) return { city, data: null, response };
         let data = await response.json();
         if (by === "councilor" && data.records.length && !data.records.some(record => typeof record.proposer === "string" && record.proposer.includes(name))) {
@@ -1019,7 +1055,8 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       } catch { return { city, data: null }; }
     }));
     if (outcomes.every(({ data }) => data === null)) return outcomes.find(({ response }) => response)?.response ?? reply({ error: "NATIONAL_ASK_UNAVAILABLE" }, 503);
-    return reply(mergeCityAnswers(outcomes, { question: resolvedQuestion, omitted, by }), 200);
+    const merged = mergeCityAnswers(outcomes, { question: resolvedQuestion, omitted, by });
+    return reply(addExclusions(merged, exclusions, resolvedQuestion), 200);
   };
   const namedCities = singleCity || !asksCouncilRecords(resolvedQuestion) ? [] : namedCouncilCities(resolvedQuestion);
   if (namedCities.length >= 2) return fanOut(namedCities, replaceCityLists, "city");
@@ -1197,6 +1234,8 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     for (const [key, value] of Object.entries(searchFilters)) url.searchParams.set(key, value);
     if (typeof sort === "string") url.searchParams.set("sort", sort);
     if (councilScope) url.searchParams.set("scope", "council");
+    for (const word of exclusions?.words ?? []) url.searchParams.append("exclude", word);
+    for (const name of exclusions?.councilors ?? []) url.searchParams.append("exclude_proposer", name);
     const searchType = options?.councilType ?? councilType;
     let widened = widenedCursors.has(options?.cursor);
     if (searchType !== null && !widened) url.searchParams.set("council_type", searchType);
@@ -2339,7 +2378,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       }
     }
   }
-  return reply({ parser, filters, standalone_question: question, records: responseRecords, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...(billSessionEmpty ? { total: responseRecords.length, total_capped: false } : total), ...(councilScope ? { scope: "council" } : {}), ...(resultCouncilType !== null ? { council_type: resultCouncilType } : {}), ...(meeting !== null ? { meeting } : {}), ...(sessionActive ? { session: sessionKey(sessionResolved.session) } : {}), ...(precincts.length > 0 ? { precincts } : {}), ...(policeBureau ? { bureau: "police" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
+  return reply(addExclusions({ parser, filters, standalone_question: question, records: responseRecords, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...(billSessionEmpty ? { total: responseRecords.length, total_capped: false } : total), ...(councilScope ? { scope: "council" } : {}), ...(resultCouncilType !== null ? { council_type: resultCouncilType } : {}), ...(meeting !== null ? { meeting } : {}), ...(sessionActive ? { session: sessionKey(sessionResolved.session) } : {}), ...(precincts.length > 0 ? { precincts } : {}), ...(policeBureau ? { bureau: "police" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, exclusions, question), 200);
 }
 
 export async function handleNationalAskUsage(request, env, responseJson) {
