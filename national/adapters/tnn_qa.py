@@ -8,7 +8,7 @@ from math import ceil
 
 from intel_v2 import http_fetch
 from national.tnn_list import list_proceedings_pdfs
-from national.tnn_qa import proceedings_qa_records
+from national.tnn_qa import is_page_furniture_answer, proceedings_qa_records
 from .http import HttpAdapter
 
 QA_SOURCE_ID = "N-COUNCIL-TNN-QA"
@@ -94,7 +94,8 @@ class TnnQaAdapter(HttpAdapter):
     PAGE_MAX_BYTES = 4 * 1024 * 1024
     PDF_MAX_BYTES = 400 * 1024 * 1024
 
-    def __init__(self, source, *, session=None, backfill=False, today=None):
+    def __init__(self, source, *, session=None, backfill=False, today=None,
+                 stored_outcomes=None):
         super().__init__(source, session=session)
         if type(backfill) is not bool:
             raise ValueError("backfill must be a bool")
@@ -102,11 +103,27 @@ class TnnQaAdapter(HttpAdapter):
         if today is not None and type(today) is not date:
             raise ValueError("today must be a date")
         self.today = today
+        self.stored_outcomes = ([] if stored_outcomes is None
+                                else list(stored_outcomes))
+        self.retracted_ids = []
 
     def fetch(self, source, cursor):
         if cursor is not None:
             raise ValueError("TNN QA has no resume cursor")
         self.warnings = []
+        self.retracted_ids = []
+        # Already-stored header/page-number answers are retracted through the
+        # loader's delete path; no PDF download is needed for this check.
+        for external_id, outcome in self.stored_outcomes:
+            if (isinstance(external_id, str)
+                    and external_id.startswith("tnn-qa:")
+                    and external_id not in self.retracted_ids
+                    and is_page_furniture_answer(outcome)):
+                self.retracted_ids.append(external_id)
+        if self.stored_outcomes:
+            self.warnings.append(
+                f"TNN QA stored check: {len(self.stored_outcomes)} stored, "
+                f"{len(self.retracted_ids)} page header only")
         response = self.response(LIST_URL, max_bytes=self.PAGE_MAX_BYTES)
         try:
             page = response.content.decode("utf-8-sig", errors="replace")
