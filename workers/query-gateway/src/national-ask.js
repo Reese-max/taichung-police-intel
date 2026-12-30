@@ -1000,9 +1000,9 @@ export async function handleNationalAsk(request, env, responseJson) {
         if (filters.jurisdiction === "全國") delete filters.jurisdiction;
         if (filters.jurisdiction === undefined && ruleJurisdiction !== undefined) filters.jurisdiction = ruleJurisdiction;
         if (filters.from === undefined && filters.to === undefined) Object.assign(filters, impliedDateRange(question, day, filters.jurisdiction));
+        // 相對屆期被釘到明確屆數後，期間由改寫後的問句決定，模型自造的日期不能留著。
+        if (termPin !== null) Object.assign(filters, impliedDateRange(question, day, filters.jurisdiction));
         if (councilScope && !/提案|議案|法案|修法/.test(question)) {
-          // 相對屆期被釘到明確屆數後，期間由改寫後的問句決定，模型自造的日期不能留著。
-          if (termPin !== null) Object.assign(filters, impliedDateRange(question, day, filters.jurisdiction));
           const askedTerms = askedCouncilTerms(question, filters.jurisdiction, day);
           if (askedTerms.length > 0) { filters.from = askedTerms[0].from; filters.to = askedTerms[askedTerms.length - 1].to; }
           const stated = explicitPeriod(question, day);
