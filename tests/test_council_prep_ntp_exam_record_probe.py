@@ -23,6 +23,17 @@ LABELS = [
 VERDICT_YES = "有文字版警察局答詢"
 VERDICT_NO = "沒有文字版警察局答詢"
 RECORD_LINE_RE = re.compile(r"^- 抽查紀錄(\d+)：")
+PREV_LABELS = [
+    "- 探測日期：",
+    "- 請求次數：",
+    "- 檢查附錄頁：",
+    "- 下載 PDF 數：",
+    "- 含警察局答復的 PDF：",
+    "- 警察局承辦標示原文：",
+    "- 現有解析器結果：",
+    "- 判定：",
+    "- 建議下一步：",
+]
 
 
 def doc_lines():
@@ -40,6 +51,14 @@ class NtpExamRecordProbeSectionTests(unittest.TestCase):
         probe = lines.index(HEADING)
         self.assertLess(prev, probe)
         self.assertLess(probe, tao)
+        prev_body = lines[prev + 1:probe]
+        self.assertTrue(
+            all(not line.startswith("#") for line in prev_body),
+            "heading inserted inside previous subsection")
+        for label in PREV_LABELS:
+            self.assertTrue(
+                any(line.startswith(label) for line in prev_body),
+                f"previous subsection content after heading: {label}")
 
     def _subsection_lines(self):
         lines = doc_lines()
