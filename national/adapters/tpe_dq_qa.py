@@ -1,4 +1,5 @@
 """Taipei gaz.tcc.gov.tw 書面質詢 警政衛生 docReply pages become council_qa records."""
+import math
 import re
 from datetime import date
 
@@ -40,7 +41,13 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
     reply. Daily runs with `today` additionally walk one older list page
     chosen by today.toordinal() — rotating through pages MAX_PAGES+1 ..
     ROTATION_LAST_PAGE, independent of BACKFILL_PAGES, so consecutive
-    daily syncs step through every older page's replies. With
+    daily syncs step through every older page's replies. Daily runs
+    with `today` also walk RECENT_PAGES_PER_RUN (6) recent older list
+    pages a day, a full pass over pages MAX_PAGES+1 .. RECENT_LAST_PAGE
+    (4-63) every 10 days — new rows push old rows to higher pages, so
+    ascending windows skip no rows — at most 6 x (1 list + 10 viewer +
+    10 reply) = 126 extra GETs, about 6-7 minutes at the registry's
+    3-second interval. With
     backfill=True — or when resuming through an int
     page cursor — each fetch walks one older list page, that page's viewers
     and its police docReply pages, returning the next page number until
@@ -53,6 +60,8 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
     # The 警政衛生 list has about 427 pages (measured 2026-12-08).
     ROTATION_LAST_PAGE = 120
     REREAD_CYCLE_DAYS = 7
+    RECENT_LAST_PAGE = 63
+    RECENT_PAGES_PER_RUN = 6
 
     def __init__(self, source, *, session=None, backfill=False, today=None,
                  stored_ids=None):
@@ -110,6 +119,20 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
             else:
                 self._retract_not_police(external_id, reply)
         return records
+
+    def _recent_pages(self):
+        if (self.today is None or self.RECENT_PAGES_PER_RUN < 1
+                or self.RECENT_LAST_PAGE <= self.MAX_PAGES):
+            return []
+        windows = math.ceil(
+            (self.RECENT_LAST_PAGE - self.MAX_PAGES)
+            / self.RECENT_PAGES_PER_RUN)
+        index = self.today.toordinal() % windows
+        first = (self.MAX_PAGES + 1
+                 + index * self.RECENT_PAGES_PER_RUN)
+        last = min(first + self.RECENT_PAGES_PER_RUN - 1,
+                   self.RECENT_LAST_PAGE)
+        return list(range(first, last + 1))
 
     def _reread_stored(self):
         # Bounds: the sync walks list pages 1..120 with 10 rows each, so about
@@ -187,6 +210,7 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
                     break
                 rows.extend(page_rows)
             records = self._reply_records(rows)
+            rotation_page = None
             if (self.today is not None
                     and self.ROTATION_LAST_PAGE > self.MAX_PAGES):
                 rotation_page = (self.MAX_PAGES + 1
@@ -210,6 +234,46 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
                             continue
                         seen_ids.add(record["external_id"])
                         records.append(record)
+            recent_pages = self._recent_pages()
+            if recent_pages:
+                seen_ids = {record["external_id"] for record in records}
+                read = found = failed_streak = 0
+                row_dates = []
+                for page in recent_pages:
+                    if page == rotation_page:
+                        continue
+                    try:
+                        page_rows, _ = self._fetch_page(page, 0)
+                    except http_fetch.RobotsDisallowed:
+                        raise
+                    except Exception:
+                        self.warnings.append(
+                            f"TPE QA recent page {page} fetch failed")
+                        failed_streak += 1
+                        if failed_streak >= 2:
+                            break
+                        continue
+                    failed_streak = 0
+                    read += 1
+                    row_dates.extend(
+                        row["date"] for row in page_rows
+                        if row["date"] is not None)
+                    for record in self._reply_records(page_rows):
+                        if record["external_id"] in seen_ids:
+                            continue
+                        seen_ids.add(record["external_id"])
+                        records.append(record)
+                        found += 1
+                if row_dates:
+                    dated = (f"rows dated {min(row_dates)} to "
+                             f"{max(row_dates)}")
+                else:
+                    dated = "rows dated unknown"
+                self.warnings.append(
+                    f"TPE QA recent pages "
+                    f"{recent_pages[0]}-{recent_pages[-1]} of "
+                    f"{self.MAX_PAGES + 1}-{self.RECENT_LAST_PAGE}: "
+                    f"{read} read, {found} police replies, {dated}")
             if self.today is not None and self.stored_ids:
                 self._reread_stored()
             if not records:
