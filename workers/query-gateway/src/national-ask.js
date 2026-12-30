@@ -624,6 +624,23 @@ export function councilorNameCandidate(name, surnames = COMMON_SURNAMES) {
   return name;
 }
 
+// 兩字姓名的第二字若落在這些功能字上，多半是「曾在」「何其」這類詞的尾巴，不是名字。
+const TWO_CHAR_BLOCKED_SECOND = "在於從向將已曾何其任內一女男姓副黨籍綠營署職層票序政";
+// 姓氏開頭的行政區／地名：「新北市林口議員」的林口不是議員姓名。
+const TWO_CHAR_PLACE_NAMES = Object.freeze(["萬華", "林口", "石門", "石碇", "石岡", "左營", "左鎮", "柳營", "楊梅", "田寮", "白河", "林園", "連江"]);
+// 「議員」接兩字姓名之後，只允許句尾、非漢字或這些接續詞；其他漢字代表名字還沒寫完（三字名）。
+const TWO_CHAR_TITLE_FOLLOWERS = Object.freeze(["問", "質詢", "在", "對", "針對", "曾經", "曾問", "曾質詢", "曾提", "曾在", "過去", "最近", "今年", "去年", "的", "提過", "提出", "關心", "關注"]);
+// 「XX議員」前面仍接漢字時，只允許轄區、連接或疑問等已知字，否則是更長姓名的尾巴。
+const TWO_CHAR_NAME_PRECEDERS = "市縣會問查找對於的在與和跟及請按以由是屆期年月日中北南園雄";
+
+function twoCharacterCouncilorName(name) {
+  if (councilorNameCandidate(name, COMMON_SURNAMES + RARE_SURNAMES) === null) return null;
+  if (TWO_CHAR_BLOCKED_SECOND.includes(name[1])) return null;
+  if (TWO_CHAR_PLACE_NAMES.includes(name)) return null;
+  if (COMPOUND_SURNAMES.includes(name)) return null;
+  return name;
+}
+
 export function councilorNameFromQuestion(question) {
   if (typeof question !== "string") return null;
   const compact = question.replace(/\s+/g, "");
@@ -642,9 +659,31 @@ export function councilorNameFromQuestion(question) {
     const name = councilorNameCandidate(match[1]);
     if (name) return name;
   }
-  for (const match of compact.matchAll(/議員([一-鿿]{3})/g)) {
-    const name = councilorNameCandidate(match[1]);
-    if (name) return name;
+  // 兩字姓名，頭銜在前（議員李中在…）：必須比三字比對先跑，不然「李中在」會被讀成三字名。
+  // 通過接續檢查卻不是姓名的位置（例如「議員尤其關心」）代表此處並非指名，三字比對一併略過。
+  let claimedTwoCharTitle = false;
+  let openTitleSlot = false;
+  for (const match of compact.matchAll(/議員([一-鿿]{2})/g)) {
+    const after = compact.slice(match.index + match[0].length);
+    if (after !== "" && /^[一-鿿]/.test(after) && !TWO_CHAR_TITLE_FOLLOWERS.some(word => after.startsWith(word))) {
+      openTitleSlot = true;
+      continue;
+    }
+    const name = twoCharacterCouncilorName(match[1]);
+    if (name !== null) return name;
+    claimedTwoCharTitle = true;
+  }
+  if (openTitleSlot || !claimedTwoCharTitle) {
+    for (const match of compact.matchAll(/議員([一-鿿]{3})/g)) {
+      const name = councilorNameCandidate(match[1]);
+      if (name) return name;
+    }
+  }
+  for (const match of compact.matchAll(/([一-鿿]{2})[市縣]?議員/g)) {
+    const before = compact.slice(0, match.index);
+    if (before !== "" && /[一-鿿]$/.test(before) && !TWO_CHAR_NAME_PRECEDERS.includes(before.at(-1))) continue;
+    const name = twoCharacterCouncilorName(match[1]);
+    if (name !== null) return name;
   }
   return null;
 }
