@@ -195,6 +195,7 @@ def main():
             report["runs"].append(result)
             report["exit_code"] = result["exit_code"]
         elif args.adapter or not args.apply_schema:
+            consecutive_failures = 0
             for source in sources:
                 adapter_name = SOURCE_ADAPTERS.get(source["national_source_id"])
                 if source["runner"] != runner or adapter_name is None:
@@ -215,66 +216,82 @@ def main():
                                            "warnings": [], "exit_code": 0})
                     continue
                 open_store()
-                skip = None
-                refresh_days = source.get("scope", {}).get("refresh_days", 1)
-                last_run = (store.latest_run(source["national_source_id"])
-                            if refresh_days >= 1 and not args.ignore_fresh and not args.dry_run
-                            and not args.backfill else None)
-                if (last_run and last_run["status"] == "OK" and last_run["cursor_after"] is None
-                        and last_run["finished_at"]):
-                    finished = datetime.fromisoformat(last_run["finished_at"].replace("Z", "+00:00"))
-                    if finished.astimezone(timezone.utc).date() > datetime.now(timezone.utc).date() - timedelta(days=refresh_days):
-                        skip = "FRESH"
-                if (skip is None and args.stop_after_minutes is not None
-                        and time.monotonic() - started >= args.stop_after_minutes * 60):
-                    skip = "TIME_BUDGET"
-                elif (skip is None and not args.dry_run
-                      and check_guards(store, daily_limit=daily_limit)["remaining_rows"] < MIN_SOURCE_BUDGET):
-                    skip = "DAILY_BUDGET"
-                if skip:
-                    report["runs"].append({"source_id": source["national_source_id"], "status": "SKIPPED",
-                                           "reason": skip, "warnings": [], "exit_code": 0})
-                    if not args.dry_run:
-                        print("SKIP", source["national_source_id"], skip, file=sys.stderr, flush=True)
-                    continue
-                options = ({"backfill": args.backfill}
-                           if adapter_name in ("pcc_web", "txg_qa", "tpe_dq", "ntp_qa", "tnn_qa", "tao_qa", "tpe_qa") else {})
-                if adapter_name in ("ntp_qa", "tnn_qa", "khh_cat", "tpe_qa", "tpe_dq") and not args.backfill:
-                    options["today"] = datetime.now(timezone.utc).date()
-                if (adapter_name == "tpe_qa" and not args.backfill
-                        and not args.dry_run and store is not None):
-                    options["stored_ids"] = store.external_ids(source["national_source_id"])
-                if (adapter_name in ("tnn_qa", "txg_qa", "tao_qa")
-                        and not args.backfill
-                        and not args.dry_run and store is not None):
-                    options["stored_outcomes"] = store.stored_outcomes(source["national_source_id"])
-                    options["stored_titles"] = store.stored_titles(source["national_source_id"])
-                if adapter_name in ("npa_stats", "npa_news"):
-                    options["today"] = datetime.now(timezone.utc).date()
-                if adapter_name == "tao_qa" and not args.backfill:
-                    options["older_pages"] = True
-                if adapter_name == "txg_qa" and not args.backfill:
-                    options["older_terms"] = True
-                if adapter_name in ("ly20", "ly6"):
-                    # shortcut: a missed Monday run delays the full LY scan a week; track last full scan if that matters.
-                    options = {"full": args.backfill or datetime.now(timezone.utc).weekday() == 0}
-                adapter = ADAPTERS[adapter_name](source, **options)
-                # Progress on stderr: the JSON report only prints at the end, so a timeout would show nothing.
-                # Skipped for --dry-run, whose stderr carries the report itself.
-                progress = sys.stderr if not args.dry_run else None
-                if progress:
-                    print("START " + source["national_source_id"], file=progress, flush=True)
                 try:
-                    result = load(store, source, adapter, runner=runner,
-                                  capacity_limit_mb=registry["capacity_limit_mb"], daily_limit=daily_limit,
-                                  dry_run=args.dry_run)
-                    report["runs"].append(result)
+                    skip = None
+                    refresh_days = source.get("scope", {}).get("refresh_days", 1)
+                    last_run = (store.latest_run(source["national_source_id"])
+                                if refresh_days >= 1 and not args.ignore_fresh and not args.dry_run
+                                and not args.backfill else None)
+                    if (last_run and last_run["status"] == "OK" and last_run["cursor_after"] is None
+                            and last_run["finished_at"]):
+                        finished = datetime.fromisoformat(last_run["finished_at"].replace("Z", "+00:00"))
+                        if finished.astimezone(timezone.utc).date() > datetime.now(timezone.utc).date() - timedelta(days=refresh_days):
+                            skip = "FRESH"
+                    if (skip is None and args.stop_after_minutes is not None
+                            and time.monotonic() - started >= args.stop_after_minutes * 60):
+                        skip = "TIME_BUDGET"
+                    elif (skip is None and not args.dry_run
+                          and check_guards(store, daily_limit=daily_limit)["remaining_rows"] < MIN_SOURCE_BUDGET):
+                        skip = "DAILY_BUDGET"
+                    if skip:
+                        report["runs"].append({"source_id": source["national_source_id"], "status": "SKIPPED",
+                                               "reason": skip, "warnings": [], "exit_code": 0})
+                        if not args.dry_run:
+                            print("SKIP", source["national_source_id"], skip, file=sys.stderr, flush=True)
+                        continue
+                    options = ({"backfill": args.backfill}
+                               if adapter_name in ("pcc_web", "txg_qa", "tpe_dq", "ntp_qa", "tnn_qa", "tao_qa", "tpe_qa") else {})
+                    if adapter_name in ("ntp_qa", "tnn_qa", "khh_cat", "tpe_qa", "tpe_dq") and not args.backfill:
+                        options["today"] = datetime.now(timezone.utc).date()
+                    if (adapter_name == "tpe_qa" and not args.backfill
+                            and not args.dry_run and store is not None):
+                        options["stored_ids"] = store.external_ids(source["national_source_id"])
+                    if (adapter_name in ("tnn_qa", "txg_qa", "tao_qa")
+                            and not args.backfill
+                            and not args.dry_run and store is not None):
+                        options["stored_outcomes"] = store.stored_outcomes(source["national_source_id"])
+                        options["stored_titles"] = store.stored_titles(source["national_source_id"])
+                    if adapter_name in ("npa_stats", "npa_news"):
+                        options["today"] = datetime.now(timezone.utc).date()
+                    if adapter_name == "tao_qa" and not args.backfill:
+                        options["older_pages"] = True
+                    if adapter_name == "txg_qa" and not args.backfill:
+                        options["older_terms"] = True
+                    if adapter_name in ("ly20", "ly6"):
+                        # shortcut: a missed Monday run delays the full LY scan a week; track last full scan if that matters.
+                        options = {"full": args.backfill or datetime.now(timezone.utc).weekday() == 0}
+                    adapter = ADAPTERS[adapter_name](source, **options)
+                    # Progress on stderr: the JSON report only prints at the end, so a timeout would show nothing.
+                    # Skipped for --dry-run, whose stderr carries the report itself.
+                    progress = sys.stderr if not args.dry_run else None
                     if progress:
-                        print("DONE", source["national_source_id"], *(f"{key}={result.get(key)}" for key in
-                              ("status", "fetched", "changed", "rows_written", "cursor_after")), file=progress, flush=True)
-                    report["exit_code"] = max(report["exit_code"], result["exit_code"])
-                finally:
-                    adapter.close()
+                        print("START " + source["national_source_id"], file=progress, flush=True)
+                    try:
+                        result = load(store, source, adapter, runner=runner,
+                                      capacity_limit_mb=registry["capacity_limit_mb"], daily_limit=daily_limit,
+                                      dry_run=args.dry_run)
+                        report["runs"].append(result)
+                        if progress:
+                            print("DONE", source["national_source_id"], *(f"{key}={result.get(key)}" for key in
+                                  ("status", "fetched", "changed", "rows_written", "cursor_after")), file=progress, flush=True)
+                        report["exit_code"] = max(report["exit_code"], result["exit_code"])
+                    finally:
+                        adapter.close()
+                    consecutive_failures = 0
+                except Exception as error:
+                    consecutive_failures += 1
+                    report["runs"].append({"source_id": source["national_source_id"], "status": "ERROR",
+                                           "error": type(error).__name__ + ": " + str(error),
+                                           "warnings": [], "exit_code": 1})
+                    report["exit_code"] = 1
+                    if not args.dry_run:
+                        print("ERROR", source["national_source_id"], type(error).__name__,
+                              file=sys.stderr, flush=True)
+                    if consecutive_failures >= 3:
+                        report["status"] = "ERROR"
+                        report["error"] = ("stopped after 3 consecutive source failures: "
+                                           + type(error).__name__ + ": " + str(error))
+                        break
             if not report["runs"]:
                 report["message"] = "無符合 runner 的已註冊 adapter"
     except Exception as error:
