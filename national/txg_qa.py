@@ -43,6 +43,69 @@ def _substantive(text):
     return is_substantive(text)
 
 
+_HANDOFF_WORDS = ("答復", "答覆", "回答", "回覆", "回復", "回應", "說明",
+                  "報告", "警察局", "局長")
+_HANDOFF_EXCLUDED = ("請坐", "休息", "散會", "下一位", "議員發言", "議員質詢")
+_OTHER_BUREAUS = ("交通局", "消防局", "環保局", "環境保護局", "衛生局",
+                  "教育局", "社會局", "建設局", "都發局", "民政局", "勞工局",
+                  "經發局", "財政局", "法制局")
+
+
+def _is_handoff(turn):
+    """A short chair/mayor turn that hands the question to an official."""
+    if turn["key"][0] != "other":
+        return False
+    speaker = turn["speaker"].strip()
+    if not (speaker.startswith("主席")
+            or "議長" in speaker or "市長" in speaker):
+        return False
+    text = "".join(turn["text"].split())
+    if len(text) > 40:
+        return False
+    if "請" not in text or not any(word in text for word in _HANDOFF_WORDS):
+        return False
+    if any(word in text for word in _HANDOFF_EXCLUDED):
+        return False
+    return "警察" in text or not any(
+        bureau in text for bureau in _OTHER_BUREAUS)
+
+
+def _move_handoffs(turns):
+    """Move a hand-off group behind the police reply it introduces.
+
+    [councilor][handoff][police][police] becomes
+    [councilor][police][police][handoff]: a maximal group of consecutive
+    `other` turns is moved only when it sits directly between a councilor
+    turn and a police turn and every turn in it passes _is_handoff. The
+    group is moved, not deleted, so it still ends the run after the reply.
+    """
+    result = []
+    index = 0
+    while index < len(turns):
+        if turns[index]["key"][0] != "other":
+            result.append(turns[index])
+            index += 1
+            continue
+        end = index
+        while end < len(turns) and turns[end]["key"][0] == "other":
+            end += 1
+        group = turns[index:end]
+        if (index > 0 and turns[index - 1]["key"][0] == "councilor"
+                and end < len(turns) and turns[end]["key"][0] == "police"
+                and all(_is_handoff(turn) for turn in group)):
+            police_end = end
+            while (police_end < len(turns)
+                   and turns[police_end]["key"][0] == "police"):
+                police_end += 1
+            result.extend(turns[end:police_end])
+            result.extend(group)
+            index = police_end
+        else:
+            result.extend(group)
+            index = end
+    return result
+
+
 def _turns(paragraphs):
     items = list(paragraphs)
     for item in items:
@@ -67,13 +130,16 @@ def _turns(paragraphs):
             "text": item["content"],
             "index": item["ordinal"],
         })
-    return turns
+    return _move_handoffs(turns)
 
 
 def pair_police_exchanges(paragraphs, dropped=None):
     # A run: consecutive blocks belonging to one councilor or the police. A
     # different councilor or a non-questioning speaker (chair, other agencies)
     # ends the run, so one run covers one councilor's whole questioning.
+    # _turns first moves a short chair/mayor hand-off (請…答復/說明) sitting
+    # between the question and the police reply behind that reply, so the
+    # reply pairs and the hand-off still ends the run afterwards.
     return [
         {
             "councilor": run["councilor"],
@@ -120,7 +186,10 @@ def unanswered_questions(paragraphs):
     by naming a QA_TOPIC_GROUPS term in a run that reaches a police block —
     becomes one record with an empty answer; the reply is never guessed.
     A run reaches the police when it holds a police block or the first
-    non-councilor block after it is a police block.
+    non-councilor block after it is a police block. A short chair/mayor
+    hand-off between the question and a police reply is moved behind the
+    reply by _move_handoffs, so that reply pairs instead of the question
+    being kept here as unanswered.
     """
     paired = pair_police_exchanges(paragraphs)
     if not paired:
