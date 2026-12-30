@@ -36,6 +36,7 @@ import { asciiDigits, explicitPeriod, stripExplicitPeriod, relativeSpanRange, st
 import { splitFollowupPeriod, stripPeriods, relativeToNamedTerm } from "./national-followup-period.js";
 import { precinctsFromQuestion, stripPrecincts } from "./national-precinct.js";
 import { namedCouncilCities, replaceCityLists, mergeCityAnswers } from "./national-named-cities.js";
+import { namedCouncilYears, replaceYearLists } from "./national-named-years.js";
 import { namedCouncilors, replaceCouncilorLists } from "./national-named-councilors.js";
 import { namedCouncilTopics, replaceTopicLists } from "./national-named-topics.js";
 import { asksTopicGrowth, topicGrowthWindows, topicGrowthSentences } from "./national-topic-growth.js";
@@ -1003,6 +1004,17 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
           const ids = new Set(records.map(record => record.id));
           data = { ...data, records, total: records.length, total_capped: true, answer: { ...data.answer, sentences: data.answer.sentences.filter(sentence => sentence.record_ids?.length && sentence.record_ids.every(id => ids.has(id))) } };
         }
+        if (by === "year") {
+          const records = data.records.filter(record => typeof record.event_date === "string" && record.event_date.startsWith(name.slice(0, 4)));
+          if (!records.length) {
+            data = { ...data, records: [], total: 0, total_capped: false, next_cursor: null,
+              answer: { ...data.answer, sentences: [{ text: `查不到${name}的符合紀錄，不代表官方沒有紀錄；可放寬主題或改問其他年度。`, record_ids: [] }] } };
+          } else if (records.length !== data.records.length) {
+            const ids = new Set(records.map(record => record.id));
+            data = { ...data, records, total: records.length, total_capped: true,
+              answer: { ...data.answer, sentences: data.answer.sentences.filter(sentence => sentence.record_ids?.length && sentence.record_ids.every(id => ids.has(id))) } };
+          }
+        }
         return { city, data };
       } catch { return { city, data: null }; }
     }));
@@ -1016,6 +1028,11 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   const topics = !singleCity && asksCouncilRecords(resolvedQuestion) && CROSS_CITY_JURISDICTIONS.includes(rulesFilters(resolvedQuestion).jurisdiction)
     ? namedCouncilTopics(resolvedQuestion) : [];
   if (topics.length >= 2) return fanOut(topics, replaceTopicLists, "topic");
+  if (!singleCity && asksCouncilRecords(resolvedQuestion)) {
+    const day = taipeiDay();
+    const years = namedCouncilYears(resolvedQuestion, day);
+    if (years.length >= 2) return fanOut(years, (text, name) => replaceYearLists(text, name, day), "year");
+  }
   await recordVisitor(env, taipeiDay(), request.headers.get("CF-Connecting-IP") || "anonymous");
   const councilScope = asksCouncilRecords(question);
   const councilType = councilScope ? councilRecordType(question) : null;

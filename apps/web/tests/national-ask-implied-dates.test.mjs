@@ -15,7 +15,7 @@ test("implied date ranges follow the specified precedence", () => {
   assert.deepEqual(impliedDateRange(null, day), {});
   assert.deepEqual(impliedDateRange("過去半年", day), { from: "2026-06-07", to: day });
   assert.deepEqual(impliedDateRange("最近６個月", day), { from: "2026-06-10", to: day });
-  assert.deepEqual(impliedDateRange("去年與今年最近", day), { from: "2026-01-01", to: day });
+  assert.deepEqual(impliedDateRange("去年與今年最近", day), { from: "2025-01-01", to: day });
 });
 
 test("national ask applies implied dates only to undated model filters", async () => {
