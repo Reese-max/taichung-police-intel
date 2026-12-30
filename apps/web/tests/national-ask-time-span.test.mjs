@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import worker from "../../../workers/query-gateway/src/index.js";
+import { impliedDateRange } from "../../../workers/query-gateway/src/national-ask.js";
 
 async function setup() {
   const sqlite = new DatabaseSync(":memory:");
@@ -36,9 +37,12 @@ test("rules drop relative time spans and 議員 from keywords", async () => {
   const originalError = console.error;
   console.error = () => {};
   try {
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+    const today = ["year", "month", "day"].map(name => parts.find(item => item.type === name).value).join("-");
+    const halfYear = impliedDateRange("近半年高雄市酒駕質詢", today, "高雄市", { vague: false });
     for (const [question, filters] of [
       ["最近三個月臺中市詐騙的提案", { jurisdiction: "臺中市", q: "詐騙" }],
-      ["近半年高雄市酒駕質詢", { jurisdiction: "高雄市", q: "酒駕" }],
+      ["近半年高雄市酒駕質詢", { jurisdiction: "高雄市", q: "酒駕", ...halfYear }],
       ["過去兩週立法院詐騙", { jurisdiction: "立法院", q: "詐騙" }],
       ["近1年臺北市監視器", { jurisdiction: "臺北市", q: "監視器" }],
       ["臺中市議員質詢詐騙", { jurisdiction: "臺中市", q: "詐騙" }],

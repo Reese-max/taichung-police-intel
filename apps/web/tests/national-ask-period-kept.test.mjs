@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { DatabaseSync } from "node:sqlite";
+import test from "node:test";
+import worker from "../../../workers/query-gateway/src/index.js";
+
+async function setup() {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(await readFile(new URL("../../../national/schema.sql", import.meta.url), "utf8"));
+  sqlite.exec("INSERT INTO sources VALUES ('s','p','a',NULL,'r','METADATA_ONLY','l','r','h','t')");
+  const insert = sqlite.prepare("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class,proposer) VALUES (?, 's', ?, ?, ?, ?, ?, ?, 't', 'h', 'METADATA_ONLY', ?)");
+  for (const [id, kind, jurisdiction, title, date, proposer] of [
+    [1, "council_qa", "臺中市", "李大華議員問警察局：詐騙", "2025-05-01", "李大華"],
+    [2, "council_qa", "臺中市", "王明哲議員問警察局：詐騙", "2026-05-01", "王明哲"],
+    [3, "bill", "臺中市", "詐騙防制自治條例", null, null],
+  ]) insert.run(id, kind, jurisdiction, String(id), title, date, `https://example.org/${id}`, proposer);
+  const db = { prepare(sql) {
+    const statement = sqlite.prepare(sql);
+    const wrap = values => ({ run: async () => statement.run(...values), first: async () => statement.get(...values) ?? null,
+      all: async () => ({ success: true, results: statement.all(...values) }) });
+    return { ...wrap([]), bind: (...values) => wrap(values) };
+  } };
+  return { sqlite, db };
+}
+
+async function ask(env, question) {
+  return (await worker.fetch(new Request("https://gateway.example/national/ask", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }),
+  }), env)).json();
+}
+
+test("a council question keeps the period it names when nothing matches inside it", async () => {
+  const { sqlite, db } = await setup();
+  const env = { NATIONAL_DB: db };
+  try {
+    let result = await ask(env, "臺中市議會 2024 年有哪些詐騙質詢？");
+    assert.deepEqual(result.records, []);
+    assert.equal(result.filters.from, "2024-01-01");
+    assert.equal(result.filters.to, "2024-12-31");
+    assert.equal(result.next_cursor, null);
+    const periodSentence = result.answer.sentences.find(sentence => sentence.text.includes("2024-01-01 至 2024-12-31")
+      && sentence.text.includes("不列出其他日期的紀錄"));
+    assert.ok(periodSentence);
+    assert.ok(periodSentence.text.includes("不限日期時另有 2 筆"));
+    assert.ok(periodSentence.text.includes("2026-05-01"));
+    assert.ok(!result.notice.includes("已改列不限日期的結果"));
+
+    const realFetch = globalThis.fetch, realError = console.error;
+    globalThis.fetch = async () => new Response(JSON.stringify({
+      choices: [{ message: { content: '{"q":"詐騙","jurisdiction":"臺中市"}' } }],
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+    console.error = () => {};
+    try {
+      result = await ask({ NATIONAL_DB: db, NATIONAL_ASK_ENABLED: "true", MINIMAX_API_KEY: "k",
+        NATIONAL_ASK_DAILY_CALLS: "10", NATIONAL_ASK_IP_DAILY_CALLS: "10" }, "臺中市議會 2024 年有哪些詐騙質詢？");
+      assert.deepEqual(result.records, []);
+      assert.equal(result.filters.from, "2024-01-01");
+      assert.equal(result.filters.to, "2024-12-31");
+      assert.ok(!result.notice.includes("已捨棄日期範圍"));
+    } finally {
+      globalThis.fetch = realFetch;
+      console.error = realError;
+    }
+
+    result = await ask(env, "臺中市議會王明哲議員 2025 年質詢警察局什麼？");
+    assert.deepEqual(result.records, []);
+    const councilorSentence = result.answer.sentences.find(sentence => sentence.text.includes("王明哲議員"));
+    assert.ok(councilorSentence);
+    assert.ok(councilorSentence.text.includes("另有 1 筆"));
+    assert.ok(councilorSentence.text.includes("2026-05-01"));
+
+    result = await ask(env, "臺中市議會 2025 年有哪些詐騙質詢？");
+    assert.deepEqual(result.records.map(row => row.id), [1]);
+
+    result = await ask(env, "臺中市議會最近有哪些詐騙質詢？");
+    const ids = result.records.map(row => row.id);
+    assert.ok(ids.includes(1) && ids.includes(2));
+  } finally { sqlite.close(); }
+});

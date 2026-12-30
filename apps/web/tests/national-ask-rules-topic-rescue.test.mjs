@@ -58,9 +58,10 @@ test("rules rescue police topics while preserving scope and genuine topics", asy
     assert.ok(!ids.includes(6));
 
     result = await ask(env, "桃園市議會 2020 年問過警察局哪些交通問題？");
-    assert.deepEqual(result.records.map(row => row.id), [1]);
-    assert.equal(result.filters.from, undefined);
-    assert.match(result.notice, /已改列不限日期的結果/);
+    assert.deepEqual(result.records, []);
+    assert.equal(result.filters.from, "2020-01-01");
+    assert.equal(result.filters.to, "2020-12-31");
+    assert.ok(!result.notice.includes("已改列不限日期的結果"));
 
     result = await ask(env, "桃園市議會議員問過警察局哪些無人機問題？");
     assert.deepEqual(result.records, []);
