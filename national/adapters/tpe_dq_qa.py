@@ -4,7 +4,9 @@ import re
 import requests
 
 from intel_v2 import http_fetch
-from national.tcc_dq import GAZ_BASE, dq_qa_record, parse_dq_reply
+from national.qa_shared import excerpt
+from national.tcc_dq import (GAZ_BASE, TPE_POLICE_AUTHORITY, dq_qa_record,
+                             parse_dq_reply)
 from .tpe_dq_catalog import TpeDqCatalogAdapter, catalog_source
 
 QA_SOURCE_ID = "N-COUNCIL-TPE-QA"
@@ -49,7 +51,12 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
     backfill=True — or when resuming through an int
     page cursor — each fetch walks one older list page, that page's viewers
     and its police docReply pages, returning the next page number until
-    BACKFILL_PAGES pages have been walked. Never fetches PDFs; reply text
+    BACKFILL_PAGES pages have been walked. Daily runs with `today` and
+    `stored_ids` also re-read every stored record's docReply page once every
+    REREAD_CYCLE_DAYS days: a row whose page is no longer a police reply is
+    withdrawn, but a confirmed record writes nothing unless `stored_rows` is
+    given and its stored quote differs from the page's police paragraph, in
+    which case a corrected record is emitted. Never fetches PDFs; reply text
     is parsed in memory and never stored.
     """
 
@@ -60,9 +67,10 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
     REREAD_CYCLE_DAYS = 7
 
     def __init__(self, source, *, session=None, backfill=False, today=None,
-                 stored_ids=None):
+                 stored_ids=None, stored_rows=None):
         super().__init__(source, session=session, backfill=backfill, today=today)
         self.stored_ids = [] if stored_ids is None else list(stored_ids)
+        self.stored_rows = {} if stored_rows is None else dict(stored_rows)
         self.retracted_ids = []
         self._read_ids = set()
 
@@ -113,12 +121,39 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
                 self._retract_not_police(external_id, reply)
         return records
 
+    def _quote_correction(self, rid, external_id, reply):
+        # A row stored by an earlier parser may quote another bureau's
+        # paragraph of a joint city letter; a confirmed record is written
+        # only when its quote changed.
+        stored = self.stored_rows.get(external_id)
+        if (reply["is_police"] is not True or not reply["doc_number"]
+                or not reply["excerpt"] or not isinstance(stored, dict)):
+            return None
+        title = stored.get("title")
+        proposer = stored.get("proposer")
+        if (not isinstance(title, str) or not title.strip()
+                or not isinstance(proposer, str) or not proposer.strip()):
+            return None
+        outcome = excerpt(reply["excerpt"].strip())
+        if outcome == stored.get("outcome"):
+            return None
+        return {"kind": "council_qa",
+                "external_id": external_id,
+                "title": title,
+                "case_number": stored.get("case_number"),
+                "event_date": stored.get("event_date"),
+                "proposer": proposer,
+                "authority": TPE_POLICE_AUTHORITY,
+                "outcome": outcome,
+                "official_url": REPLY_URL + str(rid)}
+
     def _reread_stored(self):
         # Bounds: the sync walks list pages 1..120 with 10 rows each, so about
         # 1,200 stored records at most and ~1,200/7 = 172 requests a day; at
         # the registry's 3-second interval that is about 9 minutes. A re-read
-        # that confirms a record writes nothing; even 172 removals are ~5,500
-        # of the 99,000 daily rows, and the loader checks the budget first.
+        # that confirms a record is written only when its quote changed; even
+        # 172 removals are ~5,500 of the 99,000 daily rows, and the loader
+        # checks the budget first.
         valid = []
         for external_id in self.stored_ids:
             if not isinstance(external_id, str):
@@ -132,6 +167,7 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
                      and item[1] not in self._read_ids)
         read = failed = consecutive_down = 0
         before = len(self.retracted_ids)
+        corrected = []
         for rid, external_id in due:
             url = REPLY_URL + str(rid)
             try:
@@ -142,6 +178,9 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
                     response.close()
                 reply = parse_dq_reply(html)
                 self._retract_not_police(external_id, reply)
+                record = self._quote_correction(rid, external_id, reply)
+                if record is not None:
+                    corrected.append(record)
             except http_fetch.RobotsDisallowed:
                 raise
             except Exception as error:
@@ -161,6 +200,10 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
             f"TPE QA stored re-read: {read} of {len(due)} due today, "
             f"{len(valid)} stored, {len(self.retracted_ids) - before} not "
             f"police, {failed} failed")
+        if corrected:
+            self.warnings.append(
+                f"TPE QA stored re-read: {len(corrected)} quotes corrected")
+        return corrected
 
     def fetch(self, source, cursor):
         if (cursor is not None
@@ -253,10 +296,12 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
                     f"{recent_pages[0]}-{recent_pages[-1]} of "
                     f"{self.MAX_PAGES + 1}-{self.RECENT_LAST_PAGE}: "
                     f"{read} read, {found} police replies, {dated}")
+            corrected = []
             if self.today is not None and self.stored_ids:
-                self._reread_stored()
+                corrected = self._reread_stored()
             if not records:
                 self.warnings.append("TPE QA found no police replies")
+            records.extend(corrected)
             return records, None
         page = 1 if cursor is None else cursor
         rows, _ = self._fetch_page(page, 0)
