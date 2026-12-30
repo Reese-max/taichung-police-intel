@@ -16,7 +16,12 @@ const REPEAT_RE = new RegExp(`第(${NUM_TOKEN})屆`, "g");
 // A separator plus N屆 following any 屆 belongs to the same term list
 // (「第3屆、4屆」), even when the item drops its 第.
 const NEXT_RE = new RegExp(`(?:以及|和|與|及|或|、|，|,)(?:第)?(${NUM_TOKEN})屆`, "g");
-const TWO_TERMS_RE = /(?:這|近|最近|過去)(?:兩|二|2)屆/;
+export const RELATIVE_TERMS_SOURCE = "(?:這|最近|近|過去)\\s*([234２３４二兩三四])\\s*屆";
+export function relativeTermCount(text) {
+  if (typeof text !== "string") return null;
+  const match = new RegExp(RELATIVE_TERMS_SOURCE).exec(text);
+  return match ? ({ "2": 2, "3": 3, "4": 4, "２": 2, "３": 3, "４": 4, 二: 2, 兩: 2, 三: 3, 四: 4 })[match[1]] : null;
+}
 const PREV_TERM_RE = /(?:上|前)一?屆/;
 const CURR_TERM_RE = /本屆|今屆|這一?屆/;
 // A named calendar year decides the period itself, so term numbers are ignored then —
@@ -83,7 +88,8 @@ export function askedCouncilTerms(question, jurisdiction, day, { termsWithYear =
   const current = Number.isInteger(year) ? base + Math.floor((anchorYear - 2022) / 4) : null;
   const found = namedTermNumbers(text);
   if (current !== null) {
-    if (TWO_TERMS_RE.test(text)) { found.add(current); found.add(current - 1); }
+    const count = relativeTermCount(text);
+    if (count !== null) for (let n = 0; n < count; n++) found.add(current - n);
     if (PREV_TERM_RE.test(text)) found.add(current - 1);
     if (CURR_TERM_RE.test(text)) found.add(current);
   }
@@ -107,7 +113,7 @@ export function relativeTermContext(question, jurisdiction, day) {
     || !TERM_JURISDICTIONS.has(jurisdiction)) return null;
   const text = question.replace(/\s+/g, "");
   if (CALENDAR_YEAR_RE.test(text) || /提案|議案|法案|修法/.test(text)) return null;
-  if (!CURR_TERM_RE.test(text) && !TWO_TERMS_RE.test(text)) return null;
+  if (!CURR_TERM_RE.test(text) && relativeTermCount(text) === null) return null;
   const base = COUNCIL_TERM_2022[jurisdiction];
   const year = Number(day.slice(0, 4));
   const anchorYear = day.slice(5, 10) >= "12-25" ? year : year - 1;
@@ -144,7 +150,11 @@ export function pinRelativeTerms(question, current) {
   if (typeof question !== "string" || !Number.isSafeInteger(current)) return question;
   const hadCurrent = CURR_TERM_RE.test(question);
   let text = question
-    .replace(/(?:這|近|最近|過去)(?:兩|二|2)屆/g, `第${current - 2}屆、第${current - 1}屆`)
+    .replace(new RegExp(RELATIVE_TERMS_SOURCE, "g"), phrase => {
+      const terms = [];
+      for (let n = Math.max(1, current - relativeTermCount(phrase)); n < current; n++) terms.push(`第${n}屆`);
+      return terms.join("、");
+    })
     .replace(/本屆|今屆|這一?屆/g, `第${current - 1}屆`);
   if (hadCurrent) text = text.replace(/(?:上|前)一?屆/g, `第${current - 2}屆`);
   return text;
@@ -159,7 +169,7 @@ export function stripCouncilTerms(question) {
     .replace(LIST_RE, "")
     .replace(REPEAT_RE, "")
     .replace(NEXT_RE, "")
-    .replace(/(?:這|近|最近|過去)(?:兩|二|2)屆/g, "")
+    .replace(new RegExp(RELATIVE_TERMS_SOURCE, "g"), "")
     .replace(/(?:上|前)一?屆/g, "")
     .replace(/本屆|今屆|這一?屆/g, "")
     .replace(/分屆|各屆|排名/g, "");
