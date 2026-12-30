@@ -59,11 +59,13 @@ for (const model of [false, true]) test(`recent three terms, model ${model ? "on
   mock.timers.enable({ apis: ["Date"], now: NOW });
   const sqlite = await seededDb(rows);
   const originalFetch = globalThis.fetch;
+  let modelCalls = 0;
   try {
     const env = model ? { NATIONAL_ASK_ENABLED: "true", MINIMAX_API_KEY: "secret", NATIONAL_ASK_DAILY_CALLS: "100", NATIONAL_ASK_IP_DAILY_CALLS: "100" } : {};
-    if (model) globalThis.fetch = async () => Response.json({ choices: [{ message: { content: '{"q":"詐騙","jurisdiction":"臺中市"}' } }] });
+    if (model) globalThis.fetch = async () => { modelCalls++; return Response.json({ choices: [{ message: { content: '{"q":"詐騙","jurisdiction":"臺中市"}' } }] }); };
     const { status, result } = await ask(question, wrapDb(sqlite), env);
     assert.equal(status, 200);
+    if (model) assert.ok(modelCalls > 0, "model parser must be called");
     assert.equal(result.filters.from, "2014-12-25");
     assert.equal(result.filters.to, "2026-12-24");
     for (const [term, id] of [[2, 1], [3, 2], [4, 3]]) {
@@ -73,6 +75,23 @@ for (const model of [false, true]) test(`recent three terms, model ${model ? "on
     }
     assert.ok(!result.answer.sentences.some(s => s.text?.startsWith("第5屆（")));
     assert.ok(result.answer.sentences.some(s => s.text?.includes("最近三屆") && s.text.includes("第5屆自 2026-12-25 開始")));
+  } finally { globalThis.fetch = originalFetch; sqlite.close(); mock.timers.reset(); }
+});
+
+test("model dates cannot override the three pinned terms", async () => {
+  mock.timers.enable({ apis: ["Date"], now: NOW });
+  const sqlite = await seededDb(rows);
+  const originalFetch = globalThis.fetch;
+  let modelCalls = 0;
+  try {
+    globalThis.fetch = async () => { modelCalls++; return Response.json({ choices: [{ message: { content: '{"q":"詐騙","jurisdiction":"臺中市","from":"2026-12-25"}' } }] }); };
+    const env = { NATIONAL_ASK_ENABLED: "true", MINIMAX_API_KEY: "secret", NATIONAL_ASK_DAILY_CALLS: "100", NATIONAL_ASK_IP_DAILY_CALLS: "100" };
+    const { status, result } = await ask(question, wrapDb(sqlite), env);
+    assert.equal(status, 200);
+    assert.ok(modelCalls > 0, "model parser must be called");
+    assert.equal(result.filters.from, "2014-12-25");
+    assert.equal(result.filters.to, "2026-12-24");
+    assert.ok(result.answer.sentences.some(s => s.text?.startsWith("第2屆（") && s.record_ids.includes(1)));
   } finally { globalThis.fetch = originalFetch; sqlite.close(); mock.timers.reset(); }
 });
 
