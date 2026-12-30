@@ -46,6 +46,14 @@ export function sessionNeedle(session) {
   return `第${session.term}屆第${session.number}次${session.type === "regular" ? "定期" : "臨時"}`;
 }
 
+export function sessionUrlNeedles(session) {
+  const chinese = n => {
+    const digits = "一二三四五六七八九";
+    return (n >= 20 ? digits[Math.floor(n / 10) - 1] : "") + (n >= 10 ? "十" : "") + (n % 10 ? digits[n % 10 - 1] : "");
+  };
+  return [sessionNeedle(session), sessionNeedle({ ...session, term: chinese(session.term), number: chinese(session.number) })].map(encodeURIComponent);
+}
+
 // Finds the one session phrase a question names. Matching is whitespace-insensitive, but
 // phrase, start and end refer to the original text, so callers quote and strip what was
 // actually written. Ambiguous questions (two 第N次, two relative forms, or
@@ -107,13 +115,20 @@ function parseSessionLabel(label) {
 // session even when nothing was stored for it.
 export async function resolveCouncilSession(db, { asked, city, day } = {}) {
   const since = new Date(Date.parse(day + "T00:00:00Z") - 1100 * 86400000).toISOString().slice(0, 10);
-  const grouped = await db.prepare("SELECT CASE WHEN source_id = 'N-COUNCIL-KHH-CAT' THEN title ELSE case_number END AS label, kind, MIN(event_date) AS first, MAX(event_date) AS last, COUNT(*) AS n FROM records WHERE jurisdiction = ? AND event_date >= ? AND event_date <= ? AND kind IN ('council_qa','council_transcript','council_written_interpellation') GROUP BY label, kind")
+  const grouped = await db.prepare("SELECT CASE WHEN source_id = 'N-COUNCIL-KHH-CAT' THEN title WHEN source_id = 'N-COUNCIL-TNN-QA' THEN substr(official_url, 1, instr(official_url || '#', '#') - 1) ELSE case_number END AS label, kind, MIN(event_date) AS first, MAX(event_date) AS last, COUNT(*) AS n FROM records WHERE jurisdiction = ? AND event_date >= ? AND event_date <= ? AND kind IN ('council_qa','council_transcript','council_written_interpellation') GROUP BY label, kind")
     .bind(city, since, day).all();
   const rows = Array.isArray(grouped?.results) ? grouped.results : [];
   if (rows.length === 0) return { status: "none" };
   const sessions = new Map();
+  let unlabelledTainanQa = false;
   for (const row of rows) {
-    const session = parseSessionLabel(row?.label);
+    const isTainanUrl = typeof row?.label === "string" && row.label.startsWith("https://www.tncc.gov.tw/");
+    let label = row?.label;
+    if (isTainanUrl) {
+      try { label = decodeURIComponent(label); } catch { label = null; }
+    }
+    const session = parseSessionLabel(label);
+    if (session === null && isTainanUrl && row.kind === "council_qa") unlabelledTainanQa = true;
     if (session === null) continue;
     const key = sessionKey(session);
     const entry = sessions.get(key) ?? { session, first: row.first, last: row.last, qa: false };
@@ -133,10 +148,12 @@ export async function resolveCouncilSession(db, { asked, city, day } = {}) {
     resolved = newest(pool);
   } else if (asked.term !== null) {
     resolved = sessions.get(sessionKey({ term: asked.term, number: asked.number, type: asked.type }))
-      ?? { session: { term: asked.term, number: asked.number, type: asked.type }, first: null, last: null };
+      ?? (unlabelledTainanQa ? null : { session: { term: asked.term, number: asked.number, type: asked.type }, first: null, last: null });
+    if (resolved === null) return { status: "unlabelled" };
   } else {
     resolved = newest([...sessions.values()].filter(entry => entry.session.number === asked.number && entry.session.type === asked.type));
     if (resolved === undefined) {
+      if (unlabelledTainanQa) return { status: "unlabelled" };
       const term = Math.max(...[...sessions.values()].map(entry => entry.session.term));
       resolved = { session: { term, number: asked.number, type: asked.type }, first: null, last: null };
     }
