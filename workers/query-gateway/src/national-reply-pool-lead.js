@@ -1,4 +1,5 @@
 import { councilSynonyms } from "./national-synonyms.js";
+import { councilTopicTerms } from "./national-topic-terms.js";
 import { councilQaIntentPrefix, COUNCIL_QA_FIGURES_PREFIX, TERM_ANSWER_PREFIX } from "./national-forecast.js";
 import { asksHowPoliceAnswered } from "./national-lead.js";
 import { firstMatch, quoteAround, quoteFromStart, clipExcerpt } from "./national-council-case-list.js";
@@ -60,6 +61,66 @@ function finish(text, full, record_ids) {
   return full === text ? { text, record_ids } : { text, source_text: full, record_ids };
 }
 
+// A pooled reply counts as on-topic when its title's subject (after the first
+// 「：」, or the whole title without one) covers every topic extracted from the
+// keywords — or every keyword itself — either verbatim or via a synonym.
+export function isReplyOnTopic(record, terms) {
+  if (!Array.isArray(terms) || terms.length === 0) return true;
+  if (typeof record?.title !== "string") return false;
+  const title = record.title;
+  const colon = title.indexOf("：");
+  const text = colon === -1 ? title : title.slice(colon + 1);
+  const found = councilTopicTerms(terms.join(" "));
+  const topics = found.length === 0 ? terms : found;
+  const covers = words => words.every(word => [word, ...councilSynonyms(word)].some(candidate => text.includes(candidate)));
+  return covers(topics) || covers(terms);
+}
+
+// Splits an eligible pool into on-topic / off-topic groups by isReplyOnTopic,
+// deduplicates each group by outcome text (newest wins), drops off-topic
+// records whose reply already appears in the on-topic group, then picks:
+// on-topic first, off-topic only when nothing on-topic can answer. In figures
+// mode: on-topic figures > off-topic figures > on-topic > off-topic.
+const splitReplyPool = (records, terms, wantedRe, mode) => {
+  const deduped = list => {
+    const byOutcome = new Map();
+    for (const record of list) {
+      const outcome = record.outcome.replace(/\s+/g, "");
+      const prev = byOutcome.get(outcome);
+      if (prev === undefined || dayOf(record) > dayOf(prev)) byOutcome.set(outcome, record);
+    }
+    return [...byOutcome.values()];
+  };
+  if (terms.length === 0) {
+    let pool = deduped(records);
+    let noFigures = false;
+    if (mode === "figures") {
+      const matched = pool.filter(record => figureStringsOf(wantedRe, record.outcome.replace(/\s+/g, "")).length > 0);
+      if (matched.length > 0) pool = matched;
+      else noFigures = true;
+    }
+    return { pool, noFigures, offPicked: false, offHasFigures: false, offTopicCount: 0 };
+  }
+  const onTopic = deduped(records.filter(record => isReplyOnTopic(record, terms)));
+  const onOutcomes = new Set(onTopic.map(record => record.outcome.replace(/\s+/g, "")));
+  const offTopic = deduped(records.filter(record => !isReplyOnTopic(record, terms)))
+    .filter(record => !onOutcomes.has(record.outcome.replace(/\s+/g, "")));
+  const offTopicCount = offTopic.length;
+  if (mode !== "figures") {
+    return onTopic.length > 0
+      ? { pool: onTopic, noFigures: false, offPicked: false, offHasFigures: false, offTopicCount }
+      : { pool: offTopic, noFigures: false, offPicked: true, offHasFigures: false, offTopicCount };
+  }
+  const hasFigure = record => figureStringsOf(wantedRe, record.outcome.replace(/\s+/g, "")).length > 0;
+  const onMatched = onTopic.filter(hasFigure);
+  if (onMatched.length > 0) return { pool: onMatched, noFigures: false, offPicked: false, offHasFigures: false, offTopicCount };
+  const offMatched = offTopic.filter(hasFigure);
+  if (offMatched.length > 0) return { pool: offMatched, noFigures: false, offPicked: true, offHasFigures: true, offTopicCount };
+  return onTopic.length > 0
+    ? { pool: onTopic, noFigures: true, offPicked: false, offHasFigures: false, offTopicCount }
+    : { pool: offTopic, noFigures: true, offPicked: true, offHasFigures: false, offTopicCount };
+};
+
 const wantedReFor = compact => {
   const parts = [];
   if (/數字/.test(compact)) parts.push(FIGURE_SOURCE);
@@ -105,8 +166,9 @@ const qaItemText = ({ record, term }, excerptLimit, quoteLimit, { mode, noFigure
   return `${term === undefined ? "" : `第${term}屆 `}${dayOf(record)} ${name !== "" ? `${name}議員問` : "被問到"}「${clipExcerpt(excerpt, excerptLimit)}」，${who}答「${quote}」${tail}`;
 };
 
-export function replyPoolLeadSentence(records, question, keyword) {
-  if (!usesReplyPool(question) || !Array.isArray(records)) return null;
+const buildReplyPoolLead = (records, question, keyword) => {
+  const none = { lead: null, offTopicCount: 0 };
+  if (!usesReplyPool(question) || !Array.isArray(records)) return none;
   const mode = MODES.get(councilQaIntentPrefix(question));
   const compact = question.replace(/\s+/g, "");
   let pool = records.filter(record => record !== null && typeof record === "object"
@@ -117,35 +179,18 @@ export function replyPoolLeadSentence(records, question, keyword) {
   const councilor = councilorIn(records, compact);
   if (councilor !== null) {
     pool = pool.filter(record => proposerNames(record).includes(councilor));
-    if (pool.length === 0) return null;
+    if (pool.length === 0) return none;
   }
 
   const terms = (typeof keyword === "string" ? keyword : "").split(/\s+/)
     .filter(term => term !== "" && term.replace(/議員$/, "") !== councilor && !GENERIC_TERMS.has(term));
-  if (terms.length === 0 && councilor === null) return null;
-
-  const byOutcome = new Map();
-  for (const record of pool) {
-    const outcome = record.outcome.replace(/\s+/g, "");
-    const prev = byOutcome.get(outcome);
-    if (prev === undefined || dayOf(record) > dayOf(prev)) byOutcome.set(outcome, record);
-  }
-  pool = [...byOutcome.values()];
+  if (terms.length === 0 && councilor === null) return none;
 
   const wantedRe = wantedReFor(compact);
-  const figureStrings = outcome => figureStringsOf(wantedRe, outcome);
-  let noFigures = false;
-  if (mode === "figures") {
-    const matched = pool.filter(record => figureStrings(record.outcome.replace(/\s+/g, "")).length > 0);
-    if (matched.length > 0) pool = matched;
-    else noFigures = true;
-  }
-
-  if (terms.length > 0) {
-    const topical = pool.filter(record => typeof record.title === "string" && terms.every(term => [term, ...councilSynonyms(term)].some(word => record.title.includes(word))));
-    if (new Set(topical.map(dayOf)).size >= 2) pool = topical;
-  }
-  if (pool.length === 0) return null;
+  const picked = splitReplyPool(pool, terms, wantedRe, mode);
+  pool = picked.pool;
+  const { noFigures, offPicked, offHasFigures, offTopicCount } = picked;
+  if (pool.length === 0) return none;
 
   const n = pool.length;
   const asc = [...pool].sort(byDay);
@@ -185,16 +230,29 @@ export function replyPoolLeadSentence(records, question, keyword) {
   }
 
   const label = terms.length > 0 ? `對「${terms.join("、")}」` : "";
-  const opening = mode === "figures"
-    ? (noFigures
-      ? `警察局${label}的答復摘錄，本次查詢找到 ${n} 筆，都沒有提到數字或時程，最近的 ${shown.length} 筆是：`
-      : `警察局${label}的答復中提到數字或時程的，本次查詢找到 ${n} 筆，由新到舊列出 ${shown.length} 筆：`)
-    : `警察局${label}的答復，本次查詢找到 ${n} 筆，${mode === "how" ? "由新到舊" : "由舊到新"}列出 ${shown.length} 筆：`;
+  let opening;
+  if (offPicked) {
+    const topic = terms.join("、");
+    const order = mode === "how" || mode === "figures" ? "由新到舊" : "由舊到新";
+    opening = mode !== "figures"
+      ? `本次查詢查不到質詢摘錄提到「${topic}」的警察局答復。以下 ${n} 筆的質詢摘錄沒有提到「${topic}」，主題可能不同，${order}列出 ${shown.length} 筆：`
+      : offHasFigures
+        ? `本次查詢查不到質詢摘錄提到「${topic}」、答復又有數字或時程的紀錄。以下 ${n} 筆答復有數字或時程，但質詢摘錄沒有提到「${topic}」，主題可能不同，${order}列出 ${shown.length} 筆：`
+        : `本次查詢查不到質詢摘錄提到「${topic}」的警察局答復。以下 ${n} 筆的質詢摘錄沒有提到「${topic}」，主題可能不同，也都沒有提到數字或時程，${order}列出 ${shown.length} 筆：`;
+  } else {
+    opening = mode === "figures"
+      ? (noFigures
+        ? `警察局${label}的答復摘錄，本次查詢找到 ${n} 筆，都沒有提到數字或時程，最近的 ${shown.length} 筆是：`
+        : `警察局${label}的答復中提到數字或時程的，本次查詢找到 ${n} 筆，由新到舊列出 ${shown.length} 筆：`)
+      : `警察局${label}的答復，本次查詢找到 ${n} 筆，${mode === "how" ? "由新到舊" : "由舊到新"}列出 ${shown.length} 筆：`;
+  }
 
   const item = (entry, excerptLimit, quoteLimit) => qaItemText(entry, excerptLimit, quoteLimit, { mode, noFigures, wantedRe, terms });
 
   let closing;
-  if (mode === "how" || mode === "figures") {
+  if (offPicked) {
+    closing = mode === "how" || mode === "figures" ? "。" : "。主題不同的答復不能用來比對前後說法。";
+  } else if (mode === "how" || mode === "figures") {
     closing = "。";
   } else {
     const note = new Set(pool.map(dayOf)).size === 1
@@ -202,11 +260,17 @@ export function replyPoolLeadSentence(records, question, keyword) {
       : (mode === "terms" && singleTerm !== null ? `查到的答復都在第${singleTerm}屆，查不到其他屆的答復可比較。` : "");
     closing = `。${note}說法是否改變，本站不判斷，請比對各筆官方原文。`;
   }
+  const skipped = offPicked || offTopicCount === 0 ? ""
+    : `另有 ${offTopicCount} 筆答復的質詢摘錄沒有提到「${terms.join("、")}」，主題可能不同，未列入。`;
 
-  const build = (excerptLimit, quoteLimit) => opening + shown.map(entry => item(entry, excerptLimit, quoteLimit)).join("；") + closing;
+  const build = (excerptLimit, quoteLimit) => opening + shown.map(entry => item(entry, excerptLimit, quoteLimit)).join("；") + closing + skipped;
   const seen = new Set();
   const record_ids = shown.map(entry => entry.record.id).filter(id => !seen.has(id) && seen.add(id));
-  return finish(build(24, 40), build(40, 90), record_ids);
+  return { lead: finish(build(24, 40), build(40, 90), record_ids), offTopicCount };
+};
+
+export function replyPoolLeadSentence(records, question, keyword) {
+  return buildReplyPoolLead(records, question, keyword).lead;
 }
 
 const DROP_CONTAINS = Object.freeze([
@@ -228,11 +292,11 @@ const DROP_PREFIXES = Object.freeze([
 export function applyReplyPool(sentences, pageRecords, pool, question, keyword, { more } = {}) {
   const unchanged = { sentences, extras: [] };
   if (!usesReplyPool(question) || !Array.isArray(sentences) || !Array.isArray(pool)) return unchanged;
-  const lead = replyPoolLeadSentence(pool, question, keyword);
+  const { lead, offTopicCount } = buildReplyPoolLead(pool, question, keyword);
   if (lead === null) return unchanged;
   const pageIds = new Set((Array.isArray(pageRecords) ? pageRecords : []).map(record => record?.id));
   const cited = Array.isArray(lead.record_ids) ? lead.record_ids : [];
-  if (cited.length === 1 && pageIds.has(cited[0])) return unchanged;
+  if (offTopicCount === 0 && cited.length === 1 && pageIds.has(cited[0])) return unchanged;
   const kept = sentences.filter(sentence => {
     const text = typeof sentence?.text === "string" ? sentence.text : "";
     return !DROP_CONTAINS.some(part => text.includes(part)) && !DROP_PREFIXES.some(prefix => text.startsWith(prefix));
@@ -264,6 +328,8 @@ export function replyTermSentences(groups, question, keyword) {
   const label = terms.length > 0 ? `對「${terms.join("、")}」` : "";
   const wantedRe = wantedReFor(compact);
   const withReplies = [];
+  const offTopicTerms = [];
+  const topicLabel = terms.join("、");
   const sentences = groups.map(group => {
     const { term, from, to, more } = group ?? {};
     const seen = new Set();
@@ -280,41 +346,44 @@ export function replyTermSentences(groups, question, keyword) {
       pool.push(record);
     }
     if (councilor !== null) pool = pool.filter(record => proposerNames(record).includes(councilor));
-    if (terms.length > 0) {
-      const topical = pool.filter(record => typeof record.title === "string"
-        && terms.every(term => [term, ...councilSynonyms(term)].some(word => record.title.includes(word))));
-      if (topical.length > 0) pool = topical;
-    }
-    const byOutcome = new Map();
-    for (const record of pool) {
-      const outcome = record.outcome.replace(/\s+/g, "");
-      const prev = byOutcome.get(outcome);
-      if (prev === undefined || dayOf(record) > dayOf(prev)) byOutcome.set(outcome, record);
-    }
-    pool = [...byOutcome.values()];
-    let noFigures = false;
-    if (mode === "figures") {
-      const matched = pool.filter(record => figureStringsOf(wantedRe, record.outcome.replace(/\s+/g, "")).length > 0);
-      if (matched.length > 0) pool = matched;
-      else noFigures = true;
-    }
+    const picked = splitReplyPool(pool, terms, wantedRe, mode);
+    pool = picked.pool;
+    const { noFigures, offPicked, offHasFigures, offTopicCount } = picked;
     if (pool.length === 0) {
       return { text: `第${term}屆（${from} 至 ${to}）本站查不到警察局${label}的答復，不能據此認定這一屆警察局沒有答復。`, record_ids: [] };
     }
-    withReplies.push(term);
+    (offPicked ? offTopicTerms : withReplies).push(term);
     const shown = [...pool].sort((a, b) => byDay(b, a)).slice(0, 3);
     const n = pool.length;
-    const build = (excerptLimit, quoteLimit) =>
-      `第${term}屆（${from} 至 ${to}）警察局${label}的答復查到 ${n} 筆${more === true ? "以上" : ""}，由新到舊列出 ${shown.length} 筆：`
-      + shown.map(record => qaItemText({ record }, excerptLimit, quoteLimit, { mode, noFigures, wantedRe, terms })).join("；") + "。";
+    const items = (excerptLimit, quoteLimit) =>
+      shown.map(record => qaItemText({ record }, excerptLimit, quoteLimit, { mode, noFigures, wantedRe, terms })).join("；");
+    let build;
+    if (offPicked) {
+      const firstClause = mode === "figures" && offHasFigures
+        ? `本站查不到質詢摘錄提到「${topicLabel}」、答復又有數字或時程的紀錄`
+        : `本站查不到質詢摘錄提到「${topicLabel}」的警察局答復`;
+      build = (excerptLimit, quoteLimit) =>
+        `第${term}屆（${from} 至 ${to}）${firstClause}；以下 ${n} 筆${more === true ? "以上" : ""}的質詢摘錄沒有提到「${topicLabel}」，主題可能不同，由新到舊列出 ${shown.length} 筆：`
+        + items(excerptLimit, quoteLimit) + "。";
+    } else {
+      const skipped = offTopicCount === 0 ? ""
+        : `另有 ${offTopicCount} 筆答復的質詢摘錄沒有提到「${topicLabel}」，主題可能不同，未列入。`;
+      build = (excerptLimit, quoteLimit) =>
+        `第${term}屆（${from} 至 ${to}）警察局${label}的答復查到 ${n} 筆${more === true ? "以上" : ""}，由新到舊列出 ${shown.length} 筆：`
+        + items(excerptLimit, quoteLimit) + "。" + skipped;
+    }
     const seenIds = new Set();
     const record_ids = shown.map(record => record.id).filter(id => !seenIds.has(id) && seenIds.add(id));
     return finish(build(24, 40), build(40, 90), record_ids);
   });
   if (withReplies.length >= 2) {
     sentences.push({ text: "說法是否改變，本站不判斷，請比對各筆官方原文。", record_ids: [] });
-  } else if (withReplies.length === 1) {
+  } else if (withReplies.length === 1 && offTopicTerms.length === 0) {
     sentences.push({ text: `只有第${withReplies[0]}屆查得到答復，無法比對前後說法。`, record_ids: [] });
+  } else if (withReplies.length === 1) {
+    sentences.push({ text: `只有第${withReplies[0]}屆查得到質詢摘錄提到「${topicLabel}」的答復，無法比對前後說法。`, record_ids: [] });
+  } else if (offTopicTerms.length > 0) {
+    sentences.push({ text: `各屆都查不到質詢摘錄提到「${topicLabel}」的答復，無法比對前後說法。`, record_ids: [] });
   }
   return sentences;
 }
