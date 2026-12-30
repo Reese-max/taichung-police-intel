@@ -1,10 +1,15 @@
 import { councilQaIntentPrefix, UNCLEAR_REPLY_PREFIX, UNCLEAR_REPLY_PHRASES } from "./national-forecast.js";
+import { topicScopedCase, dropCaseSentences } from "./national-council-case-list.js";
 
 // Mirrors national-forecast.js
 const UNCLEAR_COMMIT_PHRASES = ["會後提供", "會後補充", "書面資料", "書面答復", "書面回復", "專案報告"];
 const ANSWER_FIGURE_RE = /[0-9０-９]+(?:[.,，][0-9０-９]+)*(?:年底|年度|個月|年|月底|月|日|名|人|件|處|支|座|輛|部|萬|億|元|%|％)/;
 
 export function unclearReplyLeadSentence(records, question) {
+  return topicScopedCase(records, question, UNCLEAR_REPLY_PREFIX, rows => buildUnclearReplyLead(rows, question));
+}
+
+function buildUnclearReplyLead(records, question) {
   if (typeof question !== "string" || councilQaIntentPrefix(question) !== UNCLEAR_REPLY_PREFIX || !Array.isArray(records)) return null;
   const eligible = records.filter(record => {
     if (record === null || typeof record !== "object" || !Number.isSafeInteger(record.id)
@@ -48,6 +53,7 @@ export function applyUnclearReplyLead(sentences, records, question) {
   if (!Array.isArray(sentences)) return sentences;
   const lead = unclearReplyLeadSentence(records, question);
   if (lead === null) return sentences;
+  sentences = dropCaseSentences(sentences, records, question, UNCLEAR_REPLY_PREFIX);
   const first = sentences[0]?.text;
   if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) return [lead, ...sentences.slice(1)];
   return [lead, ...sentences];
