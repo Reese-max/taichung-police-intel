@@ -32,6 +32,7 @@ import { councilorHistoryLeads, applyCouncilorHistoryPool } from "./national-cou
 import { usesReplyPool, applyReplyPool, replyTermSentences } from "./national-reply-pool-lead.js";
 import { COUNCIL_TOPIC_TERMS, councilTopicTerms, mainCouncilTopic } from "./national-topic-terms.js";
 import { asciiDigits, explicitPeriod, stripExplicitPeriod } from "./national-asked-period.js";
+import { splitFollowupPeriod, stripPeriods, relativeToNamedTerm } from "./national-followup-period.js";
 import { precinctsFromQuestion, stripPrecincts } from "./national-precinct.js";
 import { namedCouncilCities, replaceCityLists, mergeCityAnswers } from "./national-named-cities.js";
 import { namedCouncilors, replaceCouncilorLists } from "./national-named-councilors.js";
@@ -484,8 +485,6 @@ export function ruleTopicWords(q) {
 const followupRest = current => current.replace(FOLLOWUP_MARK, "").replace(/呢?[？?！!。\s]*$/, "").trim();
 // 回指前一題範圍或時點的詞（其中、當時、上次…），本身即是指稱，分詞前先移除以免殘留成新主題
 const FOLLOWUP_SCOPE_PHRASE = /其中|當時|那時候|那時|當初|最近一次|最新一次|最後一次|上一次|上次|下一次|下次|第一次|首次/g;
-// 只換時間範圍的追問詞（去年、2025 年、上個月、近半年…）
-const FOLLOWUP_TIME_PHRASE = /(?<![0-9])(?:20\d{2}|1[01]\d)\s*年(?:度)?(?:\s*(?:1[0-2]|0?[1-9])\s*月)?(?:\s*[上下]半年)?|(?:今年|本年|去年|前年)(?:度)?(?:\s*[上下]半年)?|[上下]半年|上個?月|本月|這個月|(?:最近|近期|近|過去)(?:[0-9０-９]{1,3}|[一二兩三四五六七八九十半]{1,3})個?(?:天|月|週|周|星期|禮拜|年)/g;
 // 回指前一題議員的代名詞，本身即是指稱，分詞前先移除
 const FOLLOWUP_PRONOUN_PHRASE = /同一位議員|同一議員|這位議員|那位議員|該位議員|該議員|此議員|這位|那位|該位|(?<!其)[他她]們?/g;
 // 描述答復與否的狀態詞（查不到、尚未、還沒…），本身不是新主題，分詞前先移除
@@ -505,20 +504,25 @@ function topiclessFollowup(text) {
   return parsed.q === undefined && parsed.kind === undefined && parsed.region === undefined;
 }
 
-// 追問只剩時間範圍與填充語（那去年呢、去年有嗎）→ 沿用前一題主題、只換時間。
-// FOLLOWUP_TIME_PHRASE 是全域 regex，只用 match/replace，不可用 test（lastIndex 狀態）。
-function timeOnlyFollowup(text) {
-  if (typeof text !== "string") return null;
-  const found = text.match(FOLLOWUP_TIME_PHRASE);
-  if (found === null) return null;
-  const words = segmentWords(text.replace(FOLLOWUP_TIME_PHRASE, ""));
-  if (words.some(word => !FOLLOWUP_REFERENCE.test(word) && !FOLLOWUP_FILLER.test(word))) return null;
-  return found.map(s => s.trim()).join("");
-}
-
-// 前一題自帶的時間詞先移除，再把新時間範圍接在前面
-function withTimeSpan(previous, time) {
-  return time + previous.replace(FOLLOWUP_TIME_PHRASE, "").trim();
+// 追問只換期間、沒有新主題（那去年呢、那上一屆呢、那2024年到2025年呢、上一屆警察局怎麼答）
+// → 沿用前一題主題、只換期間。期間由 splitFollowupPeriod 辨識；去掉期間、指稱與轄區後
+// 若還有新主題詞（那第3屆的交通質詢呢）就交給一般追問規則，回傳 null。
+// 前一題自帶的期間與會期先移除，再把新期間接在前面；
+// 追問另指轄區時屆數可能不同（各市屆期起算不同），相對屆期不換算、保留原樣。
+function periodFollowup(text, previous) {
+  if (typeof text !== "string" || typeof previous !== "string") return null;
+  const split = splitFollowupPeriod(text);
+  if (split === null) return null;
+  const residue = split.rest
+    .replace(FOLLOWUP_SCOPE_PHRASE, "")
+    .replace(FOLLOWUP_PRONOUN_PHRASE, "")
+    .replace(FOLLOWUP_STATUS_PHRASE, "")
+    .replace(new RegExp(JURISDICTION_TEXT.source, "g"), "");
+  if (segmentWords(residue).some(word => !FOLLOWUP_REFERENCE.test(word) && !FOLLOWUP_FILLER.test(word))) return null;
+  const base = inheritPreviousTopic(split.rest, previous);
+  const jurisdiction = namedCouncilCities(split.rest).join("和") || rulesFilters(split.rest).jurisdiction;
+  const period = jurisdiction === undefined ? relativeToNamedTerm(split.period, previous) : split.period;
+  return period + stripPeriods(base).trim();
 }
 
 // 沿用前一題主題；追問若另指轄區（「高雄市怎麼答」）則只換轄區、保留主題與範圍
@@ -533,8 +537,8 @@ function inheritPreviousTopic(text, previous) {
 // 只問答方反應、沒有新主題的追問（本局怎麼答、警方如何回應）直接沿用前一題。
 function resolve(current, previous) {
   if (!FOLLOWUP_MARK.test(current) && !/呢[？?！!。\s]*$/.test(current)) {
-    const time = timeOnlyFollowup(current);
-    if (time !== null) return withTimeSpan(previous, time);
+    const period = periodFollowup(current, previous);
+    if (period !== null) return period;
     if (topiclessFollowup(current)) return inheritPreviousTopic(current, previous);
     return current;
   }
@@ -556,8 +560,8 @@ function resolve(current, previous) {
       return replacement + previous;
     }
   }
-  const time = timeOnlyFollowup(rest);
-  if (time !== null) return withTimeSpan(previous, time);
+  const period = periodFollowup(rest, previous);
+  if (period !== null) return period;
   if (topiclessFollowup(rest)) return inheritPreviousTopic(rest, previous);
   const jurisdiction = namedCouncilCities(rest).join("和") || rulesFilters(rest).jurisdiction;
   if (jurisdiction) return replaceCityLists(previous, jurisdiction) !== previous ? replaceCityLists(previous, jurisdiction) : JURISDICTION_TEXT.test(previous) ? previous.replace(JURISDICTION_TEXT, jurisdiction) : jurisdiction + previous;
@@ -957,10 +961,18 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   } catch (error) { return reply({ error: error.code === "INPUT_RESTRICTED" ? "INPUT_RESTRICTED" : "INVALID_ARGUMENTS" }, 400); }
   const rawQuestion = question;
   let resolvedQuestion = standaloneFromHistory(question, historyQuestions);
+  // 只換期間的追問（那上一屆呢、那2024年到2025年呢）：resolvedQuestion 已帶上指明的期間，
+  // 追問本文的期間要拿掉才接進問題，免得同時點名兩個屆期或把相對屆期再換算一次。
+  const resolvedHistory = historyQuestions.length > 0
+    ? standaloneFromHistory(historyQuestions[historyQuestions.length - 1], historyQuestions.slice(0, -1))
+    : null;
+  const periodOnlyFollowup = resolvedHistory !== null
+    && periodFollowup(followupRest(rawQuestion) || rawQuestion, resolvedHistory) !== null;
+  const focus = periodOnlyFollowup ? (splitFollowupPeriod(rawQuestion)?.rest.trim() || rawQuestion) : rawQuestion;
   // 只指稱答方或前文、沒有新主題的追問（例如「本局怎麼答」）已由 resolvedQuestion 沿用前一題；
   // 問題本文保留追問焦點，讓答復類句子對應題意，但搜尋只用沿用下來的條件，不再送模型產生不存在的關鍵字。
   const followupWithoutTopic = historyQuestions.length > 0 && topiclessFollowup(followupRest(rawQuestion) || rawQuestion);
-  question = followupWithoutTopic ? `${resolvedQuestion}；${rawQuestion}` : resolvedQuestion;
+  question = followupWithoutTopic ? `${resolvedQuestion}；${focus}` : resolvedQuestion;
   const fanOut = async (names, replace, by) => {
     const selected = names.slice(0, 3), omitted = names.slice(3);
     const outcomes = await Promise.all(selected.map(async name => {
@@ -970,7 +982,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       if (ip) headers.set("CF-Connecting-IP", ip);
       const rewritten = replace(resolvedQuestion, by === "councilor" ? city : name);
       const body = followupWithoutTopic
-        ? { question: by === "councilor" ? rawQuestion : replace(rawQuestion, name), history: [{ question: rewritten }] }
+        ? { question: by === "councilor" ? focus : replace(focus, name), history: [{ question: rewritten }] }
         : { question: rewritten };
       try {
         const response = await handleNationalAsk(new Request(request.url, { method: "POST", headers, body: JSON.stringify(body) }), env, responseJson, { singleCity: true });
@@ -1073,7 +1085,8 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       try { const parsed = await parseWithModel(historyQuestions.length > 0 ? rawQuestion : question, day, env, historyQuestions,
           () => reserve(env, utc.slice(0, 10), ip));
         filters = parsed.filters;
-        if (typeof parsed.standaloneQuestion === "string") {
+        // 只換期間的追問保留改寫後的問題：模型另寫的 standalone_question 可能丟掉使用者指明的期間。
+        if (typeof parsed.standaloneQuestion === "string" && !periodOnlyFollowup) {
           const candidate = termPin === null ? parsed.standaloneQuestion : pinRelativeTerms(parsed.standaloneQuestion, termPin.current);
           if (termPin === null) question = candidate;
           else {
@@ -1087,8 +1100,8 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         if (filters.jurisdiction === "全國") delete filters.jurisdiction;
         if (filters.jurisdiction === undefined && ruleJurisdiction !== undefined) filters.jurisdiction = ruleJurisdiction;
         if (filters.from === undefined && filters.to === undefined) Object.assign(filters, impliedFiltersRange(forSearch(question), day, filters));
-        // 相對屆期被釘到明確屆數後，期間由改寫後的問句決定，模型自造的日期不能留著。
-        if (termPin !== null) Object.assign(filters, impliedFiltersRange(forSearch(question), day, filters));
+        // 相對屆期被釘到明確屆數、或追問指明期間時，期間由改寫後的問句決定，模型自造的日期不能留著。
+        if (termPin !== null || periodOnlyFollowup) Object.assign(filters, impliedFiltersRange(forSearch(question), day, filters));
         if (councilScope && !/提案|議案|法案|修法/.test(question)) {
           const askedTerms = askedCouncilTerms(question, filters.jurisdiction, day);
           if (askedTerms.length > 0) { filters.from = askedTerms[0].from; filters.to = askedTerms[askedTerms.length - 1].to; }
