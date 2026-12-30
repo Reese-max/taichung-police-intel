@@ -19,6 +19,7 @@ MARKER_RE = re.compile(
 )
 
 MEETING_DATE_RE = re.compile(r"時[ 　\t]*間[ 　\t]*[:：][ 　\t]*中華民國[ 　\t]*(\d{2,3})[ 　\t]*年[ 　\t]*(\d{1,2})[ 　\t]*月[ 　\t]*(\d{1,2})[ 　\t]*日")
+FOLLOWING_PAGES = 3
 
 # Every Tainan proceedings page carries a running head: the meeting title plus
 # a page number. The patterns below match whitespace-free text, so lines are
@@ -60,6 +61,16 @@ def strip_page_furniture(text):
         if squashed and _FURNITURE_LINE_RE.fullmatch(squashed):
             lines[index] = ""
     return "\n".join(lines)
+
+
+def following_text(pages, page_number, limit=FOLLOWING_PAGES):
+    """Return subsequent pages up to the next meeting or the page limit."""
+    following = []
+    for page in pages[page_number:page_number + limit]:
+        if MEETING_DATE_RE.search(page):
+            break
+        following.append(strip_page_furniture(page))
+    return "\n".join(following)
 
 
 def is_page_furniture_answer(outcome):
@@ -147,7 +158,7 @@ def parse_exchanges(text, dropped=None):
 
 
 def proceedings_qa_records(pages, url, event_date=None, retracted=None):
-    """Loader-ready council_qa records for one Tainan proceedings download."""
+    """Build page-anchored records, completing replies and pairing page breaks."""
     valid = False
     if isinstance(url, str):
         try:
@@ -195,7 +206,50 @@ def proceedings_qa_records(pages, url, event_date=None, retracted=None):
                 current = found
         page_date = current if event_date is None else event_date
         dropped = []
-        for exchange in parse_exchanges(page_text, dropped=dropped):
+        own = strip_page_furniture(page_text)
+        after = following_text(pages, n)
+        own_marks = list(MARKER_RE.finditer(own))
+        page_input = own
+        if own_marks and own_marks[-1].group("police") is not None:
+            tail = own[own_marks[-1].end():].rstrip()
+            if not tail or tail[-1] not in "。！？!?」":
+                next_marker = MARKER_RE.search(after)
+                page_input += "\n" + after[:next_marker.start() if next_marker else None]
+        exchanges = parse_exchanges(page_input, dropped=dropped)
+
+        combined = own + "\n" + after
+        marks = list(MARKER_RE.finditer(combined))
+        councilor_index = next((i for i in range(len(own_marks) - 1, -1, -1)
+                               if own_marks[i].group("sur") is not None), None)
+        if councilor_index is not None:
+            question_mark = marks[councilor_index]
+            next_index = councilor_index + 1
+            question_end = marks[next_index].start() if next_index < len(marks) else len(combined)
+            question_text = combined[question_mark.end():question_end]
+            qualifies = is_substantive(question_text) or any(
+                mark in question_text for mark in "？?嗎呢")
+            while qualifies and next_index < len(marks):
+                marker = marks[next_index]
+                if marker.group("police") is not None:
+                    if marker.start() >= len(own) + 1:
+                        end = (marks[next_index + 1].start()
+                               if next_index + 1 < len(marks) else len(combined))
+                        cross_page = parse_exchanges(combined[question_mark.start():end])
+                        if cross_page:
+                            cross_page[0]["turn_index"] = councilor_index
+                            exchanges.append(cross_page[0])
+                        elif isinstance(retracted, list):
+                            dropped.append(councilor_index)
+                    break
+                speaker = marker.group("other") or ""
+                end = (marks[next_index + 1].start()
+                       if next_index + 1 < len(marks) else len(combined))
+                if not ((speaker.startswith("主席") or "議長" in speaker)
+                        and len(_SQUASH_RE.sub("", combined[marker.end():end])) <= 40):
+                    break
+                next_index += 1
+
+        for exchange in exchanges:
             councilor = exchange["councilor"].strip()
             question = exchange["question_excerpt"].strip()
             answer = exchange["answer_excerpt"].strip()
