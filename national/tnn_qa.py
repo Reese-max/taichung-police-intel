@@ -4,8 +4,8 @@ import re
 from datetime import date
 from urllib.parse import urlsplit
 
-from national.qa_shared import (excerpt_clean, is_substantive,
-                                merge_qa_turns, topic_conflict)
+from national.qa_shared import (excerpt_clean, is_mismatched_pair,
+                                is_substantive, merge_qa_turns)
 
 TNN_QA_CASE_NUMBER = "臺南市議會議事錄"
 
@@ -144,17 +144,6 @@ def parse_exchanges(text, dropped=None):
         }
         for run in merge_qa_turns(turns, other_breaks=False, dropped=dropped)
     ]
-
-
-def is_mismatched_pair(title, outcome):
-    """True for a stored council_qa row whose question and answer excerpts are
-    on different topics (a 警力 question stored with a 查緝毒品 reply)."""
-    if not isinstance(title, str) or not isinstance(outcome, str):
-        return False
-    marker = "議員問警察局："
-    if marker not in title:
-        return False
-    return topic_conflict(title.split(marker, 1)[1], outcome)
 
 
 def proceedings_qa_records(pages, url, event_date=None, retracted=None):
