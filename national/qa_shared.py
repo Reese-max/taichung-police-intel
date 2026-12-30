@@ -149,6 +149,38 @@ def topic_conflict(question, answer):
     return _conflict(question, answer)
 
 
+def is_mismatched_pair(title, outcome):
+    """True for a stored council_qa row whose question and answer excerpts are
+    on different topics (a 警力 question stored with a 查緝毒品 reply)."""
+    if not isinstance(title, str) or not isinstance(outcome, str):
+        return False
+    marker = "議員問警察局："
+    if marker not in title:
+        return False
+    return topic_conflict(title.split(marker, 1)[1], outcome)
+
+
+def mismatched_stored_ids(stored_outcomes, stored_titles, prefixes):
+    """Stored ids whose question and reply are on different topics.
+
+    stored_outcomes: list of (external_id, outcome) pairs in store order;
+    stored_titles: dict external_id -> title; prefixes: tuple of str the id
+    must start with. Returns each matching id once, in input order; rows
+    with a None or blank outcome never match.
+    """
+    found = []
+    seen = set()
+    for external_id, outcome in stored_outcomes:
+        if (not isinstance(external_id, str) or external_id in seen
+                or not external_id.startswith(prefixes)
+                or not isinstance(outcome, str) or not outcome.strip()):
+            continue
+        if is_mismatched_pair(stored_titles.get(external_id), outcome):
+            seen.add(external_id)
+            found.append(external_id)
+    return found
+
+
 def _from_term(text, terms):
     """Text from the sentence holding the earliest term, or the cleaned text."""
     collapsed = clean_cjk_spaces(" ".join(text.split()))

@@ -5,6 +5,7 @@ from datetime import date
 
 import requests
 
+from national.qa_shared import is_mismatched_pair, mismatched_stored_ids
 from national.tao_qa import (
     interpellation_qa_records,
     list_report_pdfs,
@@ -96,7 +97,7 @@ class TaoQaAdapter(HttpAdapter):
     PDF_MAX_BYTES = 16 * 1024 * 1024
 
     def __init__(self, source, *, session=None, backfill=False, today=None,
-                 older_pages=False):
+                 older_pages=False, stored_outcomes=None, stored_titles=None):
         super().__init__(source, session=session)
         if type(backfill) is not bool:
             raise ValueError("backfill must be a bool")
@@ -107,6 +108,10 @@ class TaoQaAdapter(HttpAdapter):
         if type(older_pages) is not bool:
             raise ValueError("older_pages must be a bool")
         self.older_pages = older_pages
+        self.stored_outcomes = ([] if stored_outcomes is None
+                                else list(stored_outcomes))
+        self.stored_titles = ({} if stored_titles is None
+                              else dict(stored_titles))
         self.retracted_ids = []
 
     def _download_pdf(self, item):
@@ -160,6 +165,28 @@ class TaoQaAdapter(HttpAdapter):
         self._gi_with_police = 0
         self._gi_labels = []
         records, next_cursor = self._fetch(source, cursor)
+        kept = []
+        for record in records:
+            if is_mismatched_pair(record["title"], record["outcome"]):
+                if record["external_id"] not in self.retracted_ids:
+                    self.retracted_ids.append(record["external_id"])
+            else:
+                kept.append(record)
+        records = kept
+        # Already-stored pairs whose question and reply are on different topics
+        # are retracted through the loader's delete path. _fetch resets
+        # self.warnings, so this check must come after it.
+        stored_mismatched = 0
+        for external_id in mismatched_stored_ids(
+                self.stored_outcomes, self.stored_titles,
+                ("tao-qa:", "tao-gi-qa:")):
+            if external_id not in self.retracted_ids:
+                self.retracted_ids.append(external_id)
+                stored_mismatched += 1
+        if self.stored_titles:
+            self.warnings.append(
+                f"TAO QA stored check: {stored_mismatched} question and "
+                "reply on different topics")
         if self._gi_parsed >= 1:
             labels = self._gi_labels
             if labels:

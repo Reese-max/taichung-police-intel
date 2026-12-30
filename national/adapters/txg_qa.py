@@ -7,6 +7,7 @@ from uuid import UUID
 import requests
 
 from intel_v2 import http_fetch
+from national.qa_shared import is_mismatched_pair, mismatched_stored_ids
 from national.txg_qa import (
     exchange_records, pair_police_exchanges, topic_exchanges, unanswered_questions)
 from .http import HttpAdapter, text
@@ -81,7 +82,8 @@ class TxgQaAdapter(HttpAdapter):
     OLDER_WINDOWS_PER_RUN = 3
 
     def __init__(self, source, *, session=None, today=None, lookback_days=30,
-                 backfill=False, older_terms=False):
+                 backfill=False, older_terms=False,
+                 stored_outcomes=None, stored_titles=None):
         super().__init__(source, session=session)
         if isinstance(lookback_days, bool) or not isinstance(lookback_days, int) \
                 or not 1 <= lookback_days <= 366:
@@ -98,6 +100,10 @@ class TxgQaAdapter(HttpAdapter):
         self.lookback_days = lookback_days
         self.backfill = backfill
         self.older_terms = older_terms
+        self.stored_outcomes = ([] if stored_outcomes is None
+                                else list(stored_outcomes))
+        self.stored_titles = ({} if stored_titles is None
+                              else dict(stored_titles))
         self.retracted_ids = []
         origin = urlsplit(source["endpoints"][0])
         self.origin = origin.scheme + "://" + origin.netloc
@@ -180,7 +186,14 @@ class TxgQaAdapter(HttpAdapter):
             external_id = "txg-qa:" + pid + ":" + str(index)
             if external_id not in used:
                 self.retracted_ids.append(external_id)
-        return records
+        kept = []
+        for record in records:
+            if is_mismatched_pair(record["title"], record["outcome"]):
+                if record["external_id"] not in self.retracted_ids:
+                    self.retracted_ids.append(record["external_id"])
+            else:
+                kept.append(record)
+        return kept
 
     def _safe_meeting_records(self, pid, day):
         try:
@@ -203,6 +216,16 @@ class TxgQaAdapter(HttpAdapter):
             raise ValueError("invalid TXG QA resume cursor")
         self.warnings = []
         self.retracted_ids = []
+        # Already-stored pairs whose question and reply are on different topics
+        # are retracted through the loader's delete path; no meeting download is
+        # needed for this check.
+        stored_mismatched = mismatched_stored_ids(
+            self.stored_outcomes, self.stored_titles, ("txg-qa:",))
+        self.retracted_ids.extend(stored_mismatched)
+        if self.stored_titles:
+            self.warnings.append(
+                f"TXG QA stored check: {len(stored_mismatched)} question and "
+                "reply on different topics")
         window_days = (self.DAILY_LOOKBACK_DAYS
                        if cursor is None and not self.backfill
                        else self.lookback_days)
