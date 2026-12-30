@@ -6,7 +6,7 @@ import { buildAskAnswer, POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 import { councilWrittenTopicSentence, councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilQaUnclearReplySentence, UNCLEAR_REPLY_PREFIX, councilQaImprovementPledgeSentence, IMPROVEMENT_PLEDGE_PREFIX, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence, txgBillReviewSession, councilBillReviewDatesSentence, asksTermGrowth, councilTermGrowthSentence, councilQaTermAnswerSentence, TERM_ANSWER_PREFIX, councilQaLatestDaySentence, LATEST_DAY_PREFIX, asksLatestFollowup, councilQaLatestDayFollowupSentence, meetingTypeFromQuestion, CROSS_CITY_JURISDICTIONS, asksLatestSession, councilCatalogEveryDateSentence } from "./national-forecast.js";
 import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGapSentences, replyStatusLabel, applyPendingReplyLead, asksAboutReply } from "./national-reply-gap.js";
-import { askedCouncilTerms, stripCouncilTerms, councilTermSentences } from "./national-council-terms.js";
+import { askedCouncilTerms, stripCouncilTerms, councilTermSentences, relativeTermContext, pinRelativeTerms } from "./national-council-terms.js";
 import { applyFollowupCommitmentLead } from "./national-followup-lead.js";
 import { applyReaskLead } from "./national-reask-lead.js";
 import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence, uncoveredJudgmentSentence, uncoveredBudgetSentence, uncoveredPersonalDataSentence, uncoveredPersonnelSentence, uncoveredInternalDocSentence, uncoveredContactSentence, uncoveredTrafficCaseSentence, uncoveredRemedySentence, uncoveredOversightSentence, uncoveredForeignSentence, uncoveredServiceSentence, uncoveredOfficialsSentence, uncoveredCouncilorProfileSentence, interpretationBeyondLastSentence, cibCaseNewsTitleOnlySentence } from "./national-empty-hint.js";
@@ -933,7 +933,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     historyQuestions = (body.history ?? []).map(item => parseResearchInput({ question: item.question.trim(), public_data_only: true }).question);
   } catch (error) { return reply({ error: error.code === "INPUT_RESTRICTED" ? "INPUT_RESTRICTED" : "INVALID_ARGUMENTS" }, 400); }
   const rawQuestion = question;
-  const resolvedQuestion = standaloneFromHistory(question, historyQuestions);
+  let resolvedQuestion = standaloneFromHistory(question, historyQuestions);
   // 只指稱答方或前文、沒有新主題的追問（例如「本局怎麼答」）已由 resolvedQuestion 沿用前一題；
   // 問題本文保留追問焦點，讓答復類句子對應題意，但搜尋只用沿用下來的條件，不再送模型產生不存在的關鍵字。
   const followupWithoutTopic = historyQuestions.length > 0 && topiclessFollowup(followupRest(rawQuestion) || rawQuestion);
@@ -941,6 +941,36 @@ export async function handleNationalAsk(request, env, responseJson) {
   await recordVisitor(env, taipeiDay(), request.headers.get("CF-Connecting-IP") || "anonymous");
   const councilScope = asksCouncilRecords(question);
   const councilType = councilScope ? councilRecordType(question) : null;
+  // 新一屆 12-25 上任後質詢紀錄要幾個月才入庫：當最新一屆在本站還沒有紀錄時，
+  // 把「本屆／這兩屆」這類相對說法改寫成從前一屆往回算的明確屆數，並在答句說明。
+  let termPin = null;
+  if (councilScope) {
+    const city = rulesFilters(resolvedQuestion).jurisdiction;
+    const context = relativeTermContext(question, city, taipeiDay());
+    if (context !== null && env.NATIONAL_DB) {
+      try {
+        const row = await env.NATIONAL_DB.prepare("SELECT 1 AS found FROM records WHERE jurisdiction = ? AND event_date >= ? AND event_date <= ? AND kind IN ('council_qa','council_transcript','council_written_interpellation') LIMIT 1")
+          .bind(city, context.from, taipeiDay()).first();
+        if (!row) {
+          const hadCurrent = /本屆|今屆|這一?屆/.test(question);
+          const phrases = [], terms = new Set();
+          for (const match of question.matchAll(/(?:這|近|最近|過去)(?:兩|二|2)屆|本屆|今屆|這一?屆|(?:上|前)一?屆/g)) {
+            const phrase = match[0];
+            if (/(?:上|前)一?屆/.test(phrase) && !hadCurrent) continue;
+            if (phrases.includes(phrase)) continue;
+            phrases.push(phrase);
+            if (/(?:兩|二|2)屆/.test(phrase)) { terms.add(context.current - 2); terms.add(context.current - 1); }
+            else if (/(?:上|前)一?屆/.test(phrase)) terms.add(context.current - 2);
+            else terms.add(context.current - 1);
+          }
+          termPin = { current: context.current, from: context.from, phrases,
+            terms: [...terms].sort((a, b) => a - b).map(n => `第${n}屆`) };
+          question = pinRelativeTerms(question, context.current);
+          resolvedQuestion = pinRelativeTerms(resolvedQuestion, context.current);
+        }
+      } catch { /* 查庫失敗就維持原解析，不改任何行為。 */ }
+    }
+  }
 
   const workersAi = usesWorkersAi(env), parseModel = workersAi ? PARSE_MODEL_NAME : MODEL;
   let filters = rulesFiltersWithPeriod(resolvedQuestion, taipeiDay()), parser = { kind: "rules" }, modelSnippet, fetchError, llmFilters;
@@ -964,13 +994,15 @@ export async function handleNationalAsk(request, env, responseJson) {
       try { const parsed = await parseWithModel(historyQuestions.length > 0 ? rawQuestion : question, day, env, historyQuestions,
           () => reserve(env, utc.slice(0, 10), ip));
         filters = parsed.filters;
-        if (typeof parsed.standaloneQuestion === "string") question = parsed.standaloneQuestion;
+        if (typeof parsed.standaloneQuestion === "string") question = termPin === null ? parsed.standaloneQuestion : pinRelativeTerms(parsed.standaloneQuestion, termPin.current);
         llmFilters = { ...filters };
         // In the records 全國 means the national agencies only, but the model also writes it for 全台灣; the rules set it when the question says 全國.
         if (filters.jurisdiction === "全國") delete filters.jurisdiction;
         if (filters.jurisdiction === undefined && ruleJurisdiction !== undefined) filters.jurisdiction = ruleJurisdiction;
         if (filters.from === undefined && filters.to === undefined) Object.assign(filters, impliedDateRange(question, day, filters.jurisdiction));
         if (councilScope && !/提案|議案|法案|修法/.test(question)) {
+          // 相對屆期被釘到明確屆數後，期間由改寫後的問句決定，模型自造的日期不能留著。
+          if (termPin !== null) Object.assign(filters, impliedDateRange(question, day, filters.jurisdiction));
           const askedTerms = askedCouncilTerms(question, filters.jurisdiction, day);
           if (askedTerms.length > 0) { filters.from = askedTerms[0].from; filters.to = askedTerms[askedTerms.length - 1].to; }
           const stated = explicitPeriod(question, day);
@@ -1968,6 +2000,9 @@ export async function handleNationalAsk(request, env, responseJson) {
       }
     }
     if (meetingSentence !== null) answer.sentences.splice(1, 0, meetingSentence);
+  }
+  if (termPin !== null) {
+    answer.sentences.splice(1, 0, { text: `第${termPin.current}屆自 ${termPin.from} 開始，本站還沒有這一屆的質詢紀錄，因此問句的「${termPin.phrases.join("、")}」改以${termPin.terms.join("、")}查詢；要查第${termPin.current}屆請直接寫「第${termPin.current}屆」。`, record_ids: [] });
   }
   if (precincts.length > 0 && result.records.length === 0) {
     const named = precincts.join("、");

@@ -86,6 +86,60 @@ export function askedCouncilTerms(question, jurisdiction, day, { termsWithYear =
   return terms.length < 2 ? [] : terms;
 }
 
+// A new council term starts 12-25 but its transcripts arrive months later: while
+// the newest term still has no stored records, a relative phrase (本屆, 這兩屆)
+// must count back from the previous term instead of reaching into the empty one.
+// Returns { current, from } — the term holding `day` and its YYYY-12-25 start —
+// or null when the phrase is unambiguous, already explicit, or out of range.
+export function relativeTermContext(question, jurisdiction, day) {
+  if (typeof question !== "string" || typeof day !== "string"
+    || !TERM_JURISDICTIONS.has(jurisdiction)) return null;
+  const text = question.replace(/\s+/g, "");
+  if (CALENDAR_YEAR_RE.test(text) || /提案|議案|法案|修法/.test(text)) return null;
+  if (!CURR_TERM_RE.test(text) && !TWO_TERMS_RE.test(text)) return null;
+  const base = COUNCIL_TERM_2022[jurisdiction];
+  const year = Number(day.slice(0, 4));
+  const anchorYear = day.slice(5, 10) >= "12-25" ? year : year - 1;
+  const current = Number.isInteger(year) ? base + Math.floor((anchorYear - 2022) / 4) : null;
+  if (current === null || current - 2 < 1) return null;
+  const named = new Set();
+  for (const match of text.matchAll(RANGE_RE)) {
+    const a = termNumber(match[1]), b = termNumber(match[2]);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
+    for (let n = Math.min(a, b); n <= Math.max(a, b); n++) named.add(n);
+  }
+  for (const match of text.matchAll(LIST_RE)) {
+    for (const piece of match[1].split(LIST_SEP)) {
+      const n = termNumber(piece.replace(/^第/, ""));
+      if (Number.isFinite(n)) named.add(n);
+    }
+  }
+  for (const match of text.matchAll(REPEAT_RE)) {
+    const n = termNumber(match[1]);
+    if (Number.isFinite(n)) named.add(n);
+  }
+  for (const match of text.matchAll(NEXT_RE)) {
+    const n = termNumber(match[1]);
+    if (Number.isFinite(n)) named.add(n);
+  }
+  if (named.has(current)) return null;
+  return { current, from: `${2022 - 4 * (base - current)}-12-25` };
+}
+
+// Rewrites relative term phrases into explicit term numbers counted back from
+// the previous term: 這兩屆 -> 第3屆、第4屆, 本屆 -> 第4屆 (when current is 5).
+// 上一屆/前屆 only pins when the same question also said 本屆 — decided from the
+// original text before any replacement runs. 第N屆 written by the user stays.
+export function pinRelativeTerms(question, current) {
+  if (typeof question !== "string" || !Number.isSafeInteger(current)) return question;
+  const hadCurrent = CURR_TERM_RE.test(question);
+  let text = question
+    .replace(/(?:這|近|最近|過去)(?:兩|二|2)屆/g, `第${current - 2}屆、第${current - 1}屆`)
+    .replace(/本屆|今屆|這一?屆/g, `第${current - 1}屆`);
+  if (hadCurrent) text = text.replace(/(?:上|前)一?屆/g, `第${current - 2}屆`);
+  return text;
+}
+
 // Removes every term phrase and the 分屆/各屆/排名 markers so they cannot
 // leak into the search keyword when a question names several terms.
 export function stripCouncilTerms(question) {
