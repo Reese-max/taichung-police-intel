@@ -107,6 +107,7 @@ class TaoQaAdapter(HttpAdapter):
         if type(older_pages) is not bool:
             raise ValueError("older_pages must be a bool")
         self.older_pages = older_pages
+        self.retracted_ids = []
 
     def _download_pdf(self, item):
         try:
@@ -140,7 +141,8 @@ class TaoQaAdapter(HttpAdapter):
             return None
 
     def _interpellation_records(self, text, item):
-        found = interpellation_qa_records(text, item["url"])
+        found = interpellation_qa_records(
+            text, item["url"], retracted=self.retracted_ids)
         self._gi_parsed += 1
         if found:
             self._gi_with_police += 1
@@ -152,6 +154,7 @@ class TaoQaAdapter(HttpAdapter):
         return found
 
     def fetch(self, source, cursor):
+        self.retracted_ids = []
         self.base_records = 0
         self._gi_parsed = 0
         self._gi_with_police = 0
@@ -219,7 +222,8 @@ class TaoQaAdapter(HttpAdapter):
                 self.warnings.append(
                     "TAO QA could not read PDF text: " + item["title"])
                 continue
-            found = report_qa_records(text, item["url"])
+            found = report_qa_records(
+                text, item["url"], retracted=self.retracted_ids)
             if not found:
                 self.warnings.append(
                     "TAO QA report yielded no exchanges: " + item["title"])
@@ -301,7 +305,8 @@ class TaoQaAdapter(HttpAdapter):
                         "TAO QA could not read PDF text: " + item["title"])
                     continue
                 if item["kind"] == "police_report":
-                    found = report_qa_records(text, item["url"])
+                    found = report_qa_records(
+                        text, item["url"], retracted=self.retracted_ids)
                     if not found:
                         self.warnings.append(
                             "TAO QA report yielded no exchanges: "
