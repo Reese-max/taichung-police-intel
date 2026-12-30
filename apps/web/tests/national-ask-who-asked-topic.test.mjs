@@ -5,6 +5,7 @@ import test from "node:test";
 import worker from "../../../workers/query-gateway/src/index.js";
 import { askedTopicSplit } from "../../../workers/query-gateway/src/national-asked-topic.js";
 import { councilTermSentences } from "../../../workers/query-gateway/src/national-council-terms.js";
+import { applyCouncilorRankLead } from "../../../workers/query-gateway/src/national-forecast-lead.js";
 
 const SCHEMA = new URL("../../../national/schema.sql", import.meta.url);
 const QUESTION = "臺中市議會哪些議員質詢過酒駕？";
@@ -50,6 +51,21 @@ test("split uses the question excerpt, synonyms and traffic terms", () => {
   assert.deepEqual(askedTopicSplit(rows, "哪些議員質詢過警察局？").kept, rows);
   assert.deepEqual(askedTopicSplit([qa(5, "王甲明", "違停檢舉")], "哪些議員質詢過交通？").excluded, []);
   assert.deepEqual(askedTopicSplit(null, QUESTION), { topics: ["酒駕"], kept: [], excluded: [] });
+});
+
+test("removes the unfiltered page sentence even when excluded records cannot be ranked", () => {
+  const prefix = "依本頁質詢問答，提問議員與質詢日期：";
+  const sentences = [{ text: `${prefix}李乙明`, record_ids: [] }, { text: "其他內容", record_ids: [] }];
+  const onTopic = qa(1, "王甲明", "酒駕取締");
+  for (const offTopic of [
+    { ...qa(2, "李乙明", "毒駕查緝"), proposer: null },
+    { ...qa(2, "李乙明", "毒駕查緝"), id: null },
+  ]) {
+    const result = applyCouncilorRankLead(sentences, [onTopic, offTopic], QUESTION);
+    assert.ok(result[0].text.includes("王甲明"));
+    assert.ok(result.every(sentence => !sentence.text.startsWith(prefix)));
+    assert.ok(result.some(sentence => sentence.text === "其他內容"));
+  }
 });
 
 test("worker ranks only councilors whose questions mention the topic", async () => {

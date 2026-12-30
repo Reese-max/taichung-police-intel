@@ -249,7 +249,7 @@ export function applyCouncilorRankLead(sentences, records, question) {
   if (!Array.isArray(sentences)) return sentences;
   const lead = councilorRankLeadSentence(records, question);
   if (lead === null) return sentences;
-  if (rankCouncilors(records, question).excluded.length > 0) {
+  if (askedTopicSplit(records, question).excluded.length > 0) {
     sentences = sentences.filter(sentence => typeof sentence?.text !== "string" || !sentence.text.startsWith(COUNCILOR_RANK_PREFIX));
   }
   const first = sentences[0]?.text;
