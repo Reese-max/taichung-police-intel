@@ -4,7 +4,7 @@
 // 供 national-ask.js 的 periodFollowup 辨識「只換期間、沿用前文主題」的追問。
 // 每個 regex 都在呼叫時新建（或只用 match/matchAll），避免全域 regex 的 lastIndex 狀態。
 import { asciiDigits } from "./national-asked-period.js";
-import { termNumber } from "./national-council-terms.js";
+import { namedTermNumbers } from "./national-council-terms.js";
 
 const NUM = "(?:20\\d{2}|1[01]\\d)";
 const REL = "(?:今年|本年|去年|前年)";
@@ -71,14 +71,11 @@ export function stripPeriods(text) {
 }
 
 // 「上一屆」這類相對屆期：前一題恰好點名一個第N屆（N>=2）時換成「第N-1屆」；
-// 前一題只說「這一屆」或點了多屆時維持原樣，由期間規則以今天為準。
+// 點名包括第3、4屆這類並列寫法——前一題點了多屆或只說「這一屆」時維持原樣，
+// 由期間規則以今天為準。
 export function relativeToNamedTerm(period, previous) {
   if (typeof period !== "string" || typeof previous !== "string" || !/^(?:上|前)一?屆$/.test(period)) return period;
-  const named = new Set();
-  for (const match of asciiDigits(previous).matchAll(/第\s*([0-9]{1,2}|[一二三四五六七八九十]{1,3})\s*屆/g)) {
-    const n = termNumber(match[1]);
-    if (Number.isFinite(n)) named.add(n);
-  }
+  const named = namedTermNumbers(asciiDigits(previous));
   if (named.size !== 1) return period;
   const n = [...named][0];
   return n >= 2 ? `第${n - 1}屆` : period;
