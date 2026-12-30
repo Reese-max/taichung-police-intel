@@ -1,95 +1,19 @@
 {
-  "code_sha": "ca0226a518f7b182f63feda80093154d7b60565c",
+  "code_sha": "e436af020929e67134194af4dc3030cc536f8d9b",
   "files": {
     "apps/web/public/data/feed-export.csv": "8a7d49ac8f74b084aee7a03731239db21ff05f0cec4ebca39c3c00d944592e38",
     "apps/web/public/data/intelligence-feed.json": "d4d1b7e54628c72e19c0fd5d0de93c3d6d92abe83c282bdd62d5740ecab01b43",
     "apps/web/public/data/intelligence-summary.json": "c0f122c2b3c61c354e07784117230c6739f5227378c1e53c51ef9e8a665a2510",
     "apps/web/public/data/source-status.json": "9f7c055b5bbb3ea0ecc179574f70ffda6e966dee8112aed16d94e8f4d8d9925b",
     "apps/web/public/data/v2-daily-brief.json": "cc34561d9d0630187d56cde2a5b1d5c60708ca00b6937aca719ab36b5f39d4cf",
-    "state/schema-drift-state.json": "d69e76207e38651f7d1620b0839ce3fe562358564709d31b8f0f86dde6da4da6",
+    "state/schema-drift-state.json": "df73af9dc47caeac38b04c17ec902a02fe4346700299c33466be07a385a26f32",
     "state/v2-handoff-state.json": "2ea60a754a1dc983506d2703b6f5f6d45f61e8ed9b80e8371668f66c376af720",
     "state/v2-shadow-state.json": "134967de3edcea981654e64ce0085ef565978c5d5bd481bf6a2255554791c8d7"
   },
-  "generation_id": "aa91139d776b923742b2b8f58ac7309dc47f69458b84eedcdf731f3669c4f99e",
-  "http_verification": {
-    "attempt": 1,
-    "base_url": "https://reese-max.github.io/taichung-police-intel/",
-    "generation_id": "aa91139d776b923742b2b8f58ac7309dc47f69458b84eedcdf731f3669c4f99e",
-    "verification_attempts": [
-      {
-        "attempt": 1,
-        "elapsed_seconds": 0.362,
-        "files": [
-          {
-            "age": "0",
-            "budget_exceeded": false,
-            "expected_sha256": "9f7c055b5bbb3ea0ecc179574f70ffda6e966dee8112aed16d94e8f4d8d9925b",
-            "http_status": 200,
-            "last_modified": "Wed, 30 Dec 2026 13:54:34 GMT",
-            "observed_sha256": "9f7c055b5bbb3ea0ecc179574f70ffda6e966dee8112aed16d94e8f4d8d9925b",
-            "oversized": false,
-            "path": "data/source-status.json",
-            "received_bytes": 12225
-          },
-          {
-            "age": "0",
-            "budget_exceeded": false,
-            "expected_sha256": "d4d1b7e54628c72e19c0fd5d0de93c3d6d92abe83c282bdd62d5740ecab01b43",
-            "http_status": 200,
-            "last_modified": "Wed, 30 Dec 2026 13:54:32 GMT",
-            "observed_sha256": "d4d1b7e54628c72e19c0fd5d0de93c3d6d92abe83c282bdd62d5740ecab01b43",
-            "oversized": false,
-            "path": "data/intelligence-feed.json",
-            "received_bytes": 202206
-          },
-          {
-            "age": "0",
-            "budget_exceeded": false,
-            "expected_sha256": "c0f122c2b3c61c354e07784117230c6739f5227378c1e53c51ef9e8a665a2510",
-            "http_status": 200,
-            "last_modified": "Wed, 30 Dec 2026 13:54:33 GMT",
-            "observed_sha256": "c0f122c2b3c61c354e07784117230c6739f5227378c1e53c51ef9e8a665a2510",
-            "oversized": false,
-            "path": "data/intelligence-summary.json",
-            "received_bytes": 6209
-          },
-          {
-            "age": "0",
-            "budget_exceeded": false,
-            "expected_sha256": "8a7d49ac8f74b084aee7a03731239db21ff05f0cec4ebca39c3c00d944592e38",
-            "http_status": 200,
-            "last_modified": "Wed, 30 Dec 2026 13:54:32 GMT",
-            "observed_sha256": "8a7d49ac8f74b084aee7a03731239db21ff05f0cec4ebca39c3c00d944592e38",
-            "oversized": false,
-            "path": "data/feed-export.csv",
-            "received_bytes": 62433
-          },
-          {
-            "age": "0",
-            "budget_exceeded": false,
-            "expected_sha256": "cc34561d9d0630187d56cde2a5b1d5c60708ca00b6937aca719ab36b5f39d4cf",
-            "http_status": 200,
-            "last_modified": "Wed, 30 Dec 2026 13:54:34 GMT",
-            "observed_sha256": "cc34561d9d0630187d56cde2a5b1d5c60708ca00b6937aca719ab36b5f39d4cf",
-            "oversized": false,
-            "path": "data/v2-daily-brief.json",
-            "received_bytes": 50357
-          }
-        ]
-      }
-    ],
-    "verified_at": "2026-12-30T13:54:37.932835+00:00",
-    "verified_files": {
-      "apps/web/public/data/feed-export.csv": "8a7d49ac8f74b084aee7a03731239db21ff05f0cec4ebca39c3c00d944592e38",
-      "apps/web/public/data/intelligence-feed.json": "d4d1b7e54628c72e19c0fd5d0de93c3d6d92abe83c282bdd62d5740ecab01b43",
-      "apps/web/public/data/intelligence-summary.json": "c0f122c2b3c61c354e07784117230c6739f5227378c1e53c51ef9e8a665a2510",
-      "apps/web/public/data/source-status.json": "9f7c055b5bbb3ea0ecc179574f70ffda6e966dee8112aed16d94e8f4d8d9925b",
-      "apps/web/public/data/v2-daily-brief.json": "cc34561d9d0630187d56cde2a5b1d5c60708ca00b6937aca719ab36b5f39d4cf"
-    }
-  },
+  "generation_id": "98a83dbb8ada333135768bf42bf1c6b000111e98aef8c190437775418f16fb6f",
   "producer_attempt": "1",
-  "producer_run_id": "52763050185",
+  "producer_run_id": "52765758729",
   "schema_version": 1,
   "slot": "code",
-  "state": "PUBLISHED"
+  "state": "PENDING_PUBLICATION"
 }
