@@ -1,5 +1,6 @@
 import { INTERPELLATION_KINDS } from "./national-council-type.js";
 import { COUNCIL_TERM_2022, POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
+import { askedTopicSplit, askedTopicNote } from "./national-asked-topic.js";
 
 // Only the six municipalities share the 12-25 term cycle keyed by COUNCIL_TERM_2022.
 const TERM_JURISDICTIONS = new Set(["臺北市", "新北市", "桃園市", "臺中市", "臺南市", "高雄市"]);
@@ -180,12 +181,12 @@ const clipTitle = value => {
 // One { text, record_ids } per group, in the group's own order: dated count,
 // then the top-5 councilor ranking for that term only. An empty term is stated
 // openly instead of being filled with another term's records.
-export function councilTermSentences(groups) {
+export function councilTermSentences(groups, question) {
   if (!Array.isArray(groups)) return [];
   return groups.map(group => {
     const { term, from, to, more } = group ?? {};
     const seen = new Set();
-    const counted = [];
+    let counted = [];
     for (const record of Array.isArray(group?.records) ? group.records : []) {
       if (record === null || typeof record !== "object" || !Number.isSafeInteger(record.id)
         || !INTERPELLATION_KINDS.includes(record.kind)
@@ -194,6 +195,11 @@ export function councilTermSentences(groups) {
       if (day === "" || day < from || day > to) continue;
       seen.add(record.id);
       counted.push(record);
+    }
+    const { topics, kept, excluded } = askedTopicSplit(counted, question);
+    counted = kept;
+    if (counted.length === 0 && excluded.length > 0) {
+      return { text: `第${term}屆（${from} 至 ${to}）本站查不到質詢摘錄提到「${topics.join("、")}」的質詢紀錄，不能據此認定這一屆沒有議員質詢。${askedTopicNote(topics, excluded.length)}`, record_ids: [] };
     }
     if (counted.length === 0) {
       return { text: `第${term}屆（${from} 至 ${to}）本站查不到符合條件的質詢紀錄，不能據此認定這一屆沒有議員質詢。`, record_ids: [] };
@@ -228,6 +234,7 @@ export function councilTermSentences(groups) {
     if (shown.length > 0) text += `；提問最多的議員：${shown.map(itemOf).join("；")}`;
     text += "。";
     if (more === true) text += `只統計這一屆最新的 ${n} 筆。`;
+    text += askedTopicNote(topics, excluded.length);
     const record_ids = shown.length > 0
       ? [...new Set(shown.map(entry => entry.newest.id))]
       : [[...counted].sort((a, b) => recordDay(b).localeCompare(recordDay(a)) || b.id - a.id)[0].id];
