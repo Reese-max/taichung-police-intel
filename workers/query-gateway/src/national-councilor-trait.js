@@ -5,7 +5,7 @@ const gender = `(?:${["女性", "男性", "女", "男"].map(spaced).join("|")})`
 const partyTrait = `${party}(?:\\s*籍)?(?:\\s*${gender})?(?:\\s*[、和與跟及]\\s*${party}(?:\\s*籍)?(?:\\s*${gender})?)*`;
 const otherTrait = `(?:${gender}|第\\s*[0-9０-９零〇一二兩三四五六七八九十百]+\\s*選\\s*區(?:\\s*選\\s*出)?|${["新科", "新任", "資深", "連任"].map(spaced).join("|")}|(?:${["平地原住民", "山地原住民", "原住民"].map(spaced).join("|")})(?:\\s*籍)?)`;
 const phrase = new RegExp(`(?:${partyTrait}\\s*(?:的\\s*)?(?:[市縣]\\s*)?(?:議\\s*會\\s*黨\\s*團|黨\\s*團|議\\s*員)|${otherTrait}\\s*(?:的\\s*)?(?:[市縣]\\s*)?議\\s*員)`, "g");
-const partyWord = new RegExp(`^(?:${parties.join("|")})籍?$`);
+const partyWord = new RegExp(`(?:^|\\s+)(?:${parties.join("|")})籍?(?=\\s|$)`, "g");
 
 export function councilorTraits(question) {
   if (typeof question !== "string") return [];
@@ -14,10 +14,9 @@ export function councilorTraits(question) {
 
 export function stripCouncilorTraits(text) {
   if (typeof text !== "string") return text;
-  return text.replace(phrase, "議員").replace(/(^|\s+)\S+(?=\s|$)/g, (match, prefix) => {
-    const word = match.slice(prefix.length);
-    return partyWord.test(word) ? "" : match;
-  }).replace(/^\s+(?=\S)/, (spaces, offset, value) => text.startsWith(spaces) ? spaces : "");
+  const replaced = text.replace(phrase, "議員");
+  const stripped = replaced.replace(partyWord, "");
+  return stripped === replaced ? replaced : stripped.trim();
 }
 
 export function councilorTraitNote(traits, hasRecords) {

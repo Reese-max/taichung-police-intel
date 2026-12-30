@@ -61,6 +61,11 @@ test("trait questions disclose that results include all councilors", async () =>
 test("trait matching and keyword stripping", () => {
   for (const [question, expected] of [["第六選區議員", ["第六選區議員"]], ["第１０選區選出議員", ["第１０選區選出議員"]], ["女議員", ["女議員"]], ["國民黨和民進黨議員", ["國民黨和民進黨議員"]], ["國民黨部前集會遊行", []], ["哪個議員是國民黨", []], [null, []]]) assert.deepEqual(councilorTraits(question), expected);
   assert.equal(stripCouncilorTraits("國民黨 酒駕"), "酒駕");
+  assert.equal(stripCouncilorTraits(" 國民黨 酒駕"), "酒駕");
+  assert.equal(stripCouncilorTraits("國民黨籍　民進黨　酒駕"), "酒駕");
+  assert.equal(stripCouncilorTraits("國民黨　"), "");
+  assert.equal(stripCouncilorTraits(" 國民黨部前集會遊行 "), " 國民黨部前集會遊行 ");
+  assert.deepEqual(councilorTraits("第10選區議員、第十選區議員、女 議員、女議員、新科議員"), ["第10選區議員", "第十選區議員", "女議員"]);
   assert.equal(stripCouncilorTraits(null), null);
   assert.equal(councilorTraitNote([], false), null);
 });
