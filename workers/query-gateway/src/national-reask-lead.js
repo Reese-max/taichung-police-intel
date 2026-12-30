@@ -1,8 +1,13 @@
 import { councilQaIntentPrefix, REASK_PREFIX } from "./national-forecast.js";
 import { FOLLOWUP_PHRASES, POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 import { classifyCommitment } from "./national-commitment-kind.js";
+import { topicScopedCase, dropCaseSentences } from "./national-council-case-list.js";
 
 export function reaskLeadSentence(records, question) {
+  return topicScopedCase(records, question, REASK_PREFIX, rows => buildReaskLead(rows, question));
+}
+
+function buildReaskLead(records, question) {
   if (typeof question !== "string" || !Array.isArray(records)
     || councilQaIntentPrefix(question) !== REASK_PREFIX) return null;
   const qa = records.filter(record => record !== null && typeof record === "object"
@@ -72,6 +77,7 @@ export function applyReaskLead(sentences, records, question) {
   if (!Array.isArray(sentences)) return sentences;
   const lead = reaskLeadSentence(records, question);
   if (lead === null) return sentences;
+  sentences = dropCaseSentences(sentences, records, question, REASK_PREFIX);
   const first = sentences[0]?.text;
   if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) return [lead, ...sentences.slice(1)];
   return [lead, ...sentences];
