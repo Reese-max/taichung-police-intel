@@ -176,6 +176,31 @@ def _repair_pairing(before, answer_body):
     return None
 
 
+# Speaker labels of non-police officials whose substantive reply sets a
+# boundary for the other_breaks=False path: a councilor who questions several
+# bureaus in a row must not have a police reply paired with a question an
+# earlier bureau already answered. 主席/議長 turns and labels such as 時間 or
+# 說明 carry none of these titles, so they never set a boundary.
+_OTHER_REPLY_TITLES = (
+    "執行長", "秘書長", "市長", "局長", "處長", "主委",
+    "主任", "科長", "所長", "隊長", "區長",
+)
+
+
+def _is_other_reply(members):
+    """An `other` block is a real reply by another official when a member
+    turn's speaker label carries a bureau title (never 警察) and the block's
+    joined text is substantive, so short hand-offs like 請警察局長說明 and
+    chair remarks do not count."""
+    if not any(
+            "警察" not in member["speaker"]
+            and any(title in member["speaker"]
+                    for title in _OTHER_REPLY_TITLES)
+            for member in members):
+        return False
+    return is_substantive("".join(member["text"] for member in members))
+
+
 def merge_qa_turns(turns, *, other_breaks=True, dropped=None):
     """Merge a flat turn list into one exchange per councilor run.
 
@@ -193,6 +218,16 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None):
     the shared term instead, else a substantive topic-free turn is used, else
     the next-longest reply is tried. Runs where no reply pairs on-topic yield
     nothing; their first_index is appended to `dropped` when it is a list.
+
+    With other_breaks=False, other officials' replies stay inside the run, so
+    the latest real reply by another titled official (see _OTHER_REPLY_TITLES)
+    that precedes a police reply and is itself followed by a turn of the same
+    councilor sets a boundary: only that councilor's turns after the boundary
+    and before the police reply may supply the question — the last turn
+    matching _QUESTION_RE, else the last substantive turn, else the reply is
+    skipped and the next-longest is tried — and _repair_pairing likewise sees
+    only turns after the boundary. With no such boundary (e.g. a mayor hands
+    the same question on to the police) pairing is unchanged.
     """
     blocks = []
     for turn in turns:
@@ -213,13 +248,15 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None):
             continue
         question_turns = [members]
         answer_turns = []
+        other_replies = []
         while index < len(blocks):
             next_key, next_members = blocks[index]
             if next_key == key or next_key[0] == "police":
                 (question_turns if next_key == key else answer_turns).append(
                     next_members)
             elif next_key[0] == "other" and not other_breaks:
-                pass
+                if _is_other_reply(next_members):
+                    other_replies.append(next_members[-1]["index"])
             else:
                 break
             index += 1
@@ -239,17 +276,37 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None):
         exchange = None
         for answer_turn in ranked:
             answer_body = _answer_body(joined(answer_turn))
-            preceding = [member for member in candidates
-                         if member["index"] < answer_turn[0]["index"]]
-            if preceding or candidates:
-                question_text = _skip_courtesy(
-                    (preceding[-1] if preceding else candidates[0])["text"])
+            police_index = answer_turn[0]["index"]
+            boundary = None
+            for reply_index in other_replies:
+                if reply_index < police_index and any(
+                        reply_index < member["index"] < police_index
+                        for turn in question_turns for member in turn):
+                    boundary = reply_index
+            if boundary is None:
+                preceding = [member for member in candidates
+                             if member["index"] < police_index]
+                if preceding or candidates:
+                    question_text = _skip_courtesy(
+                        (preceding[-1] if preceding else candidates[0])[
+                            "text"])
+                else:
+                    question_text = joined(question_turn)
+                before = [member for turn in question_turns for member in turn
+                          if member["index"] < police_index]
             else:
-                question_text = joined(question_turn)
+                before = [member for turn in question_turns for member in turn
+                          if boundary < member["index"] < police_index]
+                question_member = next(
+                    (member for member in reversed(before)
+                     if _QUESTION_RE.search(member["text"])),
+                    next((member for member in reversed(before)
+                          if is_substantive(member["text"])), None))
+                if question_member is None:
+                    continue
+                question_text = _skip_courtesy(question_member["text"])
             answer_text = answer_body
             if _conflict(question_text, answer_body):
-                before = [member for turn in question_turns for member in turn
-                          if member["index"] < answer_turn[0]["index"]]
                 repaired = _repair_pairing(before, answer_body)
                 if repaired is None:
                     continue
