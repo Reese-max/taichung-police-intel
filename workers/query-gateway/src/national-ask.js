@@ -7,6 +7,7 @@ import { councilWrittenTopicSentence, councilQaTopicSentence, councilQaCouncilor
 import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGapSentences, replyStatusLabel, applyPendingReplyLead, asksAboutReply } from "./national-reply-gap.js";
 import { askedCouncilTerms, stripCouncilTerms, councilTermSentences, relativeTermContext, pinRelativeTerms, newTermStatus } from "./national-council-terms.js";
+import { askedCouncilSession, resolveCouncilSession, stripCouncilSession, sessionKey, sessionLabel } from "./national-council-session.js";
 import { applyFollowupCommitmentLead } from "./national-followup-lead.js";
 import { applyReaskLead } from "./national-reask-lead.js";
 import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence, uncoveredJudgmentSentence, uncoveredBudgetSentence, uncoveredPersonalDataSentence, uncoveredPersonnelSentence, uncoveredInternalDocSentence, uncoveredContactSentence, uncoveredTrafficCaseSentence, uncoveredRemedySentence, uncoveredOversightSentence, uncoveredForeignSentence, uncoveredServiceSentence, uncoveredOfficialsSentence, uncoveredCouncilorProfileSentence, interpretationBeyondLastSentence, cibCaseNewsTitleOnlySentence } from "./national-empty-hint.js";
@@ -1042,8 +1043,28 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     }
   }
 
+  // 會期（第N次定期會／上個會期）比照會議種類與分局成為搜尋條件：只對六都生效；查庫失敗、
+  // 沒有議會紀錄或紀錄沒有會期標示時維持原行為，由下方答句說明。
+  let sessionAsked = null, sessionResolved = null, sessionCity;
+  if (councilScope && env.NATIONAL_DB) {
+    sessionCity = rulesFilters(resolvedQuestion).jurisdiction;
+    if (CROSS_CITY_JURISDICTIONS.includes(sessionCity)) {
+      const asked = askedCouncilSession(question);
+      if (asked !== null) {
+        sessionAsked = asked;
+        try { sessionResolved = await resolveCouncilSession(env.NATIONAL_DB, { asked, city: sessionCity, day: taipeiDay() }); }
+        catch { /* 查庫失敗就維持原解析，不改任何行為。 */ }
+      }
+    }
+  }
+  const sessionActive = sessionResolved?.status === "ok";
+  // 會期取代屆期成為期間：組搜尋條件的文字先移除會期字眼，問句本身不改（standalone_question 保留）。
+  const forSearch = text => sessionActive ? stripCouncilSession(text) : text;
+  // impliedDateRange 一律吃解析後的 filters.jurisdiction；呼叫方傳入 forSearch 後的問句文字。
+  const impliedFiltersRange = (question, day, filters) => impliedDateRange(question, day, filters.jurisdiction);
+
   const workersAi = usesWorkersAi(env), parseModel = workersAi ? PARSE_MODEL_NAME : MODEL;
-  let filters = rulesFiltersWithPeriod(resolvedQuestion, taipeiDay()), parser = { kind: "rules" }, modelSnippet, fetchError, llmFilters;
+  let filters = rulesFiltersWithPeriod(forSearch(resolvedQuestion), taipeiDay()), parser = { kind: "rules" }, modelSnippet, fetchError, llmFilters;
   const llmRetry = { drop_date_range: false, split_keyword: false };
   const ruleTopic = filters.topic;
   const ruleJurisdiction = filters.jurisdiction;
@@ -1069,8 +1090,8 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
           const candidate = termPin === null ? parsed.standaloneQuestion : pinRelativeTerms(parsed.standaloneQuestion, termPin.current);
           if (termPin === null) question = candidate;
           else {
-            const pinnedPeriod = rulesFiltersWithPeriod(question, day);
-            const candidatePeriod = rulesFiltersWithPeriod(candidate, day);
+            const pinnedPeriod = rulesFiltersWithPeriod(forSearch(question), day);
+            const candidatePeriod = rulesFiltersWithPeriod(forSearch(candidate), day);
             if (candidatePeriod.from === pinnedPeriod.from && candidatePeriod.to === pinnedPeriod.to) question = candidate;
           }
         }
@@ -1078,9 +1099,15 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         // In the records 全國 means the national agencies only, but the model also writes it for 全台灣; the rules set it when the question says 全國.
         if (filters.jurisdiction === "全國") delete filters.jurisdiction;
         if (filters.jurisdiction === undefined && ruleJurisdiction !== undefined) filters.jurisdiction = ruleJurisdiction;
+<<<<<<< HEAD
         if (filters.from === undefined && filters.to === undefined) Object.assign(filters, impliedDateRange(question, day, filters.jurisdiction));
         // 相對屆期被釘到明確屆數、或追問指明期間時，期間由改寫後的問句決定，模型自造的日期不能留著。
         if (termPin !== null || periodOnlyFollowup) Object.assign(filters, impliedDateRange(question, day, filters.jurisdiction));
+=======
+        if (filters.from === undefined && filters.to === undefined) Object.assign(filters, impliedFiltersRange(forSearch(question), day, filters));
+        // 相對屆期被釘到明確屆數後，期間由改寫後的問句決定，模型自造的日期不能留著。
+        if (termPin !== null) Object.assign(filters, impliedFiltersRange(forSearch(question), day, filters));
+>>>>>>> main
         if (councilScope && !/提案|議案|法案|修法/.test(question)) {
           const askedTerms = askedCouncilTerms(question, filters.jurisdiction, day);
           if (askedTerms.length > 0) { filters.from = askedTerms[0].from; filters.to = askedTerms[askedTerms.length - 1].to; }
@@ -1093,8 +1120,17 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         if (filters.topic === "police" && typeof filters.q === "string" && /^(?:警政|警察|治安)$/.test(filters.q.trim())) delete filters.q;
         if ((STATS_BULLETIN_QUESTION.test(question) && !STATS_BULLETIN_EXCLUDE.test(question)) || (PRESS_RELEASE_QUESTION.test(question) && !PRESS_RELEASE_EXCLUDE.test(question)) || (FRAUD_STATISTIC_QUESTION.test(question) && !FRAUD_STATISTIC_EXCLUDE.test(question)) || (DATASET_QUESTION.test(question) && !DATASET_EXCLUDE.test(question)) || (LAW_ORDER_QUESTION.test(question) && !LAW_ORDER_EXCLUDE.test(question)) || (LAW_DRAFT_QUESTION.test(question) && !LAW_DRAFT_EXCLUDE.test(question)) || (CONSTITUTIONAL_JUDGMENT_QUESTION.test(question) && !CONSTITUTIONAL_JUDGMENT_EXCLUDE.test(question)) || (CONSTITUTIONAL_INTERPRETATION_QUESTION.test(question) && !CONSTITUTIONAL_INTERPRETATION_EXCLUDE.test(question)) || (CIB_CASE_NEWS_QUESTION.test(question) && !CIB_CASE_NEWS_EXCLUDE.test(question)) || lawOrderName(question) !== null
           // 「某議員提過哪些提案」: q is then the name alone, but bill titles do not name the proposer; the rules ask by proposer.
-          || (filters.q === councilorNameFromQuestion(question) && /提案|議案/.test(question))) filters = rulesFilters(question);
+          || (filters.q === councilorNameFromQuestion(question) && /提案|議案/.test(question))) filters = rulesFilters(forSearch(question));
         filters = billPoliceTopic(genericPoliceCouncilTopic(filters, question, councilScope), councilType);
+        if (sessionActive) {
+          // 會期已是搜尋條件：模型把會期寫進關鍵字或自造日期都要拿掉。
+          if (typeof filters.q === "string") {
+            const q = stripCouncilSession(filters.q).replace(/定期大會|定期會|臨時大會|臨時會|會期/g, "").replace(/^[\s，。！？、,.!?：:]+|[\s，。！？、,.!?：:]+$/g, "").trim();
+            if (q === "") delete filters.q; else filters.q = q;
+          }
+          const named = impliedDateRange(forSearch(question), day, filters.jurisdiction, { vague: false });
+          if (named.from === undefined && named.to === undefined) { delete filters.from; delete filters.to; }
+        }
         parser = { kind: "llm", model: parseModel }; }
       catch (error) {
         modelSnippet = error?.modelSnippet;
@@ -1141,6 +1177,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     let widened = widenedCursors.has(options?.cursor);
     if (searchType !== null && !widened) url.searchParams.set("council_type", searchType);
     if (meeting !== null && options?.anyMeeting !== true) url.searchParams.set("meeting", meeting);
+    if (sessionActive && options?.anySession !== true) url.searchParams.set("session", sessionKey(sessionResolved.session));
     if (options?.anyPrecinct !== true) for (const precinct of precincts) url.searchParams.append("precinct", precinct);
     if (policeBureau && options?.anyBureau !== true) url.searchParams.set("bureau", "police");
     url.searchParams.set("limit", String(Number.isSafeInteger(options?.limit) && options.limit >= 1 ? options.limit : 20));
@@ -1167,7 +1204,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   };
   // 問句自己寫出的期間（非裸「最近／近期」、非模型自造）在期間內查不到時不再放寬到不限日期：
   // 後面改為說明期間內無紀錄，另報不限日期時的筆數與最新日期。提案類多半沒日期，維持原放寬。
-  const namedPeriod = impliedDateRange(question, taipeiDay(), filters.jurisdiction, { vague: false });
+  const namedPeriod = impliedDateRange(forSearch(question), taipeiDay(), filters.jurisdiction, { vague: false });
   const keepPeriod = councilScope === true && filters.kind === undefined && !/提案|議案|法案|修法/.test(question)
     && (namedPeriod.from !== undefined || namedPeriod.to !== undefined)
     && (filters.from !== undefined || filters.to !== undefined);
@@ -1294,7 +1331,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       termSorted = termSort === "term";
       notice += " 因許多紀錄缺少日期，已捨棄日期範圍重試。";
     } else {
-      filters = rulesFiltersWithPeriod(rulesQuestion, taipeiDay());
+      filters = rulesFiltersWithPeriod(forSearch(rulesQuestion), taipeiDay());
       parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS", llm_filters: llmFilters, llm_retry: llmRetry };
       console.error("national ask fallback: MODEL_NO_RESULTS");
       search = await searchWith(filters);
@@ -1302,7 +1339,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       result = await search.json();
     }
   } else if (parser.kind === "llm" && result.records.length === 0) {
-    filters = rulesFiltersWithPeriod(rulesQuestion, taipeiDay());
+    filters = rulesFiltersWithPeriod(forSearch(rulesQuestion), taipeiDay());
     parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS", llm_filters: llmFilters, llm_retry: llmRetry };
     console.error("national ask fallback: MODEL_NO_RESULTS");
     search = await searchWith(filters);
@@ -2115,6 +2152,34 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     }
     if (meetingSentence !== null) answer.sentences.splice(1, 0, meetingSentence);
   }
+  if (sessionAsked !== null && sessionResolved !== null) {
+    const sessionNotes = [];
+    if (sessionResolved.status === "ok") {
+      const label = sessionLabel(sessionResolved.session);
+      if (sessionAsked.relative === true) {
+        const example = sessionResolved.session.number > 1
+          ? `，例如「${sessionLabel({ term: sessionResolved.session.term, number: sessionResolved.session.number - 1, type: sessionResolved.session.type })}」` : "";
+        sessionNotes.push(`問句的「${sessionAsked.phrase}」以本站收錄質詢紀錄的最近一次定期會「${label}」（紀錄日期 ${sessionResolved.first} 至 ${sessionResolved.last}）查詢；要查其他會期請直接寫屆次${example}。`);
+      }
+      if (result.records.length === 0) {
+        let text = `本站查不到「${label}」符合條件的紀錄，因此不列出其他會期的紀錄。`;
+        try {
+          const anySession = await searchWith(filters, undefined, { anySession: true });
+          if (anySession.ok) {
+            const found = await anySession.json();
+            if (Array.isArray(found.records) && found.records.length > 0) {
+              const n = Number.isSafeInteger(found.total) ? found.total : found.records.length;
+              text += `其他會期另有 ${n}${found.total_capped === true ? "+" : ""} 筆；要看請改問不限會期。`;
+            }
+          }
+        } catch { /* A failed count keeps the plain note. */ }
+        sessionNotes.push(text);
+      }
+    } else if (sessionResolved.status === "unlabelled") {
+      sessionNotes.push(`${sessionCity}的質詢紀錄沒有標示會期，無法只列出「${sessionAsked.phrase}」，以下未依會期篩選，請以紀錄日期與官方原文判斷。`);
+    }
+    sessionNotes.forEach((text, index) => answer.sentences.splice(1 + index, 0, { text, record_ids: [] }));
+  }
   if (termPin !== null) {
     const gap = termPin.catalog === 0 ? "本站還沒有這一屆的質詢紀錄"
       : `本站還沒有這一屆的警察局答復，只有 ${termPin.catalog} 筆質詢目錄（只有標題、日期與議員）`;
@@ -2203,7 +2268,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       }
     }
   }
-  return reply({ parser, filters, standalone_question: question, records: responseRecords, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...(billSessionEmpty ? { total: responseRecords.length, total_capped: false } : total), ...(councilScope ? { scope: "council" } : {}), ...(resultCouncilType !== null ? { council_type: resultCouncilType } : {}), ...(meeting !== null ? { meeting } : {}), ...(precincts.length > 0 ? { precincts } : {}), ...(policeBureau ? { bureau: "police" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
+  return reply({ parser, filters, standalone_question: question, records: responseRecords, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...(billSessionEmpty ? { total: responseRecords.length, total_capped: false } : total), ...(councilScope ? { scope: "council" } : {}), ...(resultCouncilType !== null ? { council_type: resultCouncilType } : {}), ...(meeting !== null ? { meeting } : {}), ...(sessionActive ? { session: sessionKey(sessionResolved.session) } : {}), ...(precincts.length > 0 ? { precincts } : {}), ...(policeBureau ? { bureau: "police" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
 }
 
 export async function handleNationalAskUsage(request, env, responseJson) {
