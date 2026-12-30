@@ -1,5 +1,6 @@
 import { councilSynonyms } from "./national-synonyms.js";
 import { BILL_KINDS, INTERPELLATION_KINDS, COUNCIL_MEETINGS } from "./national-council-type.js";
+import { DISTRICTS_BY_CITY, districtCondition } from "./national-district.js";
 import { PRECINCT_NAMES, precinctSpellings } from "./national-precinct.js";
 import { parseSessionKey, sessionNeedle, sessionUrlNeedles } from "./national-council-session.js";
 // Public metadata only. The national store is independent of publication snapshots.
@@ -136,6 +137,14 @@ function searchQuery(params, feed = false) {
     // Records whose case_number names a different meeting are dropped; null or unlabelled ones stay.
     conditions.push(`((${meeting.own.map(() => "instr(COALESCE(r.case_number, ''), ?) > 0").join(" OR ")}) OR (${meeting.other.map(() => "instr(COALESCE(r.case_number, ''), ?) = 0").join(" AND ")}))`);
     values.push(...meeting.own, ...meeting.other);
+  }
+  if (params.has("district")) {
+    const names = params.getAll("district"), city = params.get("jurisdiction");
+    if (!scopeCouncil || names.length > 3 || !Object.hasOwn(DISTRICTS_BY_CITY, city)
+      || names.some(name => !DISTRICTS_BY_CITY[city].includes(name))) throw new Error("invalid district");
+    const matches = names.map(name => districtCondition(name, city));
+    conditions.push("(" + matches.map(match => match.sql).join(" OR ") + ")");
+    values.push(...matches.flatMap(match => match.values));
   }
   if (params.has("precinct")) {
     const precincts = params.getAll("precinct");
