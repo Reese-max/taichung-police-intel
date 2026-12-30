@@ -76,6 +76,11 @@ class Store:
                           + sql_value(source_id) + " ORDER BY external_id")
         return [(row["external_id"], row["outcome"]) for row in rows]
 
+    def stored_titles(self, source_id):
+        rows = self.query("SELECT external_id, title FROM records WHERE source_id="
+                          + sql_value(source_id) + " ORDER BY external_id")
+        return {row["external_id"]: row["title"] for row in rows}
+
     def existing_hashes(self, source_id, external_ids):
         found = {}
         values = [sql_value(v) for v in external_ids]

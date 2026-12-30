@@ -247,6 +247,7 @@ def main():
                 if (adapter_name == "tnn_qa" and not args.backfill
                         and not args.dry_run and store is not None):
                     options["stored_outcomes"] = store.stored_outcomes(source["national_source_id"])
+                    options["stored_titles"] = store.stored_titles(source["national_source_id"])
                 if adapter_name in ("npa_stats", "npa_news"):
                     options["today"] = datetime.now(timezone.utc).date()
                 if adapter_name == "tao_qa" and not args.backfill:
