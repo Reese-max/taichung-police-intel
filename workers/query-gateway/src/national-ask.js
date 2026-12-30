@@ -2114,7 +2114,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         councilTermsApplied = true;
         const termSentences = usesReplyPool(question)
           ? replyTermSentences(groups, question, filters.q ?? "")
-          : councilTermSentences(groups);
+          : councilTermSentences(groups, question);
         const omitted = councilTerms.slice(0, councilTerms.length - used.length);
         const kept = answer.sentences.filter(sentence =>
           (Array.isArray(sentence?.record_ids) && sentence.record_ids.length === 0)
