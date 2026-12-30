@@ -11,7 +11,7 @@ from national.qa_shared import topic_reply_conflict
 from national.store import ROOT, SqliteStore, sql_value
 from national.txg_qa import topic_exchanges
 
-from test_national_sync_txg_qa import NationalSyncTxgQaTests
+from tests.test_national_sync_txg_qa import NationalSyncTxgQaTests
 
 
 PID = "0f8e6b1c-2d3a-4b5c-9d7e-1a2b3c4d5e6f"
