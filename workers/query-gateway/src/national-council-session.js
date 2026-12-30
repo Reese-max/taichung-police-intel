@@ -3,7 +3,7 @@
 // the session a question names and the sessions stored labels carry. national.js imports this
 // file, so it may only import national-council-type.js (never national.js: import cycle).
 
-const NUM = "[0-9０-９]{1,2}|[一二三四五六七八九十]{1,3}";
+export const NUM = "[0-9０-９]{1,2}|[一二三四五六七八九十]{1,3}";
 // 定期會/定期大會/會期 are regular sessions; 臨時會/臨時大會 are extra.
 const EXPLICIT_RE = new RegExp(`(?:第(${NUM})屆的?)?第(${NUM})次(定期大會|定期會|臨時大會|臨時會|會期)`);
 const RELATIVE_RE = /(?:最近|最新|上|前|這|本|此)一?[個次]?(?:會期|定期會|定期大會)/g;
@@ -11,10 +11,10 @@ const ORDINAL_RE = new RegExp(`第(?:${NUM})次`, "g");
 const LABEL_RE = new RegExp(`第(${NUM})屆第(${NUM})次(定期大會|定期會|臨時大會|臨時會)`);
 // Bill questions keep their own session handling; 下次/每個/各會期 and 可能/預測 phrasing
 // talks about sessions that have not happened yet or about every session, not one named session.
-const EXCLUDED = /提案|議案|法案|修法|上上|每個會期|各會期|下次|下一次|下會期|下個會期|下一個會期|可能被問|會被問|可能問|可能會問|預測/;
+export const EXCLUDED = /提案|議案|法案|修法|上上|每個會期|各會期|下次|下一次|下會期|下個會期|下一個會期|可能被問|會被問|可能問|可能會問|預測/;
 
 const CHINESE_DIGIT = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
-function numeral(value) {
+export function numeral(value) {
   if (/^[0-9０-９]+$/.test(value)) {
     const n = Number([...value].map(char => /[０-９]/.test(char) ? char.charCodeAt(0) - 0xFF10 : char).join(""));
     return n >= 1 && n <= 99 ? n : NaN;
@@ -113,12 +113,11 @@ function parseSessionLabel(label) {
 // 1100 days: relative phrases land on the newest regular session that has council_qa rows
 // (catalog-only kinds do not prove a session has answers); an explicit 第N屆第N次 names its
 // session even when nothing was stored for it.
-export async function resolveCouncilSession(db, { asked, city, day } = {}) {
+export async function storedCouncilSessions(db, { city, day }) {
   const since = new Date(Date.parse(day + "T00:00:00Z") - 1100 * 86400000).toISOString().slice(0, 10);
   const grouped = await db.prepare("SELECT CASE WHEN source_id = 'N-COUNCIL-KHH-CAT' THEN title WHEN source_id = 'N-COUNCIL-TNN-QA' THEN substr(official_url, 1, instr(official_url || '#', '#') - 1) ELSE case_number END AS label, kind, MIN(event_date) AS first, MAX(event_date) AS last, COUNT(*) AS n FROM records WHERE jurisdiction = ? AND event_date >= ? AND event_date <= ? AND kind IN ('council_qa','council_transcript','council_written_interpellation') GROUP BY label, kind")
     .bind(city, since, day).all();
   const rows = Array.isArray(grouped?.results) ? grouped.results : [];
-  if (rows.length === 0) return { status: "none" };
   const sessions = new Map();
   let unlabelledTainanQa = false;
   for (const row of rows) {
@@ -137,15 +136,27 @@ export async function resolveCouncilSession(db, { asked, city, day } = {}) {
     if (row.kind === "council_qa") entry.qa = true;
     sessions.set(key, entry);
   }
+  return { rowCount: rows.length, sessions, unlabelledTainanQa };
+}
+
+export function newestRegularSessions(sessions) {
+  const regular = [...sessions.values()].filter(entry => entry.session.type === "regular");
+  const withQa = regular.filter(entry => entry.qa);
+  return (withQa.length ? withQa : regular)
+    .sort((a, b) => b.session.term - a.session.term || b.session.number - a.session.number)
+    .map(entry => entry.session);
+}
+
+export async function resolveCouncilSession(db, { asked, city, day } = {}) {
+  const { rowCount, sessions, unlabelledTainanQa } = await storedCouncilSessions(db, { city, day });
+  if (rowCount === 0) return { status: "none" };
   if (sessions.size === 0) return { status: "unlabelled" };
   const newest = entries => entries.sort((a, b) => b.session.term - a.session.term || b.session.number - a.session.number)[0];
   let resolved;
   if (asked.relative === true) {
-    const regular = [...sessions.values()].filter(entry => entry.session.type === "regular");
-    const withQa = regular.filter(entry => entry.qa);
-    const pool = withQa.length > 0 ? withQa : regular;
-    if (pool.length === 0) return { status: "unlabelled" };
-    resolved = newest(pool);
+    const session = newestRegularSessions(sessions)[0];
+    if (!session) return { status: "unlabelled" };
+    resolved = sessions.get(sessionKey(session));
   } else if (asked.term !== null) {
     resolved = sessions.get(sessionKey({ term: asked.term, number: asked.number, type: asked.type }))
       ?? (unlabelledTainanQa ? null : { session: { term: asked.term, number: asked.number, type: asked.type }, first: null, last: null });
