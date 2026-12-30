@@ -1048,6 +1048,8 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   const sessionActive = sessionResolved?.status === "ok";
   // 會期取代屆期成為期間：組搜尋條件的文字先移除會期字眼，問句本身不改（standalone_question 保留）。
   const forSearch = text => sessionActive ? stripCouncilSession(text) : text;
+  // impliedDateRange 一律吃解析後的 filters.jurisdiction；呼叫方傳入 forSearch 後的問句文字。
+  const impliedFiltersRange = (question, day, filters) => impliedDateRange(question, day, filters.jurisdiction);
 
   const workersAi = usesWorkersAi(env), parseModel = workersAi ? PARSE_MODEL_NAME : MODEL;
   let filters = rulesFiltersWithPeriod(forSearch(resolvedQuestion), taipeiDay()), parser = { kind: "rules" }, modelSnippet, fetchError, llmFilters;
@@ -1084,9 +1086,9 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         // In the records 全國 means the national agencies only, but the model also writes it for 全台灣; the rules set it when the question says 全國.
         if (filters.jurisdiction === "全國") delete filters.jurisdiction;
         if (filters.jurisdiction === undefined && ruleJurisdiction !== undefined) filters.jurisdiction = ruleJurisdiction;
-        if (filters.from === undefined && filters.to === undefined) Object.assign(filters, impliedDateRange(forSearch(question), day, filters.jurisdiction));
+        if (filters.from === undefined && filters.to === undefined) Object.assign(filters, impliedFiltersRange(forSearch(question), day, filters));
         // 相對屆期被釘到明確屆數後，期間由改寫後的問句決定，模型自造的日期不能留著。
-        if (termPin !== null) Object.assign(filters, impliedDateRange(forSearch(question), day, filters.jurisdiction));
+        if (termPin !== null) Object.assign(filters, impliedFiltersRange(forSearch(question), day, filters));
         if (councilScope && !/提案|議案|法案|修法/.test(question)) {
           const askedTerms = askedCouncilTerms(question, filters.jurisdiction, day);
           if (askedTerms.length > 0) { filters.from = askedTerms[0].from; filters.to = askedTerms[askedTerms.length - 1].to; }
