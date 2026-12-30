@@ -40,7 +40,7 @@ import { COUNCIL_TOPIC_TERMS, councilTopicTerms, councilTopicLabels, mainCouncil
 import { asciiDigits, explicitPeriod, stripExplicitPeriod, relativeSpanRange, stripRelativeSpans, bareMonthPeriod, stripBareMonths, rewriteOlderRelativeDates } from "./national-asked-period.js";
 import { splitFollowupPeriod, stripPeriods, relativeToNamedTerm, monthWithPreviousYear } from "./national-followup-period.js";
 import { addDistrictCity, districtsFromQuestion, stripDistricts, swapDistrict } from "./national-district.js";
-import { precinctsFromQuestion, stripPrecincts } from "./national-precinct.js";
+import { precinctsFromQuestion, precinctNoun, stripPrecincts, stripPoliceUnits } from "./national-precinct.js";
 import { namedCouncilCities, replaceCityLists, mergeCityAnswers } from "./national-named-cities.js";
 import { namedCouncilYears, replaceYearLists } from "./national-named-years.js";
 import { namedCouncilors, replaceCouncilorLists } from "./national-named-councilors.js";
@@ -1210,7 +1210,11 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   }
   const sessionActive = sessionResolved?.status === "ok";
   // 會期取代屆期成為期間：組搜尋條件的文字先移除會期字眼，問句本身不改（standalone_question 保留）。
-  const forSearch = text => stripDistricts(sessionActive ? stripCouncilSession(text) : text, namedDistricts);
+  const forSearch = text => {
+    const stripped = stripDistricts(sessionActive ? stripCouncilSession(text) : text, namedDistricts);
+    // 具名大隊／直屬隊已是 precinct 搜尋條件，單位名稱不能留進關鍵字或主題詞。
+    return councilScope ? stripPoliceUnits(stripped) : stripped;
+  };
   // impliedDateRange 一律吃解析後的 filters.jurisdiction；呼叫方傳入 forSearch 後的問句文字。
   const impliedFiltersRange = (question, day, filters) => impliedDateRange(question, day, filters.jurisdiction);
 
@@ -1323,7 +1327,21 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     plainTopicKeyword = { original: filters.q, topic };
     return { ...filters, q: topic };
   };
-  filters = plainTopicFilters(filters);
+  // 問句點名非分局單位（交通大隊、刑大、婦幼隊…）時，單位名稱是 precinct 條件而非關鍵字；
+  // 模型可能把它寫進 q，這裡拿掉後若什麼條件都不剩，改查警政主題讓 precinct 條件自己篩。
+  const policeUnitFilters = filters => {
+    if (councilScope !== true || !precinctsFromQuestion(question).some(name => !name.endsWith("分局"))) return filters;
+    const stripped = { ...filters };
+    if (typeof stripped.q === "string") {
+      stripped.q = stripPoliceUnits(stripped.q);
+      if (stripped.q === "") delete stripped.q;
+    }
+    const next = genericPoliceCouncilTopic(stripped, question, councilScope);
+    if (next.q === undefined && next.topic === undefined && next.proposer === undefined && next.kind === undefined
+      && !/提案|議案|法案|修法/.test(question)) return { ...next, topic: "police" };
+    return next;
+  };
+  filters = plainTopicFilters(policeUnitFilters(filters));
   // Where the user's words leave open which 嘉義 or 新竹, a search that finds nothing in the one is repeated in the other.
   const bareName = parser.kind === "llm" ? /^(?:嘉義|新竹)/.exec(filters.jurisdiction)?.[0] : undefined;
   let firstPlace, twin, rulesQuestion = question;
@@ -1515,7 +1533,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       termSorted = termSort === "term";
       notice += " 因許多紀錄缺少日期，已捨棄日期範圍重試。";
     } else {
-      filters = plainTopicFilters(rulesFiltersWithPeriod(forSearch(rulesQuestion), taipeiDay()));
+      filters = plainTopicFilters(policeUnitFilters(rulesFiltersWithPeriod(forSearch(rulesQuestion), taipeiDay())));
       parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS", llm_filters: llmFilters, llm_retry: llmRetry };
       console.error("national ask fallback: MODEL_NO_RESULTS");
       search = await searchWith(filters);
@@ -1523,7 +1541,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       result = await search.json();
     }
   } else if (parser.kind === "llm" && result.records.length === 0) {
-    filters = plainTopicFilters(rulesFiltersWithPeriod(forSearch(rulesQuestion), taipeiDay()));
+    filters = plainTopicFilters(policeUnitFilters(rulesFiltersWithPeriod(forSearch(rulesQuestion), taipeiDay())));
     parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS", llm_filters: llmFilters, llm_retry: llmRetry };
     console.error("national ask fallback: MODEL_NO_RESULTS");
     search = await searchWith(filters);
@@ -1711,7 +1729,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
             result.total = result.records.length;
             result.total_capped = false;
           }
-          notice += ` 提到「${precincts.join("、")}」的紀錄裡查不到關鍵字「${keyword}」，已改列提到該分局的紀錄。`;
+          notice += ` 提到「${precincts.join("、")}」的紀錄裡查不到關鍵字「${keyword}」，已改列提到該${precinctNoun(precincts)}的紀錄。`;
         }
       }
     }
@@ -2477,10 +2495,10 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   const older = councilScope && !/提案|議案|法案|修法/.test(question) ? olderTerm(question, filters.jurisdiction, taipeiDay()) : null;
   if (older !== null) answer.sentences.splice(1, 0, { text: `問句的「${older.phrase}」以第${older.term}屆（${older.from} 至 ${older.to}）查詢；要查其他屆請直接寫屆次。`, record_ids: [] });
   if (precincts.length > 0 && result.records.length === 0) {
-    const named = precincts.join("、");
+    const named = precincts.join("、"), noun = precinctNoun(precincts);
     let text = councilorName === null
-      ? `本站查不到提到「${named}」的紀錄，因此不列出其他分局的紀錄。`
-      : `本站查不到${councilorName}議員提到「${named}」的紀錄，因此不列出其他分局的紀錄。`;
+      ? `本站查不到提到「${named}」的紀錄，因此不列出其他${noun}的紀錄。`
+      : `本站查不到${councilorName}議員提到「${named}」的紀錄，因此不列出其他${noun}的紀錄。`;
     try {
       const wideFilters = { ...filters };
       if (typeof wideFilters.q === "string") {
@@ -2493,7 +2511,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         const found = await anyPrecinct.json();
         if (Array.isArray(found.records) && found.records.length > 0) {
           const n = Number.isSafeInteger(found.total) ? found.total : found.records.length;
-          text += `不限分局時另有 ${n}${found.total_capped === true ? "+" : ""} 筆；要看請改問不限分局。`;
+          text += `不限${noun}時另有 ${n}${found.total_capped === true ? "+" : ""} 筆；要看請改問不限${noun}。`;
         }
       }
     } catch { /* A failed count keeps the plain note. */ }
