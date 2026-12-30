@@ -34,6 +34,7 @@ import { COUNCIL_TOPIC_TERMS, councilTopicTerms, mainCouncilTopic } from "./nati
 import { asciiDigits, explicitPeriod, stripExplicitPeriod } from "./national-asked-period.js";
 import { precinctsFromQuestion, stripPrecincts } from "./national-precinct.js";
 import { namedCouncilCities, replaceCityLists, mergeCityAnswers } from "./national-named-cities.js";
+import { namedCouncilors, replaceCouncilorLists } from "./national-named-councilors.js";
 
 export const MODEL = "MiniMax-M2.7";
 export const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
@@ -539,17 +540,20 @@ function resolve(current, previous) {
   }
   const rest = followupRest(current);
   if (!rest) return current;
-  const name = councilorNameFromQuestion(rest);
+  const names = namedCouncilors(rest);
+  const name = names.length ? names.join("、") : councilorNameFromQuestion(rest);
   if (name !== null) {
-    const nameStripped = rest.replace(name, "").replace(/[市縣]?議員/g, "");
+    const nameStripped = names.length ? replaceCouncilorLists(rest, "") : rest.replace(name, "").replace(/[市縣]?議員/g, "");
     const remaining = nameStripped.replace(/[的呢？?！!。，,\s]/g, "");
     if (remaining === "" || topiclessFollowup(nameStripped)) {
+      const replacement = names.length ? (() => { const marked = replaceCouncilorLists(rest, "\0"); const index = marked.indexOf("\0"); return rest.slice(index, rest.length - (marked.length - index - 1)); })() : `${name}議員`;
+      if (namedCouncilors(previous).length) return replaceCouncilorLists(previous, replacement);
       const previousName = councilorNameFromQuestion(previous);
-      if (previousName !== null) return previous.replace(previousName, name);
+      if (previousName !== null) return names.length ? previous.replace(new RegExp(`${previousName}(?:市議員|縣議員|議員)?`), replacement) : previous.replace(previousName, name);
       const councilorPattern = /哪幾位議員|哪些議員|哪位議員|哪個議員|議員們|議員/;
-      if (councilorPattern.test(previous)) return previous.replace(councilorPattern, `${name}議員`);
-      if (JURISDICTION_TEXT.test(previous)) return previous.replace(JURISDICTION_TEXT, matched => matched + `${name}議員`);
-      return `${name}議員` + previous;
+      if (councilorPattern.test(previous)) return previous.replace(councilorPattern, replacement);
+      if (JURISDICTION_TEXT.test(previous)) return previous.replace(JURISDICTION_TEXT, matched => matched + replacement);
+      return replacement + previous;
     }
   }
   const time = timeOnlyFollowup(rest);
@@ -581,13 +585,13 @@ export function splitKeyword(q) {
 
 export const COMPOUND_SURNAMES = Object.freeze(["張簡", "張廖", "簡廖", "范姜", "歐陽", "司馬", "諸葛", "上官", "司徒", "皇甫", "東方", "公孫"]);
 export const COMMON_SURNAMES = "陳林黃張李王吳劉蔡楊許鄭謝郭洪曾邱廖賴周徐蘇葉莊呂江何蕭羅高潘簡朱鍾游彭詹胡施沈余盧梁趙顏柯翁魏孫戴范方宋鄧杜傅侯溫薛丁馬蔣唐卓藍馮姚石董紀歐程連古汪湯姜田康鄒白涂尤巫韓龔嚴袁黎金阮陸倪夏童邵柳錢";
-const RARE_SURNAMES = "秦闕應段冉苗牛于舒凌谷史尹甘邢莫賀熊耿武祝喻岳殷毛孔樊霍焦龐麥曲任左喬管丘章雷萬穆";
+export const RARE_SURNAMES = "秦闕應段冉苗牛于舒凌谷史尹甘邢莫賀熊耿武祝喻岳殷毛孔樊霍焦龐麥曲任左喬管丘章雷萬穆";
 
 const NAME_BLOCKED_CHARS = "議會市縣哪些幾位的各與和及跟或等問對答復覆名個多少有是被這那該此每";
 const NAME_BLOCKED_CITIES = Object.freeze(["臺北", "台北", "新北", "桃園", "臺中", "台中", "臺南", "台南", "高雄"]);
 const NAME_BLOCKED_WORDS = Object.freeze(["列出", "整理", "提供", "提案", "質詢", "發言", "關心", "關注", "追問", "查詢", "說明", "比較", "統計", "曾經", "曾質", "曾提", "曾關", "連續", "連任", "高度", "方面", "何時", "何種", "何人", "常常", "程度", "馬上", "黨", "區"]);
 
-function councilorNameCandidate(name, surnames = COMMON_SURNAMES) {
+export function councilorNameCandidate(name, surnames = COMMON_SURNAMES) {
   if (!surnames.includes(name[0]) && !COMPOUND_SURNAMES.includes(name.slice(0, 2))) return null;
   if ([...name].some(char => NAME_BLOCKED_CHARS.includes(char))) return null;
   if (NAME_BLOCKED_CITIES.some(city => name.includes(city))) return null;
@@ -957,25 +961,40 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   // 問題本文保留追問焦點，讓答復類句子對應題意，但搜尋只用沿用下來的條件，不再送模型產生不存在的關鍵字。
   const followupWithoutTopic = historyQuestions.length > 0 && topiclessFollowup(followupRest(rawQuestion) || rawQuestion);
   question = followupWithoutTopic ? `${resolvedQuestion}；${rawQuestion}` : resolvedQuestion;
-  const namedCities = singleCity || !asksCouncilRecords(resolvedQuestion) ? [] : namedCouncilCities(resolvedQuestion);
-  if (namedCities.length >= 2) {
-    const cities = namedCities.slice(0, 3), omitted = namedCities.slice(3);
-    const outcomes = await Promise.all(cities.map(async city => {
+  const fanOut = async (names, replace, by) => {
+    const selected = names.slice(0, 3), omitted = names.slice(3);
+    const outcomes = await Promise.all(selected.map(async name => {
+      const city = by === "councilor" ? `${name}議員` : name;
       const headers = new Headers({ "Content-Type": "application/json" });
       const ip = request.headers.get("CF-Connecting-IP");
       if (ip) headers.set("CF-Connecting-IP", ip);
+      const rewritten = replace(resolvedQuestion, by === "councilor" ? city : name);
       const body = followupWithoutTopic
-        ? { question: replaceCityLists(rawQuestion, city), history: [{ question: replaceCityLists(resolvedQuestion, city) }] }
-        : { question: replaceCityLists(resolvedQuestion, city) };
+        ? { question: by === "councilor" ? rawQuestion : replace(rawQuestion, name), history: [{ question: rewritten }] }
+        : { question: rewritten };
       try {
         const response = await handleNationalAsk(new Request(request.url, { method: "POST", headers, body: JSON.stringify(body) }), env, responseJson, { singleCity: true });
         if (!response.ok) return { city, data: null, response };
-        return { city, data: await response.json() };
+        let data = await response.json();
+        if (by === "councilor" && data.records.length && !data.records.some(record => typeof record.proposer === "string" && record.proposer.includes(name))) {
+          data = { ...data, records: [], total: 0, total_capped: false, next_cursor: null,
+            answer: { ...data.answer, sentences: [{ text: `查不到列名「${name}」議員的符合紀錄，不代表官方沒有紀錄；可改問這位議員的全部質詢，或放寬日期與主題。`, record_ids: [] }] } };
+        } else if (by === "councilor" && data.records.some(record => typeof record.proposer !== "string" || !record.proposer.includes(name))) {
+          // Never attribute a different councilor's record to this child.
+          const records = data.records.filter(record => typeof record.proposer === "string" && record.proposer.includes(name));
+          const ids = new Set(records.map(record => record.id));
+          data = { ...data, records, total: records.length, total_capped: true, answer: { ...data.answer, sentences: data.answer.sentences.filter(sentence => sentence.record_ids?.length && sentence.record_ids.every(id => ids.has(id))) } };
+        }
+        return { city, data };
       } catch { return { city, data: null }; }
     }));
     if (outcomes.every(({ data }) => data === null)) return outcomes.find(({ response }) => response)?.response ?? reply({ error: "NATIONAL_ASK_UNAVAILABLE" }, 503);
-    return reply(mergeCityAnswers(outcomes, { question: resolvedQuestion, omitted }), 200);
-  }
+    return reply(mergeCityAnswers(outcomes, { question: resolvedQuestion, omitted, by }), 200);
+  };
+  const namedCities = singleCity || !asksCouncilRecords(resolvedQuestion) ? [] : namedCouncilCities(resolvedQuestion);
+  if (namedCities.length >= 2) return fanOut(namedCities, replaceCityLists, "city");
+  const named = singleCity || !asksCouncilRecords(resolvedQuestion) ? [] : namedCouncilors(resolvedQuestion);
+  if (named.length >= 2) return fanOut(named, replaceCouncilorLists, "councilor");
   await recordVisitor(env, taipeiDay(), request.headers.get("CF-Connecting-IP") || "anonymous");
   const councilScope = asksCouncilRecords(question);
   const councilType = councilScope ? councilRecordType(question) : null;
