@@ -175,6 +175,11 @@ function searchQuery(params, feed = false) {
     if ([...proposer].length >= 3) {
       conditions.push("r.id IN (SELECT rowid FROM bill_people_fts WHERE bill_people_fts MATCH ?)");
       values.push('proposer : "' + proposer.replaceAll('"', '""') + '"');
+    } else if (scopeCouncil) {
+      // 兩字姓名進不了 FTS；議會範圍內把提案人清單的分隔符（、 ， , ； ; 空白）與「議員」
+      // 正規化成逗號後整名比對，「李中」才不會誤中「李中興」。
+      conditions.push("instr(',' || replace(replace(replace(replace(replace(replace(COALESCE(r.proposer, ''), '議員', ''), '、', ','), '，', ','), '；', ','), ';', ','), ' ', ',') || ',', ?) > 0");
+      values.push("," + proposer + ",");
     } else {
       if (!params.get("source_id")) throw new Error("short proposer requires source_id");
       conditions.push("r.proposer LIKE ? ESCAPE '\\'");
