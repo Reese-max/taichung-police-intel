@@ -1,5 +1,6 @@
-import { councilQaIntentPrefix, REASK_PREFIX } from "./national-forecast.js";
-import { FOLLOWUP_PHRASES, POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
+import { councilQaIntentPrefix, REASK_PREFIX, IMPROVEMENT_PLEDGE_PHRASES } from "./national-forecast.js";
+import { FOLLOWUP_PHRASES } from "./national-answer.js";
+import { councilTopicLabels } from "./national-topic-terms.js";
 import { classifyCommitment } from "./national-commitment-kind.js";
 import { topicScopedCase, dropCaseSentences } from "./national-council-case-list.js";
 
@@ -17,20 +18,19 @@ function buildReaskLead(records, question) {
     && typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date))
     .map(record => {
       const title = record.title.trim();
-      const colon = title.indexOf("：");
       return {
         record,
         name: record.proposer.trim().replace(/議員$/, ""),
         day: record.event_date.slice(0, 10),
-        topic: colon === -1 ? title : title.slice(colon + 1).trim(),
+        topic: title,
       };
     });
   let commitments = qa
     .filter(entry => {
-      const classified = classifyCommitment(entry.record.outcome, FOLLOWUP_PHRASES);
+      const classified = classifyCommitment(entry.record.outcome, [...FOLLOWUP_PHRASES, ...IMPROVEMENT_PLEDGE_PHRASES]);
       return classified !== null && classified.kind === "future";
     })
-    .map(entry => ({ ...entry, terms: POLICE_SUBTOPIC_TERMS.filter(term => entry.topic.includes(term)) }))
+    .map(entry => ({ ...entry, terms: councilTopicLabels(entry.topic) }))
     .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
   if (commitments.length === 0) return null;
   const compact = question.replace(/\s+/g, "");
@@ -41,21 +41,28 @@ function buildReaskLead(records, question) {
     commitments = commitments.filter(entry => entry.name === councilor);
     scope = `只計${councilor}議員，`;
   }
-  const pairs = commitments.map(commitment => ({
+  const comparable = commitments.filter(entry => entry.terms.length > 0);
+  const unrecognized = commitments.length - comparable.length;
+  const pairs = comparable.map(commitment => ({
     commitment,
     later: qa.filter(candidate => candidate.name === commitment.name
       && candidate.day > commitment.day
-      && commitment.terms.some(term => candidate.topic.includes(term))),
+      && commitment.terms.some(term => councilTopicLabels(candidate.topic).includes(term))),
   })).filter(pair => pair.later.length > 0);
   if (pairs.length === 0) {
-    return {
-      text: `依本頁紀錄查不到：${scope}${commitments.length} 筆含承諾用語的答復之後，都沒有同一議員再問同一警政詞的紀錄；市府後續辦理情形不在本站公開資料內。`,
+    if (comparable.length === 0) return {
+      text: `依本頁紀錄無法判斷：${scope}${commitments.length} 筆含承諾用語的答復，質詢摘錄沒有可辨識的警政主題，無法比對同一議員是否再追問；市府後續辦理情形不在本站公開資料內。`,
       record_ids: commitments.slice(0, 3).map(entry => entry.record.id),
+    };
+    return {
+      text: `依本頁紀錄查不到：${scope}${comparable.length} 筆含承諾用語的答復之後，都沒有同一議員再問同一警政詞的紀錄；市府後續辦理情形不在本站公開資料內。`
+        + (unrecognized ? `另有 ${unrecognized} 筆承諾的質詢摘錄沒有可辨識的警政主題，無法判斷是否再追問。` : ""),
+      record_ids: comparable.slice(0, 3).map(entry => entry.record.id),
     };
   }
   const { commitment, later } = pairs[0];
   const laterDates = [...new Set(later.map(entry => entry.day))].sort();
-  const shared = commitment.terms.filter(term => later.some(entry => entry.topic.includes(term)));
+  const shared = commitment.terms.filter(term => later.some(entry => councilTopicLabels(entry.topic).includes(term)));
   const cut = (value, limit) => {
     const chars = Array.from(value.split(/[「」\r\n]/, 1)[0].trim());
     return chars.length > limit ? chars.slice(0, limit - 1).join("") + "…" : chars.join("");

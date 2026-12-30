@@ -1,6 +1,6 @@
 import { POLICE_SUBTOPIC_TERMS, FOLLOWUP_PHRASES } from "./national-answer.js";
 import { classifyCommitment, excludedCommitmentNote } from "./national-commitment-kind.js";
-import { councilTopicLabels, rankCouncilTopics } from "./national-topic-terms.js";
+import { COUNCIL_TOPIC_LABELS, councilTopicLabels, rankCouncilTopics } from "./national-topic-terms.js";
 
 export const FORECAST_NOTE = "排序只依本頁質詢問答的出現次數，不代表一定會被問；請以各紀錄官方連結查證原文。";
 export const COUNCILOR_NOTE = "只統計本頁列出的質詢問答，不代表該議員全部質詢紀錄；請以各紀錄官方連結查證原文。";
@@ -435,9 +435,8 @@ export function councilQaRepeatSentence(records, options = {}) {
     const groups = new Map();
     pool.forEach((record, index) => {
       const name = record.proposer.trim();
-      const question = questionOf(record);
-      POLICE_SUBTOPIC_TERMS.forEach((term, termIndex) => {
-        if (!question.includes(term)) return;
+      councilTopicLabels(record.title).forEach(term => {
+        const termIndex = COUNCIL_TOPIC_LABELS.indexOf(term);
         const key = JSON.stringify([name, term]);
         let group = groups.get(key);
         if (!group) {
@@ -489,8 +488,8 @@ export function councilQaRepeatSentence(records, options = {}) {
   for (const record of pool) {
     if (seen.has(record.id)) continue;
     const name = record.proposer.trim();
-    const question = questionOf(record);
-    if (shown.some(group => group.name === name && question.includes(group.term))) {
+    const labels = councilTopicLabels(record.title);
+    if (shown.some(group => group.name === name && labels.includes(group.term))) {
       seen.add(record.id);
       record_ids.push(record.id);
     }
@@ -508,15 +507,14 @@ export function councilQaFollowupReaskSentence(records, options = {}) {
     && typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date));
   let commitments = qa
     .map(record => {
-      const classified = classifyCommitment(record.outcome, FOLLOWUP_PHRASES);
+      const classified = classifyCommitment(record.outcome, [...FOLLOWUP_PHRASES, ...IMPROVEMENT_PLEDGE_PHRASES]);
       if (classified === null || classified.kind !== "future") return null;
-      const question = questionOf(record);
       return {
         record,
         name: record.proposer.trim(),
         day: record.event_date.slice(0, 10),
         phrases: classified.phrases,
-        terms: POLICE_SUBTOPIC_TERMS.filter(term => question.includes(term)),
+        terms: councilTopicLabels(record.title),
       };
     })
     .filter(entry => entry !== null)
@@ -530,22 +528,29 @@ export function councilQaFollowupReaskSentence(records, options = {}) {
       scopeText = `只計${councilor}議員，`;
     }
   }
-  const pairs = commitments.map(commitment => {
+  const comparable = commitments.filter(entry => entry.terms.length > 0);
+  const unrecognized = commitments.length - comparable.length;
+  const pairs = comparable.map(commitment => {
     const later = qa.filter(candidate =>
       candidate.proposer.trim() === commitment.name
       && candidate.event_date.slice(0, 10) > commitment.day
-      && commitment.terms.some(term => questionOf(candidate).includes(term)));
+      && commitment.terms.some(term => councilTopicLabels(candidate.title).includes(term)));
     return {
       commitment,
       later,
       laterDates: [...new Set(later.map(record => record.event_date.slice(0, 10)))].sort(),
-      shared: commitment.terms.filter(term => later.some(record => questionOf(record).includes(term))),
+      shared: commitment.terms.filter(term => later.some(record => councilTopicLabels(record.title).includes(term))),
     };
   }).filter(pair => pair.later.length > 0);
   if (pairs.length === 0) {
-    return {
-      text: REASK_PREFIX + scopeText + `本頁 ${commitments.length} 筆含承諾用語的答復，查不到同一議員之後再問同一警政詞的紀錄。` + REASK_NOTE,
+    if (comparable.length === 0) return {
+      text: REASK_PREFIX + scopeText + `本頁 ${commitments.length} 筆含承諾用語的答復，質詢摘錄沒有可辨識的警政主題，無法判斷同一議員是否再追問。` + REASK_NOTE,
       record_ids: commitments.slice(0, 3).map(commitment => commitment.record.id),
+    };
+    return {
+      text: REASK_PREFIX + scopeText + `本頁 ${comparable.length} 筆含承諾用語的答復，查不到同一議員之後再問同一警政詞的紀錄。`
+        + (unrecognized ? `另有 ${unrecognized} 筆承諾的質詢摘錄沒有可辨識的警政主題，無法判斷是否再追問。` : "") + REASK_NOTE,
+      record_ids: comparable.slice(0, 3).map(commitment => commitment.record.id),
     };
   }
   const shown = pairs.slice(0, 3);

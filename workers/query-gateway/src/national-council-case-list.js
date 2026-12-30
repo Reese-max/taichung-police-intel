@@ -8,9 +8,9 @@ import {
   UNCLEAR_REPLY_PHRASES,
   UNCLEAR_REPLY_PREFIX,
 } from "./national-forecast.js";
-import { FOLLOWUP_PHRASES, POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
+import { FOLLOWUP_PHRASES } from "./national-answer.js";
 import { classifyCommitment, excludedCommitmentNote } from "./national-commitment-kind.js";
-import { councilTopicTerms } from "./national-topic-terms.js";
+import { councilTopicLabels, councilTopicTerms } from "./national-topic-terms.js";
 import { councilSynonyms } from "./national-synonyms.js";
 
 const FOLLOWUP_COMMITMENT_PREFIX = "答復中含會後追蹤承諾";
@@ -60,8 +60,6 @@ export function dropCaseSentences(sentences, records, question, prefix) {
   return sentences.filter(sentence => !CASE_LIST_PREFIXES.some(item => typeof sentence?.text === "string" && sentence.text.startsWith(item)));
 }
 const DEFERRED_RE = /再查(?![獲緝扣處])/;
-const GENERIC_TERMS = new Set(["警察", "警政", "警局", "警員", "員警"]);
-const EXTRA_TOPIC_TERMS = Object.freeze(["宿舍", "科技執法", "交通", "志工"]);
 const PRECINCT_RE = /[一-鿿]{2}分局/g;
 const PRECINCT_SKIP = new Set(["警察", "我們", "他們", "各個", "這個"]);
 const QUOTE_PUNCT = "。！？；";
@@ -139,8 +137,8 @@ function pickShown(sorted, cap) {
 const byDayDesc = (a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : 0;
 
 function topicsOf(excerpt) {
-  const topics = POLICE_SUBTOPIC_TERMS.filter(term => !GENERIC_TERMS.has(term) && excerpt.includes(term));
-  for (const term of EXTRA_TOPIC_TERMS) if (excerpt.includes(term)) topics.push(term);
+  const topics = councilTopicLabels(excerpt);
+  if (excerpt.includes("志工")) topics.push("志工");
   for (const match of excerpt.matchAll(PRECINCT_RE)) {
     if (!PRECINCT_SKIP.has(match[0].slice(0, 2)) && !topics.includes(match[0])) topics.push(match[0]);
   }
