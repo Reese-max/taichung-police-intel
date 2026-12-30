@@ -56,10 +56,9 @@ class MismatchedReplyDroppedTests(unittest.TestCase):
                 retracted = []
                 records = proceedings_qa_records(
                     [page(question, answer)], URL, retracted=retracted)
-                self.assertEqual(records, [])
-                self.assertEqual(len(retracted), 1)
-                self.assertTrue(retracted[0].startswith("tnn-qa:"))
-                self.assertTrue(retracted[0].endswith(":1:0"))
+                self.assertEqual(len(records), 1)
+                self.assertIsNone(records[0]["outcome"])
+                self.assertEqual(retracted, [])
 
     def test_each_on_topic_pair_keeps_one_unchanged_record(self):
         for question, answer in MATCHED:
