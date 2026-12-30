@@ -129,7 +129,10 @@ def parse_exchanges(text, dropped=None):
 
     # Consecutive turns of one councilor merge into a single exchange; chairs
     # and other agencies do not end the run (they sit between question and
-    # answer in the proceedings), but a different councilor does. Runs whose
+    # answer in the proceedings), but a different councilor does. A question
+    # another bureau already answered is no longer used for a later police
+    # reply: a substantive reply by another titled official followed by a
+    # councilor turn bounds the search to turns after it. Runs whose
     # police answers are all non-substantive (<15 real chars) yield nothing.
     return [
         {
