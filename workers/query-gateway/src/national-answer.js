@@ -27,6 +27,9 @@ export function describeFilters(filters) {
   } else {
     parts.push("轄區不限");
   }
+  if (typeof filters.precinct === "string" && filters.precinct) {
+    parts.push(`分局「${filters.precinct}」`);
+  }
   const day = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
   const from = day(filters.from), to = day(filters.to);
   if (from && to) parts.push(`日期 ${from} 至 ${to}`);
