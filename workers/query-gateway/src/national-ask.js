@@ -619,6 +619,19 @@ export function councilorNameFromQuestion(question) {
   return null;
 }
 
+// 問句還需要其他議員的紀錄（「還有哪些議員」「除了某議員」、點名多位或問連署排名）時為 true，
+// 此時指名議員的頁面不能收斂成單一議員。
+export function asksOtherCouncilors(question, name) {
+  if (typeof question !== "string" || typeof name !== "string") return false;
+  const compact = question.replace(/\s+/g, "");
+  const member = name.replace(/\s+/g, "");
+  if (compact === "" || member === "") return false;
+  if (/其他(?:的)?議員|別的議員|其他人|還有誰|哪些議員|哪幾[位個]議員|哪[位個]議員|除了|排名|名次|排第|第幾名|每次|每場|每一次|每一場|連署|附議|共同提案/.test(compact)) return true;
+  if ([..."、和與跟及"].some(mark => compact.includes(mark + member))) return true;
+  const rest = compact.split(`${member}議員`).join("").split(member).join("");
+  return councilorNameFromQuestion(rest) !== null;
+}
+
 function stripThinking(content) {
   if (typeof content !== "string") return "";
   const lower = content.toLowerCase();
@@ -1290,6 +1303,22 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
           notice += ` 原條件查不到列名「${councilorName}」議員的紀錄，已改依議員姓名查詢。`;
         }
       }
+    }
+  }
+  // 指名一位議員、首頁卻混到其他議員的紀錄：沿用原條件加 proposer 重查，讓列出的紀錄、
+  // 總筆數、後續翻頁與各項統計都只算該議員；重查失敗不回落到混雜頁。
+  if (councilScope === true && councilorName !== null && filters.kind === undefined && filters.proposer === undefined
+    && result.records.some(record => typeof record?.proposer === "string" && record.proposer.includes(councilorName))
+    && result.records.some(record => !(typeof record?.proposer === "string" && record.proposer.includes(councilorName)))
+    && !asksOtherCouncilors(question, councilorName)) {
+    const own = { ...filters, proposer: councilorName };
+    const retry = await searchWith(own, termSorted ? "term" : undefined);
+    if (!retry.ok) return retry;
+    const restricted = await retry.json();
+    if (Array.isArray(restricted.records) && restricted.records.length > 0) {
+      filters = own;
+      result = restricted;
+      notice += ` 問句指名「${councilorName}」議員，只列出並統計該議員的紀錄。`;
     }
   }
   const names = found => councilorName === null || found.records.some(record => typeof record?.proposer === "string" && record.proposer.includes(councilorName));
