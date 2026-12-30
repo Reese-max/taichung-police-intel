@@ -70,7 +70,79 @@ def _answer_body(turn):
     return _NEXT_SPEAKER_RE.split(turn, maxsplit=1)[0]
 
 
-def merge_qa_turns(turns, *, other_breaks=True):
+# Topic families used only to keep a question paired with a reply on the same
+# subject. Deliberately narrower than QA_TOPIC_GROUPS: words such as 監視器,
+# 警力, 檢舉, 派出所, 裝備 and 巡邏 occur in replies on any subject.
+_TOPIC_FAMILIES = (
+    ("詐騙", "詐欺", "打詐"),
+    ("毒品", "毒駕"),
+    ("毒駕", "酒駕", "酒測", "酒後駕車", "科技執法", "測速", "違停",
+     "違規停車", "拖吊", "交通事故", "車禍", "交通違規", "交通執法",
+     "闖紅燈", "行人", "噪音", "改裝車", "飆車"),
+    ("宿舍", "廳舍", "重建", "整建"),
+    ("竊盜", "失竊"),
+    ("槍枝", "槍砲", "槍擊", "幫派", "黑道", "鬥毆"),
+    ("家暴", "家庭暴力", "性侵", "跟騷", "跟蹤騷擾"),
+)
+
+
+def _families(text):
+    # Whitespace is removed entirely: PDF text splits words across lines.
+    squashed = "".join(text.split())
+    return {number for number, terms in enumerate(_TOPIC_FAMILIES)
+            if any(term in squashed for term in terms)}
+
+
+def _shown_families(text):
+    shown = _families(excerpt_clean(text))
+    return shown if shown else _families(text)
+
+
+def _conflict(question, answer):
+    asked = _shown_families(question)
+    replied = _shown_families(answer)
+    return bool(asked) and bool(replied) and asked.isdisjoint(replied)
+
+
+def _from_term(text, terms):
+    """Text from the sentence holding the earliest term, or the cleaned text."""
+    collapsed = clean_cjk_spaces(" ".join(text.split()))
+    pos = -1
+    for term in terms:
+        at = collapsed.find(term)
+        if at >= 0 and (pos < 0 or at < pos):
+            pos = at
+    if pos < 0:
+        return collapsed
+    start = max(
+        collapsed.rfind(mark, 0, pos) for mark in _SENTENCE_ENDS) + 1
+    if pos - start > 80:
+        start = pos - 20
+    return collapsed[start:]
+
+
+def _repair_pairing(before, answer_body):
+    """On-topic question excerpt for an off-topic reply, else a topic-free one."""
+    reply_families = _families(answer_body)
+    for member in reversed(before):
+        shared = _families(member["text"]) & reply_families
+        if not shared:
+            continue
+        cleaned = clean_cjk_spaces(" ".join(member["text"].split()))
+        family = min(shared, key=lambda number: min(
+            (cleaned.find(term) for term in _TOPIC_FAMILIES[number]
+             if cleaned.find(term) >= 0), default=len(cleaned) + 1))
+        terms = _TOPIC_FAMILIES[family]
+        return (_from_term(_skip_courtesy(member["text"]), terms),
+                _from_term(answer_body, terms))
+    if before:
+        nearest = before[-1]
+        if is_substantive(nearest["text"]) and not _families(nearest["text"]):
+            return _skip_courtesy(nearest["text"]), answer_body
+    return None
+
+
+def merge_qa_turns(turns, *, other_breaks=True, dropped=None):
     """Merge a flat turn list into one exchange per councilor run.
 
     turns: iterable of dicts {key:(role,name), speaker:str, text:str, index:int}
@@ -81,6 +153,12 @@ def merge_qa_turns(turns, *, other_breaks=True):
     blocks end it unless other_breaks=False (e.g. Tainan chairs interject).
     Yields {councilor, first_index, question_text, answerer, answer_index,
     answer_text}; runs without a substantive police answer yield nothing.
+    Replies are tried longest first; when the paired question and a reply name
+    disjoint topic families (a 科技執法 question with a 詐欺 reply), the nearest
+    earlier councilor turn sharing a family with the reply is excerpted from
+    the shared term instead, else a substantive topic-free turn is used, else
+    the next-longest reply is tried. Runs where no reply pairs on-topic yield
+    nothing; their first_index is appended to `dropped` when it is a list.
     """
     blocks = []
     for turn in turns:
@@ -115,27 +193,46 @@ def merge_qa_turns(turns, *, other_breaks=True):
                    if is_substantive(_answer_body(joined(turn)))]
         if not answers:
             continue
-        answer_turn = max(
-            answers, key=lambda turn: len(" ".join(_answer_body(joined(turn)).split())))
+        ranked = sorted(
+            answers,
+            key=lambda turn: len(" ".join(_answer_body(joined(turn)).split())),
+            reverse=True)
         question_turn = next(
             (turn for turn in question_turns if is_substantive(joined(turn))),
             question_turns[0])
         candidates = [member for turn in question_turns for member in turn
                       if _QUESTION_RE.search(member["text"])]
-        preceding = [member for member in candidates
-                     if member["index"] < answer_turn[0]["index"]]
-        if preceding or candidates:
-            question_text = _skip_courtesy((preceding[-1] if preceding else candidates[0])["text"])
-        else:
-            question_text = joined(question_turn)
-        exchanges.append({
-            "councilor": key[1],
-            "first_index": question_turns[0][0]["index"],
-            "question_text": question_text,
-            "answerer": answer_turn[0]["speaker"],
-            "answer_index": answer_turn[0]["index"],
-            "answer_text": _answer_body(joined(answer_turn)),
-        })
+        exchange = None
+        for answer_turn in ranked:
+            answer_body = _answer_body(joined(answer_turn))
+            preceding = [member for member in candidates
+                         if member["index"] < answer_turn[0]["index"]]
+            if preceding or candidates:
+                question_text = _skip_courtesy(
+                    (preceding[-1] if preceding else candidates[0])["text"])
+            else:
+                question_text = joined(question_turn)
+            answer_text = answer_body
+            if _conflict(question_text, answer_body):
+                before = [member for turn in question_turns for member in turn
+                          if member["index"] < answer_turn[0]["index"]]
+                repaired = _repair_pairing(before, answer_body)
+                if repaired is None:
+                    continue
+                question_text, answer_text = repaired
+            exchange = {
+                "councilor": key[1],
+                "first_index": question_turns[0][0]["index"],
+                "question_text": question_text,
+                "answerer": answer_turn[0]["speaker"],
+                "answer_index": answer_turn[0]["index"],
+                "answer_text": answer_text,
+            }
+            break
+        if exchange is not None:
+            exchanges.append(exchange)
+        elif isinstance(dropped, list):
+            dropped.append(question_turns[0][0]["index"])
     return exchanges
 
 
