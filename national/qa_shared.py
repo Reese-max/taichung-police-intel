@@ -230,13 +230,15 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None):
     the reply — thanks-only closings such as 好，謝謝局長。 do not count —
     else the nearest earlier substantive councilor block; when no earlier
     block is substantive and a later block is substantive or question-like,
-    the reply is skipped and the next one is tried. When the paired question
-    and a reply name disjoint topic families (a 科技執法 question with a
-    詐欺 reply), the nearest earlier councilor turn sharing a family with
-    the reply is excerpted from the shared term instead, else a substantive
-    topic-free turn is used, else the next reply is tried. Runs where no
-    reply pairs on-topic yield nothing; their first_index is appended to
-    `dropped` when it is a list.
+    the reply is skipped and the next one is tried; otherwise the first
+    councilor block is used, but only when it precedes the reply — if even
+    that block comes after the reply the reply is skipped as well. When
+    the paired question and a reply name disjoint topic families (a
+    科技執法 question with a 詐欺 reply), the nearest earlier councilor
+    turn sharing a family with the reply is excerpted from the shared
+    term instead, else a substantive topic-free turn is used, else the
+    next reply is tried. Runs where no reply pairs on-topic yield
+    nothing; their first_index is appended to `dropped` when it is a list.
 
     With other_breaks=False, other officials' replies stay inside the run, so
     the latest real reply by another titled official (see _OTHER_REPLY_TITLES)
@@ -324,8 +326,10 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None):
                                         for member in turn))
                             for turn in question_turns):
                         continue
-                    else:
+                    elif question_turns[0][0]["index"] < police_index:
                         question_text = joined(question_turns[0])
+                    else:
+                        continue
             else:
                 before = [member for turn in question_turns for member in turn
                           if boundary < member["index"] < police_index]
