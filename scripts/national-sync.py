@@ -246,6 +246,7 @@ def main():
                     if (adapter_name == "tpe_qa" and not args.backfill
                             and not args.dry_run and store is not None):
                         options["stored_ids"] = store.external_ids(source["national_source_id"])
+                        options["stored_rows"] = store.stored_rows(source["national_source_id"])
                     if (adapter_name in ("tnn_qa", "txg_qa", "tao_qa")
                             and not args.backfill
                             and not args.dry_run and store is not None):
