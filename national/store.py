@@ -84,6 +84,17 @@ class Store:
                           + sql_value(source_id) + " ORDER BY external_id")
         return {row["external_id"]: row["title"] for row in rows}
 
+    def stored_rows(self, source_id):
+        rows = self.query("SELECT external_id, title, case_number, event_date,"
+                          " proposer, outcome FROM records WHERE source_id="
+                          + sql_value(source_id) + " ORDER BY external_id")
+        return {row["external_id"]: {"title": row["title"],
+                                    "case_number": row["case_number"],
+                                    "event_date": row["event_date"],
+                                    "proposer": row["proposer"],
+                                    "outcome": row["outcome"]}
+                for row in rows}
+
     def existing_hashes(self, source_id, external_ids):
         found = {}
         values = [sql_value(v) for v in external_ids]
