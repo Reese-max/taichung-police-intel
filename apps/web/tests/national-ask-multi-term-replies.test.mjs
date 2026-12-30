@@ -118,6 +118,33 @@ test("a record outside the term range is skipped and more prints 筆以上", () 
   assert.ok(!sentences[0].text.includes("2027-01-01"), sentences[0].text);
 });
 
+test("a reply question that also writes the period as dates still lists each term", async () => {
+  const { status, result } = await askWithParser(
+    "臺南市議會第3屆和第4屆，從2018年12月25日到2026年12月24日，警察局對詐騙的質詢分別怎麼答？請分屆列給我看。",
+    rows());
+  assert.equal(status, 200);
+  const first = result.answer.sentences[0];
+  assert.ok(first.text.startsWith("第3屆（2018-12-25 至 2022-12-24）警察局對「詐騙」的答復查到 2 筆"), first.text);
+  const second = result.answer.sentences[1];
+  assert.ok(second.text.startsWith("第4屆（2022-12-25 至 2026-12-24）警察局對「詐騙」的答復查到 30 筆"), second.text);
+  assert.equal(second.record_ids.length, 3);
+  const present = new Set(result.records.map(row => row.id));
+  for (const sentence of result.answer.sentences) {
+    for (const id of sentence.record_ids ?? []) assert.ok(present.has(id), `cited id ${id} missing from records`);
+  }
+});
+
+test("a change-comparison reply question with a stated date range lists each term", async () => {
+  const { status, result } = await askWithParser(
+    "2018年12月25日至2026年12月24日，臺南市第3屆與第4屆警察局對詐騙的答復有什麼變化？請把兩屆的答復分開列出",
+    rows());
+  assert.equal(status, 200);
+  assert.ok(result.answer.sentences[0].text.startsWith("第3屆（2018-12-25 至 2022-12-24）"), result.answer.sentences[0].text);
+  assert.ok(result.answer.sentences[1].text.startsWith("第4屆（2022-12-25 至 2026-12-24）"), result.answer.sentences[1].text);
+  assert.ok(result.answer.sentences.some(sentence => typeof sentence.text === "string"
+    && sentence.text.includes("請比對各筆官方原文")), JSON.stringify(result.answer.sentences.map(sentence => sentence.text)));
+});
+
 test("a reply question naming no term keeps the pooled answer", async () => {
   const { status, result } = await askWithParser("臺南市警察局對詐騙的質詢怎麼答？", rows());
   assert.equal(status, 200);
