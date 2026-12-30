@@ -72,7 +72,8 @@ def _is_question_turn(text):
     substantive, carrying a courtesy word) is not a question."""
     if not _QUESTION_RE.search(text):
         return False
-    if is_substantive(text) or any(mark in text for mark in "？？嗎呢"):
+    if is_substantive(text) or any(
+            mark in text for mark in ("？", "?", "嗎", "呢")):
         return True
     return not any(mark in text for mark in ("謝謝", "感謝", "辛苦", "請坐"))
 
