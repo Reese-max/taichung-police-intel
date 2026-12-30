@@ -122,6 +122,11 @@ export function buildSearchUrl(base, filters = {}, cursor = null) {
     if (filters.scope !== "council" || filters.bureau !== "police") fail("INVALID_ARGUMENTS");
     url.searchParams.set("bureau", "police");
   }
+  if (filters.session != null) {
+    // Exact value only: the gateway accepts one term-number-type session key under scope=council.
+    if (filters.scope !== "council" || typeof filters.session !== "string" || !/^[1-9]\d?-[1-9]\d?-(regular|extra)$/.test(filters.session)) fail("INVALID_ARGUMENTS");
+    url.searchParams.set("session", filters.session);
+  }
   if (filters.region != null && filters.region !== "") {
     // Exact value only: the gateway accepts region=six and nothing else, so do not normalize.
     if (filters.region !== "six") fail("INVALID_ARGUMENTS");
@@ -243,7 +248,7 @@ export function validateAskResponse(json) {
     }
   }
   const result = { parser: json.parser, filters: json.filters, records, notice: json.notice, next_cursor, ...total, answer: validateAskAnswer(json.answer),
-    paging: { ...(json.scope === "council" ? { scope: "council", ...(["bill", "interpellation"].includes(json.council_type) ? { council_type: json.council_type } : {}), ...(["general", "business"].includes(json.meeting) ? { meeting: json.meeting } : {}), ...(Array.isArray(json.precincts) && json.precincts.length >= 1 && json.precincts.length <= 3 && json.precincts.every(name => typeof name === "string" && /^[一-鿿]{2,7}分局$/.test(name)) ? { precincts: json.precincts } : {}), ...(json.bureau === "police" ? { bureau: "police" } : {}) } : {}), ...(json.filters.region === "six" ? { region: "six" } : {}) } };
+    paging: { ...(json.scope === "council" ? { scope: "council", ...(["bill", "interpellation"].includes(json.council_type) ? { council_type: json.council_type } : {}), ...(["general", "business"].includes(json.meeting) ? { meeting: json.meeting } : {}), ...(typeof json.session === "string" && /^[1-9]\d?-[1-9]\d?-(regular|extra)$/.test(json.session) ? { session: json.session } : {}), ...(Array.isArray(json.precincts) && json.precincts.length >= 1 && json.precincts.length <= 3 && json.precincts.every(name => typeof name === "string" && /^[一-鿿]{2,7}分局$/.test(name)) ? { precincts: json.precincts } : {}), ...(json.bureau === "police" ? { bureau: "police" } : {}) } : {}), ...(json.filters.region === "six" ? { region: "six" } : {}) } };
   if (Array.isArray(json.jurisdictions) && json.jurisdictions.length >= 2 && json.jurisdictions.length <= 3
     && json.jurisdictions.every(name => typeof name === "string" && name.trim())) result.jurisdictions = json.jurisdictions;
   if (typeof json.standalone_question === "string") {
