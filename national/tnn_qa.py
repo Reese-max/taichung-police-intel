@@ -23,9 +23,11 @@ MEETING_DATE_RE = re.compile(r"時[ 　\t]*間[ 　\t]*[:：][ 　\t]*中華民�
 # a page number. The patterns below match whitespace-free text, so lines are
 # squashed before matching — the PDF text layer may space every character
 # (第 4 屆第 6 次). Numbers may be ASCII digits, full-width digits or Chinese
-# numerals.
-_MEETING_NUM = r"[0-9０-９零一二三四五六七八九十百兩]+"
-_PAGE_NUMBER = r"[0-9０-９]{1,5}"
+# numerals, common (〇一二…十百千) and financial (壹貳參…拾佰仟) forms alike.
+_CN_NUM = ("〇零一二三四五六七八九十百千兩两万萬亿億廿卅卌"
+           "壹貳參参肆伍陸柒捌玖拾佰仟")
+_MEETING_NUM = r"[0-9０-９" + _CN_NUM + r"]+"
+_PAGE_NUMBER = r"(?:[0-9０-９]{1,5}|[" + _CN_NUM + r"]{1,10})"
 _DASH = r"[-‐‑‒–—―−－]"
 _MEETING_TITLE = (
     r"(?:臺南市議會|台南市議會)?"
@@ -38,7 +40,7 @@ _TITLE_WITH_PAGE_RE = re.compile(
     r"(?:" + _PAGE_NUMBER + r")?" + _MEETING_TITLE + r"(?:" + _PAGE_NUMBER + r")?")
 _PAGE_ONLY_RE = re.compile(
     r"(?:" + _DASH + r"*" + _PAGE_NUMBER + _DASH + r"*"
-    r"|第(?:" + _PAGE_NUMBER + r"|[零一二三四五六七八九十百兩]+)頁)")
+    r"|第" + _MEETING_NUM + r"頁)")
 _FURNITURE_LINE_RE = re.compile(
     r"(?:" + _TITLE_WITH_PAGE_RE.pattern + r"|" + _PAGE_ONLY_RE.pattern + r")")
 _SQUASH_RE = re.compile(r"\s+")
