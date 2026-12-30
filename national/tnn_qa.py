@@ -40,11 +40,18 @@ _MEETING_TITLE = (
 )
 _TITLE_WITH_PAGE_RE = re.compile(
     r"(?:" + _PAGE_NUMBER + r")?" + _MEETING_TITLE + r"(?:" + _PAGE_NUMBER + r")?")
+_MEETING_TYPE = (r"(?:市政總質詢|發言紀錄|發言記錄|市政府業務報告及質詢|"
+                 r"業務報告及質詢|業務報告|業務質詢|施政報告及質詢|"
+                 r"施政報告|議案審議)")
+_TYPED_TITLE_WITH_PAGE = (
+    r"(?:" + _PAGE_NUMBER + _MEETING_TITLE + _MEETING_TYPE
+    + r"|" + _MEETING_TITLE + _MEETING_TYPE + _PAGE_NUMBER + r")")
 _PAGE_ONLY_RE = re.compile(
     r"(?:" + _DASH + r"*" + _PAGE_NUMBER + _DASH + r"*"
     r"|第" + _MEETING_NUM + r"頁)")
 _FURNITURE_LINE_RE = re.compile(
-    r"(?:" + _TITLE_WITH_PAGE_RE.pattern + r"|" + _PAGE_ONLY_RE.pattern + r")")
+    r"(?:" + _TITLE_WITH_PAGE_RE.pattern + r"|" + _TYPED_TITLE_WITH_PAGE
+    + r"|" + _PAGE_ONLY_RE.pattern + r")")
 _SQUASH_RE = re.compile(r"\s+")
 
 
@@ -254,7 +261,7 @@ def proceedings_qa_records(pages, url, event_date=None, retracted=None):
             question = exchange["question_excerpt"].strip()
             answer = exchange["answer_excerpt"].strip()
             answerer = exchange["answerer"].strip()
-            if not councilor or not question or not answer:
+            if not councilor or not question or not answer or is_page_furniture_answer(answer):
                 continue
             records.append(
                 {
