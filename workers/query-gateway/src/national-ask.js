@@ -1015,11 +1015,13 @@ export async function handleNationalAsk(request, env, responseJson) {
   const policeBureau = councilScope && asksPoliceBureau(question);
   // Cursors from searches whose council_type was dropped: their next pages must stay untyped too.
   const widenedCursors = new Set();
-  // The retries below can end on a search whose filters differ from `filters` (e.g. a proposer
-  // retry that found nothing); an unfiltered recount must repeat the last search actually run.
-  let finalSearchFilters = filters;
+  // The retries below can end on a search whose arguments differ from `filters` (e.g. a proposer
+  // retry, or a count retry that dropped the meeting/precinct constraint); an unfiltered recount
+  // must repeat the last search actually run, sort and widening options included.
+  let finalSearch = { searchFilters: filters, sort: undefined, options: undefined };
   const searchWith = async (searchFilters, sort, options) => {
-    finalSearchFilters = searchFilters;
+    // Pool and prefetch pages (skipTotals) are auxiliary and never produce the listed result.
+    if (options?.skipTotals !== true) finalSearch = { searchFilters, sort, options };
     const url = new URL("/national/search", request.url);
     for (const [key, value] of Object.entries(searchFilters)) url.searchParams.set(key, value);
     if (typeof sort === "string") url.searchParams.set("sort", sort);
@@ -2008,7 +2010,7 @@ export async function handleNationalAsk(request, env, responseJson) {
       bureauSentence = { text, record_ids: [] };
     } else if (result.records.length === 0 && filters.jurisdiction === "臺北市") {
       try {
-        const anyBureau = await searchWith(finalSearchFilters, undefined, { anyBureau: true });
+        const anyBureau = await searchWith(finalSearch.searchFilters, finalSearch.sort, { ...finalSearch.options, anyBureau: true });
         if (anyBureau.ok) {
           const found = await anyBureau.json();
           if (Array.isArray(found.records) && found.records.length > 0) {
