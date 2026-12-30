@@ -12,7 +12,8 @@ import { applyFollowupCommitmentLead } from "./national-followup-lead.js";
 import { applyReaskLead } from "./national-reask-lead.js";
 import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence, uncoveredJudgmentSentence, uncoveredBudgetSentence, uncoveredPersonalDataSentence, uncoveredPersonnelSentence, uncoveredInternalDocSentence, uncoveredContactSentence, uncoveredTrafficCaseSentence, uncoveredRemedySentence, uncoveredOversightSentence, uncoveredForeignSentence, uncoveredServiceSentence, uncoveredOfficialsSentence, uncoveredCouncilorProfileSentence, interpretationBeyondLastSentence, cibCaseNewsTitleOnlySentence } from "./national-empty-hint.js";
 import { leadIntentSentence } from "./national-lead.js";
-import { leadTemplateAnswer } from "./national-lead.js";
+import { leadTemplateAnswer, INTENT_LEAD_PREFIXES } from "./national-lead.js";
+import { onTopicRecords, usesTopicScope, offTopicNote } from "./national-topic-scope.js";
 import { applyEarlierReplies } from "./national-lead.js";
 import { applyEarlierFigures } from "./national-figures-lead.js";
 import { applyForecastLead, applyCouncilorRankLead, applyCouncilorRankExamples, applyBillResultLead, applyLatestMeetingLead, applyCatalogLatestMeetingLead, applyCatalogEveryMeetingLead, applyRepeatAskerLead, applyCouncilorHistoryLead, applyCouncilorHistoryTopics, applyTermGrowthLead } from "./national-forecast-lead.js";
@@ -1941,7 +1942,15 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     }
   }
   if (answer.kind === "template" && result.records.length > 0) {
-    answer.sentences = leadTemplateAnswer(answer.sentences, result.records, [missingCouncilor, uncoveredNote, uncoveredCouncil], filters, question);
+    const topicScope = councilScope && usesTopicScope(question, councilorName);
+    let scoped = topicScope ? onTopicRecords(result.records, question, filters.q)
+      : { records: result.records, offTopicCount: 0, topic: "" };
+    const leadRecords = scoped.records;
+    if (scoped.offTopicCount > 0) {
+      answer.sentences = answer.sentences.filter(sentence => typeof sentence?.text !== "string"
+        || ![...INTENT_LEAD_PREFIXES, "質詢問答（依日期由新到舊）："].some(prefix => sentence.text.startsWith(prefix)));
+    }
+    answer.sentences = leadTemplateAnswer(answer.sentences, leadRecords, [missingCouncilor, uncoveredNote, uncoveredCouncil], filters, question);
     answer.sentences = applyEarlierReplies(answer.sentences, result.records, question, filters);
     answer.sentences = applyEarlierFigures(answer.sentences, result.records, question);
     answer.sentences = applyOfficialLatestLead(answer.sentences, result.records);
@@ -1949,15 +1958,15 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     answer.sentences = applyLyInterpLatestLead(answer.sentences, result.records);
     answer.sentences = applyLyBillLatestLead(answer.sentences, result.records);
     answer.sentences = applyForecastLead(answer.sentences, result.records, question);
-    answer.sentences = applyCouncilorRankLead(answer.sentences, result.records, question);
-    answer.sentences = applyCouncilorRankExamples(answer.sentences, result.records, question);
+    answer.sentences = applyCouncilorRankLead(answer.sentences, leadRecords, question);
+    answer.sentences = applyCouncilorRankExamples(answer.sentences, leadRecords, question);
     answer.sentences = applyBillResultLead(answer.sentences, result.records, question);
     answer.sentences = applyPendingReplyLead(answer.sentences, result.records, question);
-    answer.sentences = applyFollowupCommitmentLead(answer.sentences, result.records, question);
-    answer.sentences = applyReaskLead(answer.sentences, result.records, question);
+    answer.sentences = applyFollowupCommitmentLead(answer.sentences, leadRecords, question);
+    answer.sentences = applyReaskLead(answer.sentences, leadRecords, question);
     answer.sentences = applyLatestMeetingLead(answer.sentences, result.records, question);
     answer.sentences = applyCatalogLatestMeetingLead(answer.sentences, result.records, question);
-    answer.sentences = applyRepeatAskerLead(answer.sentences, result.records, question);
+    answer.sentences = applyRepeatAskerLead(answer.sentences, leadRecords, question);
     answer.sentences = applyCatalogEveryMeetingLead(answer.sentences, result.records, question);
     answer.sentences = applyCatalogCouncilorLead(answer.sentences, result.records, question);
     answer.sentences = applyCatalogCouncilorRankLead(answer.sentences, result.records, question);
@@ -1967,8 +1976,8 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     answer.sentences = applyCouncilorAskedYesNoLead(answer.sentences, result.records, question);
     answer.sentences = applyCouncilorAskedCountLead(answer.sentences, result.records, question);
     answer.sentences = applyEarliestAskedLead(answer.sentences, result.records, question, typeof result.next_cursor === "string");
-    answer.sentences = applyUnclearReplyLead(answer.sentences, result.records, question);
-    answer.sentences = applyImprovementPledgeLead(answer.sentences, result.records, question);
+    answer.sentences = applyUnclearReplyLead(answer.sentences, leadRecords, question);
+    answer.sentences = applyImprovementPledgeLead(answer.sentences, leadRecords, question);
     if (crossCityPooled === null) {
       answer.sentences = applyCrossCityLead(answer.sentences, result.records, question);
     } else {
@@ -2054,6 +2063,17 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       }
       if (!aborted) {
         councilTermsApplied = true;
+        let termNote = null;
+        if (!usesReplyPool(question)) {
+          let removed = 0, topic = "";
+          for (const group of groups) {
+            const groupScope = onTopicRecords(group.records, question, filters.q);
+            group.records = groupScope.records;
+            removed += groupScope.offTopicCount;
+            if (groupScope.topic) topic = groupScope.topic;
+          }
+          termNote = offTopicNote(removed, topic, groups.some(group => group.records.length > 0));
+        }
         const termSentences = usesReplyPool(question)
           ? replyTermSentences(groups, question, filters.q ?? "")
           : councilTermSentences(groups);
@@ -2062,6 +2082,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
           (Array.isArray(sentence?.record_ids) && sentence.record_ids.length === 0)
           || (typeof sentence?.text === "string" && sentence.text.startsWith("這些紀錄最近一次同步於")));
         answer.sentences = [...termSentences,
+          ...(termNote ? [termNote] : []),
           ...(omitted.length > 0 ? [{ text: `一次最多比較 3 屆，${omitted.map(entry => `第${entry.term}屆`).join("、")}請另外查詢。`, record_ids: [] }] : []),
           ...kept];
         const present = new Set([...result.records, ...crossCityExtras, ...citedExtras, ...councilPoolExtras].map(record => record?.id));
@@ -2101,9 +2122,12 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         }
       }
       if (pool.length > result.records.length) {
+        const poolScoped = topicScope ? onTopicRecords(pool, question, filters.q)
+          : { records: pool, offTopicCount: 0, topic: "" };
+        if (topicScope && rankingPool) scoped = poolScoped;
         const present = new Set([...result.records, ...crossCityExtras, ...citedExtras, ...councilPoolExtras].map(record => record?.id));
         for (const apply of [
-          ...(rankingPool ? [() => applyCouncilPool(answer.sentences, result.records, pool, question,
+          ...(rankingPool ? [() => applyCouncilPool(answer.sentences, leadRecords, poolScoped.records, question,
             { more: pageFailed || cursor !== null })] : []),
           ...(historyPool ? [() => applyCouncilorHistoryPool(answer.sentences, result.records, pool, question,
             { more: pageFailed || cursor !== null, councilor: councilorName })] : []),
@@ -2117,6 +2141,10 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
           }
         }
       }
+    }
+    if (!councilTermsApplied) {
+      const note = offTopicNote(scoped.offTopicCount, scoped.topic, scoped.records.length > 0);
+      if (note) answer.sentences.splice(scoped.records.length > 0 ? 1 : 0, 0, note);
     }
     if (!councilTermsApplied && councilScope && usesReplyPool(question)
       && typeof filters.jurisdiction === "string" && filters.jurisdiction !== "") {
