@@ -107,7 +107,7 @@ def parse_exchanges(text, dropped=None):
     return [exchange for exchange, _ in _pairs(text, dropped=dropped)]
 
 
-def _police_segments(text):
+def _police_segments(text, *, label_test=lambda label: "警察" in label):
     """Exchange dicts (same keys as parse_exchanges) for 市政總質詢 text,
     where one councilor questions many bureaus in a row: only answer turns
     whose label contains 警察 count as replies, and every other bureau's
@@ -132,7 +132,7 @@ def _police_segments(text):
         elif match.group("label") is not None:
             label = match.group("label")
             turns.append({
-                "key": ("police", label) if "警察" in label else ("other",),
+                "key": ("police", label) if label_test(label) else ("other",),
                 "speaker": label,
                 "text": body,
                 "index": index,
@@ -206,6 +206,42 @@ def _check_tycc_pdf_url(url):
         raise ValueError("url must be a tycc.gov.tw /upload/41/ PDF link")
 
 
+def is_joint_report(url):
+    if not isinstance(url, str):
+        return False
+    try:
+        filename = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
+    except ValueError:
+        return False
+    if "工作報告" not in filename:
+        return False
+    agencies = re.split(r"[：:]", filename.split("工作報告", 1)[0])[-1]
+    pieces = [piece.strip() for piece in re.split(r"[、，,及與和]", agencies) if piece.strip()]
+    return any("警察" in piece for piece in pieces) and any(
+        "警察" not in piece for piece in pieces
+    )
+
+
+def _is_police_label(label):
+    return "警" in label or label.endswith("分局長")
+
+
+def _retract_unused_questions(text, prefix, records, retracted):
+    if not isinstance(retracted, list):
+        return
+    used = {record["external_id"] for record in records}
+    asked = {
+        index
+        for pattern in (MARKER_RE, GI_MARKER_RE)
+        for index, match in enumerate(pattern.finditer(text))
+        if match.group("label") is None
+    }
+    for index in sorted(asked):
+        candidate = prefix + str(index)
+        if candidate not in used and candidate not in retracted:
+            retracted.append(candidate)
+
+
 def report_qa_records(text, url, retracted=None):
     """Loader-ready council_qa records for one Taoyuan police work-report PDF.
 
@@ -220,12 +256,15 @@ def report_qa_records(text, url, retracted=None):
     prefix = "tao-qa:" + url_hash + ":"
     dropped = []
     records = []
-    for exchange in parse_exchanges(text, dropped=dropped):
+    joint = is_joint_report(url)
+    exchanges = (_police_segments(text, label_test=_is_police_label) if joint
+                 else parse_exchanges(text, dropped=dropped))
+    for exchange in exchanges:
         councilor = exchange["councilor"].strip()
         question = exchange["question_excerpt"].strip()
         answer = exchange["answer_excerpt"].strip()
         answerer = exchange["answerer"].strip()
-        if not councilor or not question or not answer:
+        if not councilor or not question or not answer or (joint and not _is_police_label(answerer)):
             dropped.append(exchange["turn_index"])
             continue
         records.append(
@@ -241,7 +280,9 @@ def report_qa_records(text, url, retracted=None):
                 "official_url": url,
             }
         )
-    if isinstance(retracted, list):
+    if joint:
+        _retract_unused_questions(text, prefix, records, retracted)
+    elif isinstance(retracted, list):
         retracted.extend(prefix + str(index) for index in dropped)
     return records
 
@@ -264,7 +305,6 @@ def interpellation_qa_records(text, url, retracted=None):
     url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()
     prefix = "tao-gi-qa:" + url_hash + ":"
     records = []
-    used = set()
     for exchange in _police_segments(text):
         councilor = exchange["councilor"].strip()
         question = exchange["question_excerpt"].strip()
@@ -272,7 +312,6 @@ def interpellation_qa_records(text, url, retracted=None):
         answerer = exchange["answerer"].strip()
         if "警察" not in answerer or not councilor or not question or not answer:
             continue
-        used.add(exchange["turn_index"])
         records.append(
             {
                 "kind": "council_qa",
@@ -286,17 +325,7 @@ def interpellation_qa_records(text, url, retracted=None):
                 "official_url": url,
             }
         )
-    if isinstance(retracted, list):
-        asked = {
-            index
-            for pattern in (MARKER_RE, GI_MARKER_RE)
-            for index, match in enumerate(pattern.finditer(text))
-            if match.group("label") is None
-        }
-        for index in sorted(asked - used):
-            candidate = prefix + str(index)
-            if candidate not in retracted:
-                retracted.append(candidate)
+    _retract_unused_questions(text, prefix, records, retracted)
     return records
 
 
