@@ -1,5 +1,6 @@
 import { askedExclusions, withExclusions } from "./national-exclusions.js";
 import { councilSynonyms } from "./national-synonyms.js";
+import { plainCouncilTopic } from "./national-topic-modifier.js";
 import { titleStoredCouncilors } from "./national-untitled-councilor.js";
 import { billSessionRequest, fetchTxgPoliceBills, billSessionSentences } from "./national-bill-session.js";
 import { BILL_KINDS, INTERPELLATION_KINDS, COUNCIL_MEETINGS, billPoliceTopic, councilRecordType, councilMeeting, asksPoliceBureau } from "./national-council-type.js";
@@ -1312,6 +1313,17 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     }
   }
   if (parser.fallback_reason) console.error(`national ask fallback: ${parser.fallback_reason}${fetchError !== undefined ? ` error: ${fetchError}` : ""}${modelSnippet !== undefined ? ` reply: ${modelSnippet}` : ""}`);
+  // 複合關鍵字（反詐騙、詐騙防制、酒駕取締…）先收斂成主題本身再查，既有同義詞比對才涵蓋其他寫法；
+  // 提案類問題與非清單主題（交通執法、路口監視器…）維持原關鍵字。
+  let plainTopicKeyword = null;
+  const plainTopicFilters = filters => {
+    if (councilScope !== true || filters.kind !== undefined || /提案|議案|法案|修法/.test(question)) return filters;
+    const topic = plainCouncilTopic(filters.q);
+    if (topic === null) return filters;
+    plainTopicKeyword = { original: filters.q, topic };
+    return { ...filters, q: topic };
+  };
+  filters = plainTopicFilters(filters);
   // Where the user's words leave open which 嘉義 or 新竹, a search that finds nothing in the one is repeated in the other.
   const bareName = parser.kind === "llm" ? /^(?:嘉義|新竹)/.exec(filters.jurisdiction)?.[0] : undefined;
   let firstPlace, twin, rulesQuestion = question;
@@ -1503,7 +1515,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       termSorted = termSort === "term";
       notice += " 因許多紀錄缺少日期，已捨棄日期範圍重試。";
     } else {
-      filters = rulesFiltersWithPeriod(forSearch(rulesQuestion), taipeiDay());
+      filters = plainTopicFilters(rulesFiltersWithPeriod(forSearch(rulesQuestion), taipeiDay()));
       parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS", llm_filters: llmFilters, llm_retry: llmRetry };
       console.error("national ask fallback: MODEL_NO_RESULTS");
       search = await searchWith(filters);
@@ -1511,7 +1523,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       result = await search.json();
     }
   } else if (parser.kind === "llm" && result.records.length === 0) {
-    filters = rulesFiltersWithPeriod(forSearch(rulesQuestion), taipeiDay());
+    filters = plainTopicFilters(rulesFiltersWithPeriod(forSearch(rulesQuestion), taipeiDay()));
     parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS", llm_filters: llmFilters, llm_retry: llmRetry };
     console.error("national ask fallback: MODEL_NO_RESULTS");
     search = await searchWith(filters);
@@ -2572,6 +2584,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       }
     }
   }
+  if (plainTopicKeyword !== null && filters.q === plainTopicKeyword.topic) notice += ` 關鍵字「${plainTopicKeyword.original}」已改以主題「${plainTopicKeyword.topic}」查詢。`;
   return reply(addExclusions({ parser, filters, standalone_question: question, records: responseRecords, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...(billSessionEmpty ? { total: responseRecords.length, total_capped: false } : total), ...(councilScope ? { scope: "council" } : {}), ...(resultCouncilType !== null ? { council_type: resultCouncilType } : {}), ...(meeting !== null ? { meeting } : {}), ...(sessionActive ? { session: sessionKey(sessionResolved.session) } : {}), ...(districts.length ? { districts } : {}), ...(precincts.length > 0 ? { precincts } : {}), ...(policeBureau ? { bureau: "police" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, exclusions, question), 200);
 }
 

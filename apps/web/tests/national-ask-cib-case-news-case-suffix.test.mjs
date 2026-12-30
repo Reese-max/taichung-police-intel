@@ -51,7 +51,7 @@ test("rules drop a trailing 案/案件 from cib_case_news keywords", async () =>
 
     result = await ask(env, "臺中市議員質詢過哪些詐騙案？");
     assert.equal("kind" in result.filters, false);
-    assert.match(result.filters.q, /案/);
+    assert.equal(result.filters.q, "詐騙");
   } finally { sqlite.close(); }
 });
 

@@ -41,7 +41,7 @@ test("every starter finds records in a national database", async () => {
   } finally { sqlite.close(); }
 });
 
-test("keyword retries use the effective term and preserve exact matches", async () => {
+test("compound topic keywords are searched as their plain police topic", async () => {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(await readFile(new URL("../../../national/schema.sql", import.meta.url), "utf8"));
   sqlite.exec("INSERT INTO sources VALUES ('s','p','a',NULL,'r','METADATA_ONLY','l','r','h','t')");
@@ -62,13 +62,13 @@ test("keyword retries use the effective term and preserve exact matches", async 
     let result = await ask();
     assert.equal(result.filters.q, "詐騙");
     assert.deepEqual(result.records.map(row => row.id), [1]);
-    assert.match(result.notice, /單一詞「詐騙」/);
+    assert.match(result.notice, /已改以主題「詐騙」查詢/);
     for (const item of chatFollowUpSuggestions(question, result)) assert.doesNotMatch(item.question, /怎麼答復|詐騙防制/);
     for (const item of chatEmptyRetrySuggestions(question, { ...result, records: [] })) assert.match(item.question, /詐騙/);
     insert.run(2, "2", "詐騙防制", "https://example.org/2");
     result = await ask();
-    assert.equal(result.filters.q, "詐騙防制");
-    assert.deepEqual(result.records.map(row => row.id), [2]);
+    assert.equal(result.filters.q, "詐騙");
+    assert.deepEqual(result.records.map(row => row.id), [2, 1]);
     assert.doesNotMatch(result.notice, /單一詞/);
     env.NATIONAL_ASK_ENABLED = "false";
     result = await ask();
