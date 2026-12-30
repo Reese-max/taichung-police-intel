@@ -25,7 +25,7 @@ const CURR_TERM_RE = /本屆|今屆|這一?屆/;
 const CALENDAR_YEAR_RE = /(?<![0-9０-９])(?:20\d{2}|1[01]\d)年/;
 
 const CHINESE_DIGIT = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
-function termNumber(value) {
+export function termNumber(value) {
   if (/^[0-9]+$/.test(value)) return Number(value);
   const digit = CHINESE_DIGIT;
   const chars = [...value];
@@ -36,22 +36,13 @@ function termNumber(value) {
   return NaN;
 }
 
-// Every term the question names: repeated 第N屆, a shared 屆 list, 到/至 ranges
-// (expanded to every term between), and relative forms resolved against `day`.
-// Returns [] unless at least two terms have already started.
-export function askedCouncilTerms(question, jurisdiction, day, { termsWithYear = false } = {}) {
-  if (typeof question !== "string" || typeof day !== "string"
-    || !TERM_JURISDICTIONS.has(jurisdiction)) return [];
-  const text = question.replace(/\s+/g, "");
-  if (!termsWithYear && CALENDAR_YEAR_RE.test(text)) return [];
-  const base = COUNCIL_TERM_2022[jurisdiction];
-  const startYear = term => 2022 - 4 * (base - term);
-  // The term holding `day` is computed, not scanned: a day before 12-25 still
-  // belongs to the term that started the previous year, and no future cap applies.
-  const year = Number(day.slice(0, 4));
-  const anchorYear = day.slice(5, 10) >= "12-25" ? year : year - 1;
-  const current = Number.isInteger(year) ? base + Math.floor((anchorYear - 2022) / 4) : null;
+// Every distinct term number the text names: repeated 第N屆, a shared 屆 list
+// (第3、4屆), an N屆 item after a separator (第3屆、4屆), and 到/至 ranges
+// expanded to every term between. Relative phrases (上一屆, 本屆) have no number.
+export function namedTermNumbers(question) {
   const found = new Set();
+  if (typeof question !== "string") return found;
+  const text = question.replace(/\s+/g, "");
   for (const match of text.matchAll(RANGE_RE)) {
     const a = termNumber(match[1]), b = termNumber(match[2]);
     if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
@@ -71,6 +62,25 @@ export function askedCouncilTerms(question, jurisdiction, day, { termsWithYear =
     const n = termNumber(match[1]);
     if (Number.isFinite(n)) found.add(n);
   }
+  return found;
+}
+
+// Every term the question names: repeated 第N屆, a shared 屆 list, 到/至 ranges
+// (expanded to every term between), and relative forms resolved against `day`.
+// Returns [] unless at least two terms have already started.
+export function askedCouncilTerms(question, jurisdiction, day, { termsWithYear = false } = {}) {
+  if (typeof question !== "string" || typeof day !== "string"
+    || !TERM_JURISDICTIONS.has(jurisdiction)) return [];
+  const text = question.replace(/\s+/g, "");
+  if (!termsWithYear && CALENDAR_YEAR_RE.test(text)) return [];
+  const base = COUNCIL_TERM_2022[jurisdiction];
+  const startYear = term => 2022 - 4 * (base - term);
+  // The term holding `day` is computed, not scanned: a day before 12-25 still
+  // belongs to the term that started the previous year, and no future cap applies.
+  const year = Number(day.slice(0, 4));
+  const anchorYear = day.slice(5, 10) >= "12-25" ? year : year - 1;
+  const current = Number.isInteger(year) ? base + Math.floor((anchorYear - 2022) / 4) : null;
+  const found = namedTermNumbers(text);
   if (current !== null) {
     if (TWO_TERMS_RE.test(text)) { found.add(current); found.add(current - 1); }
     if (PREV_TERM_RE.test(text)) found.add(current - 1);
@@ -102,26 +112,7 @@ export function relativeTermContext(question, jurisdiction, day) {
   const anchorYear = day.slice(5, 10) >= "12-25" ? year : year - 1;
   const current = Number.isInteger(year) ? base + Math.floor((anchorYear - 2022) / 4) : null;
   if (current === null || current - 2 < 1) return null;
-  const named = new Set();
-  for (const match of text.matchAll(RANGE_RE)) {
-    const a = termNumber(match[1]), b = termNumber(match[2]);
-    if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
-    for (let n = Math.min(a, b); n <= Math.max(a, b); n++) named.add(n);
-  }
-  for (const match of text.matchAll(LIST_RE)) {
-    for (const piece of match[1].split(LIST_SEP)) {
-      const n = termNumber(piece.replace(/^第/, ""));
-      if (Number.isFinite(n)) named.add(n);
-    }
-  }
-  for (const match of text.matchAll(REPEAT_RE)) {
-    const n = termNumber(match[1]);
-    if (Number.isFinite(n)) named.add(n);
-  }
-  for (const match of text.matchAll(NEXT_RE)) {
-    const n = termNumber(match[1]);
-    if (Number.isFinite(n)) named.add(n);
-  }
+  const named = namedTermNumbers(text);
   if (named.has(current)) return null;
   return { current, from: `${2022 - 4 * (base - current)}-12-25` };
 }
