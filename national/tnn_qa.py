@@ -4,7 +4,8 @@ import re
 from datetime import date
 from urllib.parse import urlsplit
 
-from national.qa_shared import excerpt_clean, is_substantive, merge_qa_turns
+from national.qa_shared import (excerpt_clean, is_substantive,
+                                merge_qa_turns, topic_conflict)
 
 TNN_QA_CASE_NUMBER = "臺南市議會議事錄"
 
@@ -92,7 +93,7 @@ def meeting_date(text):
     return found
 
 
-def parse_exchanges(text):
+def parse_exchanges(text, dropped=None):
     if not isinstance(text, str):
         raise ValueError("text must be a str")
     # Furniture lines hold no colon, so marker order and turn_index — and the
@@ -138,11 +139,22 @@ def parse_exchanges(text):
             "answer_excerpt": excerpt_clean(run["answer_text"]),
             "turn_index": run["first_index"],
         }
-        for run in merge_qa_turns(turns, other_breaks=False)
+        for run in merge_qa_turns(turns, other_breaks=False, dropped=dropped)
     ]
 
 
-def proceedings_qa_records(pages, url, event_date=None):
+def is_mismatched_pair(title, outcome):
+    """True for a stored council_qa row whose question and answer excerpts are
+    on different topics (a 警力 question stored with a 查緝毒品 reply)."""
+    if not isinstance(title, str) or not isinstance(outcome, str):
+        return False
+    marker = "議員問警察局："
+    if marker not in title:
+        return False
+    return topic_conflict(title.split(marker, 1)[1], outcome)
+
+
+def proceedings_qa_records(pages, url, event_date=None, retracted=None):
     """Loader-ready council_qa records for one Tainan proceedings download."""
     valid = False
     if isinstance(url, str):
@@ -190,7 +202,8 @@ def proceedings_qa_records(pages, url, event_date=None):
             if found is not None:
                 current = found
         page_date = current if event_date is None else event_date
-        for exchange in parse_exchanges(page_text):
+        dropped = []
+        for exchange in parse_exchanges(page_text, dropped=dropped):
             councilor = exchange["councilor"].strip()
             question = exchange["question_excerpt"].strip()
             answer = exchange["answer_excerpt"].strip()
@@ -215,4 +228,8 @@ def proceedings_qa_records(pages, url, event_date=None):
                     "official_url": url + "#page=" + str(n),
                 }
             )
+        if isinstance(retracted, list):
+            for index in dropped:
+                retracted.append(
+                    "tnn-qa:" + url_hash + ":" + str(n) + ":" + str(index))
     return records
