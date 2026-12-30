@@ -1099,15 +1099,9 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         // In the records 全國 means the national agencies only, but the model also writes it for 全台灣; the rules set it when the question says 全國.
         if (filters.jurisdiction === "全國") delete filters.jurisdiction;
         if (filters.jurisdiction === undefined && ruleJurisdiction !== undefined) filters.jurisdiction = ruleJurisdiction;
-<<<<<<< HEAD
-        if (filters.from === undefined && filters.to === undefined) Object.assign(filters, impliedDateRange(question, day, filters.jurisdiction));
-        // 相對屆期被釘到明確屆數、或追問指明期間時，期間由改寫後的問句決定，模型自造的日期不能留著。
-        if (termPin !== null || periodOnlyFollowup) Object.assign(filters, impliedDateRange(question, day, filters.jurisdiction));
-=======
         if (filters.from === undefined && filters.to === undefined) Object.assign(filters, impliedFiltersRange(forSearch(question), day, filters));
-        // 相對屆期被釘到明確屆數後，期間由改寫後的問句決定，模型自造的日期不能留著。
-        if (termPin !== null) Object.assign(filters, impliedFiltersRange(forSearch(question), day, filters));
->>>>>>> main
+        // 相對屆期被釘到明確屆數、或追問指明期間時，期間由改寫後的問句決定，模型自造的日期不能留著。
+        if (termPin !== null || periodOnlyFollowup) Object.assign(filters, impliedFiltersRange(forSearch(question), day, filters));
         if (councilScope && !/提案|議案|法案|修法/.test(question)) {
           const askedTerms = askedCouncilTerms(question, filters.jurisdiction, day);
           if (askedTerms.length > 0) { filters.from = askedTerms[0].from; filters.to = askedTerms[askedTerms.length - 1].to; }
