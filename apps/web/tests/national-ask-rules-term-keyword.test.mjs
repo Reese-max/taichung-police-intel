@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import worker from "../../../workers/query-gateway/src/index.js";
+import { impliedDateRange } from "../../../workers/query-gateway/src/national-ask.js";
 
 async function setup() {
   const sqlite = new DatabaseSync(":memory:");
@@ -40,7 +41,12 @@ test("rules drop council-term and 業務質詢 words from the keyword", async ()
 
     result = await ask(env, "臺中市議會本屆哪些議員在業務質詢問過酒駕？");
     assert.equal(result.filters.q, "酒駕");
-    assert.deepEqual(result.records.map(row => row.id).sort(), [2]);
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+    const today = ["year", "month", "day"].map(name => parts.find(item => item.type === name).value).join("-");
+    const term = impliedDateRange("臺中市議會本屆哪些議員在業務質詢問過酒駕？", today, "臺中市", { vague: false });
+    assert.equal(result.filters.from, term.from);
+    assert.equal(result.filters.to, term.to);
+    assert.deepEqual(result.records, []);
 
     result = await ask(env, "臺中市議員質詢過哪些詐騙？");
     assert.equal(result.filters.q, "詐騙");

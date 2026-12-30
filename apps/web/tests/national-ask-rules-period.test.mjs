@@ -54,18 +54,17 @@ test("rules keep the asked period", async () => {
     }
 
     result = await ask(env, "臺中市議會 2024 年有哪些詐騙質詢？");
-    assert.equal(result.filters.from, undefined);
-    assert.equal(result.filters.to, undefined);
-    const ids = result.records.map(row => row.id);
-    assert.ok(ids.includes(1) && ids.includes(2));
-    assert.ok(result.notice.includes("已改列不限日期的結果"));
-    assert.ok(result.answer.sentences.some(sentence => sentence.text.includes("在 2024-01-01 至 2024-12-31 期間查不到符合條件的紀錄")));
+    assert.equal(result.filters.from, "2024-01-01");
+    assert.equal(result.filters.to, "2024-12-31");
+    assert.deepEqual(result.records, []);
+    assert.ok(!result.notice.includes("已改列不限日期的結果"));
+    assert.ok(result.answer.sentences.some(sentence => sentence.text.includes("2024-01-01 至 2024-12-31")));
 
     result = await ask(env, "臺中市議會王明哲議員 2025 年質詢警察局什麼？");
-    assert.deepEqual(result.records.map(row => row.id), [2]);
-    assert.equal(result.filters.proposer, "王明哲");
-    assert.equal(result.filters.from, undefined);
-    assert.ok(result.answer.sentences.some(sentence => sentence.text.includes("在 2025-01-01 至 2025-12-31 期間查不到符合條件的紀錄")));
+    assert.deepEqual(result.records, []);
+    assert.equal(result.filters.from, "2025-01-01");
+    assert.equal(result.filters.to, "2025-12-31");
+    assert.ok(result.answer.sentences.some(sentence => sentence.text.includes("2025-01-01 至 2025-12-31") && sentence.text.includes("王明哲議員")));
 
     result = await ask(env, "臺中市議會最近有哪些詐騙質詢？");
     assert.equal(result.filters.from, undefined);
