@@ -4,7 +4,7 @@ import re
 from datetime import date
 from urllib.parse import urlsplit
 
-from national.qa_shared import excerpt_clean, merge_qa_turns
+from national.qa_shared import excerpt_clean, is_substantive, merge_qa_turns
 
 TNN_QA_CASE_NUMBER = "臺南市議會議事錄"
 
@@ -18,6 +18,61 @@ MARKER_RE = re.compile(
 )
 
 MEETING_DATE_RE = re.compile(r"時[ 　\t]*間[ 　\t]*[:：][ 　\t]*中華民國[ 　\t]*(\d{2,3})[ 　\t]*年[ 　\t]*(\d{1,2})[ 　\t]*月[ 　\t]*(\d{1,2})[ 　\t]*日")
+
+# Every Tainan proceedings page carries a running head: the meeting title plus
+# a page number. The patterns below match whitespace-free text, so lines are
+# squashed before matching — the PDF text layer may space every character
+# (第 4 屆第 6 次). Numbers may be ASCII digits, full-width digits or Chinese
+# numerals, common (〇一二…十百千) and financial (壹貳參…拾佰仟) forms alike.
+_CN_NUM = ("〇零一二三四五六七八九十百千兩两万萬亿億廿卅卌"
+           "壹貳參参肆伍陸柒捌玖拾佰仟")
+_MEETING_NUM = r"[0-9０-９" + _CN_NUM + r"]+"
+_PAGE_NUMBER = r"(?:[0-9０-９]{1,5}|[" + _CN_NUM + r"]{1,10})"
+_DASH = r"[-‐‑‒–—―−－]"
+_MEETING_TITLE = (
+    r"(?:臺南市議會|台南市議會)?"
+    r"第" + _MEETING_NUM + r"屆"
+    r"第" + _MEETING_NUM + r"次"
+    r"(?:定期大會|定期會|臨時會)"
+    r"(?:議事錄|會議紀錄|會議記錄)?"
+)
+_TITLE_WITH_PAGE_RE = re.compile(
+    r"(?:" + _PAGE_NUMBER + r")?" + _MEETING_TITLE + r"(?:" + _PAGE_NUMBER + r")?")
+_PAGE_ONLY_RE = re.compile(
+    r"(?:" + _DASH + r"*" + _PAGE_NUMBER + _DASH + r"*"
+    r"|第" + _MEETING_NUM + r"頁)")
+_FURNITURE_LINE_RE = re.compile(
+    r"(?:" + _TITLE_WITH_PAGE_RE.pattern + r"|" + _PAGE_ONLY_RE.pattern + r")")
+_SQUASH_RE = re.compile(r"\s+")
+
+
+def strip_page_furniture(text):
+    """Blank each line that holds only page furniture (the running title or a
+    bare page number), keeping the newline so other lines stay where they are.
+    A line with any other text is left exactly as it is, even one that mentions
+    the meeting title inside a sentence."""
+    if not isinstance(text, str):
+        raise ValueError("text must be a str")
+    lines = text.split("\n")
+    for index, line in enumerate(lines):
+        squashed = _SQUASH_RE.sub("", line)
+        if squashed and _FURNITURE_LINE_RE.fullmatch(squashed):
+            lines[index] = ""
+    return "\n".join(lines)
+
+
+def is_page_furniture_answer(outcome):
+    """True for a stored council_qa outcome that is only page furniture:
+    the meeting title (with its adjacent page number) or a bare page number.
+    Removing the title must leave nothing substantive, so a real answer that
+    mentions the meeting title is kept."""
+    if not isinstance(outcome, str) or not outcome.strip():
+        return False
+    squashed = _SQUASH_RE.sub("", outcome)
+    if _PAGE_ONLY_RE.fullmatch(squashed):
+        return True
+    stripped = _TITLE_WITH_PAGE_RE.sub("", squashed)
+    return stripped != squashed and not is_substantive(stripped)
 
 
 def meeting_date(text):
@@ -40,6 +95,9 @@ def meeting_date(text):
 def parse_exchanges(text):
     if not isinstance(text, str):
         raise ValueError("text must be a str")
+    # Furniture lines hold no colon, so marker order and turn_index — and the
+    # external ids derived from them — are unchanged by the strip.
+    text = strip_page_furniture(text)
     matches = list(MARKER_RE.finditer(text))
     turns = []
     for index, match in enumerate(matches):
