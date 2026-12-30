@@ -8,7 +8,7 @@ import { buildAskAnswer, POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 import { councilWrittenTopicSentence, councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilQaUnclearReplySentence, UNCLEAR_REPLY_PREFIX, councilQaImprovementPledgeSentence, IMPROVEMENT_PLEDGE_PREFIX, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence, txgBillReviewSession, councilBillReviewDatesSentence, asksTermGrowth, councilTermGrowthSentence, councilQaTermAnswerSentence, TERM_ANSWER_PREFIX, councilQaLatestDaySentence, LATEST_DAY_PREFIX, asksLatestFollowup, councilQaLatestDayFollowupSentence, meetingTypeFromQuestion, CROSS_CITY_JURISDICTIONS, asksLatestSession, councilCatalogEveryDateSentence } from "./national-forecast.js";
 import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGapSentences, replyStatusLabel, applyPendingReplyLead, asksAboutReply } from "./national-reply-gap.js";
-import { askedCouncilTerms, stripCouncilTerms, councilTermSentences, relativeTermContext, pinRelativeTerms, newTermStatus, RELATIVE_TERMS_SOURCE, relativeTermCount } from "./national-council-terms.js";
+import { askedCouncilTerms, olderTerm, stripCouncilTerms, councilTermSentences, relativeTermContext, pinRelativeTerms, newTermStatus, RELATIVE_TERMS_SOURCE, relativeTermCount } from "./national-council-terms.js";
 import { askedCouncilSession, resolveCouncilSession, stripCouncilSession, sessionKey, sessionLabel, storedCouncilSessions, newestRegularSessions } from "./national-council-session.js";
 import { namedCouncilSessions, replaceSessionLists } from "./national-named-sessions.js";
 import { applyFollowupCommitmentLead } from "./national-followup-lead.js";
@@ -34,7 +34,7 @@ import { usesCouncilPool, applyCouncilPool } from "./national-council-pool.js";
 import { councilorHistoryLeads, applyCouncilorHistoryPool } from "./national-councilor-history-pool.js";
 import { usesReplyPool, applyReplyPool, replyTermSentences } from "./national-reply-pool-lead.js";
 import { COUNCIL_TOPIC_TERMS, councilTopicTerms, councilTopicLabels, mainCouncilTopic } from "./national-topic-terms.js";
-import { asciiDigits, explicitPeriod, stripExplicitPeriod, relativeSpanRange, stripRelativeSpans, bareMonthPeriod, stripBareMonths } from "./national-asked-period.js";
+import { asciiDigits, explicitPeriod, stripExplicitPeriod, relativeSpanRange, stripRelativeSpans, bareMonthPeriod, stripBareMonths, rewriteOlderRelativeDates } from "./national-asked-period.js";
 import { splitFollowupPeriod, stripPeriods, relativeToNamedTerm, monthWithPreviousYear } from "./national-followup-period.js";
 import { precinctsFromQuestion, stripPrecincts } from "./national-precinct.js";
 import { namedCouncilCities, replaceCityLists, mergeCityAnswers } from "./national-named-cities.js";
@@ -207,6 +207,8 @@ export function impliedDateRange(question, day, jurisdiction, { vague = true } =
       const first = Math.max(start - 4 * (count - 1), base.year);
       return first >= start ? {} : { from: `${first}-12-25`, to: day };
     }
+    const older = olderTerm(question, jurisdiction, day);
+    if (older !== null) return { from: older.from, to: older.to };
     if (/上一?屆|前一屆/.test(question)) {
       return start - 4 < base.year ? {} : { from: `${start - 4}-12-25`, to: `${start}-12-24` };
     }
@@ -372,7 +374,7 @@ function rulesFilters(question, modelKeyword = false) {
   }
   q = q.replace(/^[\s，。！？、,.!?：:]+|[\s，。！？、,.!?：:]+$/g, "").trim();
   if (!modelKeyword) {
-    const stripped = q.replace(/(?<![0-9０-９一二三四五六七八九十第])(?:這|本|上|下|前|此|今)?(?:一個|一|個|次)?會期|(?:最新|最後|上|這|本|此|前)一?次|一次|第\s*(?:[0-9０-９]{1,2}|[一二三四五六七八九十]{1,3})\s*屆(?:以來|起|迄今|至今)?|(?:(?:最近|過去|這|近)\s*[兩二三四234２３４]\s*|這一?|上一?|前一|本|今)屆(?:以來|起|迄今|至今)?|業務質詢|業務|以來|迄今|至今|過去|以前|之前|先前|從前|問到|問過|政府警察局|市政總質詢|市政總|質詢|書面|答應|提供|會後|追蹤|追問|事項|研議|最常|怎麼|如何|答復|答覆|回覆|回應|問題|議題|主題|哪些|有沒有|政府|連續|重複|多次|每次|幾次|屢次|反覆|再三|一再|同一個|同一|(?:數量|次數|件數|筆數)(?:增加|減少|上升|下降|成長|變多|變少)?|趨勢|最多|最少/g, "")
+    const stripped = q.replace(/(?<![0-9０-９一二三四五六七八九十第])(?:這|本|上上|上|下|前|此|今)?(?:一個|一|個|次)?會期|(?:最新|最後|上上|上|這|本|此|前)一?次|一次|第\s*(?:[0-9０-９]{1,2}|[一二三四五六七八九十]{1,3})\s*屆(?:以來|起|迄今|至今)?|(?:(?:最近|過去|這|近)\s*[兩二三四234２３４]\s*|這一?|上上一?|前前一?|上一?|前一|本|今)屆(?:以來|起|迄今|至今)?|業務質詢|業務|以來|迄今|至今|過去|以前|之前|先前|從前|問到|問過|政府警察局|市政總質詢|市政總|質詢|書面|答應|提供|會後|追蹤|追問|事項|研議|最常|怎麼|如何|答復|答覆|回覆|回應|問題|議題|主題|哪些|有沒有|政府|連續|重複|多次|每次|幾次|屢次|反覆|再三|一再|同一個|同一|(?:數量|次數|件數|筆數)(?:增加|減少|上升|下降|成長|變多|變少)?|趨勢|最多|最少/g, "")
       .replace(FOLLOWUP_STATUS_PHRASE, "");
     const terms = segmentWords(stripped).filter(word => word !== "中" && !FOLLOWUP_FILLER.test(word) && !COUNT_QUANTIFIER.test(word) && !ANSWER_QUALITY_FILLER.test(word));
     q = terms.join("");
@@ -987,6 +989,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     historyQuestions = (body.history ?? []).map(item => parseResearchInput({ question: item.question.trim(), public_data_only: true }).question);
   } catch (error) { return reply({ error: error.code === "INPUT_RESTRICTED" ? "INPUT_RESTRICTED" : "INVALID_ARGUMENTS" }, 400); }
   if (!singleCity) [question, ...historyQuestions] = await titleStoredCouncilors(env.NATIONAL_DB, [question, ...historyQuestions]);
+  [question, ...historyQuestions] = [question, ...historyQuestions].map(item => rewriteOlderRelativeDates(item, taipeiDay()));
   const originalQuestion = question, originalHistory = historyQuestions;
   const ownExclusions = askedExclusions(question);
   const historyExclusions = historyQuestions.map(askedExclusions);
@@ -1121,13 +1124,14 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         if (status.pin) {
           const hadCurrent = /本屆|今屆|這一?屆/.test(question);
           const phrases = [], terms = new Set();
-          for (const match of question.matchAll(new RegExp(`${RELATIVE_TERMS_SOURCE}|本屆|今屆|這一?屆|(?:上|前)一?屆`, "g"))) {
+          for (const match of question.matchAll(new RegExp(`${RELATIVE_TERMS_SOURCE}|本屆|今屆|這一?屆|(?:上上|前前)一?屆|(?:上|前)一?屆`, "g"))) {
             const phrase = match[0];
-            if (/(?:上|前)一?屆/.test(phrase) && !hadCurrent) continue;
+            if (/^(?:上上|前前|上|前)一?屆$/.test(phrase) && !hadCurrent) continue;
             if (phrases.includes(phrase)) continue;
             phrases.push(phrase);
             const count = relativeTermCount(phrase);
             if (count !== null) for (let n = Math.max(1, context.current - count); n < context.current; n++) terms.add(n);
+            else if (/^(?:上上|前前)一?屆$/.test(phrase)) terms.add(context.current - 3);
             else if (/(?:上|前)一?屆/.test(phrase)) terms.add(context.current - 2);
             else terms.add(context.current - 1);
           }
@@ -1185,8 +1189,9 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         // 只換期間的追問保留改寫後的問題：模型另寫的 standalone_question 可能丟掉使用者指明的期間。
         if (typeof parsed.standaloneQuestion === "string" && !periodOnlyFollowup) {
           const candidate = termPin === null ? parsed.standaloneQuestion : pinRelativeTerms(parsed.standaloneQuestion, termPin.current);
-          if (termPin === null) question = candidate;
-          else {
+          if (termPin === null) {
+            if (olderTerm(question, ruleJurisdiction, day) === null) question = candidate;
+          } else {
             const pinnedPeriod = rulesFiltersWithPeriod(forSearch(question), day);
             const candidatePeriod = rulesFiltersWithPeriod(forSearch(candidate), day);
             if (candidatePeriod.from === pinnedPeriod.from && candidatePeriod.to === pinnedPeriod.to) question = candidate;
@@ -1198,7 +1203,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         if (filters.jurisdiction === undefined && ruleJurisdiction !== undefined) filters.jurisdiction = ruleJurisdiction;
         if (filters.from === undefined && filters.to === undefined) Object.assign(filters, impliedFiltersRange(forSearch(question), day, filters));
         // 相對屆期被釘到明確屆數、或追問指明期間時，期間由改寫後的問句決定，模型自造的日期不能留著。
-        if (termPin !== null || periodOnlyFollowup) Object.assign(filters, impliedFiltersRange(forSearch(question), day, filters));
+        if (termPin !== null || periodOnlyFollowup || olderTerm(question, filters.jurisdiction, day) !== null) Object.assign(filters, impliedFiltersRange(forSearch(question), day, filters));
         if (councilScope && !/提案|議案|法案|修法/.test(question)) {
           const askedTerms = askedCouncilTerms(question, filters.jurisdiction, day);
           if (askedTerms.length > 0) { filters.from = askedTerms[0].from; filters.to = askedTerms[askedTerms.length - 1].to; }
@@ -2315,7 +2320,9 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       if (sessionAsked.relative === true) {
         const example = sessionResolved.session.number > 1
           ? `，例如「${sessionLabel({ term: sessionResolved.session.term, number: sessionResolved.session.number - 1, type: sessionResolved.session.type })}」` : "";
-        sessionNotes.push(`問句的「${sessionAsked.phrase}」以本站收錄質詢紀錄的最近一次定期會「${label}」（紀錄日期 ${sessionResolved.first} 至 ${sessionResolved.last}）查詢；要查其他會期請直接寫屆次${example}。`);
+        sessionNotes.push(sessionAsked.older === true
+          ? `問句的「${sessionAsked.phrase}」以「${label}」查詢（本站收錄質詢紀錄的最近一次定期會是「${sessionLabel(sessionResolved.newest)}」）；要查其他會期請直接寫屆次。`
+          : `問句的「${sessionAsked.phrase}」以本站收錄質詢紀錄的最近一次定期會「${label}」（紀錄日期 ${sessionResolved.first} 至 ${sessionResolved.last}）查詢；要查其他會期請直接寫屆次${example}。`);
       }
       if (result.records.length === 0) {
         let text = `本站查不到「${label}」符合條件的紀錄，因此不列出其他會期的紀錄。`;
@@ -2341,6 +2348,8 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       : `本站還沒有這一屆的警察局答復，只有 ${termPin.catalog} 筆質詢目錄（只有標題、日期與議員）`;
     answer.sentences.splice(1, 0, { text: `第${termPin.current}屆自 ${termPin.from} 開始，${gap}，因此問句的「${termPin.phrases.join("、")}」改以${termPin.terms.join("、")}查詢；要查第${termPin.current}屆請直接寫「第${termPin.current}屆」。`, record_ids: [] });
   }
+  const older = councilScope && !/提案|議案|法案|修法/.test(question) ? olderTerm(question, filters.jurisdiction, taipeiDay()) : null;
+  if (older !== null) answer.sentences.splice(1, 0, { text: `問句的「${older.phrase}」以第${older.term}屆（${older.from} 至 ${older.to}）查詢；要查其他屆請直接寫屆次。`, record_ids: [] });
   if (precincts.length > 0 && result.records.length === 0) {
     const named = precincts.join("、");
     let text = councilorName === null

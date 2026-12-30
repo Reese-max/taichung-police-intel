@@ -6,12 +6,13 @@
 export const NUM = "[0-9０-９]{1,2}|[一二三四五六七八九十]{1,3}";
 // 定期會/定期大會/會期 are regular sessions; 臨時會/臨時大會 are extra.
 const EXPLICIT_RE = new RegExp(`(?:第(${NUM})屆的?)?第(${NUM})次(定期大會|定期會|臨時大會|臨時會|會期)`);
-const RELATIVE_RE = /(?:最近|最新|上|前|這|本|此)一?[個次]?(?:會期|定期會|定期大會)/g;
+const RELATIVE_RE = /(?:上上|最近|最新|上|前|這|本|此)一?[個次]?(?:會期|定期會|定期大會)/g;
 const ORDINAL_RE = new RegExp(`第(?:${NUM})次`, "g");
 const LABEL_RE = new RegExp(`第(${NUM})屆第(${NUM})次(定期大會|定期會|臨時大會|臨時會)`);
 // Bill questions keep their own session handling; 下次/每個/各會期 and 可能/預測 phrasing
 // talks about sessions that have not happened yet or about every session, not one named session.
 export const EXCLUDED = /提案|議案|法案|修法|上上|每個會期|各會期|下次|下一次|下會期|下個會期|下一個會期|可能被問|會被問|可能問|可能會問|預測/;
+const SESSION_EXCLUDED = new RegExp(EXCLUDED.source.replace("|上上", ""));
 
 const CHINESE_DIGIT = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
 export function numeral(value) {
@@ -62,7 +63,7 @@ function findSession(question) {
   const positions = [];
   for (let i = 0; i < question.length; i++) if (!/\s/.test(question[i])) positions.push(i);
   const text = positions.map(i => question[i]).join("");
-  if (EXCLUDED.test(text)) return null;
+  if (SESSION_EXCLUDED.test(text)) return null;
   if ([...text.matchAll(ORDINAL_RE)].length > 1) return null;
   const explicit = EXPLICIT_RE.exec(text);
   const relatives = [...text.matchAll(RELATIVE_RE)];
@@ -81,7 +82,7 @@ function findSession(question) {
   }
   if (relatives.length === 1) {
     const { start, end, phrase } = span(relatives[0]);
-    return { start, end, asked: { phrase, relative: true } };
+    return { start, end, asked: { phrase, relative: true, ...(relatives[0][0].startsWith("上上") ? { older: true } : {}) } };
   }
   return null;
 }
@@ -156,6 +157,15 @@ export async function resolveCouncilSession(db, { asked, city, day } = {}) {
   if (asked.relative === true) {
     const session = newestRegularSessions(sessions)[0];
     if (!session) return { status: "unlabelled" };
+    if (asked.older === true) {
+      const target = session.number > 1
+        ? { ...session, number: session.number - 1 }
+        : [...sessions.values()].filter(entry => entry.session.type === "regular" && entry.session.term === session.term - 1)
+          .sort((a, b) => b.session.number - a.session.number)[0]?.session;
+      if (!target) return { status: "unlabelled" };
+      const entry = sessions.get(sessionKey(target));
+      return { status: "ok", session: target, first: entry?.first ?? null, last: entry?.last ?? null, newest: session };
+    }
     resolved = sessions.get(sessionKey(session));
   } else if (asked.term !== null) {
     resolved = sessions.get(sessionKey({ term: asked.term, number: asked.number, type: asked.type }))

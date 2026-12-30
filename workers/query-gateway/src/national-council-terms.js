@@ -22,7 +22,7 @@ export function relativeTermCount(text) {
   const match = new RegExp(RELATIVE_TERMS_SOURCE).exec(text);
   return match ? ({ "2": 2, "3": 3, "4": 4, "２": 2, "３": 3, "４": 4, 二: 2, 兩: 2, 三: 3, 四: 4 })[match[1]] : null;
 }
-const PREV_TERM_RE = /(?:上|前)一?屆/;
+const PREV_TERM_RE = /(?<![上前])(?:上|前)一?屆/;
 const CURR_TERM_RE = /本屆|今屆|這一?屆/;
 // A named calendar year decides the period itself, so term numbers are ignored then —
 // unless `termsWithYear` is set: a reply question that spells out both the period and
@@ -74,6 +74,19 @@ export function namedTermNumbers(question) {
 // Every term the question names: repeated 第N屆, a shared 屆 list, 到/至 ranges
 // (expanded to every term between), and relative forms resolved against `day`.
 // Returns [] unless at least two terms have already started.
+export function olderTerm(question, jurisdiction, day) {
+  if (typeof question !== "string" || typeof day !== "string" || !TERM_JURISDICTIONS.has(jurisdiction)) return null;
+  const match = question.match(/(?:上上|前前)一?屆/);
+  if (!match) return null;
+  const base = COUNCIL_TERM_2022[jurisdiction], year = Number(day.slice(0, 4));
+  if (!Number.isInteger(year)) return null;
+  const anchorYear = day.slice(5, 10) >= "12-25" ? year : year - 1;
+  const term = base + Math.floor((anchorYear - 2022) / 4) - 2;
+  const start = 2022 - 4 * (base - term);
+  if (term < 1 || start < 2010) return null;
+  return { phrase: match[0], term, from: `${start}-12-25`, to: `${start + 4}-12-24` };
+}
+
 export function askedCouncilTerms(question, jurisdiction, day, { termsWithYear = false } = {}) {
   if (typeof question !== "string" || typeof day !== "string"
     || !TERM_JURISDICTIONS.has(jurisdiction)) return [];
@@ -87,6 +100,8 @@ export function askedCouncilTerms(question, jurisdiction, day, { termsWithYear =
   const anchorYear = day.slice(5, 10) >= "12-25" ? year : year - 1;
   const current = Number.isInteger(year) ? base + Math.floor((anchorYear - 2022) / 4) : null;
   const found = namedTermNumbers(text);
+  const older = olderTerm(text, jurisdiction, day);
+  if (older !== null) found.add(older.term);
   if (current !== null) {
     const count = relativeTermCount(text);
     if (count !== null) for (let n = 0; n < count; n++) found.add(current - n);
@@ -156,7 +171,8 @@ export function pinRelativeTerms(question, current) {
       return terms.join("、");
     })
     .replace(/本屆|今屆|這一?屆/g, `第${current - 1}屆`);
-  if (hadCurrent) text = text.replace(/(?:上|前)一?屆/g, `第${current - 2}屆`);
+  if (hadCurrent) text = text.replace(/(?:上上|前前)一?屆/g, `第${current - 3}屆`)
+    .replace(/(?:上|前)一?屆/g, `第${current - 2}屆`);
   return text;
 }
 
@@ -170,6 +186,7 @@ export function stripCouncilTerms(question) {
     .replace(REPEAT_RE, "")
     .replace(NEXT_RE, "")
     .replace(new RegExp(RELATIVE_TERMS_SOURCE, "g"), "")
+    .replace(/(?:上上|前前)一?屆/g, "")
     .replace(/(?:上|前)一?屆/g, "")
     .replace(/本屆|今屆|這一?屆/g, "")
     .replace(/分屆|各屆|排名/g, "");
