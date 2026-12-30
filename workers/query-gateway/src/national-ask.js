@@ -27,6 +27,7 @@ import { applyCouncilorAskedCountLead } from "./national-councilor-count-lead.js
 import { applyEarliestAskedLead } from "./national-earliest-lead.js";
 import { applyCatalogCouncilorLead, applyCatalogCouncilorRankLead, applyCatalogForecastLead } from "./national-catalog-councilor-lead.js";
 import { usesCouncilPool, applyCouncilPool } from "./national-council-pool.js";
+import { councilorHistoryLeads, applyCouncilorHistoryPool } from "./national-councilor-history-pool.js";
 import { usesReplyPool, applyReplyPool, replyTermSentences } from "./national-reply-pool-lead.js";
 import { COUNCIL_TOPIC_TERMS, councilTopicTerms, mainCouncilTopic } from "./national-topic-terms.js";
 import { asciiDigits, explicitPeriod, stripExplicitPeriod } from "./national-asked-period.js";
@@ -1893,9 +1894,11 @@ export async function handleNationalAsk(request, env, responseJson) {
         }
       }
     }
-    if (!councilTermsApplied && councilScope && usesCouncilPool(question)
-      && typeof filters.jurisdiction === "string" && filters.jurisdiction !== ""
-      && typeof result.next_cursor === "string") {
+    const rankingPool = usesCouncilPool(question)
+      && typeof filters.jurisdiction === "string" && filters.jurisdiction.trim() !== "";
+    const historyPool = councilorHistoryLeads(result.records, question, true).length > 0
+      && [filters.jurisdiction, filters.proposer].some(value => typeof value === "string" && value.trim() !== "");
+    if (!councilTermsApplied && councilScope && typeof result.next_cursor === "string" && (rankingPool || historyPool)) {
       const seen = new Set(result.records.map(record => record?.id));
       const pool = [...result.records];
       let cursor = result.next_cursor;
@@ -1917,14 +1920,20 @@ export async function handleNationalAsk(request, env, responseJson) {
         }
       }
       if (pool.length > result.records.length) {
-        const applied = applyCouncilPool(answer.sentences, result.records, pool, question,
-          { more: pageFailed || cursor !== null });
-        answer.sentences = applied.sentences;
-        const present = new Set([...result.records, ...crossCityExtras, ...citedExtras].map(record => record?.id));
-        for (const record of applied.extras) {
-          if (present.has(record.id)) continue;
-          present.add(record.id);
-          councilPoolExtras.push(record);
+        const present = new Set([...result.records, ...crossCityExtras, ...citedExtras, ...councilPoolExtras].map(record => record?.id));
+        for (const apply of [
+          ...(rankingPool ? [() => applyCouncilPool(answer.sentences, result.records, pool, question,
+            { more: pageFailed || cursor !== null })] : []),
+          ...(historyPool ? [() => applyCouncilorHistoryPool(answer.sentences, result.records, pool, question,
+            { more: pageFailed || cursor !== null, councilor: councilorName })] : []),
+        ]) {
+          const applied = apply();
+          answer.sentences = applied.sentences;
+          for (const record of applied.extras) {
+            if (present.has(record.id)) continue;
+            present.add(record.id);
+            councilPoolExtras.push(record);
+          }
         }
       }
     }
