@@ -84,7 +84,7 @@ export function relativeToNamedTerm(period, previous) {
 
 export function monthWithPreviousYear(period, previous) {
   if (typeof period !== "string" || typeof previous !== "string" || !new RegExp(`^${BARE_MONTH}`).test(asciiDigits(period))) return period;
-  const years = [...asciiDigits(previous).matchAll(/(?<!\d)(?:20\d{2}|1[01]\d)\s*年|今年|去年|前年/g)].map(match => match[0]);
+  const years = [...asciiDigits(previous).matchAll(/(?<!\d)(?:20\d{2}|\d{1,3})\s*年|今年|去年|前年/g)].map(match => match[0]);
   const distinct = [...new Set(years.map(year => year.replace(/\s/g, "")))];
   return distinct.length === 1 ? distinct[0] + period : period;
 }

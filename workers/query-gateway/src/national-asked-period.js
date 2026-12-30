@@ -78,7 +78,7 @@ const BARE_TAIL = /^\s*(以來|起|迄今|至今|到現在|到目前|到今天|�
 function bareMonthMatch(question) {
   if (typeof question !== "string") return null;
   const text = asciiDigits(question);
-  if (/(?:20\d{2}|1[01]\d\s*年|今年|本年|去年|前年|屆|上半年|下半年|第\s*[0-9一二三四]+\s*季|[Qq][1-4]|上季|本季|這季)/.test(text)) return null;
+  if (/(?:20\d{2}|(?<!\d)\d{1,3}\s*年|今年|本年|去年|前年|屆|上半年|下半年|第\s*[0-9一二三四]+\s*季|[Qq][1-4]|上季|本季|這季)/.test(text)) return null;
   const matches = [...text.matchAll(new RegExp(BARE_MONTH, "g"))];
   if (!matches.length) return null;
   const first = matches[0], end = BARE_END.exec(text.slice(first.index + first[0].length));

@@ -5,6 +5,7 @@ import test, { mock } from "node:test";
 import worker from "../../../workers/query-gateway/src/index.js";
 import { impliedDateRange, standaloneFromHistory } from "../../../workers/query-gateway/src/national-ask.js";
 import { bareMonthPeriod, stripBareMonths } from "../../../workers/query-gateway/src/national-asked-period.js";
+import { monthWithPreviousYear } from "../../../workers/query-gateway/src/national-followup-period.js";
 
 const day = "2026-12-30";
 const range = (from, to) => ({ from, to });
@@ -22,6 +23,14 @@ test("bare month and day boundaries", () => {
     assert.equal(bareMonthPeriod(text, day), null, text);
     assert.equal(stripBareMonths(text), text);
   }
+  for (const text of ["99年3月至5月", "120年3月至5月", "民國99年3月至5月", "民國120年3月至5月"]) {
+    assert.equal(bareMonthPeriod(text, day), null, text);
+    assert.equal(stripBareMonths(text), text);
+  }
+  for (const year of ["99年", "120年", "114年", "2025年", "去年"]) {
+    assert.equal(monthWithPreviousYear("9月", `臺中市議會${year}8月詐騙質詢`), `${year}9月`);
+  }
+  assert.equal(monthWithPreviousYear("9月", "99年和120年的詐騙質詢"), "9月");
   assert.equal(stripBareMonths("從8月6日到31日期間的詐騙"), "的詐騙");
   assert.deepEqual(impliedDateRange("臺中市議會8月有哪些詐騙質詢？", day), range("2026-08-01", "2026-08-31"));
   assert.deepEqual(impliedDateRange("2025年3月至5月的詐騙質詢", day), range("2025-03-01", "2025-05-31"));
