@@ -21,8 +21,8 @@ export function replaceCityLists(text, replacement) {
 export function mergeCityAnswers(results, { question, omitted, by = "city" }) {
   const successful = results.filter(({ data }) => data !== null);
   const first = successful[0].data;
-  const filters = Object.fromEntries(Object.entries(first.filters).filter(([key, value]) => (by === "year" ? key !== "from" && key !== "to" : by === "topic" ? key !== "q" : by === "councilor" ? key !== "proposer" : key !== "jurisdiction")
-    && typeof value === "string" && successful.every(({ data }) => data.filters[key] === value)));
+  const filters = Object.fromEntries(Object.entries(first.filters).filter(([key, value]) => (by === "session" ? true : by === "year" ? key !== "from" && key !== "to" : by === "topic" ? key !== "q" : by === "councilor" ? key !== "proposer" : key !== "jurisdiction")
+    && (by === "session" || typeof value === "string") && successful.every(({ data }) => data.filters[key] === value)));
   const records = [], ids = new Set();
   for (const { data } of successful) for (const record of data.records) {
     if (!ids.has(record.id)) { ids.add(record.id); records.push(record); }
@@ -48,7 +48,10 @@ export function mergeCityAnswers(results, { question, omitted, by = "city" }) {
   const yearOverview = `以下依年度分開列出：${counts.join("、")}。各年度紀錄分開查詢，說法是否不同，本站不判斷，請比對各筆官方原文。`
     + (omitted.length ? `一次最多列 3 個年度，${omitted.join("、")}請另外查詢。` : "")
     + (paged.length ? `${paged.join("、")}的紀錄超過一頁，這裡只列最新的部分，要看全部請單獨查詢這個年度。` : "");
-  const overview = by === "year" ? yearOverview : by === "topic" ? topicOverview : by === "city" ? cityOverview : `以下依議員分開列出：${counts.join("、")}。各議員的紀錄分開查詢，請比對各筆官方原文。`
+  const sessionOverview = `以下依會期分開列出：${counts.join("、")}。各會期紀錄分開查詢，說法是否不同，本站不判斷，請比對各筆官方原文。`
+    + (omitted.length ? `一次最多列 3 個會期，${omitted.join("、")}請另外查詢。` : "")
+    + (paged.length ? `${paged.join("、")}的紀錄超過一頁，這裡只列最新的部分，要看全部請單獨查詢這個會期。` : "");
+  const overview = by === "session" ? sessionOverview : by === "year" ? yearOverview : by === "topic" ? topicOverview : by === "city" ? cityOverview : `以下依議員分開列出：${counts.join("、")}。各議員的紀錄分開查詢，請比對各筆官方原文。`
     + (omitted.length ? `一次最多列 3 位議員，${omitted.join("、")}請另外查詢。` : "")
     + (paged.length ? `${paged.join("、")}的紀錄超過一頁，這裡只列最新的部分，要看全部請單獨查詢這位議員。` : "");
   const common = shared.map(text => first.answer.sentences.find(s => s.text === text && !s.record_ids?.length));

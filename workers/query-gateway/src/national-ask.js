@@ -9,7 +9,8 @@ import { councilWrittenTopicSentence, councilQaTopicSentence, councilQaCouncilor
 import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGapSentences, replyStatusLabel, applyPendingReplyLead, asksAboutReply } from "./national-reply-gap.js";
 import { askedCouncilTerms, stripCouncilTerms, councilTermSentences, relativeTermContext, pinRelativeTerms, newTermStatus, RELATIVE_TERMS_SOURCE, relativeTermCount } from "./national-council-terms.js";
-import { askedCouncilSession, resolveCouncilSession, stripCouncilSession, sessionKey, sessionLabel } from "./national-council-session.js";
+import { askedCouncilSession, resolveCouncilSession, stripCouncilSession, sessionKey, sessionLabel, storedCouncilSessions, newestRegularSessions } from "./national-council-session.js";
+import { namedCouncilSessions, replaceSessionLists } from "./national-named-sessions.js";
 import { applyFollowupCommitmentLead } from "./national-followup-lead.js";
 import { applyReaskLead } from "./national-reask-lead.js";
 import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence, uncoveredJudgmentSentence, uncoveredBudgetSentence, uncoveredPersonalDataSentence, uncoveredPersonnelSentence, uncoveredInternalDocSentence, uncoveredContactSentence, uncoveredTrafficCaseSentence, uncoveredRemedySentence, uncoveredOversightSentence, uncoveredForeignSentence, uncoveredServiceSentence, uncoveredOfficialsSentence, uncoveredCouncilorProfileSentence, interpretationBeyondLastSentence, cibCaseNewsTitleOnlySentence } from "./national-empty-hint.js";
@@ -1022,7 +1023,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   // 問題本文保留追問焦點，讓答復類句子對應題意，但搜尋只用沿用下來的條件，不再送模型產生不存在的關鍵字。
   const followupWithoutTopic = !onlyExclusion && historyQuestions.length > 0 && topiclessFollowup(followupRest(rawQuestion) || rawQuestion);
   question = followupWithoutTopic ? `${resolvedQuestion}；${focus}` : resolvedQuestion;
-  const fanOut = async (names, replace, by) => {
+  const fanOut = async (names, replace, by, note = null) => {
     const selected = names.slice(0, 3), omitted = names.slice(3);
     const outcomes = await Promise.all(selected.map(async name => {
       const city = by === "councilor" ? `${name}議員` : name;
@@ -1037,6 +1038,10 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         const response = await handleNationalAsk(new Request(request.url, { method: "POST", headers, body: JSON.stringify(body) }), env, responseJson, { singleCity: true, exclusions });
         if (!response.ok) return { city, data: null, response };
         let data = await response.json();
+        if (by === "session" && data.session === undefined) {
+          data = { ...data, records: [], total: 0, total_capped: false, next_cursor: null,
+            answer: { ...data.answer, sentences: [{ text: `官方紀錄沒有標示會期，無法確認哪些屬於「${name}」，因此不列出。`, record_ids: [] }] } };
+        }
         if (by === "councilor" && data.records.length && !data.records.some(record => typeof record.proposer === "string" && record.proposer.includes(name))) {
           data = { ...data, records: [], total: 0, total_capped: false, next_cursor: null,
             answer: { ...data.answer, sentences: [{ text: `查不到列名「${name}」議員的符合紀錄，不代表官方沒有紀錄；可改問這位議員的全部質詢，或放寬日期與主題。`, record_ids: [] }] } };
@@ -1062,6 +1067,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     }));
     if (outcomes.every(({ data }) => data === null)) return outcomes.find(({ response }) => response)?.response ?? reply({ error: "NATIONAL_ASK_UNAVAILABLE" }, 503);
     const merged = mergeCityAnswers(outcomes, { question: resolvedQuestion, omitted, by });
+    if (note) merged.answer.sentences.splice(1, 0, { text: note, record_ids: [] });
     return reply(addExclusions(merged, exclusions, resolvedQuestion), 200);
   };
   const namedCities = singleCity || !asksCouncilRecords(resolvedQuestion) ? [] : namedCouncilCities(resolvedQuestion);
@@ -1075,6 +1081,27 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     const day = taipeiDay();
     const years = namedCouncilYears(resolvedQuestion, day);
     if (years.length >= 2) return fanOut(years, (text, name) => replaceYearLists(text, name, day), "year");
+  }
+  let unlabelledSessionsNote = null;
+  if (!singleCity && asksCouncilRecords(resolvedQuestion) && env.NATIONAL_DB) {
+    const city = rulesFilters(resolvedQuestion).jurisdiction;
+    const requested = CROSS_CITY_JURISDICTIONS.includes(city) ? namedCouncilSessions(resolvedQuestion) : null;
+    if (requested) {
+      let stored;
+      try { stored = await storedCouncilSessions(env.NATIONAL_DB, { city, day: taipeiDay() }); } catch { /* Fall back to the normal search. */ }
+      if (stored?.rowCount) {
+        if (!stored.sessions.size) {
+          unlabelledSessionsNote = `${city}的質詢紀錄沒有標示會期，無法分別列出「${requested.phrase}」，以下未依會期篩選，請以紀錄日期與官方原文判斷。`;
+        } else {
+          const names = requested.names ?? newestRegularSessions(stored.sessions).slice(0, requested.count).map(sessionLabel);
+          if (names.length) {
+            const note = requested.count ? `問句的「${requested.phrase}」以本站收錄質詢紀錄的最近 ${names.length} 次定期會查詢：${names.join("、")}。`
+              + (names.length < requested.count ? `本站只找到 ${names.length} 個有標示的定期會。` : "") : null;
+            return fanOut(names, replaceSessionLists, "session", note);
+          }
+        }
+      }
+    }
   }
   await recordVisitor(env, taipeiDay(), request.headers.get("CF-Connecting-IP") || "anonymous");
   const councilScope = asksCouncilRecords(question);
@@ -2280,6 +2307,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     }
     if (meetingSentence !== null) answer.sentences.splice(1, 0, meetingSentence);
   }
+  if (unlabelledSessionsNote) answer.sentences.splice(1, 0, { text: unlabelledSessionsNote, record_ids: [] });
   if (sessionAsked !== null && sessionResolved !== null) {
     const sessionNotes = [];
     if (sessionResolved.status === "ok") {
