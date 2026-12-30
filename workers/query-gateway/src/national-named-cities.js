@@ -21,7 +21,7 @@ export function replaceCityLists(text, replacement) {
 export function mergeCityAnswers(results, { question, omitted, by = "city" }) {
   const successful = results.filter(({ data }) => data !== null);
   const first = successful[0].data;
-  const filters = Object.fromEntries(Object.entries(first.filters).filter(([key, value]) => (by === "councilor" ? key !== "proposer" : key !== "jurisdiction")
+  const filters = Object.fromEntries(Object.entries(first.filters).filter(([key, value]) => (by === "topic" ? key !== "q" : by === "councilor" ? key !== "proposer" : key !== "jurisdiction")
     && typeof value === "string" && successful.every(({ data }) => data.filters[key] === value)));
   const records = [], ids = new Set();
   for (const { data } of successful) for (const record of data.records) {
@@ -42,7 +42,10 @@ export function mergeCityAnswers(results, { question, omitted, by = "city" }) {
   const cityOverview = `以下依城市分開列出：${counts.join("、")}。各市紀錄分開查詢，說法是否不同，本站不判斷，請比對各筆官方原文。`
     + (omitted.length ? `一次最多列 3 個城市，${omitted.join("、")}請另外查詢。` : "");
   const paged = results.filter(({ data }) => data?.next_cursor != null).map(({ city }) => city);
-  const overview = by === "city" ? cityOverview : `以下依議員分開列出：${counts.join("、")}。各議員的紀錄分開查詢，請比對各筆官方原文。`
+  const topicOverview = `以下依主題分開列出：${counts.join("、")}。各主題分開查詢，同一筆紀錄可能同時算在兩個主題，請比對各筆官方原文。`
+    + (omitted.length ? `一次最多列 3 個主題，${omitted.join("、")}請另外查詢。` : "")
+    + (paged.length ? `${paged.join("、")}的紀錄超過一頁，這裡只列最新的部分，要看全部請單獨查詢這個主題。` : "");
+  const overview = by === "topic" ? topicOverview : by === "city" ? cityOverview : `以下依議員分開列出：${counts.join("、")}。各議員的紀錄分開查詢，請比對各筆官方原文。`
     + (omitted.length ? `一次最多列 3 位議員，${omitted.join("、")}請另外查詢。` : "")
     + (paged.length ? `${paged.join("、")}的紀錄超過一頁，這裡只列最新的部分，要看全部請單獨查詢這位議員。` : "");
   const common = shared.map(text => first.answer.sentences.find(s => s.text === text && !s.record_ids?.length));
@@ -56,6 +59,6 @@ export function mergeCityAnswers(results, { question, omitted, by = "city" }) {
   const allTotals = successful.length === results.length && successful.every(({ data }) => Number.isSafeInteger(data.total) && typeof data.total_capped === "boolean");
   return { parser: first.parser, notice: [...new Set(successful.map(({ data }) => data.notice))].join(" "),
     standalone_question: question, records, next_cursor: null, scope: "council", ...(by === "city" ? { jurisdictions: results.map(({ city }) => city) } : {}), filters,
-    ...(allTotals ? { total: successful.reduce((sum, { data }) => sum + data.total, 0), total_capped: successful.some(({ data }) => data.total_capped) } : {}),
+    ...(by !== "topic" && allTotals ? { total: successful.reduce((sum, { data }) => sum + data.total, 0), total_capped: successful.some(({ data }) => data.total_capped) } : {}),
     answer: { kind: successful.every(({ data }) => data.answer?.kind === "llm") ? "llm" : "template", as_of: dates[0] ?? null, sentences } };
 }

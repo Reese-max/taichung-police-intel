@@ -36,6 +36,7 @@ import { splitFollowupPeriod, stripPeriods, relativeToNamedTerm } from "./nation
 import { precinctsFromQuestion, stripPrecincts } from "./national-precinct.js";
 import { namedCouncilCities, replaceCityLists, mergeCityAnswers } from "./national-named-cities.js";
 import { namedCouncilors, replaceCouncilorLists } from "./national-named-councilors.js";
+import { namedCouncilTopics, replaceTopicLists } from "./national-named-topics.js";
 import { asksTopicGrowth, topicGrowthWindows, topicGrowthSentences } from "./national-topic-growth.js";
 
 export const MODEL = "MiniMax-M2.7";
@@ -1008,6 +1009,9 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   if (namedCities.length >= 2) return fanOut(namedCities, replaceCityLists, "city");
   const named = singleCity || !asksCouncilRecords(resolvedQuestion) ? [] : namedCouncilors(resolvedQuestion);
   if (named.length >= 2) return fanOut(named, replaceCouncilorLists, "councilor");
+  const topics = !singleCity && asksCouncilRecords(resolvedQuestion) && CROSS_CITY_JURISDICTIONS.includes(rulesFilters(resolvedQuestion).jurisdiction)
+    ? namedCouncilTopics(resolvedQuestion) : [];
+  if (topics.length >= 2) return fanOut(topics, replaceTopicLists, "topic");
   await recordVisitor(env, taipeiDay(), request.headers.get("CF-Connecting-IP") || "anonymous");
   const councilScope = asksCouncilRecords(question);
   const councilType = councilScope ? councilRecordType(question) : null;
