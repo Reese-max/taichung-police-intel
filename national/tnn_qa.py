@@ -55,6 +55,76 @@ _FURNITURE_LINE_RE = re.compile(
     + r"|" + _PAGE_ONLY_RE.pattern + r")")
 _SQUASH_RE = re.compile(r"\s+")
 
+# A typed running head is a whole line reading: an optional page number, the
+# meeting title stem, the meeting type, an optional page number. The type is
+# captured so it can be stored; 發言紀錄/發言記錄 lines carry no meeting type.
+_HEADER_TYPE_RE = re.compile(
+    r"(?:" + _PAGE_NUMBER + r")?" + _MEETING_TITLE_STEM
+    + r"(" + _MEETING_TYPE + r")(?:" + _PAGE_NUMBER + r")?")
+_IGNORED_HEADER_TYPES = frozenset(("發言紀錄", "發言記錄"))
+
+
+def _header_types(text):
+    """Distinct meeting types named by the page's running-head lines."""
+    if not isinstance(text, str):
+        raise ValueError("text must be a str")
+    types = set()
+    for line in text.split("\n"):
+        squashed = _SQUASH_RE.sub("", line)
+        if not squashed:
+            continue
+        match = _HEADER_TYPE_RE.fullmatch(squashed)
+        if match is not None and match.group(1) not in _IGNORED_HEADER_TYPES:
+            types.add(match.group(1))
+    return types
+
+
+def page_header_type(text):
+    """The meeting type printed in the page's running head, else None.
+
+    A line only matches as a whole, so a sentence mentioning the meeting
+    title does not count. A page whose heads name two or more different
+    types returns None."""
+    if not isinstance(text, str):
+        raise ValueError("text must be a str")
+    types = _header_types(text)
+    return next(iter(types)) if len(types) == 1 else None
+
+
+def page_meeting_types(pages):
+    """One meeting type (str or None) per page of the proceedings.
+
+    A page keeps its own header type. An untyped page borrows the type of
+    the nearest typed page within two pages on each side, but only when
+    both neighbours carry the same type; a page mixing two different type
+    headers is never filled in from its neighbours."""
+    own = [_header_types(page) for page in pages]
+    types = [next(iter(found)) if len(found) == 1 else None for found in own]
+    result = []
+    for index, found in enumerate(own):
+        if found:
+            result.append(types[index])
+            continue
+        before = next((types[j] for j in (index - 1, index - 2)
+                       if 0 <= j and types[j] is not None), None)
+        after = next((types[j] for j in (index + 1, index + 2)
+                      if j < len(types) and types[j] is not None), None)
+        result.append(before if before is not None and before == after else None)
+    return result
+
+
+_QA_CASE_NUMBER_TYPES = {
+    "市政總質詢": TNN_QA_CASE_NUMBER + " 市政總質詢",
+    "業務質詢": TNN_QA_CASE_NUMBER + " 業務質詢",
+    "市政府業務報告及質詢": TNN_QA_CASE_NUMBER + " 業務質詢（市政府業務報告及質詢）",
+    "業務報告及質詢": TNN_QA_CASE_NUMBER + " 業務質詢（業務報告及質詢）",
+}
+
+
+def qa_case_number(meeting_type):
+    """case_number label for a page's meeting type; the bare label else."""
+    return _QA_CASE_NUMBER_TYPES.get(meeting_type, TNN_QA_CASE_NUMBER)
+
 
 def strip_page_furniture(text):
     """Blank each line that holds only page furniture (the running title or a
@@ -211,6 +281,7 @@ def proceedings_qa_records(pages, url, event_date=None, retracted=None):
         if not valid_date:
             raise ValueError("event_date must be an ISO date str or None")
 
+    meeting_types = page_meeting_types(pages)
     url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()
     records = []
     current = None
@@ -292,7 +363,7 @@ def proceedings_qa_records(pages, url, event_date=None, retracted=None):
                     + ":"
                     + str(exchange["turn_index"]),
                     "title": councilor + "議員問警察局：" + question,
-                    "case_number": TNN_QA_CASE_NUMBER,
+                    "case_number": qa_case_number(meeting_types[n - 1]),
                     "event_date": page_date,
                     "proposer": councilor,
                     "authority": answerer or "警察局",
@@ -311,7 +382,8 @@ def proceedings_qa_records(pages, url, event_date=None, retracted=None):
                 continue
             records.append({"kind": "council_qa", "external_id": external_id,
                             "title": councilor + "議員問警察局：" + question,
-                            "case_number": TNN_QA_CASE_NUMBER, "event_date": page_date,
+                            "case_number": qa_case_number(meeting_types[n - 1]),
+                            "event_date": page_date,
                             "proposer": councilor, "authority": "警察局", "outcome": None,
                             "official_url": url + "#page=" + str(n)})
             used.add(external_id)
