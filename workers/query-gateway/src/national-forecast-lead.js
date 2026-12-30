@@ -1,7 +1,7 @@
 import { councilQaIntentPrefix, BILL_REFERRAL_KINDS, LATEST_DAY_PREFIX, REPEAT_PREFIX, meetingTypeFromQuestion, asksLatestMeeting, asksLatestSession, asksTermGrowth, catalogMeetingKeywords, withoutReviewMeetings, CATALOG_EVERY_DATE_PREFIX } from "./national-forecast.js";
 import { asksHowPoliceAnswered } from "./national-lead.js";
 import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
-import { councilTopicLabels, rankCouncilTopics } from "./national-topic-terms.js";
+import { COUNCIL_TOPIC_LABELS, councilTopicLabels, rankCouncilTopics } from "./national-topic-terms.js";
 import { askedTopicSplit, askedTopicNote } from "./national-asked-topic.js";
 
 const FORECAST_PREFIX = "依本頁質詢問答排序，議員較常問警察局的警政詞：";
@@ -856,8 +856,8 @@ export function repeatAskerLeadSentence(records, question) {
     const groups = new Map();
     pool.forEach((record, index) => {
       for (const name of record.names) {
-        for (const { term, index: termIndex } of TERMS) {
-          if (!record.title.includes(term)) continue;
+        for (const term of councilTopicLabels(record.title)) {
+          const termIndex = COUNCIL_TOPIC_LABELS.indexOf(term);
           const key = JSON.stringify([name, term]);
           let group = groups.get(key);
           if (group === undefined) {
@@ -890,7 +890,7 @@ export function repeatAskerLeadSentence(records, question) {
   const record_ids = [];
   for (const record of pool) {
     if (seen.has(record.id)
-      || !shown.some(group => record.names.includes(group.name) && record.title.includes(group.term))) continue;
+      || !shown.some(group => record.names.includes(group.name) && councilTopicLabels(record.title).includes(group.term))) continue;
     seen.add(record.id);
     record_ids.push(record.id);
   }
