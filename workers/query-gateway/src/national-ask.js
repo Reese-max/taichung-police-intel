@@ -8,7 +8,7 @@ import { buildAskAnswer, POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 import { councilWrittenTopicSentence, councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilQaUnclearReplySentence, UNCLEAR_REPLY_PREFIX, councilQaImprovementPledgeSentence, IMPROVEMENT_PLEDGE_PREFIX, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence, txgBillReviewSession, councilBillReviewDatesSentence, asksTermGrowth, councilTermGrowthSentence, councilQaTermAnswerSentence, TERM_ANSWER_PREFIX, councilQaLatestDaySentence, LATEST_DAY_PREFIX, asksLatestFollowup, councilQaLatestDayFollowupSentence, meetingTypeFromQuestion, CROSS_CITY_JURISDICTIONS, asksLatestSession, councilCatalogEveryDateSentence } from "./national-forecast.js";
 import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGapSentences, replyStatusLabel, applyPendingReplyLead, asksAboutReply } from "./national-reply-gap.js";
-import { askedCouncilTerms, stripCouncilTerms, councilTermSentences, relativeTermContext, pinRelativeTerms, newTermStatus } from "./national-council-terms.js";
+import { askedCouncilTerms, stripCouncilTerms, councilTermSentences, relativeTermContext, pinRelativeTerms, newTermStatus, RELATIVE_TERMS_SOURCE, relativeTermCount } from "./national-council-terms.js";
 import { askedCouncilSession, resolveCouncilSession, stripCouncilSession, sessionKey, sessionLabel } from "./national-council-session.js";
 import { applyFollowupCommitmentLead } from "./national-followup-lead.js";
 import { applyReaskLead } from "./national-reask-lead.js";
@@ -201,8 +201,10 @@ export function impliedDateRange(question, day, jurisdiction, { vague = true } =
     let start = Y - (((Y - 2010) % 4) + 4) % 4;
     if (`${start}-12-25` > day) start -= 4;
     const base = TERM_BASE[jurisdiction];
-    if (/(?:這|近|最近|過去)(?:兩|二|2)屆/.test(question)) {
-      return start - 4 < base.year ? {} : { from: `${start - 4}-12-25`, to: day };
+    const count = relativeTermCount(question);
+    if (count !== null) {
+      const first = Math.max(start - 4 * (count - 1), base.year);
+      return first >= start ? {} : { from: `${first}-12-25`, to: day };
     }
     if (/上一?屆|前一屆/.test(question)) {
       return start - 4 < base.year ? {} : { from: `${start - 4}-12-25`, to: `${start}-12-24` };
@@ -369,7 +371,7 @@ function rulesFilters(question, modelKeyword = false) {
   }
   q = q.replace(/^[\s，。！？、,.!?：:]+|[\s，。！？、,.!?：:]+$/g, "").trim();
   if (!modelKeyword) {
-    const stripped = q.replace(/(?<![0-9０-９一二三四五六七八九十第])(?:這|本|上|下|前|此|今)?(?:一個|一|個|次)?會期|(?:最新|最後|上|這|本|此|前)一?次|一次|第\s*(?:[0-9０-９]{1,2}|[一二三四五六七八九十]{1,3})\s*屆(?:以來|起|迄今|至今)?|(?:最近兩|過去兩|這兩|近兩|這二|近二|這一?|上一?|前一|本|今)屆(?:以來|起|迄今|至今)?|業務質詢|業務|以來|迄今|至今|過去|以前|之前|先前|從前|問到|問過|政府警察局|市政總質詢|市政總|質詢|書面|答應|提供|會後|追蹤|追問|事項|研議|最常|怎麼|如何|答復|答覆|回覆|回應|問題|議題|主題|哪些|有沒有|政府|連續|重複|多次|每次|幾次|屢次|反覆|再三|一再|同一個|同一|(?:數量|次數|件數|筆數)(?:增加|減少|上升|下降|成長|變多|變少)?|趨勢|最多|最少/g, "")
+    const stripped = q.replace(/(?<![0-9０-９一二三四五六七八九十第])(?:這|本|上|下|前|此|今)?(?:一個|一|個|次)?會期|(?:最新|最後|上|這|本|此|前)一?次|一次|第\s*(?:[0-9０-９]{1,2}|[一二三四五六七八九十]{1,3})\s*屆(?:以來|起|迄今|至今)?|(?:(?:最近|過去|這|近)\s*[兩二三四234２３４]\s*|這一?|上一?|前一|本|今)屆(?:以來|起|迄今|至今)?|業務質詢|業務|以來|迄今|至今|過去|以前|之前|先前|從前|問到|問過|政府警察局|市政總質詢|市政總|質詢|書面|答應|提供|會後|追蹤|追問|事項|研議|最常|怎麼|如何|答復|答覆|回覆|回應|問題|議題|主題|哪些|有沒有|政府|連續|重複|多次|每次|幾次|屢次|反覆|再三|一再|同一個|同一|(?:數量|次數|件數|筆數)(?:增加|減少|上升|下降|成長|變多|變少)?|趨勢|最多|最少/g, "")
       .replace(FOLLOWUP_STATUS_PHRASE, "");
     const terms = segmentWords(stripped).filter(word => word !== "中" && !FOLLOWUP_FILLER.test(word) && !COUNT_QUANTIFIER.test(word) && !ANSWER_QUALITY_FILLER.test(word));
     q = terms.join("");
@@ -1092,12 +1094,13 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         if (status.pin) {
           const hadCurrent = /本屆|今屆|這一?屆/.test(question);
           const phrases = [], terms = new Set();
-          for (const match of question.matchAll(/(?:這|近|最近|過去)(?:兩|二|2)屆|本屆|今屆|這一?屆|(?:上|前)一?屆/g)) {
+          for (const match of question.matchAll(new RegExp(`${RELATIVE_TERMS_SOURCE}|本屆|今屆|這一?屆|(?:上|前)一?屆`, "g"))) {
             const phrase = match[0];
             if (/(?:上|前)一?屆/.test(phrase) && !hadCurrent) continue;
             if (phrases.includes(phrase)) continue;
             phrases.push(phrase);
-            if (/(?:兩|二|2)屆/.test(phrase)) { terms.add(context.current - 2); terms.add(context.current - 1); }
+            const count = relativeTermCount(phrase);
+            if (count !== null) for (let n = Math.max(1, context.current - count); n < context.current; n++) terms.add(n);
             else if (/(?:上|前)一?屆/.test(phrase)) terms.add(context.current - 2);
             else terms.add(context.current - 1);
           }

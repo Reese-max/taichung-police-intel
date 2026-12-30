@@ -4,7 +4,7 @@
 // 供 national-ask.js 的 periodFollowup 辨識「只換期間、沿用前文主題」的追問。
 // 每個 regex 都在呼叫時新建（或只用 match/matchAll），避免全域 regex 的 lastIndex 狀態。
 import { asciiDigits } from "./national-asked-period.js";
-import { namedTermNumbers } from "./national-council-terms.js";
+import { namedTermNumbers, RELATIVE_TERMS_SOURCE } from "./national-council-terms.js";
 
 const NUM = "(?:20\\d{2}|1[01]\\d)";
 const REL = "(?:今年|本年|去年|前年)";
@@ -17,7 +17,7 @@ const TAIL = "(?:\\s*(?:以來|起|迄今|至今))?(?:\\s*(?:期間|之間|為�
 const DATE = `(?:(?:民國\\s*)?${NUM}\\s*年\\s*${MON}\\s*月\\s*${DOM}\\s*日|${REL}\\s*${MON}\\s*月\\s*${DOM}\\s*日|${NUM}\\s*\\/\\s*${MON}\\s*\\/\\s*${DOM}|${NUM}\\s*-\\s*${MON}\\s*-\\s*${DOM})`;
 const TERM_LIST = `第\\s*${TOK}(?:\\s*(?:以及|和|與|及|、|，|,)\\s*(?:第\\s*)?${TOK})+\\s*屆`;
 const TERM = `第\\s*${TOK}\\s*屆`;
-const TERM_REL = "(?:這|近|最近|過去)(?:兩|二|2)屆|(?:上|前)一?屆|本屆|今屆|這一?屆";
+const TERM_REL = `${RELATIVE_TERMS_SOURCE}|(?:上|前)一?屆|本屆|今屆|這一?屆`;
 const YEAR_SUFFIX = `(?:\\s*${MON}\\s*月)?(?:\\s*(?:[上下]半年|第\\s*[1-4一二三四]\\s*季|[Qq][1-4]))?`;
 const WHOLE = `(?:${NUM}\\s*年?|${REL}(?:度)?)\\s*(?:全年度|全年|整年)`;
 const YEAR = `(?:(?:民國\\s*)?${NUM}\\s*年|${REL})(?:度)?${YEAR_SUFFIX}`;
