@@ -1345,12 +1345,19 @@ export async function handleNationalAsk(request, env, responseJson) {
         if (Array.isArray(found.records) && found.records.length > 0) {
           const keyword = stripPrecincts(filters.q) || filters.q;
           filters = withoutQ;
-          result = found;
+          // 重試結果整包取代原結果，筆數中繼資料必須跟著是重試自己的；完整頁未附筆數時
+          // 以本頁列數為總數，原本查無的 0 筆不能殘留到回應與答案句。
+          result = { ...found };
+          if (result.next_cursor == null && !(Number.isSafeInteger(result.total) && result.total >= 0)) {
+            result.total = result.records.length;
+            result.total_capped = false;
+          }
           notice += ` 提到「${precincts.join("、")}」的紀錄裡查不到關鍵字「${keyword}」，已改列提到該分局的紀錄。`;
         }
       }
     }
-    // 指名議員卻列出別人的紀錄時清空：其他議員的紀錄不能當作該議員對該分局的質詢。
+    // 指名議員卻列出別人的紀錄時清空：其他議員的紀錄不能當作該議員對該分局的質詢；
+    // total、total_capped、next_cursor 一併歸零，不能留下原結果他人的筆數。
     if (councilorName !== null && !names(result)) {
       result = { ...result, records: [], total: 0, total_capped: false, next_cursor: null };
       if (Array.isArray(result.jurisdiction_counts)) result.jurisdiction_counts = [];

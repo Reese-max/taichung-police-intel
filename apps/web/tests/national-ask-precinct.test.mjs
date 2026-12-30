@@ -39,6 +39,8 @@ test("questions naming a precinct search only that precinct", async () => {
     let result = await ask("臺中市議員問過霧峰分局哪些廳舍問題？警察局怎麼答復？");
     assert.deepEqual(result.records.map(row => row.id), [1], JSON.stringify(result));
     assert.deepEqual(result.precincts, ["霧峰分局"]);
+    assert.equal(result.total, 1);
+    assert.equal(result.total_capped, false);
     assert.ok(result.answer.sentences.every(sentence => !sentence.record_ids.includes(2) && !sentence.record_ids.includes(3)));
     assert.ok(!("precinct" in result.filters), JSON.stringify(result.filters));
 
@@ -50,11 +52,16 @@ test("questions naming a precinct search only that precinct", async () => {
     // 3. A keyword the named precinct's records lack is dropped, with a notice.
     result = await ask("臺中市議員問過大甲分局哪些酒駕問題？");
     assert.deepEqual(result.records.map(row => row.id), [2], JSON.stringify(result));
+    // 丟關鍵字重試後，total 必須是重試結果的筆數，不能是原查詢的 0。
+    assert.equal(result.total, 1);
+    assert.equal(result.total_capped, false);
     assert.ok(result.notice.includes("已改列提到該分局的紀錄"), result.notice);
 
     // 4. A precinct with no records: say so and report the count without it.
     result = await ask("臺中市議員問過清水分局哪些廳舍問題？");
     assert.deepEqual(result.records, [], JSON.stringify(result));
+    assert.equal(result.total, 0);
+    assert.equal(result.total_capped, false);
     assert.ok(result.answer.sentences.some(sentence =>
       sentence.text.includes("查不到提到「清水分局」的紀錄") && sentence.text.includes("不限分局時另有 3 筆")),
       JSON.stringify(result.answer.sentences));
@@ -62,6 +69,9 @@ test("questions naming a precinct search only that precinct", async () => {
     // 5. A named councilor with no record about the precinct: no one else's records are listed.
     result = await ask("臺北市議會徐立信議員對北投分局提過什麼質詢？");
     assert.deepEqual(result.records, [], JSON.stringify(result));
+    // 清空他人紀錄時 total 一併歸零，不能留下他人紀錄的筆數。
+    assert.equal(result.total, 0);
+    assert.equal(result.total_capped, false);
     assert.ok(result.answer.sentences.some(sentence =>
       sentence.text.includes("徐立信議員提到「北投分局」") && sentence.text.includes("不限分局時另有 2 筆")),
       JSON.stringify(result.answer.sentences));
@@ -69,6 +79,7 @@ test("questions naming a precinct search only that precinct", async () => {
     // 6. No precinct named: all three records, no precincts in the response.
     result = await ask("臺中市議員問過哪些廳舍問題？");
     assert.deepEqual(new Set(result.records.map(row => row.id)), new Set([1, 2, 3]), JSON.stringify(result));
+    assert.equal(result.total, 3);
     assert.equal(result.precincts, undefined);
   } finally { console.error = originalError; sqlite.close(); }
 });
@@ -84,6 +95,8 @@ test("later pages keep the precinct condition", async () => {
     const result = await ask("臺中市議員問過大甲分局哪些廳舍問題？");
     assert.deepEqual(result.precincts, ["大甲分局"]);
     assert.equal(result.records.length, 20, JSON.stringify(result.records.map(row => row.id)));
+    assert.equal(result.total, 23);
+    assert.equal(result.total_capped, false);
     const data = validateAskResponse(result);
     assert.deepEqual(data.paging.precincts, ["大甲分局"]);
     const pageUrl = buildSearchUrl("https://gateway.example", { ...data.filters, ...data.paging }, data.next_cursor);
