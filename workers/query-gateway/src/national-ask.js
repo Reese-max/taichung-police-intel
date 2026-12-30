@@ -31,7 +31,7 @@ import { usesCouncilPool, applyCouncilPool } from "./national-council-pool.js";
 import { councilorHistoryLeads, applyCouncilorHistoryPool } from "./national-councilor-history-pool.js";
 import { usesReplyPool, applyReplyPool, replyTermSentences } from "./national-reply-pool-lead.js";
 import { COUNCIL_TOPIC_TERMS, councilTopicTerms, mainCouncilTopic } from "./national-topic-terms.js";
-import { asciiDigits, explicitPeriod, stripExplicitPeriod } from "./national-asked-period.js";
+import { asciiDigits, explicitPeriod, stripExplicitPeriod, relativeSpanRange, stripRelativeSpans } from "./national-asked-period.js";
 import { splitFollowupPeriod, stripPeriods, relativeToNamedTerm } from "./national-followup-period.js";
 import { precinctsFromQuestion, stripPrecincts } from "./national-precinct.js";
 import { namedCouncilCities, replaceCityLists, mergeCityAnswers } from "./national-named-cities.js";
@@ -238,6 +238,8 @@ export function impliedDateRange(question, day, jurisdiction, { vague = true } =
   if (/昨天|昨日/.test(question)) return { from: back(1), to: back(1) };
   if (/前天/.test(question)) return { from: back(2), to: back(2) };
   if (/今天|今日/.test(question)) return { from: day, to: day };
+  const relativeSpan = relativeSpanRange(question, day);
+  if (relativeSpan !== null) return relativeSpan;
   const days = question.match(/(?:最近|近期|近|過去)([0-9]{1,3}|[一二兩三四五六七八九十]{1,3})天/);
   if (days) {
     const n = /^[0-9]+$/.test(days[1]) ? Number(days[1]) : termNumber(days[1].replace(/兩/g, "二"));
@@ -274,7 +276,7 @@ export function impliedDateRange(question, day, jurisdiction, { vague = true } =
     const n = spanNumber(years[1]);
     if (Number.isInteger(n) && n >= 1 && n <= 10) return { from: back(n * 365), to: day };
   }
-  if (vague && /最近|近期/.test(question)) return { from: back(365), to: day };
+  if (vague && /最近|近期/.test(question) && !/(?:最近|近期)這?(?:幾|數)年/.test(question)) return { from: back(365), to: day };
   return {};
 }
 
@@ -336,7 +338,7 @@ function rulesFilters(question, modelKeyword = false) {
     const candidates = [base + "市", base + "縣"].filter(value => JURISDICTIONS.has(value));
     if (candidates.length === 1) jurisdiction = candidates[0];
   }
-  let text = (cross ? question.replace(CROSS_COUNCIL_ALL, "") : jurisdiction ? question.replace(match[0], "") : question)
+  let text = stripRelativeSpans(cross ? question.replace(CROSS_COUNCIL_ALL, "") : jurisdiction ? question.replace(match[0], "") : question)
     .replace(POLICE_TOPIC, "")
     .replace(/(?:最近|近期|過去|近|前)[0-9０-９一二兩三四五六七八九十半]+個?(?:月|週|周|星期|年|天|日)(?:內|以來|來)?|我想找|有沒有人|有什麼|總共|一共|有幾件|有多少件|幾件|多少件|幾筆|多少筆|提到|提及|有沒有|市議會|議會|[市縣]?議員|關於|有關|相關|(?:最近|近期|近|過去)?(?:一個月|這個月|本月|上個月|一週|一周|這週|這周|本週|本周|上週|上周)|最近|近期|前年度|前年|上半年|下半年|今年度|去年度|本年度|今年|去年|請問|查詢|的/g, "");
   if (bulletin) text = text.replace(STATS_BULLETIN_WORDS, "");
