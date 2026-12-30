@@ -996,7 +996,15 @@ export async function handleNationalAsk(request, env, responseJson) {
       try { const parsed = await parseWithModel(historyQuestions.length > 0 ? rawQuestion : question, day, env, historyQuestions,
           () => reserve(env, utc.slice(0, 10), ip));
         filters = parsed.filters;
-        if (typeof parsed.standaloneQuestion === "string") question = termPin === null ? parsed.standaloneQuestion : pinRelativeTerms(parsed.standaloneQuestion, termPin.current);
+        if (typeof parsed.standaloneQuestion === "string") {
+          const candidate = termPin === null ? parsed.standaloneQuestion : pinRelativeTerms(parsed.standaloneQuestion, termPin.current);
+          if (termPin === null) question = candidate;
+          else {
+            const pinnedPeriod = rulesFiltersWithPeriod(question, day);
+            const candidatePeriod = rulesFiltersWithPeriod(candidate, day);
+            if (candidatePeriod.from === pinnedPeriod.from && candidatePeriod.to === pinnedPeriod.to) question = candidate;
+          }
+        }
         llmFilters = { ...filters };
         // In the records 全國 means the national agencies only, but the model also writes it for 全台灣; the rules set it when the question says 全國.
         if (filters.jurisdiction === "全國") delete filters.jurisdiction;

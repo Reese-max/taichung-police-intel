@@ -26,9 +26,9 @@ function wrapDb(sqlite) {
   } };
 }
 
-async function ask(question, db, env = {}) {
+async function ask(question, db, env = {}, history = []) {
   const response = await worker.fetch(new Request("https://gateway.example/national/ask", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }),
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, history }),
   }), { NATIONAL_DB: db, ...env });
   return { status: response.status, result: await response.json() };
 }
@@ -119,4 +119,46 @@ test("an explicitly numbered term is never pinned back", async () => {
     assert.ok(!result.records.some(row => row.id === 2));
     assert.ok(!result.answer.sentences.some(sentence => sentence.text?.includes("本站還沒有這一屆的質詢紀錄")));
   } finally { sqlite.close(); mock.timers.reset(); }
+});
+
+
+test("Taipei relative terms compare the two recorded terms with realistic reply data", async () => {
+  mock.timers.enable({ apis: ["Date"], now: NOW });
+  const rows = [
+    { id: 11, jurisdiction: "臺北市", title: "王小明議員問警察局：加強警政業務", event_date: "2021-05-10", proposer: "王小明", outcome: "加強轄區巡邏，持續追蹤辦理", authority: "臺北市政府警察局", case_number: "書面質詢 第13屆第5次定期大會" },
+    { id: 12, jurisdiction: "臺北市", title: "林小美議員問警察局：改善警政業務", event_date: "2025-03-05", proposer: "林小美", outcome: "增加警力並定期檢討執行情形", authority: "臺北市政府警察局", case_number: "書面質詢 第14屆第5次定期大會" },
+  ];
+  const sqlite = await seededDb(rows);
+  sqlite.exec("INSERT INTO police_records(record_id) VALUES (11), (12)");
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => Response.json({ choices: [{ message: { content: '{"q":"警政業務","jurisdiction":"臺北市","from":"2026-12-25"}' } }] });
+    for (const question of [
+      "我要整理備詢資料，臺北市議會過去兩屆對警政業務的質詢，警察局分別怎麼回應、提出哪些處理措施？請分屆列出，讓我能對照差別，也能找到原始紀錄。",
+    ]) {
+      const { result } = await ask(question, wrapDb(sqlite), { NATIONAL_ASK_ENABLED: "true", MINIMAX_API_KEY: "secret", NATIONAL_ASK_DAILY_CALLS: "100", NATIONAL_ASK_IP_DAILY_CALLS: "100" });
+      assert.equal(result.filters.from, "2018-12-25", JSON.stringify(result));
+      assert.equal(result.filters.to, "2026-12-24");
+      assert.ok(result.answer.sentences.some(s => s.text.startsWith("第13屆（2018-12-25 至 2022-12-24）") && s.record_ids.includes(11)), JSON.stringify(result.answer));
+      assert.ok(result.answer.sentences.some(s => s.text.startsWith("第14屆（2022-12-25 至 2026-12-24）") && s.record_ids.includes(12)), JSON.stringify(result.answer));
+      assert.ok(result.answer.sentences.some(s => s.text.includes("第15屆自 2026-12-25 開始")));
+    }
+  } finally { globalThis.fetch = originalFetch; sqlite.close(); mock.timers.reset(); }
+});
+
+
+test("a model standalone rewrite cannot replace pinned terms with current terms", async () => {
+  mock.timers.enable({ apis: ["Date"], now: NOW });
+  const sqlite = await seededDb([TERM3_ROW, TERM4_ROW]);
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => Response.json({ choices: [{ message: { content: JSON.stringify({ q: "詐騙", jurisdiction: "臺中市", from: "2022-12-25", standalone_question: "臺中市警察局第4屆、第5屆對詐騙質詢的答復有什麼變化？" }) } }] });
+    const env = { NATIONAL_ASK_ENABLED: "true", MINIMAX_API_KEY: "secret", NATIONAL_ASK_DAILY_CALLS: "100", NATIONAL_ASK_IP_DAILY_CALLS: "100" };
+    const { result } = await ask("臺中市警察局對詐騙的質詢，這兩屆的答復有什麼變化？", wrapDb(sqlite), env, [{ question: "臺中市警察局有哪些質詢？" }]);
+    assert.equal(result.filters.from, "2018-12-25");
+    assert.equal(result.filters.to, "2026-12-24");
+    assert.ok(result.standalone_question.includes("第3屆、第4屆"), result.standalone_question);
+    assert.ok(result.answer.sentences.some(s => s.text.startsWith("第3屆（") && s.record_ids.includes(1)), JSON.stringify(result.answer));
+    assert.ok(result.answer.sentences.some(s => s.text.startsWith("第4屆（") && s.record_ids.includes(2)), JSON.stringify(result.answer));
+  } finally { globalThis.fetch = originalFetch; sqlite.close(); mock.timers.reset(); }
 });
