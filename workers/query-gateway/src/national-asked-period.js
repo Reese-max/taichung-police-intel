@@ -61,6 +61,163 @@ const SPAN_RE = new RegExp(`(?<!\\d)(?:(${NUM})\\s*年|(${REL}))(?:\\s*(${MON})\
 // 年（度）（月）（日）＋以後／之後／以前／之前的開放邊界。
 const BOUND_RE = new RegExp(`(?<!\\d)(?:(${NUM})\\s*年|(${REL}))(?:\\s*度)?(?:\\s*(${MON})\\s*月(?:\\s*(${DOM})\\s*日)?)?\\s*(以後|之後|以前|之前)`);
 
+// 年內一段（上／下半年、第N季／QN、年初／年底／年末、M月或M月D日）連同年份的起訖、
+// 列舉、開放尾（以來／起／迄今／至今）與邊界（以後／之後／以前／之前）寫法；
+// 年份可寫 2025年／去年，也可省「年」直接接半年或季（2025下半年、2025Q3）。
+const PART_HALF = "[上下]半年";
+const PART_QN = "[1-4一二三四]";
+const PART_QUARTER = `(?:第\\s*${PART_QN}\\s*季|[Qq][1-4])`;
+// 初（不接任次期審步選級，免得「初任警員」被當期間）與底／末（不接薪層下，免得「底薪」「底下」被當期間）。
+const PART_EDGE = "(?:年?初(?![任次期審步選級])|年?[底末](?![薪層下]))";
+const PART_YEAR_AT = new RegExp(`^(?:(${NUM})\\s*年|(${REL})|(20\\d{2})(?=\\s*(?:${PART_HALF}|${PART_QUARTER})))(?:\\s*度)?`);
+const PART_PIECE = `(?:(${MON})\\s*月(?:\\s*(${DOM})\\s*日)?|(${PART_HALF})|第\\s*(${PART_QN})\\s*季|[Qq]([1-4])|(${PART_EDGE}))`;
+const PART_PIECE_LOOSE = `(?:(${MON})\\s*月(?:\\s*(${DOM})\\s*日)?|(${PART_HALF})|第?\\s*(${PART_QN})\\s*季|[Qq]([1-4])|(${PART_EDGE}))`;
+const PART_AT = new RegExp(`^\\s*${PART_PIECE}`);
+const PART_LOOSE_AT = new RegExp(`^\\s*${PART_PIECE_LOOSE}`);
+const PART_SCAN = new RegExp(`(?<!\\d)(?:${NUM}\\s*年|${REL}|20\\d{2}(?=\\s*(?:${PART_HALF}|${PART_QUARTER})))`, "g");
+const PART_SEP_AT = new RegExp(`^\\s*(?:起\\s*)?${SEP}\\s*`);
+const PART_JOIN_AT = new RegExp(`^\\s*${JOIN}\\s*`);
+const PART_TAIL_AT = /^\s*(以來|起|迄今|至今(?!年))/;
+const PART_BOUND_AT = /^\s*(以後|之後|以前|之前)/;
+const PART_NOW_AT = /^\s*(?:現在|目前|今天|今日)/;
+const PART_LAST_DAY = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+const partQuarterNo = value => (/^[1-4]$/.test(value) ? Number(value) : "一二三四".indexOf(value) + 1);
+
+// 段的第一日與最後一日；日期不存在回 null（交給後面的規則）。
+function partSpan(part, y) {
+  if (part === null) return { from: iso(y, 1, 1), to: iso(y, 12, 31), kind: "year" };
+  if (part[1] !== undefined) {
+    const m = Number(part[1]), d = part[2] === undefined ? undefined : Number(part[2]);
+    if (d !== undefined && !realDate(y, m, d)) return null;
+    return { from: iso(y, m, d ?? 1), to: iso(y, m, d ?? PART_LAST_DAY(y, m)), kind: "month" };
+  }
+  if (part[3] !== undefined) return part[3][0] === "上" ? { from: iso(y, 1, 1), to: iso(y, 6, 30), kind: "half" } : { from: iso(y, 7, 1), to: iso(y, 12, 31), kind: "half" };
+  if (part[4] !== undefined || part[5] !== undefined) {
+    const q = partQuarterNo(part[4] ?? part[5]);
+    return { from: iso(y, 3 * q - 2, 1), to: iso(y, 3 * q, PART_LAST_DAY(y, 3 * q)), kind: "quarter" };
+  }
+  return part[6].endsWith("初") ? { from: iso(y, 1, 1), to: iso(y, 1, 31), kind: "edge" } : { from: iso(y, 12, 1), to: iso(y, 12, 31), kind: "edge" };
+}
+
+function partUnitAt(text, pos, Y, loose = false) {
+  const year = PART_YEAR_AT.exec(text.slice(pos));
+  if (year === null) return null;
+  const tok = year[1] ?? year[2] ?? year[3];
+  const part = (loose ? PART_LOOSE_AT : PART_AT).exec(text.slice(pos + year[0].length));
+  const used = part !== null && partSpan(part, yearOf(tok, Y)) !== null ? part : null;
+  return { len: year[0].length + (used === null ? 0 : used[0].length), tok, bare: year[3] !== undefined, part: used };
+}
+
+// 起訖或列舉的後段：帶年份的單位、不帶年份的段（沿用前段年份）、或「現在」。
+function partEndAt(text, pos, Y) {
+  const unit = partUnitAt(text, pos, Y, true);
+  if (unit !== null) return { ...unit, hasYear: true };
+  const part = PART_LOOSE_AT.exec(text.slice(pos));
+  if (part !== null) return { len: part[0].length, tok: null, bare: false, part, hasYear: false };
+  const now = PART_NOW_AT.exec(text.slice(pos));
+  return now === null ? null : { len: now[0].length, tok: null, bare: false, part: "now", hasYear: false };
+}
+
+const isPartSpan = span => span.kind === "half" || span.kind === "quarter" || span.kind === "edge";
+const nextDay = date => new Date(Date.parse(date + "T00:00:00Z") + 86400000).toISOString().slice(0, 10);
+const prevDay = date => new Date(Date.parse(date + "T00:00:00Z") - 86400000).toISOString().slice(0, 10);
+
+// 從 pos 的年份單位試起訖、列舉、開放尾、邊界與單獨寫法；
+// 回傳 { index, length, result } 或 null。finish 由呼叫方提供（strip 時傳恆等函數）。
+// strip=true（stripExplicitPeriod 用）時，帶「年」的單獨年內單位與不連續的列舉
+// 也當整段期間文字移除（explicitPeriod 仍回 null 交給舊規則算日期，但關鍵字不能殘留期間字）。
+function partYearPhrase(text, pos, Y, day, finish, strip = false) {
+  const unit = partUnitAt(text, pos, Y);
+  if (unit === null) return null;
+  const sy = yearOf(unit.tok, Y);
+  const start = partSpan(unit.part, sy);
+  const after = pos + unit.len;
+  const sep = PART_SEP_AT.exec(text.slice(after));
+  if (sep !== null) {
+    const end = partEndAt(text, after + sep[0].length, Y);
+    if (end !== null) {
+      const length = after + sep[0].length + end.len - pos;
+      if (end.part === "now") {
+        if (isPartSpan(start)) return { index: pos, length, result: finish({ from: start.from, to: day }) };
+      } else {
+        const ey = end.hasYear ? yearOf(end.tok, Y) : sy;
+        let eSpan = partSpan(end.part, ey);
+        if (eSpan !== null) {
+          if (!end.hasYear && eSpan.to < start.from) eSpan = partSpan(end.part, ey + 1);
+          let s = start, e = eSpan;
+          if (end.hasYear && e.from < s.from) [s, e] = [e, s];
+          if (isPartSpan(s) || isPartSpan(e)) return { index: pos, length, result: finish({ from: s.from, to: e.to }) };
+        }
+      }
+    }
+  }
+  {
+    const items = [{ span: start, year: sy }];
+    let cursor = after;
+    for (;;) {
+      const join = PART_JOIN_AT.exec(text.slice(cursor));
+      if (join === null) break;
+      const next = partEndAt(text, cursor + join[0].length, Y);
+      if (next === null || next.part === "now") break;
+      const prev = items[items.length - 1];
+      const ny = next.hasYear ? yearOf(next.tok, Y) : prev.year;
+      let span = partSpan(next.part, ny), ry = ny;
+      if (span === null) break;
+      if (!next.hasYear && span.to < prev.span.from) { span = partSpan(next.part, ny + 1); ry = ny + 1; }
+      items.push({ span, year: ry });
+      cursor += join[0].length + next.len;
+    }
+    if (items.length >= 2 && items.some(item => isPartSpan(item.span))
+      && (strip || items.every((item, i) => i === 0 || item.span.from === nextDay(items[i - 1].span.to))))
+      return { index: pos, length: cursor - pos, result: finish({ from: items[0].span.from, to: items[items.length - 1].span.to }) };
+  }
+  if (isPartSpan(start)) {
+    const tail = PART_TAIL_AT.exec(text.slice(after));
+    if (tail !== null) return { index: pos, length: after + tail[0].length - pos, result: finish({ from: start.from, to: day }) };
+  }
+  if (start.kind === "half" || start.kind === "quarter") {
+    const bound = PART_BOUND_AT.exec(text.slice(after));
+    if (bound !== null) {
+      const word = bound[1];
+      let result;
+      if (word === "以後" || word === "之後") result = start.from > day ? {} : { from: start.from, to: day };
+      else if (word === "以前") result = { to: start.to > day ? day : start.to };
+      else {
+        const to = prevDay(start.from);
+        result = { to: to > day ? day : to };
+      }
+      return { index: pos, length: after + bound[0].length - pos, result };
+    }
+  }
+  if ((unit.bare || strip) && isPartSpan(start))
+    return { index: pos, length: unit.len, result: finish({ from: start.from, to: start.to }) };
+  return null;
+}
+
+function partYearScan(text, Y, day, finish, strip = false) {
+  for (const found of text.matchAll(PART_SCAN)) {
+    const hit = partYearPhrase(text, found.index, Y, day, finish, strip);
+    if (hit !== null) return hit;
+  }
+  return null;
+}
+
+// stripExplicitPeriod 只用 index／length，日期有效性不影響比對，用固定假日期即可。
+// 年內段的語法不是單一 regex 能寫，這裡做成同時支援 exec 與 Symbol.replace 的掃描器，
+// 讓 STRIP_RES 仍可直接丟進 String.prototype.replace 而不會被當成普通物件字串化。
+const PART_YEAR_STRIP = {
+  exec(text) {
+    const hit = partYearScan(text, 2000, "9999-12-31", range => range, true);
+    return hit === null ? null : Object.assign([text.slice(hit.index, hit.index + hit.length)], { index: hit.index });
+  },
+  [Symbol.replace](text, replacement) {
+    const match = this.exec(text);
+    if (match === null) return text;
+    const value = typeof replacement === "function" ? replacement(match[0], match.index, text) : String(replacement);
+    return text.slice(0, match.index) + value + text.slice(match.index + match[0].length);
+  },
+};
+
 const REL_YEAR = { 今年: 0, 本年: 0, 去年: -1, 前年: -2 };
 const yearOf = (token, Y) => (REL_YEAR[token] !== undefined ? Y + REL_YEAR[token] : Number(token) < 200 ? Number(token) + 1911 : Number(token));
 
@@ -179,6 +336,8 @@ export function explicitPeriod(question, day) {
     if (end.hasYear && to < from) [from, to] = [to, from];
     return finish({ from, to });
   }
+  const partYear = partYearScan(text, Y, day, finish);
+  if (partYear !== null) return partYear.result;
   const span = SPAN_RE.exec(text);
   if (span !== null) {
     let start = { y: yearOf(span[1] ?? span[2], Y), m: span[3] === undefined ? undefined : Number(span[3]), d: span[4] === undefined ? undefined : Number(span[4]) };
@@ -256,6 +415,7 @@ export function explicitPeriod(question, day) {
 
 const STRIP_RES = [
   RANGE_RE,
+  PART_YEAR_STRIP,
   SPAN_RE,
   BOUND_RE,
   new RegExp(`(?<!\\d)${DATE}\\s*(?:以來|起|迄今|至今|到現在|到今天|以前|之前|以後|之後)?`),
