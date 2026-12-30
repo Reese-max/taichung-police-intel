@@ -35,6 +35,7 @@ import { asciiDigits, explicitPeriod, stripExplicitPeriod } from "./national-ask
 import { precinctsFromQuestion, stripPrecincts } from "./national-precinct.js";
 import { namedCouncilCities, replaceCityLists, mergeCityAnswers } from "./national-named-cities.js";
 import { namedCouncilors, replaceCouncilorLists } from "./national-named-councilors.js";
+import { asksTopicGrowth, topicGrowthWindows, topicGrowthSentences } from "./national-topic-growth.js";
 
 export const MODEL = "MiniMax-M2.7";
 export const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
@@ -1785,7 +1786,8 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     const latestFollowup = councilQaLatestDayFollowupSentence(result.records, { meetingType: meetingTypeFromQuestion(question), councilor: councilorName });
     if (latestFollowup !== null) answer.sentences.splice(1, 0, latestFollowup);
   }
-  if (asksTermGrowth(question)) {
+  const windowedGrowth = asksTopicGrowth(question) && councilScope && filters.kind === undefined && !sessionActive && !/提案|議案|法案|修法/.test(question) && typeof filters.jurisdiction === "string" && filters.jurisdiction !== "";
+  if (asksTermGrowth(question) && !windowedGrowth) {
     const growth = councilTermGrowthSentence(result.records);
     if (growth !== null) answer.sentences.splice(1, 0, growth);
   }
@@ -1949,7 +1951,52 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     } else {
       answer.sentences = applyCrossCityPool(answer.sentences, crossCityPooled);
     }
-    answer.sentences = applyTermGrowthLead(answer.sentences, result.records, question);
+    if (!windowedGrowth) answer.sentences = applyTermGrowthLead(answer.sentences, result.records, question);
+    // 「哪個議題增加最多」改比兩段等長期間內全部符合紀錄的主題筆數，不再把首頁對半切；
+    // 任一段沒抓完或沒有紀錄就照實說無法比較，絕不拿不完整的一段排名。
+    if (windowedGrowth) {
+      const day = taipeiDay();
+      const statedPeriod = namedPeriod.from !== undefined
+        || askedCouncilTerms(question, filters.jurisdiction, day).length >= 2;
+      const range = statedPeriod ? (droppedRange ?? filters) : {};
+      const windows = topicGrowthWindows({ from: range.from, to: range.to }, day);
+      const fetchWindow = async window => {
+        const records = [];
+        let cursor, complete = false;
+        for (let page = 0; page < 5; page++) {
+          let data = null;
+          try {
+            const res = await searchWith({ ...filters, from: window.from, to: window.to }, undefined, { skipTotals: true, limit: 50, cursor });
+            if (res.ok) data = await res.json();
+          } catch { data = null; }
+          if (data === null || typeof data !== "object") break;
+          records.push(...(Array.isArray(data.records) ? data.records : []));
+          cursor = typeof data.next_cursor === "string" ? data.next_cursor : null;
+          if (cursor === null) { complete = true; break; }
+        }
+        return { records, complete };
+      };
+      const olderWindow = windows === null ? { records: [], complete: true } : await fetchWindow(windows.older);
+      const newerWindow = windows === null ? { records: [], complete: true } : await fetchWindow(windows.newer);
+      const growthSentences = topicGrowthSentences(windows, olderWindow, newerWindow, question);
+      const firstText = answer.sentences[0]?.text;
+      answer.sentences = typeof firstText === "string" && (firstText.startsWith("本頁有 ") || firstText.startsWith("相關紀錄"))
+        ? [...growthSentences, ...answer.sentences.slice(1)]
+        : [...growthSentences, ...answer.sentences];
+      const byId = new Map();
+      for (const record of [...olderWindow.records, ...newerWindow.records]) {
+        if (record !== null && typeof record === "object" && Number.isSafeInteger(record.id) && !byId.has(record.id)) byId.set(record.id, record);
+      }
+      const present = new Set([...result.records, ...crossCityExtras, ...citedExtras, ...councilPoolExtras].map(record => record?.id));
+      for (const sentence of growthSentences) {
+        for (const id of Array.isArray(sentence?.record_ids) ? sentence.record_ids : []) {
+          const record = byId.get(id);
+          if (record === undefined || present.has(id)) continue;
+          present.add(id);
+          councilPoolExtras.push(record);
+        }
+      }
+    }
     // 點名兩個以上屆期時每一屆各查各排，不混屆排名；查不到的屆照實說，不補別屆的紀錄。
     let councilTermsApplied = false;
     const councilTerms = councilScope && filters.kind === undefined && !/提案|議案|法案|修法/.test(question)
