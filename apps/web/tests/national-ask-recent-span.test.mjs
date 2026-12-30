@@ -46,7 +46,7 @@ const day = "2026-12-30";
 test("counted and vague relative periods", () => {
   const examples = [
     ["這兩年", "2024-12-30"], ["最近這兩年", "2024-12-30"],
-    ["這三年", "2023-12-31"], ["三年來", "2023-12-31"],
+    ["這三年", "2023-12-31"], ["三年來", "2023-12-31"], ["這三年來", "2023-12-31"],
     ["近一年半", "2025-06-30"], ["過去兩年半", "2024-06-30"],
     ["這半年", "2026-06-30"], ["這三個月", "2026-10-01"],
     ["近兩年", "2024-12-30"],
@@ -71,7 +71,9 @@ test("relative span boundaries and stripping", () => {
     assert.equal(stripRelativeSpans(`${text}詐騙`), "詐騙", text);
   }
   assert.equal(stripRelativeSpans("這一週的詐騙"), "這一週的詐騙");
-  for (const text of ["這兩年", "近一年半", "三年來", "這一屆", "這兩屆", "這週", "這個月"]) {
+  assert.equal(stripRelativeSpans("202５年"), "202５年");
+  assert.equal(stripRelativeSpans("202５年這兩年詐騙"), "202５年詐騙");
+  for (const text of ["這兩年", "近一年半", "三年來", "這三年來", "這一屆", "這兩屆", "這週", "這個月"]) {
     assert.deepEqual(splitFollowupPeriod(`那${text}呢？`), { period: text, rest: "那呢？" }, text);
   }
 });
@@ -90,6 +92,7 @@ test("rules, model and follow-up respect the asked period", async () => {
     assert.equal(result.filters.q, "詐騙");
     assert.deepEqual(result.records, []);
     assert.ok(result.answer.sentences.every(sentence => !sentence.record_ids?.some(id => [1, 2, 3].includes(id))));
+    assert.equal(standaloneFromHistory("那這三年來呢？", [previous]), "這三年來臺中市議會哪些議員質詢過詐騙？");
     assert.equal(standaloneFromHistory("那這三年呢？", [previous]), "這三年臺中市議會哪些議員質詢過詐騙？");
     ({ result } = await ask("那這三年呢？", db, {}, [{ question: previous }]));
     assert.deepEqual(result.records.map(row => row.id).sort(), [2, 3]);

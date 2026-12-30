@@ -7,7 +7,7 @@ export function asciiDigits(text) {
 }
 
 const RELATIVE_NUMBER = "(?:[0-9]{1,2}|[一二兩三四五六七八九十]{1,3})";
-const RELATIVE_SPAN = `(?<![0-9])(?:最近|近期|近|過去)?這(?!(?:一|1)(?:星期|禮拜|週|周))(?<thisNumber>${RELATIVE_NUMBER}|半)(?<thisUnit>年半|年(?!度)|個?月|個?(?:星期|禮拜|週|周)|天|日)|(?<![0-9一二兩三四五六七八九十])(?:最近|近期|近|過去)(?<halfNumber>${RELATIVE_NUMBER})年半|(?<![0-9第一二兩三四五六七八九十〇零國這])(?:最近|近期|近|過去)?(?<sinceNumber>${RELATIVE_NUMBER}|半)年(?<sinceHalf>半)?(?:以來|來)`;
+const RELATIVE_SPAN = `(?<![0-9])(?:最近|近期|近|過去)?這(?!(?:一|1)(?:星期|禮拜|週|周))(?<thisNumber>${RELATIVE_NUMBER}|半)(?<thisUnit>年半|年(?!度)|個?月|個?(?:星期|禮拜|週|周)|天|日)|(?<![0-9一二兩三四五六七八九十])(?:最近|近期|近|過去)(?<halfNumber>${RELATIVE_NUMBER})年半|(?:(?<![0-9第一二兩三四五六七八九十〇零國這])|(?<![0-9]這)(?<=這))(?:最近|近期|近|過去)?(?<sinceNumber>${RELATIVE_NUMBER}|半)年(?<sinceHalf>半)?(?:以來|來)`;
 
 export function relativeSpanRange(question, day) {
   if (typeof question !== "string" || typeof day !== "string") return null;
@@ -26,9 +26,14 @@ export function relativeSpanRange(question, day) {
 
 export function stripRelativeSpans(question) {
   if (typeof question !== "string") return question;
-  return asciiDigits(question)
-    .replace(new RegExp(`(?:${RELATIVE_SPAN})(?:以來|內|來)?`, "g"), "")
-    .replace(/(?:最近|近期|近|過去)?這幾年|(?:最近|近期|近)幾年|近年來/g, "");
+  const pattern = new RegExp(`(?:${RELATIVE_SPAN})(?:以來|內|來)?|(?:最近|近期|近|過去)?這幾年|(?:最近|近期|近)幾年|近年來`, "g");
+  const matches = [...asciiDigits(question).matchAll(pattern)];
+  let result = "", end = 0;
+  for (const match of matches) {
+    result += question.slice(end, match.index);
+    end = match.index + match[0].length;
+  }
+  return result + question.slice(end);
 }
 
 const NUM = "(?:20\\d{2}|1[01]\\d)";
