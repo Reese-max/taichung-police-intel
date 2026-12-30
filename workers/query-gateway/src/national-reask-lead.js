@@ -1,5 +1,6 @@
 import { councilQaIntentPrefix, REASK_PREFIX } from "./national-forecast.js";
 import { FOLLOWUP_PHRASES, POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
+import { classifyCommitment } from "./national-commitment-kind.js";
 
 export function reaskLeadSentence(records, question) {
   if (typeof question !== "string" || !Array.isArray(records)
@@ -20,8 +21,10 @@ export function reaskLeadSentence(records, question) {
       };
     });
   let commitments = qa
-    .filter(entry => typeof entry.record.outcome === "string"
-      && FOLLOWUP_PHRASES.some(phrase => entry.record.outcome.replace(/\s+/g, "").includes(phrase)))
+    .filter(entry => {
+      const classified = classifyCommitment(entry.record.outcome, FOLLOWUP_PHRASES);
+      return classified !== null && classified.kind === "future";
+    })
     .map(entry => ({ ...entry, terms: POLICE_SUBTOPIC_TERMS.filter(term => entry.topic.includes(term)) }))
     .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
   if (commitments.length === 0) return null;

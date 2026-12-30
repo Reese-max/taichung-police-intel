@@ -1,3 +1,5 @@
+import { classifyCommitment } from "./national-commitment-kind.js";
+
 const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 
 const isDated = record => typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date);
@@ -336,9 +338,8 @@ export function buildAskAnswer(records, options = {}) {
   for (const record of list) {
     if (record.kind !== "council_qa") continue;
     if (typeof record.outcome !== "string" || !record.outcome.trim()) continue;
-    const compact = record.outcome.replace(/\s+/g, "");
-    const terms = FOLLOWUP_PHRASES.filter(phrase => compact.includes(phrase));
-    if (terms.length > 0) matched.push({ record, terms });
+    const classified = classifyCommitment(record.outcome, FOLLOWUP_PHRASES);
+    if (classified !== null) matched.push({ record, terms: classified.phrases, kind: classified.kind });
   }
   matched.sort((a, b) => {
     const aDated = isDated(a.record), bDated = isDated(b.record);
@@ -364,8 +365,9 @@ export function buildAskAnswer(records, options = {}) {
       followupType = type;
     }
   }
-  if (followupScope.length > 0) {
-    const shown = followupScope.slice(0, 3);
+  const pledged = followupScope.filter(entry => entry.kind === "future");
+  if (pledged.length > 0) {
+    const shown = pledged.slice(0, 3);
     const items = shown.map(({ record, terms }) => {
       const date = isDated(record) ? record.event_date.slice(0, 10) : "日期未標示";
       const asker = typeof record.proposer === "string" && record.proposer.trim() ? `${record.proposer.trim()}議員問，` : "";
@@ -380,7 +382,7 @@ export function buildAskAnswer(records, options = {}) {
           ? `只計案號含「${followupType}」的紀錄，`
           : "";
     sentences.push({
-      text: `答復中含會後追蹤承諾的 ${followupScope.length} 筆（${scopeText}依日期由新到舊列前 ${shown.length} 筆）：${items.join("；")}。${FOLLOWUP_NOTE}`,
+      text: `答復中含會後追蹤承諾的 ${pledged.length} 筆（${scopeText}依日期由新到舊列前 ${shown.length} 筆）：${items.join("；")}。${FOLLOWUP_NOTE}`,
       record_ids: shown.map(({ record }) => record.id),
     });
   }

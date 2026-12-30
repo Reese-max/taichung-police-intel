@@ -9,6 +9,7 @@ import {
   UNCLEAR_REPLY_PREFIX,
 } from "./national-forecast.js";
 import { FOLLOWUP_PHRASES, POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
+import { classifyCommitment, excludedCommitmentNote } from "./national-commitment-kind.js";
 
 const FOLLOWUP_COMMITMENT_PREFIX = "答復中含會後追蹤承諾";
 const CASE_LIST_PREFIXES = Object.freeze([REASK_PREFIX, UNCLEAR_REPLY_PREFIX, IMPROVEMENT_PLEDGE_PREFIX, FOLLOWUP_COMMITMENT_PREFIX]);
@@ -121,8 +122,10 @@ function listSentence(eligible, question, prefix) {
       continue;
     }
     const phrases = prefix === IMPROVEMENT_PLEDGE_PREFIX ? IMPROVEMENT_PLEDGE_PHRASES : FOLLOWUP_PHRASES;
-    const match = firstMatch(entry.outcome, phrases);
-    if (match !== null) cases.push({ ...entry, group: 0, match });
+    const classified = classifyCommitment(entry.outcome, phrases);
+    if (classified !== null) {
+      cases.push({ ...entry, group: 0, match: firstMatch(entry.outcome, classified.phrases), kind: classified.kind });
+    }
   }
   const type = meetingTypeFromQuestion(question);
   if (type !== null) {
@@ -131,15 +134,28 @@ function listSentence(eligible, question, prefix) {
   }
   if (cases.length === 0) return null;
   cases.sort((a, b) => a.group - b.group || byDayDesc(a, b));
-  const shown = pickShown(cases, 5);
+  const isCommitment = prefix !== UNCLEAR_REPLY_PREFIX;
+  const listed = isCommitment ? cases.filter(entry => entry.kind === "future") : cases;
+  const note = isCommitment
+    ? excludedCommitmentNote(
+      cases.filter(entry => entry.kind === "done").length,
+      cases.filter(entry => entry.kind === "unclear").length)
+    : "";
+  if (isCommitment && listed.length === 0) {
+    return {
+      text: "本次查詢的警察局答復中，查不到尚待追蹤的承諾。" + note,
+      record_ids: cases.slice(0, 5).map(entry => entry.record.id),
+    };
+  }
+  const shown = pickShown(listed, 5);
   const opening = prefix === UNCLEAR_REPLY_PREFIX
     ? `警察局當場沒有明確答復的質詢，本次查詢找到 ${cases.length} 筆，列出 ${shown.length} 筆：`
     : prefix === IMPROVEMENT_PLEDGE_PREFIX
-      ? `警察局答復中承諾改善或加強的事項，本次查詢找到 ${cases.length} 筆，列出 ${shown.length} 筆：`
-      : `警察局答復中承諾會後提供或後續辦理的事項，本次查詢找到 ${cases.length} 筆，列出 ${shown.length} 筆：`;
+      ? `警察局答復中承諾改善或加強的事項，本次查詢找到 ${listed.length} 筆，列出 ${shown.length} 筆：`
+      : `警察局答復中承諾會後提供或後續辦理的事項，本次查詢找到 ${listed.length} 筆，列出 ${shown.length} 筆：`;
   const closing = prefix === UNCLEAR_REPLY_PREFIX
     ? "。只依答復摘錄的用語判斷，會後是否已補答，本站公開資料查不到。"
-    : "。是否已辦理完成，本站公開資料查不到。";
+    : "。以上均未找到公開結案證據，不代表尚未辦理。" + note;
   const build = (excerptLimit, quoteLimit) => opening + shown.map(entry =>
     `${entry.day} ${entry.name}議員問「${clipExcerpt(entry.excerpt, excerptLimit)}」，` +
     `${entry.who}答「${quoteAround(entry.outcome, entry.match.index, entry.match.length, quoteLimit)}」`
@@ -153,8 +169,16 @@ function reaskSentence(eligible) {
   const promisePhrases = [...FOLLOWUP_PHRASES, ...IMPROVEMENT_PLEDGE_PHRASES];
   const promises = eligible
     .filter(entry => entry.outcome !== null)
-    .map(entry => ({ ...entry, match: firstMatch(entry.outcome, promisePhrases), topics: topicsOf(entry.excerpt) }))
-    .filter(entry => entry.match !== null && entry.topics.length > 0)
+    .map(entry => {
+      const classified = classifyCommitment(entry.outcome, promisePhrases);
+      return {
+        ...entry,
+        classified,
+        match: classified === null ? null : firstMatch(entry.outcome, classified.phrases),
+        topics: topicsOf(entry.excerpt),
+      };
+    })
+    .filter(entry => entry.match !== null && entry.classified.kind === "future" && entry.topics.length > 0)
     .sort(byDayDesc);
   const pairs = [];
   for (const promise of promises) {
