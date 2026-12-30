@@ -25,6 +25,15 @@ MARKER_RE = re.compile(
     r"|(?P<label>[一-鿿]{0,8}(?:局長|隊長|科長|主任|所長))答[:：])",
     re.MULTILINE,
 )
+# 市政總質詢 marker set: every bureau answer is a turn boundary so police
+# replies can be told apart from the 市長/處長/其他局處 turns around them.
+GI_MARKER_RE = re.compile(
+    r"(?:^|(?<=[。！？；」]))[ 　\t]*"
+    r"(?:(?P<sur>[一-鿿])議員(?P<given>[一-鿿]{1,3})問[:：]"
+    r"|再問[:：]"
+    r"|(?P<label>[一-鿿]{0,8}(?:市長|局長|處長|隊長|科長|主任委員|主任|主委|所長|秘書長|執行長))答[:：])",
+    re.MULTILINE,
+)
 
 
 def report_date(text):
@@ -98,6 +107,77 @@ def parse_exchanges(text, dropped=None):
     return [exchange for exchange, _ in _pairs(text, dropped=dropped)]
 
 
+def _police_segments(text):
+    """Exchange dicts (same keys as parse_exchanges) for 市政總質詢 text,
+    where one councilor questions many bureaus in a row: only answer turns
+    whose label contains 警察 count as replies, and every other bureau's
+    answer ends the run — unless a police reply follows it directly, which
+    means the official handed the question to the police (請警察局長說明)."""
+    if not isinstance(text, str):
+        raise ValueError("text must be a str")
+    matches = list(GI_MARKER_RE.finditer(text))
+    turns = []
+    councilor = None
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        body = text[match.end() : end]
+        if match.group("sur") is not None:
+            councilor = match.group("sur") + match.group("given")
+            turns.append({
+                "key": ("councilor", councilor),
+                "speaker": councilor,
+                "text": body,
+                "index": index,
+            })
+        elif match.group("label") is not None:
+            label = match.group("label")
+            turns.append({
+                "key": ("police", label) if "警察" in label else ("other",),
+                "speaker": label,
+                "text": body,
+                "index": index,
+            })
+        elif councilor is not None:
+            turns.append({
+                "key": ("councilor", councilor),
+                "speaker": councilor,
+                "text": body,
+                "index": index,
+            })
+        else:
+            turns.append({
+                "key": ("other",),
+                "speaker": "",
+                "text": body,
+                "index": index,
+            })
+
+    kept = []
+    index = 0
+    while index < len(turns):
+        if turns[index]["key"][0] != "other":
+            kept.append(turns[index])
+            index += 1
+            continue
+        end = index
+        while end < len(turns) and turns[end]["key"][0] == "other":
+            end += 1
+        if end >= len(turns) or turns[end]["key"][0] != "police":
+            kept.extend(turns[index:end])
+        index = end
+
+    return [
+        {
+            "councilor": run["councilor"],
+            "question_excerpt": excerpt_clean(run["question_text"]),
+            "answerer": run["answerer"],
+            "answer_excerpt": excerpt_clean(run["answer_text"]),
+            "turn_index": run["first_index"],
+        }
+        for run in merge_qa_turns(kept)
+    ]
+
+
 def followup_exchanges(text):
     return [
         {**exchange, "followup_terms": terms}
@@ -169,23 +249,30 @@ def report_qa_records(text, url, retracted=None):
 def interpellation_qa_records(text, url, retracted=None):
     """Loader-ready council_qa records holding only police answers from one
     Taoyuan 市政總質詢 PDF; excerpts are already capped at 120 chars by
-    `excerpt`. `retracted` collects external ids as in report_qa_records."""
+    `excerpt`. Each councilor block paired with police replies yields one
+    record; other bureaus' answers split runs but never join them, so a
+    police answer survives a longer 市長/局處 reply to the same councilor.
+    Record turn indexes can move when a run is split this way, so when
+    `retracted` is a list it receives the external id of every
+    councilor/再問 marker position (under both MARKER_RE and GI_MARKER_RE
+    numbering) that no returned record uses, withdrawing rows stored by
+    earlier parses."""
     _check_tycc_pdf_url(url)
     if not isinstance(text, str):
         raise ValueError("text must be a str")
     event_date = report_date(text)
     url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()
     prefix = "tao-gi-qa:" + url_hash + ":"
-    dropped = []
     records = []
-    for exchange in parse_exchanges(text, dropped=dropped):
+    used = set()
+    for exchange in _police_segments(text):
         councilor = exchange["councilor"].strip()
         question = exchange["question_excerpt"].strip()
         answer = exchange["answer_excerpt"].strip()
         answerer = exchange["answerer"].strip()
         if "警察" not in answerer or not councilor or not question or not answer:
-            dropped.append(exchange["turn_index"])
             continue
+        used.add(exchange["turn_index"])
         records.append(
             {
                 "kind": "council_qa",
@@ -200,7 +287,16 @@ def interpellation_qa_records(text, url, retracted=None):
             }
         )
     if isinstance(retracted, list):
-        retracted.extend(prefix + str(index) for index in dropped)
+        asked = {
+            index
+            for pattern in (MARKER_RE, GI_MARKER_RE)
+            for index, match in enumerate(pattern.finditer(text))
+            if match.group("label") is None
+        }
+        for index in sorted(asked - used):
+            candidate = prefix + str(index)
+            if candidate not in retracted:
+                retracted.append(candidate)
     return records
 
 
