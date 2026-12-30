@@ -29,7 +29,8 @@ const DAY = "(?:昨天|昨日|前天|今天|今日)";
 const MONTH_REL = "(?:上個?月|本月|這個月)";
 
 // 各 alternative 由長到短排列：完整日期與屆期列舉先吃，短尾詞（6月30日、4屆、現在）只在連接後面出現。
-const ATOM = `(?:${DATE}|${TERM_LIST}|${TERM}|${TERM_REL}|${WHOLE}|${YEAR}|${SPAN}|${HALF}|${WEEK}|${QUARTER}|${DAY}|${MONTH_REL})`;
+const BARE_MONTH = `(?<![0-9一二三四五六七八九十年度近去過前這每上下個第幾])(?:1[0-2]|0?[1-9]|十[一二]?|[一二三四五六七八九])\\s*月份?(?:\\s*(?:3[01]|[12][0-9]|0?[1-9]|[一二三]?十[一二三四五六七八九]?|[一二三四五六七八九])\\s*[日號])?`;
+const ATOM = `(?:${DATE}|${TERM_LIST}|${TERM}|${TERM_REL}|${WHOLE}|${YEAR}|${SPAN}|${HALF}|${WEEK}|${QUARTER}|${DAY}|${MONTH_REL}|${BARE_MONTH})`;
 const HEAD = `(?:${ATOM}|${NUM})`;
 const SHORT_END = `(?:${MON}\\s*月\\s*${DOM}\\s*日?|${MON}\\s*月|${DOM}\\s*日|(?:第\\s*)?${TOK}\\s*屆|現在|目前|今天|今日|至今|迄今)`;
 const JOINED = `${HEAD}(?:\\s*${JOIN}\\s*(?:${ATOM}|${SHORT_END}))+`;
@@ -79,4 +80,11 @@ export function relativeToNamedTerm(period, previous) {
   if (named.size !== 1) return period;
   const n = [...named][0];
   return n >= 2 ? `第${n - 1}屆` : period;
+}
+
+export function monthWithPreviousYear(period, previous) {
+  if (typeof period !== "string" || typeof previous !== "string" || !new RegExp(`^${BARE_MONTH}`).test(asciiDigits(period))) return period;
+  const years = [...asciiDigits(previous).matchAll(/(?<!\d)(?:20\d{2}|1[01]\d)\s*年|今年|去年|前年/g)].map(match => match[0]);
+  const distinct = [...new Set(years.map(year => year.replace(/\s/g, "")))];
+  return distinct.length === 1 ? distinct[0] + period : period;
 }

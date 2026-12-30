@@ -70,6 +70,58 @@ const realDate = (y, m, d) => {
   return time.getUTCFullYear() === y && time.getUTCMonth() === m - 1 && time.getUTCDate() === d;
 };
 
+const BARE_NUM = "(?:[0-9]{1,2}|[一二三四五六七八九十]{1,3})";
+const BARE_MONTH = `(?<![0-9一二三四五六七八九十年度近去過前這每上下個第幾])(${BARE_NUM})\\s*月份?(?:\\s*(${BARE_NUM})\\s*[日號])?`;
+const BARE_END = new RegExp(`^\\s*(?:至|到|~|～|-|－|—|–)\\s*(?:(${BARE_NUM})\\s*月份?(?:\\s*(${BARE_NUM})\\s*[日號])?|(${BARE_NUM})\\s*[日號])`);
+const BARE_TAIL = /^\s*(以來|起|迄今|至今|到現在|到目前|到今天|以後|之後|以前|之前)/;
+
+function bareMonthMatch(question) {
+  if (typeof question !== "string") return null;
+  const text = asciiDigits(question);
+  if (/(?:20\d{2}|1[01]\d\s*年|今年|本年|去年|前年|屆|上半年|下半年|第\s*[0-9一二三四]+\s*季|[Qq][1-4]|上季|本季|這季)/.test(text)) return null;
+  const matches = [...text.matchAll(new RegExp(BARE_MONTH, "g"))];
+  if (!matches.length) return null;
+  const first = matches[0], end = BARE_END.exec(text.slice(first.index + first[0].length));
+  if (matches.length > (end && end[1] ? 2 : 1) || (matches.length === 2 && (!end || matches[1].index !== first.index + first[0].length + end[0].indexOf(end[1])))) return null;
+  const tail = BARE_TAIL.exec(text.slice(first.index + first[0].length + (end?.[0].length ?? 0)));
+  return { first, end, tail, length: first[0].length + (end?.[0].length ?? 0) + (tail?.[0].length ?? 0) };
+}
+
+export function bareMonthPeriod(question, day) {
+  if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const match = bareMonthMatch(question);
+  if (!match) return null;
+  const number = value => value === undefined ? undefined : termNumber(value);
+  const m = number(match.first[1]), d = number(match.first[2]);
+  const em = number(match.end?.[1]) ?? m, ed = number(match.end?.[2] ?? match.end?.[3]);
+  if (!(m >= 1 && m <= 12 && em >= 1 && em <= 12) || (d !== undefined && !(d >= 1 && d <= 31)) || (ed !== undefined && !(ed >= 1 && ed <= 31))) return null;
+  if (match.end && em === m && ed !== undefined && ed < (d ?? 1)) return null;
+  const currentYear = Number(day.slice(0, 4)), crosses = !!match.end && em < m;
+  let y = currentYear;
+  if (crosses) { if (iso(y, em, 1) > day) y--; y--; }
+  else if (iso(y, m, d ?? 1) > day) y--;
+  const ey = y + (crosses ? 1 : 0);
+  if (!realDate(y, m, d ?? 1) || (ed !== undefined && !realDate(ey, em, ed))) return null;
+  const from = iso(y, m, d ?? 1);
+  let to = iso(ey, em, ed ?? (match.end ? new Date(Date.UTC(ey, em, 0)).getUTCDate() : d ?? new Date(Date.UTC(y, m, 0)).getUTCDate()));
+  const word = match.tail?.[1];
+  if (word === "之前") return { to: new Date(Date.parse(from + "T00:00:00Z") - 86400000).toISOString().slice(0, 10) };
+  if (word === "以前") return { to: to > day ? day : to };
+  if (word) to = day;
+  return { from, to: to > day ? day : to };
+}
+
+export function stripBareMonths(question) {
+  const match = bareMonthMatch(question);
+  if (!match || bareMonthPeriod(question, "2000-12-31") === null) return question;
+  let start = match.first.index, end = start + match.length;
+  const before = question.slice(0, start).match(/(?:從|自|在)\s*$/);
+  if (before) start -= before[0].length;
+  const after = question.slice(end).match(/^\s*(?:期間|之間|為止)/);
+  if (after) end += after[0].length;
+  return question.slice(0, start) + question.slice(end);
+}
+
 const DATE_RES = [
   new RegExp(`^(${NUM})\\s*年\\s*(${MON})\\s*月\\s*(${DOM})\\s*日`),
   new RegExp(`^(${REL})\\s*(${MON})\\s*月\\s*(${DOM})\\s*日`),
