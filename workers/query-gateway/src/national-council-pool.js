@@ -1,7 +1,7 @@
-import { councilQaIntentPrefix, REPEAT_PREFIX, REASK_PREFIX, UNCLEAR_REPLY_PREFIX, IMPROVEMENT_PLEDGE_PREFIX, asksLatestFollowup } from "./national-forecast.js";
+import { councilQaIntentPrefix, REPEAT_PREFIX, REASK_PREFIX, UNCLEAR_REPLY_PREFIX, IMPROVEMENT_PLEDGE_PREFIX, asksLatestFollowup, CATALOG_EVERY_DATE_PREFIX } from "./national-forecast.js";
 import { asksHowPoliceAnswered } from "./national-lead.js";
 import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
-import { councilorRankLeadSentence, councilorRankExamplesSentence, forecastLeadSentence, repeatAskerLeadSentence } from "./national-forecast-lead.js";
+import { councilorRankLeadSentence, councilorRankExamplesSentence, forecastLeadSentence, repeatAskerLeadSentence, catalogEveryMeetingLeadSentence, isCatalogSessionLead } from "./national-forecast-lead.js";
 import { reaskLeadSentence } from "./national-reask-lead.js";
 import { unclearReplyLeadSentence } from "./national-unclear-reply-lead.js";
 import { improvementPledgeLeadSentence } from "./national-pledge-lead.js";
@@ -14,7 +14,7 @@ const FORECAST_PREFIX = "依本頁質詢問答排序，議員較常問警察局�
 const POOL_LEADS = new Map([
   [COUNCILOR_RANK_PREFIX, councilorRankLeadSentence],
   [FORECAST_PREFIX, forecastLeadSentence],
-  [REPEAT_PREFIX, repeatAskerLeadSentence],
+  [REPEAT_PREFIX, (records, question, options) => repeatAskerLeadSentence(records, question) ?? catalogEveryMeetingLeadSentence(records, question, options)],
 ]);
 
 // The four follow-up intents answer from up to 220 pooled records with concrete
@@ -107,7 +107,7 @@ export function applyCouncilPool(sentences, pageRecords, pool, question, { more 
       caseList = pooled !== null;
       if (pooled === null) pooled = caseLead(pool, question);
     } else {
-      pooled = leadOf(pool, question);
+      pooled = leadOf(pool, question, { more: more === true });
     }
   }
   if (pooled === null || !Array.isArray(sentences)) return { sentences, extras: [] };
@@ -126,6 +126,7 @@ export function applyCouncilPool(sentences, pageRecords, pool, question, { more 
   const scope = { text: `以上統計本次查詢 ${pool.length} 筆紀錄${range}${more ? "，更早的紀錄未計入。" : "。"}`, record_ids: [] };
   const pageLead = leadOf(Array.isArray(pageRecords) ? pageRecords : [], question);
   const pageExamples = councilorRankExamplesSentence(Array.isArray(pageRecords) ? pageRecords : [], question);
+  const sessionLead = isCatalogSessionLead(lead.text);
   let insertAt = -1;
   const kept = [];
   for (const sentence of sentences) {
@@ -136,6 +137,7 @@ export function applyCouncilPool(sentences, pageRecords, pool, question, { more 
     }
     if (pageExamples !== null && text === pageExamples.text) continue;
     if (typeof prefix === "string" && text.startsWith(prefix)) continue;
+    if (sessionLead && text.startsWith(CATALOG_EVERY_DATE_PREFIX)) continue;
     kept.push(sentence);
   }
   const added = [lead, ...(examples === null ? [] : [examples]), scope];
