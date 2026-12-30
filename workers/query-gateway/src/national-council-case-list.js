@@ -111,6 +111,7 @@ function finish(text, full, record_ids) {
 }
 
 function listSentence(eligible, question, prefix) {
+  const isCommitment = prefix === IMPROVEMENT_PLEDGE_PREFIX || prefix === FOLLOWUP_COMMITMENT_PREFIX;
   const cases = [];
   for (const entry of eligible) {
     if (entry.outcome === null) continue;
@@ -122,6 +123,11 @@ function listSentence(eligible, question, prefix) {
       continue;
     }
     const phrases = prefix === IMPROVEMENT_PLEDGE_PREFIX ? IMPROVEMENT_PLEDGE_PHRASES : FOLLOWUP_PHRASES;
+    if (!isCommitment) {
+      const match = firstMatch(entry.outcome, phrases);
+      if (match !== null) cases.push({ ...entry, group: 0, match });
+      continue;
+    }
     const classified = classifyCommitment(entry.outcome, phrases);
     if (classified !== null) {
       cases.push({ ...entry, group: 0, match: firstMatch(entry.outcome, classified.phrases), kind: classified.kind });
@@ -134,7 +140,6 @@ function listSentence(eligible, question, prefix) {
   }
   if (cases.length === 0) return null;
   cases.sort((a, b) => a.group - b.group || byDayDesc(a, b));
-  const isCommitment = prefix !== UNCLEAR_REPLY_PREFIX;
   const listed = isCommitment ? cases.filter(entry => entry.kind === "future") : cases;
   const note = isCommitment
     ? excludedCommitmentNote(
