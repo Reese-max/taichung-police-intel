@@ -111,6 +111,12 @@ export function buildSearchUrl(base, filters = {}, cursor = null) {
     if (filters.scope !== "council" || !["general", "business"].includes(filters.meeting)) fail("INVALID_ARGUMENTS");
     url.searchParams.set("meeting", filters.meeting);
   }
+  if (filters.precincts != null) {
+    if (filters.scope !== "council" || !Array.isArray(filters.precincts)
+      || filters.precincts.length < 1 || filters.precincts.length > 3
+      || filters.precincts.some(name => typeof name !== "string" || !/^[一-鿿]{2,7}分局$/.test(name))) fail("INVALID_ARGUMENTS");
+    for (const precinct of filters.precincts) url.searchParams.append("precinct", precinct);
+  }
   if (filters.region != null && filters.region !== "") {
     // Exact value only: the gateway accepts region=six and nothing else, so do not normalize.
     if (filters.region !== "six") fail("INVALID_ARGUMENTS");
@@ -232,7 +238,7 @@ export function validateAskResponse(json) {
     }
   }
   const result = { parser: json.parser, filters: json.filters, records, notice: json.notice, next_cursor, ...total, answer: validateAskAnswer(json.answer),
-    paging: { ...(json.scope === "council" ? { scope: "council", ...(["bill", "interpellation"].includes(json.council_type) ? { council_type: json.council_type } : {}), ...(["general", "business"].includes(json.meeting) ? { meeting: json.meeting } : {}) } : {}), ...(json.filters.region === "six" ? { region: "six" } : {}) } };
+    paging: { ...(json.scope === "council" ? { scope: "council", ...(["bill", "interpellation"].includes(json.council_type) ? { council_type: json.council_type } : {}), ...(["general", "business"].includes(json.meeting) ? { meeting: json.meeting } : {}), ...(Array.isArray(json.precincts) && json.precincts.length >= 1 && json.precincts.length <= 3 && json.precincts.every(name => typeof name === "string" && /^[一-鿿]{2,7}分局$/.test(name)) ? { precincts: json.precincts } : {}) } : {}), ...(json.filters.region === "six" ? { region: "six" } : {}) } };
   if (typeof json.standalone_question === "string") {
     const standalone = json.standalone_question.trim();
     if (standalone && standalone.length <= 200) result.standalone_question = standalone;
