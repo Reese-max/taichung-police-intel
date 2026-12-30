@@ -176,16 +176,15 @@ class TaoQaAdapter(HttpAdapter):
         # Already-stored pairs whose question and reply are on different topics
         # are retracted through the loader's delete path. _fetch resets
         # self.warnings, so this check must come after it.
-        stored_mismatched = 0
-        for external_id in mismatched_stored_ids(
-                self.stored_outcomes, self.stored_titles,
-                ("tao-qa:", "tao-gi-qa:")):
+        stored_mismatched = mismatched_stored_ids(
+            self.stored_outcomes, self.stored_titles,
+            ("tao-qa:", "tao-gi-qa:"))
+        for external_id in stored_mismatched:
             if external_id not in self.retracted_ids:
                 self.retracted_ids.append(external_id)
-                stored_mismatched += 1
         if self.stored_titles:
             self.warnings.append(
-                f"TAO QA stored check: {stored_mismatched} question and "
+                f"TAO QA stored check: {len(stored_mismatched)} question and "
                 "reply on different topics")
         if self._gi_parsed >= 1:
             labels = self._gi_labels
