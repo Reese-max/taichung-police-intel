@@ -21,7 +21,7 @@ export function replaceCityLists(text, replacement) {
 export function mergeCityAnswers(results, { question, omitted, by = "city" }) {
   const successful = results.filter(({ data }) => data !== null);
   const first = successful[0].data;
-  const filters = Object.fromEntries(Object.entries(first.filters).filter(([key, value]) => (by === "topic" ? key !== "q" : by === "councilor" ? key !== "proposer" : key !== "jurisdiction")
+  const filters = Object.fromEntries(Object.entries(first.filters).filter(([key, value]) => (by === "year" ? key !== "from" && key !== "to" : by === "topic" ? key !== "q" : by === "councilor" ? key !== "proposer" : key !== "jurisdiction")
     && typeof value === "string" && successful.every(({ data }) => data.filters[key] === value)));
   const records = [], ids = new Set();
   for (const { data } of successful) for (const record of data.records) {
@@ -45,7 +45,10 @@ export function mergeCityAnswers(results, { question, omitted, by = "city" }) {
   const topicOverview = `以下依主題分開列出：${counts.join("、")}。各主題分開查詢，同一筆紀錄可能同時算在兩個主題，請比對各筆官方原文。`
     + (omitted.length ? `一次最多列 3 個主題，${omitted.join("、")}請另外查詢。` : "")
     + (paged.length ? `${paged.join("、")}的紀錄超過一頁，這裡只列最新的部分，要看全部請單獨查詢這個主題。` : "");
-  const overview = by === "topic" ? topicOverview : by === "city" ? cityOverview : `以下依議員分開列出：${counts.join("、")}。各議員的紀錄分開查詢，請比對各筆官方原文。`
+  const yearOverview = `以下依年度分開列出：${counts.join("、")}。各年度紀錄分開查詢，說法是否不同，本站不判斷，請比對各筆官方原文。`
+    + (omitted.length ? `一次最多列 3 個年度，${omitted.join("、")}請另外查詢。` : "")
+    + (paged.length ? `${paged.join("、")}的紀錄超過一頁，這裡只列最新的部分，要看全部請單獨查詢這個年度。` : "");
+  const overview = by === "year" ? yearOverview : by === "topic" ? topicOverview : by === "city" ? cityOverview : `以下依議員分開列出：${counts.join("、")}。各議員的紀錄分開查詢，請比對各筆官方原文。`
     + (omitted.length ? `一次最多列 3 位議員，${omitted.join("、")}請另外查詢。` : "")
     + (paged.length ? `${paged.join("、")}的紀錄超過一頁，這裡只列最新的部分，要看全部請單獨查詢這位議員。` : "");
   const common = shared.map(text => first.answer.sentences.find(s => s.text === text && !s.record_ids?.length));

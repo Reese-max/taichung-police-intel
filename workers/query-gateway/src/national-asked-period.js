@@ -53,7 +53,7 @@ const RANGE_RE = new RegExp(`(?<!\\d)${DATE}\\s*${SEP}\\s*${END}`);
 const SINGLE_RE = new RegExp(`(?<!\\d)${DATE}`);
 const OPEN_RE = new RegExp(`(?<!\\d)(?:(${NUM})\\s*年|(${REL}))(?:\\s*(${MON})\\s*月)?\\s*${SEP}\\s*(${NOW_WORD})`);
 const SINCE_RE = new RegExp(`(?<!\\d)(?:(${NUM})\\s*年|(${REL}))\\s*起\\s*${SEP}\\s*(?:(${NUM})\\s*年(?:度)?|(${REL}))`);
-const LIST_RE = new RegExp(`(?<!\\d)(?:${YR}\\s*(?:年(?:度)?)?\\s*${JOIN}\\s*)+${YR}\\s*年(?:度)?`);
+const LIST_RE = new RegExp(`(?<!\\d)(?:(?:民國|西元)?\\s*${YR}\\s*(?:年(?:度)?|度)?\\s*${JOIN}\\s*)+(?:民國|西元)?\\s*(?:${NUM}\\s*年(?:度)?|${REL}(?:度|(?!度))(?!\\s*(?:\\d{1,2}\\s*月|上半年|下半年|第\\s*[1-4]\\s*季|[Qq][1-4]|${SEP})))`);
 const LIST_ITEM_RE = new RegExp(`(${NUM}|${REL})(\\s*年(?:度)?)?`, "g");
 const WHOLE_RE = new RegExp(`(?<!\\d)(?:(20\\d{2}|今年|本年|去年|前年)\\s*年?|民國\\s*(1[01]\\d)\\s*年?|(1[01]\\d)\\s*年)\\s*(?:全年度|全年|整年)(?!\\s*(?:度\\s*)?無休)`);
 // 起點年份（可再帶月、日）到終點「年＋月（可再帶日）」的跨年寫法，如「去年9月到今年3月」；終點必須自己帶年。
