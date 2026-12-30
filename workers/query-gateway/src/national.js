@@ -138,6 +138,13 @@ function searchQuery(params, feed = false) {
     conditions.push(`(${spellings.map(() => "instr(COALESCE(r.title, ''), ?) > 0 OR instr(COALESCE(r.outcome, ''), ?) > 0 OR instr(COALESCE(r.authority, ''), ?) > 0").join(" OR ")})`);
     values.push(...spellings.flatMap(spelling => [spelling, spelling, spelling]));
   }
+  if (params.has("bureau")) {
+    const bureaus = params.getAll("bureau");
+    if (bureaus.length !== 1 || !scopeCouncil || bureaus[0] !== "police") throw new Error("invalid bureau");
+    // Taipei files 警政衛生 written interpellations under one catalog: a replied row (docReply?rid=N)
+    // answered by another bureau has no matching N-COUNCIL-TPE-QA record (external_id 'tpe-dq-qa:N').
+    conditions.push("(r.source_id <> 'N-COUNCIL-TPE-DQ' OR instr(r.official_url, '/pdf/docReply.html?rid=') = 0 OR EXISTS (SELECT 1 FROM records q WHERE q.source_id = 'N-COUNCIL-TPE-QA' AND q.external_id = 'tpe-dq-qa:' || substr(r.official_url, instr(r.official_url, '?rid=') + 5)))");
+  }
   if (params.has("proposer")) {
     const proposer = params.get("proposer").trim();
     if (!proposer || proposer.length > 50 || proposer.includes("\0")) throw new Error("invalid proposer");
