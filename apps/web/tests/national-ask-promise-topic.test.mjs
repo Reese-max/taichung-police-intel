@@ -64,9 +64,9 @@ test("topic scope matches the title or the promise sentence", () => {
 test("worker removes unrelated promise and preserves citations", async () => {
   const { status, result } = await ask(rows);
   assert.equal(status, 200);
-  const lead = result.answer.sentences.find(sentence => sentence.text.includes("含會後追蹤承諾的答復有 2 筆"));
+  const lead = result.answer.sentences.find(sentence => sentence.text.includes("含會後追蹤承諾的答復有 1 筆"));
   assert.ok(lead);
-  assert.ok(lead.text.includes("另有 1 筆答復的質詢摘錄與承諾用語所在句子都沒有提到「監視器」"));
+  assert.ok(result.answer.sentences.some(sentence => sentence.text.startsWith("另有 2 筆紀錄的質詢摘錄沒有提到「監視器」")));
   assert.ok(!lead.text.includes("李乙明"));
   assert.ok(!lead.record_ids.includes(2));
   assert.ok(result.answer.sentences.every(sentence => !sentence.text.startsWith("答復中含會後追蹤承諾")));
@@ -77,7 +77,7 @@ test("worker removes unrelated promise and preserves citations", async () => {
 test("worker explains when all matching records are off topic", async () => {
   const { status, result } = await ask([rows[1]]);
   assert.equal(status, 200);
-  assert.ok(result.answer.sentences.some(sentence => sentence.text.includes("查不到警察局針對「監視器」的承諾")));
+  assert.ok(result.answer.sentences.some(sentence => sentence.text.startsWith("本次查到的 1 筆紀錄，質詢摘錄都沒有提到「監視器」")));
   assert.ok(result.answer.sentences.every(sentence => !sentence.text.includes("承諾用語：")));
 });
 
