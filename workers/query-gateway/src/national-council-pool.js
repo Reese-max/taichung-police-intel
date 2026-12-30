@@ -54,7 +54,7 @@ const proposerNames = record => typeof record?.proposer === "string"
 
 // The pooled lead can name many councilors and topics; cite each label's
 // newest matching records round-robin so none loses its citation to the rest.
-function limitCitations(record_ids, pool, text) {
+export function limitCitations(record_ids, pool, text) {
   const cited = new Set(Array.isArray(record_ids) ? record_ids : []);
   const candidates = pool
     .filter(record => record !== null && typeof record === "object" && cited.has(record.id))
@@ -93,7 +93,7 @@ function limitCitations(record_ids, pool, text) {
 
 // 本頁 only ever means the fetched page; inside 「…」 it may quote a title,
 // so the swap must skip quoted spans.
-const unpage = value => typeof value === "string"
+export const unpage = value => typeof value === "string"
   ? value.replace(/「[^」]*」|本頁/g, part => part === "本頁" ? "本次查詢" : part)
   : value;
 
