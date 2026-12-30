@@ -124,6 +124,11 @@ function searchQuery(params, feed = false) {
     const kinds = councilType === "bill" ? BILL_KINDS : councilType === "interpellation" ? INTERPELLATION_KINDS : COUNCIL_KINDS;
     conditions.push(`r.kind IN (${kinds.map(kind => `'${kind}'`).join(",")})`);
   }
+  for (const [key, column, maxCount, maxLength] of [["exclude", "title", 20, 12], ["exclude_proposer", "proposer", 5, 8]]) {
+    const items = params.getAll(key);
+    if (items.length && (!scopeCouncil || items.length > maxCount || items.some(value => !value.trim() || value.includes("\0") || [...value].length < 2 || [...value].length > maxLength))) throw new Error("invalid exclusion");
+    for (const value of items) { conditions.push(`instr(COALESCE(r.${column}, ''), ?) = 0`); values.push(value); }
+  }
   if (params.has("meeting")) {
     const meetings = params.getAll("meeting");
     if (meetings.length !== 1 || !scopeCouncil || !Object.hasOwn(COUNCIL_MEETINGS, meetings[0])) throw new Error("invalid meeting");
