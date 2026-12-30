@@ -393,6 +393,21 @@ QA_TOPIC_GROUPS = (
     ("超勤", "加班"),
 )
 
+_STANDALONE_TOPICS = ("監視器", "超勤")
+
+
+def topic_reply_conflict(topic, answer):
+    """Whether a reply under a stable topic label names a different topic."""
+    group = next((group for group in QA_TOPIC_GROUPS if group[0] == topic), None)
+    if group is None or not isinstance(answer, str) or not answer.strip():
+        return False
+    if any(term in answer for term in group):
+        return False
+    return any(
+        bool(_shown_families(text)) if topic in _STANDALONE_TOPICS
+        else topic_conflict("、".join(group), text)
+        for text in (answer, excerpt(answer)))
+
 _SENTENCE_ENDS = "。！？；!?;"
 
 
@@ -421,16 +436,17 @@ def excerpt_around(text, terms, limit=EXCERPT_LIMIT):
     return excerpt(collapsed[start:], limit)
 
 
-def topic_qa_turns(turns, *, limit=4):
+def topic_qa_turns(turns, *, limit=4, rejected=None):
     """Extra exchanges for the other police topics inside one councilor run.
 
     Same run rule as merge_qa_turns(other_breaks=True). Each run's own
     merge_qa_turns item is the main exchange; every topic group whose terms
     already appear in its stored excerpts is covered. Each remaining group
     named by a councilor block yields one extra exchange paired with the
-    next police block — but only when that answer also names the topic or
-    the question block names no other group, so unrelated answers are not
-    attached to a topic. At most `limit` extras per run.
+    next police block when the reply names the topic, or the question names
+    only one group and the reply does not conflict. Rejected topic ids are
+    reported as (first index, topic) pairs when `rejected` is a list, including
+    topics in runs with no main exchange. At most `limit` extras per run.
     """
     blocks = []
     for turn in turns:
@@ -460,6 +476,13 @@ def topic_qa_turns(turns, *, limit=4):
         run_turns = [turn for _, block in run for turn in block]
         merged = merge_qa_turns(run_turns)
         if not merged:
+            if isinstance(rejected, list):
+                rejected.extend((run[0][1][0]["index"], group[0])
+                                for group in QA_TOPIC_GROUPS
+                                if any(term in turn["text"] for term in group
+                                       for block_key, block in run
+                                       if block_key[0] == "councilor"
+                                       for turn in block))
             continue
         main = merged[0]
         main_texts = (excerpt(main["question_text"]),
@@ -489,9 +512,13 @@ def topic_qa_turns(turns, *, limit=4):
                 if number in covered or not any(
                         term in question_text for term in group):
                     continue
-                if not (any(term in answer_text for term in group)
-                        or mentioned == 1):
-                    continue
+                if not any(term in answer_text for term in group):
+                    if mentioned != 1:
+                        continue
+                    if topic_reply_conflict(group[0], answer_text):
+                        if isinstance(rejected, list):
+                            rejected.append((run[0][1][0]["index"], group[0]))
+                        continue
                 results.append({
                     "councilor": key[1],
                     "first_index": run[0][1][0]["index"],

@@ -7,6 +7,7 @@ from uuid import UUID
 import requests
 
 from intel_v2 import http_fetch
+from national.qa_shared import topic_reply_conflict
 from national.txg_qa import (
     exchange_records, pair_police_exchanges, topic_exchanges, unanswered_questions)
 from .http import HttpAdapter, text
@@ -58,6 +59,7 @@ class TxgQaAdapter(HttpAdapter):
     which the rotation alone never reaches.
     The listing is filtered by keywordList=警察局 and by the list row's
     meetingTypeName before the meeting cap.
+    Stored topic records with replies about another topic are retracted.
     """
 
     MEETING_TYPES = ("市政總質詢", "業務質詢", "各委員會審查議案")
@@ -81,7 +83,7 @@ class TxgQaAdapter(HttpAdapter):
     OLDER_WINDOWS_PER_RUN = 3
 
     def __init__(self, source, *, session=None, today=None, lookback_days=30,
-                 backfill=False, older_terms=False):
+                 backfill=False, older_terms=False, stored_outcomes=None):
         super().__init__(source, session=session)
         if isinstance(lookback_days, bool) or not isinstance(lookback_days, int) \
                 or not 1 <= lookback_days <= 366:
@@ -98,6 +100,7 @@ class TxgQaAdapter(HttpAdapter):
         self.lookback_days = lookback_days
         self.backfill = backfill
         self.older_terms = older_terms
+        self.stored_outcomes = list(stored_outcomes) if stored_outcomes is not None else []
         self.retracted_ids = []
         origin = urlsplit(source["endpoints"][0])
         self.origin = origin.scheme + "://" + origin.netloc
@@ -168,17 +171,22 @@ class TxgQaAdapter(HttpAdapter):
         # Only <=120-char excerpts survive in records; full paragraphs stay in memory only.
         paragraphs = self._paragraphs(detail["proceedingContents"])
         dropped = []
+        rejected = []
         records = exchange_records(
             {"proceedings_id": pid, "date": day,
              "session_display": text(detail, "sessionDisplay") or None,
              "meeting_type": meeting_type},
             pair_police_exchanges(paragraphs, dropped=dropped)
-            + topic_exchanges(paragraphs)
+            + topic_exchanges(paragraphs, rejected=rejected)
             + unanswered_questions(paragraphs))
         used = {record["external_id"] for record in records}
         for index in dropped:
             external_id = "txg-qa:" + pid + ":" + str(index)
             if external_id not in used:
+                self.retracted_ids.append(external_id)
+        for index, topic in rejected:
+            external_id = f"txg-qa:{pid}:{index}:{topic}"
+            if external_id not in used and external_id not in self.retracted_ids:
                 self.retracted_ids.append(external_id)
         return records
 
@@ -203,6 +211,15 @@ class TxgQaAdapter(HttpAdapter):
             raise ValueError("invalid TXG QA resume cursor")
         self.warnings = []
         self.retracted_ids = []
+        if cursor is None and self.stored_outcomes:
+            for external_id, outcome in self.stored_outcomes:
+                parts = external_id.split(":") if isinstance(external_id, str) else []
+                if (len(parts) == 4 and parts[0] == "txg-qa"
+                        and topic_reply_conflict(parts[3], outcome)
+                        and external_id not in self.retracted_ids):
+                    self.retracted_ids.append(external_id)
+            self.warnings.append(
+                f"TXG QA stored check: {len(self.retracted_ids)} topic replies on a different topic")
         window_days = (self.DAILY_LOOKBACK_DAYS
                        if cursor is None and not self.backfill
                        else self.lookback_days)

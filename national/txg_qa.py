@@ -87,7 +87,7 @@ def pair_police_exchanges(paragraphs, dropped=None):
     ]
 
 
-def topic_exchanges(paragraphs):
+def topic_exchanges(paragraphs, rejected=None):
     """One extra exchange per additional police topic inside a questioning."""
     return [
         {
@@ -99,7 +99,7 @@ def topic_exchanges(paragraphs):
             "answer_excerpt": run["answer_text"],
             "topic": run["topic"],
         }
-        for run in topic_qa_turns(_turns(paragraphs))
+        for run in topic_qa_turns(_turns(paragraphs), rejected=rejected)
     ]
 
 
