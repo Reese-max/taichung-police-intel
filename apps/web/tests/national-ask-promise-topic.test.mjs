@@ -101,3 +101,12 @@ test("dropCaseSentences preserves identity unless topic filtering applies", () =
   assert.equal(dropCaseSentences(sentences, rows, "答復中有哪些會後追蹤承諾？", prefix), sentences);
   assert.deepEqual(dropCaseSentences(sentences, rows, question, prefix), [sentences[1]]);
 });
+
+
+test("topic matching recognizes improvement and unclear phrases in the same sentence", () => {
+  const cases = [
+    { ...rows[1], id: 4, outcome: "監視器會加強巡查。" },
+    { ...rows[1], id: 5, outcome: "監視器將研議辦理。" },
+  ];
+  assert.deepEqual(splitCasesByTopic(cases, question).kept.map(row => row.id), [4, 5]);
+});
