@@ -1,7 +1,39 @@
 // 問句指明的完整日期區間、單日、「X 年到現在」、年份起訖、年份列舉與全年度說法。
 // 獨立成檔，讓 national-ask.js 的 impliedDateRange 先辨識這些寫法而不必回匯同檔（避免 import cycle）。
+import { termNumber } from "./national-council-terms.js";
+
 export function asciiDigits(text) {
   return typeof text === "string" ? text.replace(/[０-９]/g, char => String(char.charCodeAt(0) - 0xFF10)) : text;
+}
+
+const RELATIVE_NUMBER = "(?:[0-9]{1,2}|[一二兩三四五六七八九十]{1,3})";
+const RELATIVE_SPAN = `(?<![0-9])(?:最近|近期|近|過去)?這(?!(?:一|1)(?:星期|禮拜|週|周))(?<thisNumber>${RELATIVE_NUMBER}|半)(?<thisUnit>年半|年(?!度)|個?月|個?(?:星期|禮拜|週|周)|天|日)|(?<![0-9一二兩三四五六七八九十])(?:最近|近期|近|過去)(?<halfNumber>${RELATIVE_NUMBER})年半|(?:(?<![0-9第一二兩三四五六七八九十〇零國這])|(?<![0-9]這)(?<=這))(?:最近|近期|近|過去)?(?<sinceNumber>${RELATIVE_NUMBER}|半)年(?<sinceHalf>半)?(?:以來|來)`;
+
+export function relativeSpanRange(question, day) {
+  if (typeof question !== "string" || typeof day !== "string") return null;
+  for (const match of asciiDigits(question).matchAll(new RegExp(RELATIVE_SPAN, "g"))) {
+    const { thisNumber, thisUnit, halfNumber, sinceNumber, sinceHalf } = match.groups;
+    const number = thisNumber ?? halfNumber ?? sinceNumber;
+    const unit = thisUnit ?? (halfNumber || sinceHalf ? "年半" : "年");
+    const n = number === "半" ? 0.5 : termNumber(number.replace(/兩/g, "二"));
+    const year = unit.startsWith("年"), month = unit.endsWith("月"), week = /週|周|星期|禮拜/.test(unit);
+    if ((!Number.isInteger(n) && !(n === 0.5 && year && unit === "年")) || (n < 1 && n !== 0.5) || n > (year ? 10 : month ? 24 : week ? 12 : 366)) continue;
+    const days = n === 0.5 ? 183 : year ? n * 365 + (unit === "年半" ? 183 : 0) : month ? n * 30 : week ? n * 7 : n;
+    return { from: new Date(Date.parse(day + "T00:00:00Z") - days * 86400000).toISOString().slice(0, 10), to: day };
+  }
+  return null;
+}
+
+export function stripRelativeSpans(question) {
+  if (typeof question !== "string") return question;
+  const pattern = new RegExp(`(?:${RELATIVE_SPAN})(?:以來|內|來)?|(?:最近|近期|近|過去)?這幾年|(?:最近|近期|近)幾年|近年來`, "g");
+  const matches = [...asciiDigits(question).matchAll(pattern)];
+  let result = "", end = 0;
+  for (const match of matches) {
+    result += question.slice(end, match.index);
+    end = match.index + match[0].length;
+  }
+  return result + question.slice(end);
 }
 
 const NUM = "(?:20\\d{2}|1[01]\\d)";
