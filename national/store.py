@@ -8,12 +8,15 @@ import re
 import sqlite3
 import subprocess
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = Path(__file__).with_name("schema.sql")
 POLICE_TERMS = Path(__file__).with_name("police-terms.json")
 # Reserve the audit row and its primary-key index, separately from ingestion totals.
 RUN_WRITE_RESERVE = 2
+# Seconds to wait before the second and third attempt of a failed remote read.
+READ_RETRY_DELAYS = (2, 5)
 
 
 def utc_now():
@@ -201,8 +204,22 @@ class WranglerD1Store(Store):
     def _execute(self, *args):
         return self._call(["execute", self.database, "--remote" if self.remote else "--local", *args])
 
+    def _read_call(self, call):
+        # Remote Wrangler calls flake; retry twice, then raise the last error unchanged.
+        # Local calls and writes (execute_batch) never retry: a write may already be applied.
+        if not self.remote:
+            return call()
+        for attempt in range(len(READ_RETRY_DELAYS) + 1):
+            try:
+                return call()
+            except (RuntimeError, ValueError):
+                if attempt == len(READ_RETRY_DELAYS):
+                    raise
+                time.sleep(READ_RETRY_DELAYS[attempt])
+
     def query(self, sql):
-        return [row for entry in self._execute("--command", sql) for row in entry.get("results", [])]
+        entries = self._read_call(lambda: self._execute("--command", sql))
+        return [row for entry in entries for row in entry.get("results", [])]
 
     def execute_batch(self, sql):
         # Closed before spawning: Windows does not allow Wrangler to reopen a locked file.
@@ -221,7 +238,7 @@ class WranglerD1Store(Store):
 
     def database_size_bytes(self):
         if self.remote:
-            info = self._call(["info", self.database])[0]
+            info = self._read_call(lambda: self._call(["info", self.database]))[0]
             # Recent Wrangler renames the API's file_size to database_size.
             return int(info["file_size"] if "file_size" in info else info["database_size"])
         # d1 info is remote-only and D1 denies PRAGMA page_count (SQLITE_AUTH); size the miniflare files.

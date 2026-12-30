@@ -232,6 +232,7 @@ class NationalLoaderTests(unittest.TestCase):
                   '"notes": [{"text": "daily limit exceeded [code: 7500] tok-secret"}]}}')
         with patch("national.store.subprocess.run",
                    return_value=Mock(returncode=1, stdout="x" * 5000 + stdout, stderr="")), \
+                patch("national.store.time.sleep"), \
                 patch.dict(os.environ, {"CLOUDFLARE_API_TOKEN": "tok-secret"}), \
                 self.assertRaises(RuntimeError) as caught:
             remote.query("SELECT 1")
@@ -254,6 +255,7 @@ class NationalLoaderTests(unittest.TestCase):
                        return_value=Mock(returncode=0, stdout=stdout)):
                 self.assertEqual(remote.execute_batch("SELECT 1;"), expected)
         with patch("national.store.subprocess.run", return_value=Mock(returncode=0, stdout="├ no json\n")), \
+                patch("national.store.time.sleep"), \
                 self.assertRaisesRegex(RuntimeError, "no JSON"):
             remote.query("SELECT 1")
         for info in ({"file_size": 123}, {"database_size": 456}):
