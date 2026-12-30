@@ -28,6 +28,7 @@ import { applyEarliestAskedLead } from "./national-earliest-lead.js";
 import { applyCatalogCouncilorLead, applyCatalogCouncilorRankLead, applyCatalogForecastLead } from "./national-catalog-councilor-lead.js";
 import { usesCouncilPool, applyCouncilPool } from "./national-council-pool.js";
 import { usesReplyPool, applyReplyPool } from "./national-reply-pool-lead.js";
+import { COUNCIL_TOPIC_TERMS, councilTopicTerms, mainCouncilTopic } from "./national-topic-terms.js";
 
 export const MODEL = "MiniMax-M2.7";
 export const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
@@ -351,11 +352,26 @@ function rulesFilters(question, modelKeyword = false) {
       .replace(FOLLOWUP_STATUS_PHRASE, "");
     const terms = segmentWords(stripped).filter(word => word !== "中" && !FOLLOWUP_FILLER.test(word) && !COUNT_QUANTIFIER.test(word) && !ANSWER_QUALITY_FILLER.test(word));
     q = terms.join("");
+    // 質詢／備詢問句：句中已知的警政主題優先於最長殘詞（「針對」「我在」是功能詞不是主題）；
+    // 提案／標案／採購類題目與各來源 kind 仍走原規則，不套主題詞。
+    const councilTopicQuestion = !bulletin && !press && !fraud && !dataset && !lawDraft && !lawOrder && !constitutional && !interpretation && !cibNews
+      && /議會|議員|質詢|答復|答覆|備詢/.test(question) && !/採購|標案|提案|議案|法案|修法/.test(question);
     // 關鍵字一律收成六個字以內，不論原句是不是問句；優先留最長的主題詞，沒有才留最長的一般詞。
     if (q.length > 6) {
-      const topical = terms.filter(word => word.length <= 6 && !FOLLOWUP_REFERENCE.test(word) && !/^[0-9０-９]+$/.test(word) && !/^年度?$/.test(word));
-      const pool = topical.length > 0 ? topical : terms.filter(word => word.length <= 6);
-      q = pool.sort((a, b) => b.length - a.length)[0] || "";
+      const topic = councilTopicQuestion ? mainCouncilTopic(stripped) : null;
+      if (topic !== null) q = topic;
+      else {
+        const topical = terms.filter(word => word.length <= 6 && !FOLLOWUP_REFERENCE.test(word) && !/^[0-9０-９]+$/.test(word) && !/^年度?$/.test(word));
+        const pool = topical.length > 0 ? topical : terms.filter(word => word.length <= 6);
+        q = pool.sort((a, b) => b.length - a.length)[0] || "";
+      }
+    } else if (councilTopicQuestion) {
+      // 短關鍵字開頭只剩「針對／以／我在」這類功能詞時去掉，讓第一個主題詞當開頭（針對交通執法→交通執法）。
+      let first = -1;
+      for (let i = 0; i < q.length; i++) {
+        if (COUNCIL_TOPIC_TERMS.some(term => q.startsWith(term, i))) { first = i; break; }
+      }
+      if (first > 0 && /^(?:針對|對於|我們|我在|都在|我|對|就|以|在)+$/.test(q.slice(0, first))) q = q.slice(first);
     }
   }
   if (cibNews) {
@@ -1189,7 +1205,8 @@ export async function handleNationalAsk(request, env, responseJson) {
   }
   const names = found => councilorName === null || found.records.some(record => typeof record?.proposer === "string" && record.proposer.includes(councilorName));
   const rescueRuleKeyword = async base => {
-    const words = ruleTopicWords(base.q);
+    const topics = councilTopicTerms(base.q);
+    const words = topics.length > 0 ? topics : ruleTopicWords(base.q);
     if (words.length === 0) {
       const generic = genericPoliceCouncilTopic(base, question, councilScope);
       if (generic !== base) {
