@@ -2142,10 +2142,6 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         }
       }
     }
-    if (!councilTermsApplied) {
-      const note = offTopicNote(scoped.offTopicCount, scoped.topic, scoped.records.length > 0);
-      if (note) answer.sentences.splice(scoped.records.length > 0 ? 1 : 0, 0, note);
-    }
     if (!councilTermsApplied && councilScope && usesReplyPool(question)
       && typeof filters.jurisdiction === "string" && filters.jurisdiction !== "") {
       const seen = new Set(result.records.map(record => record?.id));
@@ -2176,6 +2172,10 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         present.add(record.id);
         councilPoolExtras.push(record);
       }
+    }
+    if (!councilTermsApplied) {
+      const note = offTopicNote(scoped.offTopicCount, scoped.topic, scoped.records.length > 0);
+      if (note) answer.sentences.splice(scoped.records.length > 0 ? 1 : 0, 0, note);
     }
   }
   const billSessionExtras = [];
