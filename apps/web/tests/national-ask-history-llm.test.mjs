@@ -12,6 +12,7 @@ test("national ask rewrites follow-ups inside the same model parse call", async 
   insert.run(1, "臺中市", "1", "詐騙防制", "https://example.org/1");
   insert.run(2, "臺中市", "2", "酒駕防制", "https://example.org/2");
   insert.run(3, "高雄市", "3", "酒駕防制", "https://example.org/3");
+  sqlite.exec("UPDATE records SET kind = 'council_qa' WHERE id IN (1, 2, 3)");
   const db = { prepare(sql) { const statement = sqlite.prepare(sql); const wrap = values => ({
     run: async () => statement.run(...values), first: async () => statement.get(...values) ?? null,
     all: async () => ({ success: true, results: statement.all(...values) }),
