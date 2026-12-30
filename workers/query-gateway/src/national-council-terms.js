@@ -25,7 +25,7 @@ const CURR_TERM_RE = /本屆|今屆|這一?屆/;
 const CALENDAR_YEAR_RE = /(?<![0-9０-９])(?:20\d{2}|1[01]\d)年/;
 
 const CHINESE_DIGIT = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
-function termNumber(value) {
+export function termNumber(value) {
   if (/^[0-9]+$/.test(value)) return Number(value);
   const digit = CHINESE_DIGIT;
   const chars = [...value];
