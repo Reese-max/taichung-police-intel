@@ -7,7 +7,8 @@ from uuid import UUID
 import requests
 
 from intel_v2 import http_fetch
-from national.qa_shared import is_mismatched_pair, mismatched_stored_ids
+from national.qa_shared import (
+    is_mismatched_pair, mismatched_stored_ids, stale_document_ids)
 from national.txg_qa import (
     exchange_records, pair_police_exchanges, topic_exchanges, unanswered_questions)
 from .http import HttpAdapter, text
@@ -193,21 +194,22 @@ class TxgQaAdapter(HttpAdapter):
                     self.retracted_ids.append(record["external_id"])
             else:
                 kept.append(record)
-        # A councilor with a paired reply keeps no unanswered record, so an
-        # older stored no-reply row of that councilor (e.g. a question whose
-        # chair hand-off hid the reply before _move_handoffs existed) is stale;
-        # retract it. Rows holding a reply and other meetings' rows stay.
-        if kept:
-            kept_ids = {record["external_id"] for record in kept}
-            prefix = "txg-qa:" + pid + ":"
-            for external_id, outcome in self.stored_outcomes:
-                if (isinstance(external_id, str)
-                        and external_id.startswith(prefix)
-                        and (outcome is None
-                             or (isinstance(outcome, str)
-                                 and not outcome.strip()))
-                        and external_id not in kept_ids
-                        and external_id not in self.retracted_ids):
+        # A re-read of this meeting replaces every stored row of it, reply
+        # or not: positions the parse no longer produces are stale (a
+        # parser fix or an inserted/removed paragraph moved the exchange to
+        # another ordinal) and are withdrawn. When the parse lost more than
+        # half the meeting's stored rows it is not trusted and withdraws
+        # nothing. Rows of other meetings are never touched.
+        stale = stale_document_ids(
+            self.stored_outcomes, "txg-qa:" + pid + ":",
+            [record["external_id"] for record in kept])
+        if stale is None:
+            self.warnings.append(
+                f"TXG QA re-read kept stored rows: {len(kept)} "
+                f"found for {pid}")
+        else:
+            for external_id in stale:
+                if external_id not in self.retracted_ids:
                     self.retracted_ids.append(external_id)
         return kept
 
