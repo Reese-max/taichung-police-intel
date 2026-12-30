@@ -68,6 +68,17 @@ test("district mentions, implicit city and follow-ups constrain council records"
   assert.match(catalog.answer.sentences[1].text, /無法依行政區篩選/);
 });
 
+test("a district match for another councilor leaves no records or counts", async t => {
+  const { ask } = await setup(t);
+  const result = await ask("臺中市議會何文海議員對西屯區提過哪些違停質詢？");
+  assert.deepEqual(result.records, []);
+  assert.equal(result.total, 0);
+  assert.equal(result.total_capped, false);
+  assert.equal(result.next_cursor, null);
+  assert.deepEqual(result.jurisdiction_counts, []);
+  assert.match(result.answer.sentences[1].text, /查不到何文海議員提到「西屯區」的紀錄.*不限行政區時另有 1 筆/);
+});
+
 test("paging retains district filters", async t => {
   const { ask, add, env } = await setup(t);
   for (let id = 7; id <= 28; id++) add(id, "臺中市", "陳小美", "西屯區違停" + id);

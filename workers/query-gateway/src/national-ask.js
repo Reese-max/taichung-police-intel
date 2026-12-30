@@ -1665,14 +1665,10 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       }
     }
   }
-  if (precincts.length || districts.length) {
-    // 指名議員卻列出別人的紀錄時清空，避免誤認為該議員對指定分局或行政區的質詢。
-    // total、total_capped、next_cursor 一併歸零，不能留下原結果他人的筆數。
-    if (councilorName !== null && !names(result)) {
-      result = { ...result, records: [], total: 0, total_capped: false, next_cursor: null };
-      if (Array.isArray(result.jurisdiction_counts)) result.jurisdiction_counts = [];
-      filters = { ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.from !== undefined ? { from: filters.from } : {}), ...(filters.to !== undefined ? { to: filters.to } : {}), proposer: councilorName };
-    }
+  if ((precincts.length || districts.length) && councilorName !== null && !names(result)) {
+    // 指名議員查無紀錄時，同時清除其他議員的紀錄與統計。
+    result = { ...result, records: [], total: 0, total_capped: false, next_cursor: null, jurisdiction_counts: [] };
+    filters = { ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.from !== undefined ? { from: filters.from } : {}), ...(filters.to !== undefined ? { to: filters.to } : {}), proposer: councilorName };
   }
   let bothPlaces;
   if (twin !== undefined && filters.jurisdiction === firstPlace) {
