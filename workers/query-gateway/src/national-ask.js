@@ -45,6 +45,7 @@ import { parseChiefLabel, chiefsFromQuestion, stripChiefs } from "./national-pol
 import { namedCouncilCities, replaceCityLists, mergeCityAnswers } from "./national-named-cities.js";
 import { namedCouncilYears, replaceYearLists } from "./national-named-years.js";
 import { namedCouncilors, replaceCouncilorLists } from "./national-named-councilors.js";
+import { councilorTraits, stripCouncilorTraits, councilorTraitNote } from "./national-councilor-trait.js";
 import { namedCouncilTopics, replaceTopicLists } from "./national-named-topics.js";
 import { asksTopicGrowth, topicGrowthWindows, topicGrowthSentences } from "./national-topic-growth.js";
 
@@ -1077,6 +1078,8 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   // 問題本文保留追問焦點，讓答復類句子對應題意，但搜尋只用沿用下來的條件，不再送模型產生不存在的關鍵字。
   const followupWithoutTopic = !onlyExclusion && historyQuestions.length > 0 && topiclessFollowup(followupRest(rawQuestion) || rawQuestion);
   question = followupWithoutTopic ? `${resolvedQuestion}；${focus}` : resolvedQuestion;
+  const traits = asksCouncilRecords(resolvedQuestion) ? councilorTraits(resolvedQuestion) : [];
+  const showTraitNote = traits.length > 0 && councilorNameFromQuestion(question) === null && namedCouncilors(question).length === 0;
   const fanOut = async (names, replace, by, note = null) => {
     const selected = names.slice(0, 3), omitted = names.slice(3);
     const outcomes = await Promise.all(selected.map(async name => {
@@ -1122,6 +1125,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     if (outcomes.every(({ data }) => data === null)) return outcomes.find(({ response }) => response)?.response ?? reply({ error: "NATIONAL_ASK_UNAVAILABLE" }, 503);
     const merged = mergeCityAnswers(outcomes, { question: resolvedQuestion, omitted, by });
     if (note) merged.answer.sentences.splice(1, 0, { text: note, record_ids: [] });
+    if (showTraitNote) merged.answer.sentences.unshift(councilorTraitNote(traits, merged.records.length > 0));
     return reply(addExclusions(merged, exclusions, resolvedQuestion), 200);
   };
   const namedCities = singleCity || !asksCouncilRecords(resolvedQuestion) ? [] : namedCouncilCities(resolvedQuestion);
@@ -1234,7 +1238,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   const forSearch = text => {
     const stripped = stripChiefs(stripDistricts(sessionActive ? stripCouncilSession(text) : text, namedDistricts), chiefs);
     // 具名大隊／直屬隊已是 precinct 搜尋條件，單位名稱不能留進關鍵字或主題詞。
-    return councilScope ? stripPoliceUnits(stripped) : stripped;
+    return councilScope ? stripPoliceUnits(traits.length ? stripCouncilorTraits(stripped) : stripped) : stripped;
   };
   // impliedDateRange 一律吃解析後的 filters.jurisdiction；呼叫方傳入 forSearch 後的問句文字。
   const impliedFiltersRange = (question, day, filters) => impliedDateRange(question, day, filters.jurisdiction);
@@ -1262,7 +1266,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
           () => reserve(env, utc.slice(0, 10), ip));
         filters = parsed.filters;
         // 只換期間的追問保留改寫後的問題：模型另寫的 standalone_question 可能丟掉使用者指明的期間。
-        if (typeof parsed.standaloneQuestion === "string" && !periodOnlyFollowup) {
+        if (typeof parsed.standaloneQuestion === "string" && !periodOnlyFollowup && !traits.length) {
           const candidate = termPin === null ? parsed.standaloneQuestion : pinRelativeTerms(parsed.standaloneQuestion, termPin.current);
           if (termPin === null) {
             if (olderTerm(question, ruleJurisdiction, day) === null) question = candidate;
@@ -1369,7 +1373,16 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       && !/提案|議案|法案|修法/.test(question)) return { ...next, topic: "police" };
     return next;
   };
-  filters = plainTopicFilters(policeUnitFilters(filters));
+  const traitFilters = filters => {
+    if (!traits.length) return filters;
+    if (typeof filters.q === "string") {
+      filters.q = stripCouncilorTraits(filters.q).trim();
+      if (!filters.q) delete filters.q;
+    }
+    if (!filters.q && !filters.topic && !filters.proposer && !filters.kind && !/提案|議案|法案|修法/.test(resolvedQuestion)) filters.topic = "police";
+    return filters;
+  };
+  filters = plainTopicFilters(policeUnitFilters(traitFilters(filters)));
   // Where the user's words leave open which 嘉義 or 新竹, a search that finds nothing in the one is repeated in the other.
   const bareName = parser.kind === "llm" ? /^(?:嘉義|新竹)/.exec(filters.jurisdiction)?.[0] : undefined;
   let firstPlace, twin, rulesQuestion = question;
@@ -1562,7 +1575,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       termSorted = termSort === "term";
       notice += " 因許多紀錄缺少日期，已捨棄日期範圍重試。";
     } else {
-      filters = plainTopicFilters(policeUnitFilters(rulesFiltersWithPeriod(forSearch(rulesQuestion), taipeiDay())));
+      filters = plainTopicFilters(policeUnitFilters(traitFilters(rulesFiltersWithPeriod(forSearch(rulesQuestion), taipeiDay()))));
       parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS", llm_filters: llmFilters, llm_retry: llmRetry };
       console.error("national ask fallback: MODEL_NO_RESULTS");
       search = await searchWith(filters);
@@ -1570,7 +1583,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       result = await search.json();
     }
   } else if (parser.kind === "llm" && result.records.length === 0) {
-    filters = plainTopicFilters(policeUnitFilters(rulesFiltersWithPeriod(forSearch(rulesQuestion), taipeiDay())));
+    filters = plainTopicFilters(policeUnitFilters(traitFilters(rulesFiltersWithPeriod(forSearch(rulesQuestion), taipeiDay()))));
     parser = { kind: "rules", fallback_reason: "MODEL_NO_RESULTS", llm_filters: llmFilters, llm_retry: llmRetry };
     console.error("national ask fallback: MODEL_NO_RESULTS");
     search = await searchWith(filters);
@@ -2093,7 +2106,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   const uncoveredOfficials = uncoveredOfficialsSentence(question);
   if (uncoveredOfficials !== null) answer.sentences.unshift(uncoveredOfficials);
   const uncoveredCouncilorProfile = uncoveredCouncilorProfileSentence(question);
-  if (uncoveredCouncilorProfile !== null) answer.sentences.unshift(uncoveredCouncilorProfile);
+  if (uncoveredCouncilorProfile !== null && !showTraitNote) answer.sentences.unshift(uncoveredCouncilorProfile);
   const uncoveredBudget = uncoveredBudgetSentence(question);
   if (uncoveredBudget !== null) answer.sentences.unshift(uncoveredBudget);
   const uncoveredJudgment = uncoveredJudgmentSentence(question);
@@ -2661,6 +2674,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     }
   }
   if (plainTopicKeyword !== null && filters.q === plainTopicKeyword.topic) notice += ` 關鍵字「${plainTopicKeyword.original}」已改以主題「${plainTopicKeyword.topic}」查詢。`;
+  if (showTraitNote && !singleCity) answer.sentences.unshift(councilorTraitNote(traits, responseRecords.length > 0));
   return reply(addExclusions({ parser, filters, standalone_question: question, records: responseRecords, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...(billSessionEmpty ? { total: responseRecords.length, total_capped: false } : total), ...(councilScope ? { scope: "council" } : {}), ...(resultCouncilType !== null ? { council_type: resultCouncilType } : {}), ...(meeting !== null ? { meeting } : {}), ...(sessionActive ? { session: sessionKey(sessionResolved.session) } : {}), ...(districts.length ? { districts } : {}), ...(precincts.length > 0 ? { precincts } : {}), ...(answerers.length > 0 ? { answerers } : {}), ...(policeBureau ? { bureau: "police" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, exclusions, question), 200);
 }
 
