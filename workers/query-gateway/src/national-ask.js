@@ -1004,6 +1004,13 @@ export async function handleNationalAsk(request, env, responseJson) {
     if (twin === undefined || searchFilters.jurisdiction !== firstPlace || !found.ok || (await found.clone().json()).records.length > 0) return found;
     return searchWith({ ...searchFilters, jurisdiction: twin }, sort, options);
   };
+  // 問句自己寫出的期間（非裸「最近／近期」、非模型自造）在期間內查不到時不再放寬到不限日期：
+  // 後面改為說明期間內無紀錄，另報不限日期時的筆數與最新日期。提案類多半沒日期，維持原放寬。
+  const namedPeriod = impliedDateRange(question, taipeiDay(), filters.jurisdiction, { vague: false });
+  const keepPeriod = councilScope === true && filters.kind === undefined && !/提案|議案|法案|修法/.test(question)
+    && (namedPeriod.from !== undefined || namedPeriod.to !== undefined)
+    && (filters.from !== undefined || filters.to !== undefined);
+  const periodFilters = { ...filters };
   let search = await searchWith(filters);
   if (!search.ok) return search;
   let result = await search.json();
@@ -1081,8 +1088,9 @@ export async function handleNationalAsk(request, env, responseJson) {
     }
   }
   let droppedRange;
+  let outsidePeriod;
   let termSorted = false;
-  if (parser.kind === "llm" && result.records.length === 0 && (filters.from !== undefined || filters.to !== undefined)) {
+  if (parser.kind === "llm" && !keepPeriod && result.records.length === 0 && (filters.from !== undefined || filters.to !== undefined)) {
     llmRetry.drop_date_range = true;
     let retryFilters = { ...(filters.q !== undefined ? { q: filters.q } : {}), ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.topic ? { topic: filters.topic } : {}), ...(filters.region ? { region: filters.region } : {}) };
     // Term numbers are only comparable within one council; cross-jurisdiction retries keep the old order.
@@ -1211,7 +1219,8 @@ export async function handleNationalAsk(request, env, responseJson) {
   await rescueRules();
 
   // 規則解析帶上的期間查不到（或查到的都不是指名議員的）→ 去掉期間再查，並在答案裡說明期間內沒有紀錄。
-  if (parser.kind === "rules" && droppedRange === undefined && (filters.from !== undefined || filters.to !== undefined)
+  // 問句自己寫出的期間（keepPeriod）則不放寬：只探查不限日期時共有幾筆、最新一筆的日期，不列出其他日期的紀錄。
+  if ((keepPeriod || parser.kind === "rules") && droppedRange === undefined && (filters.from !== undefined || filters.to !== undefined)
     && (result.records.length === 0 || !names(result))) {
     const wide = { ...filters };
     delete wide.from;
@@ -1222,23 +1231,50 @@ export async function handleNationalAsk(request, env, responseJson) {
       candidates.push({ ...(wide.jurisdiction ? { jurisdiction: wide.jurisdiction } : {}), proposer: councilorName });
     }
     candidates.push(wide);
-    let accepted, wideFound;
-    for (const candidate of candidates) {
-      const retry = await searchWith(candidate);
-      if (!retry.ok) continue;
-      const found = await retry.json();
-      if (candidate === wide) wideFound = found;
-      if (Array.isArray(found.records) && found.records.length > 0 && names(found)) { accepted = { filters: candidate, found }; break; }
+    if (keepPeriod) {
+      const periodWide = { ...periodFilters };
+      delete periodWide.from;
+      delete periodWide.to;
+      candidates.push(periodWide);
+      for (const candidate of candidates) {
+        if (candidate.q === undefined && candidate.topic === undefined && candidate.proposer === undefined) continue;
+        const retry = await searchWith(candidate);
+        if (!retry.ok) continue;
+        const found = await retry.json();
+        if (!Array.isArray(found.records) || found.records.length === 0 || !names(found)) continue;
+        if (councilType === "interpellation" && !found.records.some(record => INTERPELLATION_KINDS.includes(record?.kind))) continue;
+        let newest = null;
+        for (const record of found.records) {
+          const day = typeof record?.event_date === "string" ? record.event_date.slice(0, 10) : null;
+          if (day !== null && validDate(day) && (newest === null || day > newest)) newest = day;
+        }
+        outsidePeriod = { total: Number.isSafeInteger(found.total) ? found.total : found.records.length, capped: found.total_capped === true, newest };
+        break;
+      }
+      // 議員存在但期間內無其紀錄：清空結果，讓答案改說明期間內查不到，而非列出他人的紀錄。
+      if (councilorName !== null && !names(result) && outsidePeriod !== undefined) {
+        result = { ...result, records: [], total: 0, total_capped: false, next_cursor: null };
+        if (Array.isArray(result.jurisdiction_counts)) result.jurisdiction_counts = [];
+      }
+    } else {
+      let accepted, wideFound;
+      for (const candidate of candidates) {
+        const retry = await searchWith(candidate);
+        if (!retry.ok) continue;
+        const found = await retry.json();
+        if (candidate === wide) wideFound = found;
+        if (Array.isArray(found.records) && found.records.length > 0 && names(found)) { accepted = { filters: candidate, found }; break; }
+      }
+      if (accepted === undefined && result.records.length === 0 && Array.isArray(wideFound?.records) && wideFound.records.length > 0) accepted = { filters: wide, found: wideFound };
+      if (accepted !== undefined) {
+        droppedRange = { ...(filters.from !== undefined ? { from: filters.from } : {}), ...(filters.to !== undefined ? { to: filters.to } : {}) };
+        filters = accepted.filters;
+        result = accepted.found;
+        notice += " 指定期間內查不到符合條件的紀錄，已改列不限日期的結果。";
+      } else if (result.records.length === 0) filters = wide; // 期間已試過：空結果提示不該再建議移除它
     }
-    if (accepted === undefined && result.records.length === 0 && Array.isArray(wideFound?.records) && wideFound.records.length > 0) accepted = { filters: wide, found: wideFound };
-    if (accepted !== undefined) {
-      droppedRange = { ...(filters.from !== undefined ? { from: filters.from } : {}), ...(filters.to !== undefined ? { to: filters.to } : {}) };
-      filters = accepted.filters;
-      result = accepted.found;
-      notice += " 指定期間內查不到符合條件的紀錄，已改列不限日期的結果。";
-    } else if (result.records.length === 0) filters = wide; // 期間已試過：空結果提示不該再建議移除它
   }
-  if (result.records.length === 0 && Object.keys(ruleRange).length > 0 && droppedRange === undefined && await rescueRules()) {
+  if (!keepPeriod && result.records.length === 0 && Object.keys(ruleRange).length > 0 && droppedRange === undefined && await rescueRules()) {
     droppedRange = ruleRange;
     notice += " 指定期間內查不到符合條件的紀錄，已改列不限日期的結果。";
   }
@@ -1537,6 +1573,17 @@ export async function handleNationalAsk(request, env, responseJson) {
   let uncoveredNote = null;
   let missingCouncilor = null;
   if (result.records.length === 0) {
+    if (keepPeriod && (validDate(filters.from) || validDate(filters.to))) {
+      const span = validDate(filters.from) && validDate(filters.to) ? `${filters.from} 至 ${filters.to}`
+        : validDate(filters.from) ? `${filters.from} 之後` : `${filters.to} 之前`;
+      let text = `指定期間（${span}）內，本站查不到${councilorName !== null ? `${councilorName}議員` : ""}符合條件的紀錄，因此不列出其他日期的紀錄。`;
+      if (outsidePeriod !== undefined) {
+        text += `不限日期時另有 ${outsidePeriod.total}${outsidePeriod.capped ? "+" : ""} 筆`
+          + (outsidePeriod.newest !== null ? `，日期最新的一筆是 ${outsidePeriod.newest}` : "")
+          + "；要看請改問不限日期。";
+      }
+      answer.sentences.splice(1, 0, { text, record_ids: [] });
+    }
     const hint = emptyResultHintSentence({ ...filters, ...(councilScope ? { scope: "council" } : {}) }, question, councilorName);
     if (hint !== null) answer.sentences.push(hint);
   } else {
