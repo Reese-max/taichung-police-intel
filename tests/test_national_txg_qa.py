@@ -47,13 +47,16 @@ class TxgQaTests(unittest.TestCase):
             },
         )
 
-    def test_chair_between_councilor_and_police_yields_nothing(self):
+    def test_chair_handoff_pairs_the_police_reply(self):
         paragraphs = [
             para(0, "吳議員佩芸", "質詢：請問警察局今年攔阻詐騙件數？"),
             para(1, "主席(張議長清照)", "請答復"),
             para(2, "警察局吳局長敬田", "答復：今年迄今已攔阻詐騙1,234件。"),
         ]
-        self.assertEqual(pair_police_exchanges(paragraphs), [])
+        exchanges = pair_police_exchanges(paragraphs)
+        self.assertEqual(len(exchanges), 1)
+        self.assertEqual(exchanges[0]["question_ordinal"], 0)
+        self.assertEqual(exchanges[0]["answer_ordinal"], 2)
 
     def test_police_alone_yields_nothing(self):
         self.assertEqual(pair_police_exchanges([para(0, "警察局吳局長敬田", "報告")]), [])

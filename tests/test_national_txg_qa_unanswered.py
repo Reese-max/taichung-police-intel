@@ -82,8 +82,10 @@ class UnansweredQuestionTests(unittest.TestCase):
             para(1, "主席", "請答復"),
             para(2, "警察局局長", "報告議員，今年攔阻詐騙件數統計如下，本局持續加強宣導。"),
         ] + wang_pair()
-        items = unanswered_questions(paragraphs)
-        self.assertEqual([item["councilor"] for item in items], ["吳佩芸"])
+        self.assertIn(
+            "吳佩芸",
+            [item["councilor"] for item in pair_police_exchanges(paragraphs)])
+        self.assertEqual(unanswered_questions(paragraphs), [])
 
     def test_thin_reply_only(self):
         paragraphs = [
