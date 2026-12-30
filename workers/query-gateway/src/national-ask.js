@@ -1107,7 +1107,11 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
           const askedTerms = askedCouncilTerms(question, filters.jurisdiction, day);
           if (askedTerms.length > 0) { filters.from = askedTerms[0].from; filters.to = askedTerms[askedTerms.length - 1].to; }
           const stated = explicitPeriod(question, day);
-          if (stated !== null && stated.from !== undefined) { filters.from = stated.from; filters.to = stated.to; }
+          if (stated !== null && (stated.from !== undefined || stated.to !== undefined)) {
+            delete filters.from;
+            delete filters.to;
+            Object.assign(filters, stated);
+          }
         }
         if (CROSS_COUNCIL.test(question)) delete filters.jurisdiction;
         if (/六都/.test(question)) filters.region = "six";
@@ -1969,10 +1973,11 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     // 任一段沒抓完或沒有紀錄就照實說無法比較，絕不拿不完整的一段排名。
     if (windowedGrowth) {
       const day = taipeiDay();
-      const statedPeriod = namedPeriod.from !== undefined
+      const statedPeriod = namedPeriod.from !== undefined || namedPeriod.to !== undefined
         || askedCouncilTerms(question, filters.jurisdiction, day).length >= 2;
       const range = statedPeriod ? (droppedRange ?? filters) : {};
-      const windows = topicGrowthWindows({ from: range.from, to: range.to }, day);
+      const windows = topicGrowthWindows({ from: range.from, to: range.to },
+        range.from === undefined && range.to !== undefined ? range.to : day);
       const fetchWindow = async window => {
         const records = [];
         let cursor, complete = false;

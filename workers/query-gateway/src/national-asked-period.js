@@ -24,6 +24,10 @@ const SINCE_RE = new RegExp(`(?<!\\d)(?:(${NUM})\\s*年|(${REL}))\\s*起\\s*${SE
 const LIST_RE = new RegExp(`(?<!\\d)(?:${YR}\\s*(?:年(?:度)?)?\\s*${JOIN}\\s*)+${YR}\\s*年(?:度)?`);
 const LIST_ITEM_RE = new RegExp(`(${NUM}|${REL})(\\s*年(?:度)?)?`, "g");
 const WHOLE_RE = new RegExp(`(?<!\\d)(?:(20\\d{2}|今年|本年|去年|前年)\\s*年?|民國\\s*(1[01]\\d)\\s*年?|(1[01]\\d)\\s*年)\\s*(?:全年度|全年|整年)(?!\\s*(?:度\\s*)?無休)`);
+// 起點年份（可再帶月、日）到終點「年＋月（可再帶日）」的跨年寫法，如「去年9月到今年3月」；終點必須自己帶年。
+const SPAN_RE = new RegExp(`(?<!\\d)(?:(${NUM})\\s*年|(${REL}))(?:\\s*(${MON})\\s*月(?:\\s*(${DOM})\\s*日)?)?\\s*${SEP}\\s*(?:(${NUM})\\s*年|(${REL}))\\s*(${MON})\\s*月(?:\\s*(${DOM})\\s*日)?`);
+// 年（度）（月）（日）＋以後／之後／以前／之前的開放邊界。
+const BOUND_RE = new RegExp(`(?<!\\d)(?:(${NUM})\\s*年|(${REL}))(?:\\s*度)?(?:\\s*(${MON})\\s*月(?:\\s*(${DOM})\\s*日)?)?\\s*(以後|之後|以前|之前)`);
 
 const REL_YEAR = { 今年: 0, 本年: 0, 去年: -1, 前年: -2 };
 const yearOf = (token, Y) => (REL_YEAR[token] !== undefined ? Y + REL_YEAR[token] : Number(token) < 200 ? Number(token) + 1911 : Number(token));
@@ -91,6 +95,41 @@ export function explicitPeriod(question, day) {
     if (end.hasYear && to < from) [from, to] = [to, from];
     return finish({ from, to });
   }
+  const span = SPAN_RE.exec(text);
+  if (span !== null) {
+    let start = { y: yearOf(span[1] ?? span[2], Y), m: span[3] === undefined ? undefined : Number(span[3]), d: span[4] === undefined ? undefined : Number(span[4]) };
+    let end = { y: yearOf(span[5] ?? span[6], Y), m: Number(span[7]), d: span[8] === undefined ? undefined : Number(span[8]) };
+    // 終點年月早於起點時先互換，再套「起點補年初／月初、終點補年底／月底」的預設。
+    if (end.y < start.y || (end.y === start.y && end.m < (start.m ?? 1))) [start, end] = [end, start];
+    const fm = start.m ?? 1, fd = start.d ?? 1;
+    const em = end.m ?? 12;
+    const ed = end.d ?? new Date(Date.UTC(end.y, em, 0)).getUTCDate();
+    if (!realDate(start.y, fm, fd) || !realDate(end.y, em, ed)) return null;
+    return finish({ from: iso(start.y, fm, fd), to: iso(end.y, em, ed) });
+  }
+  const bound = BOUND_RE.exec(text);
+  // 邊界詞緊接在區間符號後面（「2023年到2025年以前」）時不是開放邊界，留給後面的規則。
+  if (bound !== null && !new RegExp(`${SEP}\\s*$`).test(text.slice(0, bound.index))) {
+    const y = yearOf(bound[1] ?? bound[2], Y);
+    const m = bound[3] === undefined ? undefined : Number(bound[3]);
+    const d = bound[4] === undefined ? undefined : Number(bound[4]);
+    if (m !== undefined && !realDate(y, m, d ?? 1)) return null;
+    const word = bound[5];
+    if (word === "以後" || word === "之後") {
+      const from = iso(y, m ?? 1, d ?? 1);
+      return from > day ? {} : { from, to: day };
+    }
+    if (word === "以前") {
+      // 裸「今年／本年以前」指今年開始之前，收到上一年年底；其餘收到指明年月日的最後一天。
+      const last = m === undefined && (bound[2] === "今年" || bound[2] === "本年") ? iso(y - 1, 12, 31)
+        : m === undefined ? iso(y, 12, 31)
+        : iso(y, m, d ?? new Date(Date.UTC(y, m, 0)).getUTCDate());
+      return { to: last > day ? day : last };
+    }
+    const first = iso(y, m ?? 1, d ?? 1);
+    const to = new Date(Date.parse(first + "T00:00:00Z") - 86400000).toISOString().slice(0, 10);
+    return { to: to > day ? day : to };
+  }
   const single = SINGLE_RE.exec(text);
   if (single !== null) {
     const start = startPart(single[0]);
@@ -133,6 +172,8 @@ export function explicitPeriod(question, day) {
 
 const STRIP_RES = [
   RANGE_RE,
+  SPAN_RE,
+  BOUND_RE,
   new RegExp(`(?<!\\d)${DATE}\\s*(?:以來|起|迄今|至今|到現在|到今天|以前|之前|以後|之後)?`),
   OPEN_RE,
   SINCE_RE,
