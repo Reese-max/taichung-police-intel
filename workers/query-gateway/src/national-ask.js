@@ -6,7 +6,7 @@ import { buildAskAnswer, POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 import { councilWrittenTopicSentence, councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilQaUnclearReplySentence, UNCLEAR_REPLY_PREFIX, councilQaImprovementPledgeSentence, IMPROVEMENT_PLEDGE_PREFIX, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence, txgBillReviewSession, councilBillReviewDatesSentence, asksTermGrowth, councilTermGrowthSentence, councilQaTermAnswerSentence, TERM_ANSWER_PREFIX, councilQaLatestDaySentence, LATEST_DAY_PREFIX, asksLatestFollowup, councilQaLatestDayFollowupSentence, meetingTypeFromQuestion, CROSS_CITY_JURISDICTIONS, asksLatestSession, councilCatalogEveryDateSentence } from "./national-forecast.js";
 import { parseResearchInput, readBoundedJson } from "./research.js";
 import { councilCatalogReplyGapSentence, tpeDqReplyLinkSentence, promoteReplyGapSentences, replyStatusLabel, applyPendingReplyLead, asksAboutReply } from "./national-reply-gap.js";
-import { askedCouncilTerms, stripCouncilTerms, councilTermSentences, relativeTermContext, pinRelativeTerms } from "./national-council-terms.js";
+import { askedCouncilTerms, stripCouncilTerms, councilTermSentences, relativeTermContext, pinRelativeTerms, newTermStatus } from "./national-council-terms.js";
 import { applyFollowupCommitmentLead } from "./national-followup-lead.js";
 import { applyReaskLead } from "./national-reask-lead.js";
 import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence, uncoveredJudgmentSentence, uncoveredBudgetSentence, uncoveredPersonalDataSentence, uncoveredPersonnelSentence, uncoveredInternalDocSentence, uncoveredContactSentence, uncoveredTrafficCaseSentence, uncoveredRemedySentence, uncoveredOversightSentence, uncoveredForeignSentence, uncoveredServiceSentence, uncoveredOfficialsSentence, uncoveredCouncilorProfileSentence, interpretationBeyondLastSentence, cibCaseNewsTitleOnlySentence } from "./national-empty-hint.js";
@@ -973,9 +973,11 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     const context = relativeTermContext(question, city, taipeiDay());
     if (context !== null && env.NATIONAL_DB) {
       try {
-        const row = await env.NATIONAL_DB.prepare("SELECT 1 AS found FROM records WHERE jurisdiction = ? AND event_date >= ? AND event_date <= ? AND kind IN ('council_qa','council_transcript','council_written_interpellation') LIMIT 1")
-          .bind(city, context.from, taipeiDay()).first();
-        if (!row) {
+        const day = taipeiDay();
+        const status = await newTermStatus(env.NATIONAL_DB, { city, from: context.from,
+          previousFrom: `${Number(context.from.slice(0, 4)) - 4}${context.from.slice(4)}`, day,
+          catalogCounts: question.includes("書面質詢") && !asksAboutReply(question) });
+        if (status.pin) {
           const hadCurrent = /本屆|今屆|這一?屆/.test(question);
           const phrases = [], terms = new Set();
           for (const match of question.matchAll(/(?:這|近|最近|過去)(?:兩|二|2)屆|本屆|今屆|這一?屆|(?:上|前)一?屆/g)) {
@@ -988,7 +990,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
             else terms.add(context.current - 1);
           }
           termPin = { current: context.current, from: context.from, phrases,
-            terms: [...terms].sort((a, b) => a - b).map(n => `第${n}屆`) };
+            terms: [...terms].sort((a, b) => a - b).map(n => `第${n}屆`), catalog: status.catalog };
           question = pinRelativeTerms(question, context.current);
           resolvedQuestion = pinRelativeTerms(resolvedQuestion, context.current);
         }
@@ -2053,7 +2055,9 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     if (meetingSentence !== null) answer.sentences.splice(1, 0, meetingSentence);
   }
   if (termPin !== null) {
-    answer.sentences.splice(1, 0, { text: `第${termPin.current}屆自 ${termPin.from} 開始，本站還沒有這一屆的質詢紀錄，因此問句的「${termPin.phrases.join("、")}」改以${termPin.terms.join("、")}查詢；要查第${termPin.current}屆請直接寫「第${termPin.current}屆」。`, record_ids: [] });
+    const gap = termPin.catalog === 0 ? "本站還沒有這一屆的質詢紀錄"
+      : `本站還沒有這一屆的警察局答復，只有 ${termPin.catalog} 筆質詢目錄（只有標題、日期與議員）`;
+    answer.sentences.splice(1, 0, { text: `第${termPin.current}屆自 ${termPin.from} 開始，${gap}，因此問句的「${termPin.phrases.join("、")}」改以${termPin.terms.join("、")}查詢；要查第${termPin.current}屆請直接寫「第${termPin.current}屆」。`, record_ids: [] });
   }
   if (precincts.length > 0 && result.records.length === 0) {
     const named = precincts.join("、");
