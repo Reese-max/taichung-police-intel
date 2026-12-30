@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { DatabaseSync } from "node:sqlite";
+import { seededDb, wrapDb } from "./national-ask-followup-pool.test.mjs";
 import test from "node:test";
 import worker from "../../../workers/query-gateway/src/index.js";
 import { splitCasesByTopic, councilCaseListSentence, dropCaseSentences } from "../../../workers/query-gateway/src/national-council-case-list.js";
@@ -14,24 +13,6 @@ const rows = [
   { id: 2, kind: "council_qa", jurisdiction: "臺中市", title: "李乙明議員問警察局：路口壅塞", proposer: "李乙明", event_date: "2026-05-01", outcome: "會後提供疏導計畫。監視器部分已完成。" },
   { id: 3, kind: "council_qa", jurisdiction: "臺中市", title: "陳丙明議員問警察局：公園安全", proposer: "陳丙明", event_date: "2026-04-01", outcome: "監視器設置點位會後提供議員參考" },
 ];
-
-async function seededDb(records) {
-  const sqlite = new DatabaseSync(":memory:");
-  sqlite.exec(await readFile(new URL("../../../national/schema.sql", import.meta.url), "utf8"));
-  sqlite.exec("INSERT INTO sources VALUES ('s','p','a',NULL,'r','METADATA_ONLY','l','r','h','t')");
-  const insert = sqlite.prepare("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class,proposer,outcome,authority,case_number) VALUES (?, 's', ?, ?, ?, ?, ?, 'https://example.org', 't', 'h', 'METADATA_ONLY', ?, ?, ?, ?)");
-  for (const row of records) insert.run(row.id, row.kind, row.jurisdiction, String(row.id), row.title, row.event_date, row.proposer, row.outcome, null, null);
-  return sqlite;
-}
-
-function wrapDb(sqlite) {
-  return { prepare(sql) {
-    const statement = sqlite.prepare(sql);
-    const wrap = values => ({ run: async () => statement.run(...values), first: async () => statement.get(...values) ?? null,
-      all: async () => ({ success: true, results: statement.all(...values) }) });
-    return { ...wrap([]), bind: (...values) => wrap(values) };
-  } };
-}
 
 async function ask(records) {
   const sqlite = await seededDb(records);
