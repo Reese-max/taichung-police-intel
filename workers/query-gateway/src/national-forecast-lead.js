@@ -2,6 +2,7 @@ import { councilQaIntentPrefix, BILL_REFERRAL_KINDS, LATEST_DAY_PREFIX, REPEAT_P
 import { asksHowPoliceAnswered } from "./national-lead.js";
 import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 import { councilTopicLabels, rankCouncilTopics } from "./national-topic-terms.js";
+import { askedTopicSplit, askedTopicNote } from "./national-asked-topic.js";
 
 const FORECAST_PREFIX = "依本頁質詢問答排序，議員較常問警察局的警政詞：";
 const GENERIC_TERMS = new Set(["警察", "警政", "警局", "警員", "員警"]);
@@ -184,19 +185,25 @@ function rankCouncilors(records, question) {
   if (!COUNCILOR_RANK_QUESTION.test(question.replace(/\s+/g, ""))) return null;
   if (asksHowPoliceAnswered(question)) return null;
   if (!Array.isArray(records)) return null;
-  const eligible = [];
-  for (const record of records) {
-    if (record === null || typeof record !== "object" || !Number.isSafeInteger(record.id)
-      || !COUNCILOR_RANK_KINDS.has(record.kind) || typeof record.proposer !== "string") continue;
-    const names = [...new Set(record.proposer.split(/[、，,；;\s]+/)
-      .map(name => name.replace(/議員$/, ""))
-      .filter(name => /^[\p{Script=Han}]{2,5}$/u.test(name)))];
-    if (names.length === 0) continue;
-    const date = typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)
-      ? record.event_date.slice(0, 10) : "";
-    eligible.push({ id: record.id, names, date, record });
-  }
-  if (eligible.length === 0) return null;
+  const { topics, kept, excluded } = askedTopicSplit(records, question);
+  const eligibleRecords = records => {
+    const eligible = [];
+    for (const record of records) {
+      if (record === null || typeof record !== "object" || !Number.isSafeInteger(record.id)
+        || !COUNCILOR_RANK_KINDS.has(record.kind) || typeof record.proposer !== "string") continue;
+      const names = [...new Set(record.proposer.split(/[、，,；;\s]+/)
+        .map(name => name.replace(/議員$/, ""))
+        .filter(name => /^[\p{Script=Han}]{2,5}$/u.test(name)))];
+      if (names.length === 0) continue;
+      const date = typeof record.event_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(record.event_date)
+        ? record.event_date.slice(0, 10) : "";
+      eligible.push({ id: record.id, names, date, record });
+    }
+    return eligible;
+  };
+  const eligible = eligibleRecords(kept);
+  const excludedEligible = eligibleRecords(excluded);
+  if (eligible.length === 0 && excludedEligible.length === 0) return null;
   const stats = new Map();
   eligible.forEach((entry, index) => {
     for (const name of entry.names) {
@@ -212,7 +219,7 @@ function rankCouncilors(records, question) {
   const ranked = [...stats.values()].sort((a, b) => b.count - a.count
     || (a.date === "" ? (b.date === "" ? 0 : 1) : b.date === "" ? -1 : b.date.localeCompare(a.date))
     || a.first - b.first);
-  return { eligible, stats, ranked };
+  return { eligible, stats, ranked, topics, excluded: excludedEligible };
 }
 
 // Which-councilor questions get a direct first sentence: the councilors who
@@ -220,11 +227,13 @@ function rankCouncilors(records, question) {
 export function councilorRankLeadSentence(records, question) {
   const rank = rankCouncilors(records, question);
   if (rank === null) return null;
-  const { eligible, stats, ranked } = rank;
+  const { eligible, stats, ranked, topics, excluded } = rank;
+  const note = askedTopicNote(topics, excluded.length);
+  if (eligible.length === 0) return { text: `依本頁紀錄，查不到質詢摘錄提到「${topics.join("、")}」的議員。${note}`, record_ids: [] };
   const shown = ranked.slice(0, 5);
   const items = shown.map(({ name, count, date }) =>
     date === "" ? `${name}（${count} 筆）` : `${name}（${count} 筆，最近 ${date}）`).join("、");
-  const text = `依本頁 ${eligible.length} 筆質詢紀錄，共 ${stats.size} 位議員提問，筆數最多的是${items}。`;
+  const text = `依本頁 ${eligible.length} 筆質詢紀錄，共 ${stats.size} 位議員提問，筆數最多的是${items}。${note}`;
   const shownNames = new Set(shown.map(entry => entry.name));
   const seen = new Set();
   const record_ids = [];
@@ -240,6 +249,9 @@ export function applyCouncilorRankLead(sentences, records, question) {
   if (!Array.isArray(sentences)) return sentences;
   const lead = councilorRankLeadSentence(records, question);
   if (lead === null) return sentences;
+  if (rankCouncilors(records, question).excluded.length > 0) {
+    sentences = sentences.filter(sentence => typeof sentence?.text !== "string" || !sentence.text.startsWith(COUNCILOR_RANK_PREFIX));
+  }
   const first = sentences[0]?.text;
   if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) {
     return [lead, ...sentences.slice(1)];
