@@ -12,7 +12,7 @@ async function setup() {
   for (const [id, kind, jurisdiction, title, date] of [
     [1, "fraud_statistic", "內政部警政署", "打詐儀錶板執行成效（115年9月）：查緝詐欺集團10團、50人，查扣不法所得金額100，攔阻金額200", null],
     [2, "fraud_statistic", "內政部警政署", "打詐儀錶板執行成效（115年10月）：查緝詐欺集團12團、60人，查扣不法所得金額120，攔阻金額240", null],
-    [3, "bill", "臺中市", "請市府說明打詐成效", "2026-12-01"],
+    [3, "council_qa", "臺中市", "請市府說明打詐成效", "2026-12-01"],
   ]) insert.run(id, kind, jurisdiction, String(id), title, date, `https://example.org/${id}`);
   const db = { prepare(sql) {
     const statement = sqlite.prepare(sql);
