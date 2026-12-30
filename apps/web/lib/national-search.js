@@ -107,6 +107,10 @@ export function buildSearchUrl(base, filters = {}, cursor = null) {
     if (filters.scope !== "council" || !["bill", "interpellation"].includes(filters.council_type)) fail("INVALID_ARGUMENTS");
     url.searchParams.set("council_type", filters.council_type);
   }
+  if (filters.meeting != null && filters.meeting !== "") {
+    if (filters.scope !== "council" || !["general", "business"].includes(filters.meeting)) fail("INVALID_ARGUMENTS");
+    url.searchParams.set("meeting", filters.meeting);
+  }
   if (filters.region != null && filters.region !== "") {
     // Exact value only: the gateway accepts region=six and nothing else, so do not normalize.
     if (filters.region !== "six") fail("INVALID_ARGUMENTS");
@@ -228,7 +232,7 @@ export function validateAskResponse(json) {
     }
   }
   const result = { parser: json.parser, filters: json.filters, records, notice: json.notice, next_cursor, ...total, answer: validateAskAnswer(json.answer),
-    paging: { ...(json.scope === "council" ? { scope: "council", ...(["bill", "interpellation"].includes(json.council_type) ? { council_type: json.council_type } : {}) } : {}), ...(json.filters.region === "six" ? { region: "six" } : {}) } };
+    paging: { ...(json.scope === "council" ? { scope: "council", ...(["bill", "interpellation"].includes(json.council_type) ? { council_type: json.council_type } : {}), ...(["general", "business"].includes(json.meeting) ? { meeting: json.meeting } : {}) } : {}), ...(json.filters.region === "six" ? { region: "six" } : {}) } };
   if (typeof json.standalone_question === "string") {
     const standalone = json.standalone_question.trim();
     if (standalone && standalone.length <= 200) result.standalone_question = standalone;
