@@ -126,16 +126,19 @@ class TpeDqQaAdapter(TpeDqCatalogAdapter):
         # paragraph of a joint city letter; a confirmed record is written
         # only when its quote changed.
         stored = self.stored_rows.get(external_id)
-        if (reply["is_police"] is not True or not reply["doc_number"]
-                or not reply["excerpt"] or not isinstance(stored, dict)):
+        doc_number = reply["doc_number"]
+        text = reply["excerpt"]
+        if (reply["is_police"] is not True or not isinstance(stored, dict)
+                or not isinstance(doc_number, str) or not doc_number.strip()
+                or not isinstance(text, str) or not text.strip()):
             return None
         title = stored.get("title")
         proposer = stored.get("proposer")
         if (not isinstance(title, str) or not title.strip()
                 or not isinstance(proposer, str) or not proposer.strip()):
             return None
-        outcome = excerpt(reply["excerpt"].strip())
-        if outcome == stored.get("outcome"):
+        outcome = excerpt(text.strip())
+        if not outcome or outcome == stored.get("outcome"):
             return None
         return {"kind": "council_qa",
                 "external_id": external_id,
