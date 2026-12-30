@@ -1766,7 +1766,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     const councilTerms = councilScope && filters.kind === undefined && !/提案|議案|法案|修法/.test(question)
       && typeof filters.jurisdiction === "string" && filters.jurisdiction !== ""
       && (!asksAboutReply(question) || usesReplyPool(question)) && !asksTermGrowth(question)
-      ? askedCouncilTerms(question, filters.jurisdiction, taipeiDay()) : [];
+      ? askedCouncilTerms(question, filters.jurisdiction, taipeiDay(), { termsWithYear: usesReplyPool(question) }) : [];
     if (councilTerms.length >= 2) {
       const used = councilTerms.slice(-3);
       const groups = [];

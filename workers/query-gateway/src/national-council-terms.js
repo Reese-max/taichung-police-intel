@@ -18,7 +18,10 @@ const NEXT_RE = new RegExp(`(?:以及|和|與|及|或|、|，|,)(?:第)?(${NUM_T
 const TWO_TERMS_RE = /(?:這|近|最近|過去)(?:兩|二|2)屆/;
 const PREV_TERM_RE = /(?:上|前)一?屆/;
 const CURR_TERM_RE = /本屆|今屆|這一?屆/;
-// A named calendar year decides the period itself, so term numbers are ignored then.
+// A named calendar year decides the period itself, so term numbers are ignored then —
+// unless `termsWithYear` is set: a reply question that spells out both the period and
+// the terms (「第13屆和第14屆，從2018年12月25日到2026年12月24日…怎麼答」) still wants
+// every named term listed separately, since each term is a fixed date range anyway.
 const CALENDAR_YEAR_RE = /(?<![0-9０-９])(?:20\d{2}|1[01]\d)年/;
 
 const CHINESE_DIGIT = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
@@ -36,11 +39,11 @@ function termNumber(value) {
 // Every term the question names: repeated 第N屆, a shared 屆 list, 到/至 ranges
 // (expanded to every term between), and relative forms resolved against `day`.
 // Returns [] unless at least two terms have already started.
-export function askedCouncilTerms(question, jurisdiction, day) {
+export function askedCouncilTerms(question, jurisdiction, day, { termsWithYear = false } = {}) {
   if (typeof question !== "string" || typeof day !== "string"
     || !TERM_JURISDICTIONS.has(jurisdiction)) return [];
   const text = question.replace(/\s+/g, "");
-  if (CALENDAR_YEAR_RE.test(text)) return [];
+  if (!termsWithYear && CALENDAR_YEAR_RE.test(text)) return [];
   const base = COUNCIL_TERM_2022[jurisdiction];
   const startYear = term => 2022 - 4 * (base - term);
   // The term holding `day` is computed, not scanned: a day before 12-25 still
