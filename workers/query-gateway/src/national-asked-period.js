@@ -122,9 +122,11 @@ const isPartSpan = span => span.kind === "half" || span.kind === "quarter" || sp
 const nextDay = date => new Date(Date.parse(date + "T00:00:00Z") + 86400000).toISOString().slice(0, 10);
 const prevDay = date => new Date(Date.parse(date + "T00:00:00Z") - 86400000).toISOString().slice(0, 10);
 
-// 從 pos 的年份單位試起訖、列舉、開放尾、邊界與不帶「年」的單獨寫法；
+// 從 pos 的年份單位試起訖、列舉、開放尾、邊界與單獨寫法；
 // 回傳 { index, length, result } 或 null。finish 由呼叫方提供（strip 時傳恆等函數）。
-function partYearPhrase(text, pos, Y, day, finish) {
+// strip=true（stripExplicitPeriod 用）時，帶「年」的單獨年內單位與不連續的列舉
+// 也當整段期間文字移除（explicitPeriod 仍回 null 交給舊規則算日期，但關鍵字不能殘留期間字）。
+function partYearPhrase(text, pos, Y, day, finish, strip = false) {
   const unit = partUnitAt(text, pos, Y);
   if (unit === null) return null;
   const sy = yearOf(unit.tok, Y);
@@ -166,7 +168,7 @@ function partYearPhrase(text, pos, Y, day, finish) {
       cursor += join[0].length + next.len;
     }
     if (items.length >= 2 && items.some(item => isPartSpan(item.span))
-      && items.every((item, i) => i === 0 || item.span.from === nextDay(items[i - 1].span.to)))
+      && (strip || items.every((item, i) => i === 0 || item.span.from === nextDay(items[i - 1].span.to))))
       return { index: pos, length: cursor - pos, result: finish({ from: items[0].span.from, to: items[items.length - 1].span.to }) };
   }
   if (isPartSpan(start)) {
@@ -187,14 +189,14 @@ function partYearPhrase(text, pos, Y, day, finish) {
       return { index: pos, length: after + bound[0].length - pos, result };
     }
   }
-  if (unit.bare && (start.kind === "half" || start.kind === "quarter"))
+  if ((unit.bare || strip) && isPartSpan(start))
     return { index: pos, length: unit.len, result: finish({ from: start.from, to: start.to }) };
   return null;
 }
 
-function partYearScan(text, Y, day, finish) {
+function partYearScan(text, Y, day, finish, strip = false) {
   for (const found of text.matchAll(PART_SCAN)) {
-    const hit = partYearPhrase(text, found.index, Y, day, finish);
+    const hit = partYearPhrase(text, found.index, Y, day, finish, strip);
     if (hit !== null) return hit;
   }
   return null;
@@ -202,7 +204,7 @@ function partYearScan(text, Y, day, finish) {
 
 // stripExplicitPeriod 只用 index／length，日期有效性不影響比對，用固定假日期即可。
 const PART_YEAR_STRIP = { exec(text) {
-  const hit = partYearScan(text, 2000, "9999-12-31", range => range);
+  const hit = partYearScan(text, 2000, "9999-12-31", range => range, true);
   return hit === null ? null : Object.assign([text.slice(hit.index, hit.index + hit.length)], { index: hit.index });
 } };
 
