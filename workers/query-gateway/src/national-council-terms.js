@@ -43,10 +43,11 @@ export function askedCouncilTerms(question, jurisdiction, day) {
   if (CALENDAR_YEAR_RE.test(text)) return [];
   const base = COUNCIL_TERM_2022[jurisdiction];
   const startYear = term => 2022 - 4 * (base - term);
-  let current = null;
-  for (let term = base + 8; term >= 1; term--) {
-    if (`${startYear(term)}-12-25` <= day) { current = term; break; }
-  }
+  // The term holding `day` is computed, not scanned: a day before 12-25 still
+  // belongs to the term that started the previous year, and no future cap applies.
+  const year = Number(day.slice(0, 4));
+  const anchorYear = day.slice(5, 10) >= "12-25" ? year : year - 1;
+  const current = Number.isInteger(year) ? base + Math.floor((anchorYear - 2022) / 4) : null;
   const found = new Set();
   for (const match of text.matchAll(RANGE_RE)) {
     const a = termNumber(match[1]), b = termNumber(match[2]);
