@@ -1,11 +1,32 @@
 import assert from "node:assert/strict";
-import { seededDb, wrapDb } from "./national-ask-followup-pool.test.mjs";
+import { readFile } from "node:fs/promises";
+import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import worker from "../../../workers/query-gateway/src/index.js";
 import { splitCasesByTopic, councilCaseListSentence, dropCaseSentences } from "../../../workers/query-gateway/src/national-council-case-list.js";
 import { improvementPledgeLeadSentence } from "../../../workers/query-gateway/src/national-pledge-lead.js";
 import { unclearReplyLeadSentence } from "../../../workers/query-gateway/src/national-unclear-reply-lead.js";
 import { reaskLeadSentence } from "../../../workers/query-gateway/src/national-reask-lead.js";
+
+const SCHEMA = new URL("../../../national/schema.sql", import.meta.url);
+
+async function seededDb(rows) {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(await readFile(SCHEMA, "utf8"));
+  sqlite.exec("INSERT INTO sources VALUES ('s','p','a',NULL,'r','METADATA_ONLY','l','r','h','t')");
+  const insert = sqlite.prepare("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,event_date,official_url,fetched_at,content_sha256,rights_class,proposer,outcome,authority,case_number) VALUES (?, 's', ?, ?, ?, ?, ?, 'https://example.org', 't', 'h', 'METADATA_ONLY', ?, ?, ?, ?)");
+  for (const row of rows) insert.run(row.id, row.kind ?? "council_qa", row.jurisdiction ?? "臺中市", String(row.id), row.title, row.event_date, row.proposer ?? null, row.outcome ?? null, row.authority ?? null, row.case_number ?? null);
+  return sqlite;
+}
+
+function wrapDb(sqlite) {
+  return { prepare(sql) {
+    const statement = sqlite.prepare(sql);
+    const wrap = values => ({ run: async () => statement.run(...values), first: async () => statement.get(...values) ?? null,
+      all: async () => ({ success: true, results: statement.all(...values) }) });
+    return { ...wrap([]), bind: (...values) => wrap(values) };
+  } };
+}
 
 const question = "臺中市議會質詢監視器時，警察局承諾會後提供哪些資料？";
 const rows = [

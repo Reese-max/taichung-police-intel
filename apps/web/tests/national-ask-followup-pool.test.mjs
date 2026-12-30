@@ -16,7 +16,7 @@ function dayAfter(base, days) {
   return new Date(Date.parse(base + "T00:00:00Z") + days * 86400000).toISOString().slice(0, 10);
 }
 
-export async function seededDb(rows) {
+async function seededDb(rows) {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(await readFile(SCHEMA, "utf8"));
   sqlite.exec("INSERT INTO sources VALUES ('s','p','a',NULL,'r','METADATA_ONLY','l','r','h','t')");
@@ -25,7 +25,7 @@ export async function seededDb(rows) {
   return sqlite;
 }
 
-export function wrapDb(sqlite) {
+function wrapDb(sqlite) {
   return { prepare(sql) {
     const statement = sqlite.prepare(sql);
     const wrap = values => ({ run: async () => statement.run(...values), first: async () => statement.get(...values) ?? null,
