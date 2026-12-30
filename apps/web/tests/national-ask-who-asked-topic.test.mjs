@@ -78,7 +78,7 @@ test("worker ranks only councilors whose questions mention the topic", async () 
     const rank = result.answer.sentences.find(s => s.text.includes("位議員提問"));
     assert.ok(rank?.text.includes("王甲明") && rank.text.includes("陳丙明"), rank?.text);
     assert.ok(!rank.text.includes("李乙明"));
-    assert.ok(rank.text.includes("另有 2 筆的質詢摘錄沒有提到「酒駕」"));
+    assert.ok(result.answer.sentences.some(s => s.text.startsWith("另有 2 筆紀錄的質詢摘錄沒有提到「酒駕」")));
     const examples = result.answer.sentences.find(s => s.text.startsWith("這幾位議員最近問的題目"));
     assert.ok(examples && !examples.text.includes("李乙明"));
     assert.ok(result.answer.sentences.every(s => !s.text.startsWith("依本頁質詢問答，提問議員與質詢日期：")));
@@ -105,7 +105,7 @@ test("worker does not name councilors when all excerpts are off topic", async ()
   try {
     const { status, result } = await ask(QUESTION, wrapDb(sqlite));
     assert.equal(status, 200);
-    assert.ok(result.answer.sentences.some(s => s.text.includes("查不到質詢摘錄提到「酒駕」的議員")));
+    assert.ok(result.answer.sentences.some(s => s.text.startsWith("本次查到的 2 筆紀錄，質詢摘錄都沒有提到「酒駕」")));
     assert.ok(result.answer.sentences.every(s => !s.text.includes("筆數最多的是")));
   } finally { sqlite.close(); }
 });

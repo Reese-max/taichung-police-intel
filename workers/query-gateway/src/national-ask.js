@@ -15,6 +15,7 @@ import { applyFollowupCommitmentLead } from "./national-followup-lead.js";
 import { applyReaskLead } from "./national-reask-lead.js";
 import { emptyResultHintSentence, uncoveredSourceSentence, councilorNotFoundSentence, uncoveredCouncilSentence, uncoveredJudgmentSentence, uncoveredBudgetSentence, uncoveredPersonalDataSentence, uncoveredPersonnelSentence, uncoveredInternalDocSentence, uncoveredContactSentence, uncoveredTrafficCaseSentence, uncoveredRemedySentence, uncoveredOversightSentence, uncoveredForeignSentence, uncoveredServiceSentence, uncoveredOfficialsSentence, uncoveredCouncilorProfileSentence, interpretationBeyondLastSentence, cibCaseNewsTitleOnlySentence } from "./national-empty-hint.js";
 import { leadIntentSentence } from "./national-lead.js";
+import { INTENT_LEAD_PREFIXES } from "./national-lead.js";
 import { leadTemplateAnswer } from "./national-lead.js";
 import { applyEarlierReplies } from "./national-lead.js";
 import { applyEarlierFigures } from "./national-figures-lead.js";
@@ -31,6 +32,7 @@ import { applyCouncilorAskedCountLead } from "./national-councilor-count-lead.js
 import { applyEarliestAskedLead } from "./national-earliest-lead.js";
 import { applyCatalogCouncilorLead, applyCatalogCouncilorRankLead, applyCatalogForecastLead } from "./national-catalog-councilor-lead.js";
 import { usesCouncilPool, applyCouncilPool } from "./national-council-pool.js";
+import { onTopicRecords, usesTopicScope, offTopicNote } from "./national-topic-scope.js";
 import { councilorHistoryLeads, applyCouncilorHistoryPool } from "./national-councilor-history-pool.js";
 import { usesReplyPool, applyReplyPool, replyTermSentences } from "./national-reply-pool-lead.js";
 import { COUNCIL_TOPIC_TERMS, councilTopicTerms, councilTopicLabels, mainCouncilTopic } from "./national-topic-terms.js";
@@ -2049,7 +2051,26 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     }
   }
   if (answer.kind === "template" && result.records.length > 0) {
-    answer.sentences = leadTemplateAnswer(answer.sentences, result.records, [missingCouncilor, uncoveredNote, uncoveredCouncil], filters, question);
+    // 搜尋會把「答復順帶提到關鍵詞」的質詢也撈進來；排名與清單只計質詢摘錄
+    // 提到主題的紀錄，被排除的筆數用一句註記照實說明，不改搜尋結果本身。
+    const topicScoped = councilScope && usesTopicScope(question, councilorName);
+    const scoped = topicScoped
+      ? onTopicRecords(result.records, question, filters.q)
+      : { records: result.records, offTopicCount: 0, topic: "" };
+    const leadRecords = scoped.records;
+    let offNoteCount = scoped.offTopicCount;
+    let offNoteTopic = scoped.topic;
+    let offNoteOnTopic = leadRecords.length > 0;
+    if (scoped.offTopicCount > 0) {
+      answer.sentences = answer.sentences.filter(sentence => {
+        const text = typeof sentence?.text === "string" ? sentence.text : "";
+        return !INTENT_LEAD_PREFIXES.some(prefix => text.startsWith(prefix))
+          && !text.startsWith("質詢問答（依日期由新到舊）：");
+      });
+    }
+    answer.sentences = topicScoped
+      ? leadTemplateAnswer(answer.sentences, leadRecords, [missingCouncilor, uncoveredNote, uncoveredCouncil], filters, question)
+      : leadTemplateAnswer(answer.sentences, result.records, [missingCouncilor, uncoveredNote, uncoveredCouncil], filters, question);
     answer.sentences = applyEarlierReplies(answer.sentences, result.records, question, filters);
     answer.sentences = applyEarlierFigures(answer.sentences, result.records, question);
     answer.sentences = applyOfficialLatestLead(answer.sentences, result.records);
@@ -2057,15 +2078,25 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     answer.sentences = applyLyInterpLatestLead(answer.sentences, result.records);
     answer.sentences = applyLyBillLatestLead(answer.sentences, result.records);
     answer.sentences = applyForecastLead(answer.sentences, result.records, question);
-    answer.sentences = applyCouncilorRankLead(answer.sentences, result.records, question);
-    answer.sentences = applyCouncilorRankExamples(answer.sentences, result.records, question);
+    answer.sentences = topicScoped
+      ? applyCouncilorRankLead(answer.sentences, leadRecords, question)
+      : applyCouncilorRankLead(answer.sentences, result.records, question);
+    answer.sentences = topicScoped
+      ? applyCouncilorRankExamples(answer.sentences, leadRecords, question)
+      : applyCouncilorRankExamples(answer.sentences, result.records, question);
     answer.sentences = applyBillResultLead(answer.sentences, result.records, question);
     answer.sentences = applyPendingReplyLead(answer.sentences, result.records, question);
-    answer.sentences = applyFollowupCommitmentLead(answer.sentences, result.records, question);
-    answer.sentences = applyReaskLead(answer.sentences, result.records, question);
+    answer.sentences = topicScoped
+      ? applyFollowupCommitmentLead(answer.sentences, leadRecords, question)
+      : applyFollowupCommitmentLead(answer.sentences, result.records, question);
+    answer.sentences = topicScoped
+      ? applyReaskLead(answer.sentences, leadRecords, question)
+      : applyReaskLead(answer.sentences, result.records, question);
     answer.sentences = applyLatestMeetingLead(answer.sentences, result.records, question);
     answer.sentences = applyCatalogLatestMeetingLead(answer.sentences, result.records, question);
-    answer.sentences = applyRepeatAskerLead(answer.sentences, result.records, question);
+    answer.sentences = topicScoped
+      ? applyRepeatAskerLead(answer.sentences, leadRecords, question)
+      : applyRepeatAskerLead(answer.sentences, result.records, question);
     answer.sentences = applyCatalogEveryMeetingLead(answer.sentences, result.records, question);
     answer.sentences = applyCatalogCouncilorLead(answer.sentences, result.records, question);
     answer.sentences = applyCatalogCouncilorRankLead(answer.sentences, result.records, question);
@@ -2075,8 +2106,12 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     answer.sentences = applyCouncilorAskedYesNoLead(answer.sentences, result.records, question);
     answer.sentences = applyCouncilorAskedCountLead(answer.sentences, result.records, question);
     answer.sentences = applyEarliestAskedLead(answer.sentences, result.records, question, typeof result.next_cursor === "string");
-    answer.sentences = applyUnclearReplyLead(answer.sentences, result.records, question);
-    answer.sentences = applyImprovementPledgeLead(answer.sentences, result.records, question);
+    answer.sentences = topicScoped
+      ? applyUnclearReplyLead(answer.sentences, leadRecords, question)
+      : applyUnclearReplyLead(answer.sentences, result.records, question);
+    answer.sentences = topicScoped
+      ? applyImprovementPledgeLead(answer.sentences, leadRecords, question)
+      : applyImprovementPledgeLead(answer.sentences, result.records, question);
     if (crossCityPooled === null) {
       answer.sentences = applyCrossCityLead(answer.sentences, result.records, question);
     } else {
@@ -2162,14 +2197,27 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       }
       if (!aborted) {
         councilTermsApplied = true;
+        // 分屆排名同樣只計質詢摘錄提到主題的紀錄，各屆排除的筆數併成一句註記。
+        let termOffCount = 0, termHasOnTopic = false, termTopic = "";
+        if (!usesReplyPool(question)) {
+          for (const group of groups) {
+            const filteredGroup = onTopicRecords(group.records, question, filters.q);
+            termOffCount += filteredGroup.offTopicCount;
+            if (filteredGroup.records.length > 0) termHasOnTopic = true;
+            if (filteredGroup.topic !== "") termTopic = filteredGroup.topic;
+            group.records = filteredGroup.records;
+          }
+        }
         const termSentences = usesReplyPool(question)
           ? replyTermSentences(groups, question, filters.q ?? "")
           : councilTermSentences(groups, question);
+        const termNote = usesReplyPool(question) ? null : offTopicNote(termOffCount, termTopic, termHasOnTopic);
         const omitted = councilTerms.slice(0, councilTerms.length - used.length);
         const kept = answer.sentences.filter(sentence =>
           (Array.isArray(sentence?.record_ids) && sentence.record_ids.length === 0)
           || (typeof sentence?.text === "string" && sentence.text.startsWith("這些紀錄最近一次同步於")));
         answer.sentences = [...termSentences,
+          ...(termNote === null ? [] : [termNote]),
           ...(omitted.length > 0 ? [{ text: `一次最多比較 3 屆，${omitted.map(entry => `第${entry.term}屆`).join("、")}請另外查詢。`, record_ids: [] }] : []),
           ...kept];
         const present = new Set([...result.records, ...crossCityExtras, ...citedExtras, ...councilPoolExtras].map(record => record?.id));
@@ -2210,8 +2258,17 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       }
       if (pool.length > result.records.length) {
         const present = new Set([...result.records, ...crossCityExtras, ...citedExtras, ...councilPoolExtras].map(record => record?.id));
+        // 池子比頁面大時排名與註記都以池中質詢摘錄提到主題的紀錄為準。
+        let poolForRank = pool;
+        if (topicScoped && rankingPool) {
+          const poolScoped = onTopicRecords(pool, question, filters.q);
+          poolForRank = poolScoped.records;
+          offNoteCount = poolScoped.offTopicCount;
+          offNoteTopic = poolScoped.topic;
+          offNoteOnTopic = poolScoped.records.length > 0;
+        }
         for (const apply of [
-          ...(rankingPool ? [() => applyCouncilPool(answer.sentences, result.records, pool, question,
+          ...(rankingPool ? [() => applyCouncilPool(answer.sentences, leadRecords, poolForRank, question,
             { more: pageFailed || cursor !== null })] : []),
           ...(historyPool ? [() => applyCouncilorHistoryPool(answer.sentences, result.records, pool, question,
             { more: pageFailed || cursor !== null, councilor: councilorName })] : []),
@@ -2257,6 +2314,8 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         councilPoolExtras.push(record);
       }
     }
+    const pageOffNote = councilTermsApplied ? null : offTopicNote(offNoteCount, offNoteTopic, offNoteOnTopic);
+    if (pageOffNote !== null) answer.sentences.splice(offNoteOnTopic ? 1 : 0, 0, pageOffNote);
   }
   const billSessionExtras = [];
   let billSessionEmpty = false;
