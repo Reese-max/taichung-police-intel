@@ -244,6 +244,8 @@ export function validateAskResponse(json) {
   }
   const result = { parser: json.parser, filters: json.filters, records, notice: json.notice, next_cursor, ...total, answer: validateAskAnswer(json.answer),
     paging: { ...(json.scope === "council" ? { scope: "council", ...(["bill", "interpellation"].includes(json.council_type) ? { council_type: json.council_type } : {}), ...(["general", "business"].includes(json.meeting) ? { meeting: json.meeting } : {}), ...(Array.isArray(json.precincts) && json.precincts.length >= 1 && json.precincts.length <= 3 && json.precincts.every(name => typeof name === "string" && /^[一-鿿]{2,7}分局$/.test(name)) ? { precincts: json.precincts } : {}), ...(json.bureau === "police" ? { bureau: "police" } : {}) } : {}), ...(json.filters.region === "six" ? { region: "six" } : {}) } };
+  if (Array.isArray(json.jurisdictions) && json.jurisdictions.length >= 2 && json.jurisdictions.length <= 3
+    && json.jurisdictions.every(name => typeof name === "string" && name.trim())) result.jurisdictions = json.jurisdictions;
   if (typeof json.standalone_question === "string") {
     const standalone = json.standalone_question.trim();
     if (standalone && standalone.length <= 200) result.standalone_question = standalone;

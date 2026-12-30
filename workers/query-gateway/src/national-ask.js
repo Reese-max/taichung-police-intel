@@ -32,6 +32,7 @@ import { usesReplyPool, applyReplyPool, replyTermSentences } from "./national-re
 import { COUNCIL_TOPIC_TERMS, councilTopicTerms, mainCouncilTopic } from "./national-topic-terms.js";
 import { asciiDigits, explicitPeriod, stripExplicitPeriod } from "./national-asked-period.js";
 import { precinctsFromQuestion, stripPrecincts } from "./national-precinct.js";
+import { namedCouncilCities, replaceCityLists, mergeCityAnswers } from "./national-named-cities.js";
 
 export const MODEL = "MiniMax-M2.7";
 export const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
@@ -520,8 +521,9 @@ function withTimeSpan(previous, time) {
 
 // 沿用前一題主題；追問若另指轄區（「高雄市怎麼答」）則只換轄區、保留主題與範圍
 function inheritPreviousTopic(text, previous) {
-  const jurisdiction = rulesFilters(text).jurisdiction;
+  const jurisdiction = namedCouncilCities(text).join("和") || rulesFilters(text).jurisdiction;
   if (jurisdiction === undefined) return previous;
+  if (replaceCityLists(previous, jurisdiction) !== previous) return replaceCityLists(previous, jurisdiction);
   return JURISDICTION_TEXT.test(previous) ? previous.replace(JURISDICTION_TEXT, jurisdiction) : jurisdiction + previous;
 }
 
@@ -552,8 +554,8 @@ function resolve(current, previous) {
   const time = timeOnlyFollowup(rest);
   if (time !== null) return withTimeSpan(previous, time);
   if (topiclessFollowup(rest)) return inheritPreviousTopic(rest, previous);
-  const jurisdiction = rulesFilters(rest).jurisdiction;
-  if (jurisdiction) return JURISDICTION_TEXT.test(previous) ? previous.replace(JURISDICTION_TEXT, jurisdiction) : jurisdiction + previous;
+  const jurisdiction = namedCouncilCities(rest).join("和") || rulesFilters(rest).jurisdiction;
+  if (jurisdiction) return replaceCityLists(previous, jurisdiction) !== previous ? replaceCityLists(previous, jurisdiction) : JURISDICTION_TEXT.test(previous) ? previous.replace(JURISDICTION_TEXT, jurisdiction) : jurisdiction + previous;
   const prevJ = previous.match(JURISDICTION_TEXT)?.[0] ?? "";
   const scope = previous.match(/質詢|提案|議案|法案|修法/)?.[0] ?? "";
   return prevJ + rest + scope;
@@ -920,7 +922,7 @@ export function genericPoliceCouncilTopic(filters, question, councilScope) {
   return next;
 }
 
-export async function handleNationalAsk(request, env, responseJson) {
+export async function handleNationalAsk(request, env, responseJson, { singleCity = false } = {}) {
   const reply = (payload, status) => responseJson(payload, status, request, env);
   if (request.method !== "POST") return reply({ error: "NOT_FOUND" }, 404);
   let question, historyQuestions = [];
@@ -941,6 +943,25 @@ export async function handleNationalAsk(request, env, responseJson) {
   // 問題本文保留追問焦點，讓答復類句子對應題意，但搜尋只用沿用下來的條件，不再送模型產生不存在的關鍵字。
   const followupWithoutTopic = historyQuestions.length > 0 && topiclessFollowup(followupRest(rawQuestion) || rawQuestion);
   question = followupWithoutTopic ? `${resolvedQuestion}；${rawQuestion}` : resolvedQuestion;
+  const namedCities = singleCity || !asksCouncilRecords(resolvedQuestion) ? [] : namedCouncilCities(resolvedQuestion);
+  if (namedCities.length >= 2) {
+    const cities = namedCities.slice(0, 3), omitted = namedCities.slice(3);
+    const outcomes = await Promise.all(cities.map(async city => {
+      const headers = new Headers({ "Content-Type": "application/json" });
+      const ip = request.headers.get("CF-Connecting-IP");
+      if (ip) headers.set("CF-Connecting-IP", ip);
+      const body = followupWithoutTopic
+        ? { question: replaceCityLists(rawQuestion, city), history: [{ question: replaceCityLists(resolvedQuestion, city) }] }
+        : { question: replaceCityLists(resolvedQuestion, city) };
+      try {
+        const response = await handleNationalAsk(new Request(request.url, { method: "POST", headers, body: JSON.stringify(body) }), env, responseJson, { singleCity: true });
+        if (!response.ok) return { city, data: null, response };
+        return { city, data: await response.json() };
+      } catch { return { city, data: null }; }
+    }));
+    if (outcomes.every(({ data }) => data === null)) return outcomes.find(({ response }) => response)?.response ?? reply({ error: "NATIONAL_ASK_UNAVAILABLE" }, 503);
+    return reply(mergeCityAnswers(outcomes, { question: resolvedQuestion, omitted }), 200);
+  }
   await recordVisitor(env, taipeiDay(), request.headers.get("CF-Connecting-IP") || "anonymous");
   const councilScope = asksCouncilRecords(question);
   const councilType = councilScope ? councilRecordType(question) : null;
