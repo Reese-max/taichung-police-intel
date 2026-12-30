@@ -18,7 +18,7 @@ const DATE = `(?:(?:民國\\s*)?${NUM}\\s*年\\s*${MON}\\s*月\\s*${DOM}\\s*日|
 const TERM_LIST = `第\\s*${TOK}(?:\\s*(?:以及|和|與|及|、|，|,)\\s*(?:第\\s*)?${TOK})+\\s*屆`;
 const TERM = `第\\s*${TOK}\\s*屆`;
 const TERM_REL = "(?:這|近|最近|過去)(?:兩|二|2)屆|(?:上|前)一?屆|本屆|今屆|這一?屆";
-const YEAR_SUFFIX = `(?:\\s*(?:${MON}\\s*月|[上下]半年|第\\s*[1-4一二三四]\\s*季|[Qq][1-4]|全年度|全年|整年))?`;
+const YEAR_SUFFIX = `(?:\\s*${MON}\\s*月)?(?:\\s*(?:[上下]半年|第\\s*[1-4一二三四]\\s*季|[Qq][1-4]))?`;
 const WHOLE = `(?:${NUM}\\s*年?|${REL}(?:度)?)\\s*(?:全年度|全年|整年)`;
 const YEAR = `(?:(?:民國\\s*)?${NUM}\\s*年|${REL})(?:度)?${YEAR_SUFFIX}`;
 const HALF = "[上下]半年";
@@ -31,18 +31,19 @@ const MONTH_REL = "(?:上個?月|本月|這個月)";
 // 各 alternative 由長到短排列：完整日期與屆期列舉先吃，短尾詞（6月30日、4屆、現在）只在連接後面出現。
 const ATOM = `(?:${DATE}|${TERM_LIST}|${TERM}|${TERM_REL}|${WHOLE}|${YEAR}|${SPAN}|${HALF}|${WEEK}|${QUARTER}|${DAY}|${MONTH_REL})`;
 const HEAD = `(?:${ATOM}|${NUM})`;
-const SHORT_END = `(?:${MON}\\s*月\\s*${DOM}\\s*日?|${MON}\\s*月|${DOM}\\s*日|(?:第\\s*)?${TOK}\\s*屆|現在|目前|今天|今日)`;
+const SHORT_END = `(?:${MON}\\s*月\\s*${DOM}\\s*日?|${MON}\\s*月|${DOM}\\s*日|(?:第\\s*)?${TOK}\\s*屆|現在|目前|今天|今日|至今|迄今)`;
 const JOINED = `${HEAD}(?:\\s*${JOIN}\\s*(?:${ATOM}|${SHORT_END}))+`;
 const PERIOD = `(?:${JOINED}|${ATOM})${TAIL}`;
 
 // 回傳 { period, rest }；沒有期間、或有兩段以上分開的期間（只換一個期間才算）時回 null。
+// 比對在全形轉半形後的文字上跑（asciiDigits 不改長度，索引一致），但 period/rest 都切自原文，
+// 讓「２０２４年」這類寫法原樣保留。
 export function splitFollowupPeriod(text) {
   if (typeof text !== "string") return null;
-  const source = asciiDigits(text);
-  const matches = [...source.matchAll(new RegExp(PERIOD, "g"))];
+  const matches = [...asciiDigits(text).matchAll(new RegExp(PERIOD, "g"))];
   if (matches.length !== 1) return null;
-  const { 0: period, index } = matches[0];
-  return { period, rest: source.slice(0, index) + source.slice(index + period.length) };
+  const { 0: hit, index } = matches[0];
+  return { period: text.slice(index, index + hit.length), rest: text.slice(0, index) + text.slice(index + hit.length) };
 }
 
 const SESSION = "第\\s*(?:[0-9]{1,2}|[一二三四五六七八九十]{1,3})\\s*次(?:定期大會|定期會|臨時會)|上個會期|本會期|這個會期";
@@ -51,12 +52,13 @@ const SESSION = "第\\s*(?:[0-9]{1,2}|[一二三四五六七八九十]{1,3})\\s*
 // 前一題的舊期間與舊會期不能和新期間合併。
 export function stripPeriods(text) {
   if (typeof text !== "string") return text;
-  let source = asciiDigits(text);
+  // source 只做比對、kept 保留原文：兩者長度一致，同步切同一範圍即可留下原始寫法。
+  let source = asciiDigits(text), kept = text;
   for (;;) {
     const period = new RegExp(PERIOD).exec(source);
     const session = new RegExp(SESSION).exec(source);
     const hit = period === null ? session : session === null || period.index <= session.index ? period : session;
-    if (hit === null) return source;
+    if (hit === null) return kept;
     let start = hit.index;
     const end = start + hit[0].length;
     if (hit === period) {
@@ -64,6 +66,7 @@ export function stripPeriods(text) {
       if (before !== null) start -= before[0].length;
     }
     source = source.slice(0, start) + source.slice(end);
+    kept = kept.slice(0, start) + kept.slice(end);
   }
 }
 
@@ -72,7 +75,7 @@ export function stripPeriods(text) {
 export function relativeToNamedTerm(period, previous) {
   if (typeof period !== "string" || typeof previous !== "string" || !/^(?:上|前)一?屆$/.test(period)) return period;
   const named = new Set();
-  for (const match of previous.matchAll(/第\s*([0-9]{1,2}|[一二三四五六七八九十]{1,3})\s*屆/g)) {
+  for (const match of asciiDigits(previous).matchAll(/第\s*([0-9]{1,2}|[一二三四五六七八九十]{1,3})\s*屆/g)) {
     const n = termNumber(match[1]);
     if (Number.isFinite(n)) named.add(n);
   }
