@@ -1,0 +1,170 @@
+import { INTERPELLATION_KINDS } from "./national-council-type.js";
+import { COUNCIL_TERM_2022, POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
+
+// Only the six municipalities share the 12-25 term cycle keyed by COUNCIL_TERM_2022.
+const TERM_JURISDICTIONS = new Set(["臺北市", "新北市", "桃園市", "臺中市", "臺南市", "高雄市"]);
+// Generic police words do not name a subtopic.
+const GENERIC_TERMS = new Set(["警察", "警政", "警局", "警員", "員警"]);
+const NUM_TOKEN = "[0-9]{1,2}|[一二三四五六七八九十]{1,3}";
+const RANGE_RE = new RegExp(`第(${NUM_TOKEN})屆?(?:到|至|~|～|-|－|—|–)(?:第)?(${NUM_TOKEN})屆`, "g");
+const LIST_RE = new RegExp(`第((?:${NUM_TOKEN})(?:(?:以及|和|與|及|或|、|，|,)(?:第)?(?:${NUM_TOKEN}))*)屆`, "g");
+const LIST_SEP = /以及|和|與|及|或|、|，|,/;
+// Repeated mentions each carry their own 屆 (「第三屆和第四屆」); the shared-屆
+// list above cannot see items after the first 屆, so scan 第N屆 separately.
+const REPEAT_RE = new RegExp(`第(${NUM_TOKEN})屆`, "g");
+// A separator plus N屆 following any 屆 belongs to the same term list
+// (「第3屆、4屆」), even when the item drops its 第.
+const NEXT_RE = new RegExp(`(?:以及|和|與|及|或|、|，|,)(?:第)?(${NUM_TOKEN})屆`, "g");
+const TWO_TERMS_RE = /(?:這|近|最近|過去)(?:兩|二|2)屆/;
+const PREV_TERM_RE = /(?:上|前)一?屆/;
+const CURR_TERM_RE = /本屆|今屆|這一?屆/;
+// A named calendar year decides the period itself, so term numbers are ignored then.
+const CALENDAR_YEAR_RE = /(?<![0-9０-９])(?:20\d{2}|1[01]\d)年/;
+
+const CHINESE_DIGIT = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+function termNumber(value) {
+  if (/^[0-9]+$/.test(value)) return Number(value);
+  const digit = CHINESE_DIGIT;
+  const chars = [...value];
+  if (chars.length === 1) return chars[0] === "十" ? 10 : digit[chars[0]];
+  if (chars.length === 2 && chars[0] === "十") return digit[chars[1]] === undefined ? NaN : 10 + digit[chars[1]];
+  if (chars.length === 2 && chars[1] === "十") return digit[chars[0]] === undefined ? NaN : digit[chars[0]] * 10;
+  if (chars.length === 3 && chars[1] === "十" && digit[chars[0]] !== undefined && digit[chars[2]] !== undefined) return digit[chars[0]] * 10 + digit[chars[2]];
+  return NaN;
+}
+
+// Every term the question names: repeated 第N屆, a shared 屆 list, 到/至 ranges
+// (expanded to every term between), and relative forms resolved against `day`.
+// Returns [] unless at least two terms have already started.
+export function askedCouncilTerms(question, jurisdiction, day) {
+  if (typeof question !== "string" || typeof day !== "string"
+    || !TERM_JURISDICTIONS.has(jurisdiction)) return [];
+  const text = question.replace(/\s+/g, "");
+  if (CALENDAR_YEAR_RE.test(text)) return [];
+  const base = COUNCIL_TERM_2022[jurisdiction];
+  const startYear = term => 2022 - 4 * (base - term);
+  // The term holding `day` is computed, not scanned: a day before 12-25 still
+  // belongs to the term that started the previous year, and no future cap applies.
+  const year = Number(day.slice(0, 4));
+  const anchorYear = day.slice(5, 10) >= "12-25" ? year : year - 1;
+  const current = Number.isInteger(year) ? base + Math.floor((anchorYear - 2022) / 4) : null;
+  const found = new Set();
+  for (const match of text.matchAll(RANGE_RE)) {
+    const a = termNumber(match[1]), b = termNumber(match[2]);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
+    for (let n = Math.min(a, b); n <= Math.max(a, b); n++) found.add(n);
+  }
+  for (const match of text.matchAll(LIST_RE)) {
+    for (const piece of match[1].split(LIST_SEP)) {
+      const n = termNumber(piece.replace(/^第/, ""));
+      if (Number.isFinite(n)) found.add(n);
+    }
+  }
+  for (const match of text.matchAll(REPEAT_RE)) {
+    const n = termNumber(match[1]);
+    if (Number.isFinite(n)) found.add(n);
+  }
+  for (const match of text.matchAll(NEXT_RE)) {
+    const n = termNumber(match[1]);
+    if (Number.isFinite(n)) found.add(n);
+  }
+  if (current !== null) {
+    if (TWO_TERMS_RE.test(text)) { found.add(current); found.add(current - 1); }
+    if (PREV_TERM_RE.test(text)) found.add(current - 1);
+    if (CURR_TERM_RE.test(text)) found.add(current);
+  }
+  const terms = [...found]
+    .filter(n => n >= 1 && startYear(n) >= 2010 && `${startYear(n)}-12-25` <= day)
+    .sort((a, b) => a - b)
+    .map(n => {
+      const start = startYear(n), end = `${start + 4}-12-24`;
+      return { term: n, from: `${start}-12-25`, to: end < day ? end : day };
+    });
+  return terms.length < 2 ? [] : terms;
+}
+
+// Removes every term phrase and the 分屆/各屆/排名 markers so they cannot
+// leak into the search keyword when a question names several terms.
+export function stripCouncilTerms(question) {
+  if (typeof question !== "string") return question;
+  return question.replace(/\s+/g, "")
+    .replace(RANGE_RE, "")
+    .replace(LIST_RE, "")
+    .replace(REPEAT_RE, "")
+    .replace(NEXT_RE, "")
+    .replace(/(?:這|近|最近|過去)(?:兩|二|2)屆/g, "")
+    .replace(/(?:上|前)一?屆/g, "")
+    .replace(/本屆|今屆|這一?屆/g, "")
+    .replace(/分屆|各屆|排名/g, "");
+}
+
+const recordDay = record => typeof record?.event_date === "string" ? record.event_date.slice(0, 10) : "";
+
+const proposerNames = record => typeof record?.proposer === "string"
+  ? [...new Set(record.proposer.split(/[、，,；;\s]+/)
+      .map(name => name.replace(/議員$/, ""))
+      .filter(name => /^[一-鿿]{2,5}$/.test(name)))]
+  : [];
+
+const clipTitle = value => {
+  const chars = [...String(value ?? "").replace(/[「」\r\n\u2028\u2029]/g, " ")];
+  return chars.length > 30 ? chars.slice(0, 30).join("") + "…" : chars.join("");
+};
+
+// One { text, record_ids } per group, in the group's own order: dated count,
+// then the top-5 councilor ranking for that term only. An empty term is stated
+// openly instead of being filled with another term's records.
+export function councilTermSentences(groups) {
+  if (!Array.isArray(groups)) return [];
+  return groups.map(group => {
+    const { term, from, to, more } = group ?? {};
+    const seen = new Set();
+    const counted = [];
+    for (const record of Array.isArray(group?.records) ? group.records : []) {
+      if (record === null || typeof record !== "object" || !Number.isSafeInteger(record.id)
+        || !INTERPELLATION_KINDS.includes(record.kind)
+        || seen.has(record.id)) continue;
+      const day = recordDay(record);
+      if (day === "" || day < from || day > to) continue;
+      seen.add(record.id);
+      counted.push(record);
+    }
+    if (counted.length === 0) {
+      return { text: `第${term}屆（${from} 至 ${to}）本站查不到符合條件的質詢紀錄，不能據此認定這一屆沒有議員質詢。`, record_ids: [] };
+    }
+    const days = counted.map(recordDay).sort();
+    const oldest = days[0], newest = days[days.length - 1];
+    const byName = new Map();
+    for (const record of counted) {
+      for (const name of proposerNames(record)) {
+        const entry = byName.get(name) ?? { name, count: 0, records: [] };
+        entry.count += 1;
+        entry.records.push(record);
+        byName.set(name, entry);
+      }
+    }
+    const shown = [...byName.values()].map(entry => {
+      const sorted = [...entry.records].sort((a, b) => recordDay(b).localeCompare(recordDay(a)) || b.id - a.id);
+      return { ...entry, newest: sorted[0] };
+    }).sort((a, b) => b.count - a.count || recordDay(b.newest).localeCompare(recordDay(a.newest)))
+      .slice(0, 5);
+    const itemOf = entry => {
+      const topics = POLICE_SUBTOPIC_TERMS
+        .map((word, index) => ({ word, index, count: entry.records.filter(record => typeof record.title === "string" && record.title.includes(word)).length }))
+        .filter(hit => hit.count > 0 && !GENERIC_TERMS.has(hit.word))
+        .sort((a, b) => b.count - a.count || a.index - b.index)
+        .slice(0, 3);
+      const topicsText = topics.length > 0 ? topics.map(hit => `${hit.word} ${hit.count} 筆`).join("、") + "，" : "";
+      return `${entry.name} ${entry.count} 筆（${topicsText}最近 ${recordDay(entry.newest)}「${clipTitle(entry.newest.title)}」）`;
+    };
+    const n = counted.length;
+    let text = `第${term}屆（${from} 至 ${to}）本站查到 ${n} 筆${more === true ? "以上" : ""}質詢紀錄，日期 ${oldest} 至 ${newest}`;
+    if (shown.length > 0) text += `；提問最多的議員：${shown.map(itemOf).join("；")}`;
+    text += "。";
+    if (more === true) text += `只統計這一屆最新的 ${n} 筆。`;
+    const record_ids = shown.length > 0
+      ? [...new Set(shown.map(entry => entry.newest.id))]
+      : [[...counted].sort((a, b) => recordDay(b).localeCompare(recordDay(a)) || b.id - a.id)[0].id];
+    return { text, record_ids };
+  });
+}
