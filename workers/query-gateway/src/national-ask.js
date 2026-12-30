@@ -40,12 +40,8 @@ import { COUNCIL_TOPIC_TERMS, councilTopicTerms, councilTopicLabels, mainCouncil
 import { asciiDigits, explicitPeriod, stripExplicitPeriod, relativeSpanRange, stripRelativeSpans, bareMonthPeriod, stripBareMonths, rewriteOlderRelativeDates } from "./national-asked-period.js";
 import { splitFollowupPeriod, stripPeriods, relativeToNamedTerm, monthWithPreviousYear } from "./national-followup-period.js";
 import { addDistrictCity, districtsFromQuestion, stripDistricts, swapDistrict } from "./national-district.js";
-<<<<<<< HEAD
 import { precinctsFromQuestion, precinctNoun, stripPrecincts, stripPoliceUnits } from "./national-precinct.js";
-=======
-import { precinctsFromQuestion, stripPrecincts } from "./national-precinct.js";
 import { parseChiefLabel, chiefsFromQuestion, stripChiefs } from "./national-police-chief.js";
->>>>>>> origin/main
 import { namedCouncilCities, replaceCityLists, mergeCityAnswers } from "./national-named-cities.js";
 import { namedCouncilYears, replaceYearLists } from "./national-named-years.js";
 import { namedCouncilors, replaceCouncilorLists } from "./national-named-councilors.js";
@@ -1235,15 +1231,11 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     } catch { /* 查庫失敗就維持原解析，不改任何行為。 */ }
   }
   // 會期取代屆期成為期間：組搜尋條件的文字先移除會期字眼，問句本身不改（standalone_question 保留）。
-<<<<<<< HEAD
   const forSearch = text => {
-    const stripped = stripDistricts(sessionActive ? stripCouncilSession(text) : text, namedDistricts);
+    const stripped = stripChiefs(stripDistricts(sessionActive ? stripCouncilSession(text) : text, namedDistricts), chiefs);
     // 具名大隊／直屬隊已是 precinct 搜尋條件，單位名稱不能留進關鍵字或主題詞。
     return councilScope ? stripPoliceUnits(stripped) : stripped;
   };
-=======
-  const forSearch = text => stripChiefs(stripDistricts(sessionActive ? stripCouncilSession(text) : text, namedDistricts), chiefs);
->>>>>>> origin/main
   // impliedDateRange 一律吃解析後的 filters.jurisdiction；呼叫方傳入 forSearch 後的問句文字。
   const impliedFiltersRange = (question, day, filters) => impliedDateRange(question, day, filters.jurisdiction);
 
