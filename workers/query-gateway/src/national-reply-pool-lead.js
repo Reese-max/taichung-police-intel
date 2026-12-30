@@ -30,6 +30,17 @@ const proposerNames = record => typeof record?.proposer === "string"
   ? record.proposer.split(/[、，,；;\s]+/).map(name => name.replace(/議員$/, "")).filter(name => name !== "")
   : [];
 
+// The named councilor, if the question contains a proposer name seen in these
+// council_qa records; same matching everywhere a reply pool is filtered.
+const councilorIn = (records, compact) => {
+  const names = new Set();
+  for (const record of records) {
+    if (record === null || typeof record !== "object" || record.kind !== "council_qa") continue;
+    for (const name of proposerNames(record)) names.add(name);
+  }
+  return [...names].find(name => compact.includes(name)) ?? null;
+};
+
 const dayOf = record => record.event_date.slice(0, 10);
 const byDay = (a, b) => dayOf(a).localeCompare(dayOf(b));
 
@@ -49,6 +60,51 @@ function finish(text, full, record_ids) {
   return full === text ? { text, record_ids } : { text, source_text: full, record_ids };
 }
 
+const wantedReFor = compact => {
+  const parts = [];
+  if (/數字/.test(compact)) parts.push(FIGURE_SOURCE);
+  if (/時程|進度/.test(compact)) parts.push(SCHEDULE_SOURCE);
+  return parts.length === 0 ? null : new RegExp(parts.map(source => `(?:${source})`).join("|"), "g");
+};
+
+const figureStringsOf = (wantedRe, outcome) => {
+  if (wantedRe === null) return [];
+  wantedRe.lastIndex = 0;
+  const found = [], seen = new Set();
+  for (const match of outcome.matchAll(wantedRe)) {
+    if (seen.has(match[0])) continue;
+    seen.add(match[0]);
+    found.push(match[0]);
+    if (found.length >= 3) break;
+  }
+  return found;
+};
+
+// One quoted item "YYYY-MM-DD 某某議員問「…」，某某答「…」"; figures mode quotes
+// around a requested figure and appends the found strings.
+const qaItemText = ({ record, term }, excerptLimit, quoteLimit, { mode, noFigures, wantedRe, terms }) => {
+  const name = typeof record.proposer === "string" ? record.proposer.trim().replace(/議員$/, "") : "";
+  const title = (typeof record.title === "string" ? record.title : "").trim();
+  const colon = title.indexOf("：");
+  const excerpt = (colon === -1 ? title : title.slice(colon + 1)).trim();
+  const who = typeof record.authority === "string" && record.authority.trim() !== "" ? record.authority.trim() : "警察局";
+  const outcome = record.outcome.replace(/\s+/g, "");
+  let quote, tail = "";
+  if (mode === "figures" && !noFigures) {
+    wantedRe.lastIndex = 0;
+    const match = wantedRe.exec(outcome);
+    quote = match === null
+      ? quoteFromStart(outcome, quoteLimit)
+      : quoteAround(outcome, Array.from(outcome.slice(0, match.index)).length, Array.from(match[0]).length, quoteLimit);
+    const strings = figureStringsOf(wantedRe, outcome);
+    if (strings.length > 0) tail = `，提到「${strings.join("」「")}」`;
+  } else {
+    const hit = firstMatch(outcome, terms.flatMap(term => [term, ...councilSynonyms(term)]));
+    quote = hit === null ? quoteFromStart(outcome, quoteLimit) : quoteAround(outcome, hit.index, hit.length, quoteLimit);
+  }
+  return `${term === undefined ? "" : `第${term}屆 `}${dayOf(record)} ${name !== "" ? `${name}議員問` : "被問到"}「${clipExcerpt(excerpt, excerptLimit)}」，${who}答「${quote}」${tail}`;
+};
+
 export function replyPoolLeadSentence(records, question, keyword) {
   if (!usesReplyPool(question) || !Array.isArray(records)) return null;
   const mode = MODES.get(councilQaIntentPrefix(question));
@@ -58,12 +114,7 @@ export function replyPoolLeadSentence(records, question, keyword) {
     && typeof record.outcome === "string" && record.outcome.trim() !== ""
     && typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date));
 
-  const poolNames = new Set();
-  for (const record of records) {
-    if (record === null || typeof record !== "object" || record.kind !== "council_qa") continue;
-    for (const name of proposerNames(record)) poolNames.add(name);
-  }
-  const councilor = [...poolNames].find(name => compact.includes(name)) ?? null;
+  const councilor = councilorIn(records, compact);
   if (councilor !== null) {
     pool = pool.filter(record => proposerNames(record).includes(councilor));
     if (pool.length === 0) return null;
@@ -81,24 +132,8 @@ export function replyPoolLeadSentence(records, question, keyword) {
   }
   pool = [...byOutcome.values()];
 
-  const wantedRe = (() => {
-    const parts = [];
-    if (/數字/.test(compact)) parts.push(FIGURE_SOURCE);
-    if (/時程|進度/.test(compact)) parts.push(SCHEDULE_SOURCE);
-    return parts.length === 0 ? null : new RegExp(parts.map(source => `(?:${source})`).join("|"), "g");
-  })();
-  const figureStrings = outcome => {
-    if (wantedRe === null) return [];
-    wantedRe.lastIndex = 0;
-    const found = [], seen = new Set();
-    for (const match of outcome.matchAll(wantedRe)) {
-      if (seen.has(match[0])) continue;
-      seen.add(match[0]);
-      found.push(match[0]);
-      if (found.length >= 3) break;
-    }
-    return found;
-  };
+  const wantedRe = wantedReFor(compact);
+  const figureStrings = outcome => figureStringsOf(wantedRe, outcome);
   let noFigures = false;
   if (mode === "figures") {
     const matched = pool.filter(record => figureStrings(record.outcome.replace(/\s+/g, "")).length > 0);
@@ -156,28 +191,7 @@ export function replyPoolLeadSentence(records, question, keyword) {
       : `警察局${label}的答復中提到數字或時程的，本次查詢找到 ${n} 筆，由新到舊列出 ${shown.length} 筆：`)
     : `警察局${label}的答復，本次查詢找到 ${n} 筆，${mode === "how" ? "由新到舊" : "由舊到新"}列出 ${shown.length} 筆：`;
 
-  const item = ({ record, term }, excerptLimit, quoteLimit) => {
-    const name = typeof record.proposer === "string" ? record.proposer.trim().replace(/議員$/, "") : "";
-    const title = (typeof record.title === "string" ? record.title : "").trim();
-    const colon = title.indexOf("：");
-    const excerpt = (colon === -1 ? title : title.slice(colon + 1)).trim();
-    const who = typeof record.authority === "string" && record.authority.trim() !== "" ? record.authority.trim() : "警察局";
-    const outcome = record.outcome.replace(/\s+/g, "");
-    let quote, tail = "";
-    if (mode === "figures" && !noFigures) {
-      wantedRe.lastIndex = 0;
-      const match = wantedRe.exec(outcome);
-      quote = match === null
-        ? quoteFromStart(outcome, quoteLimit)
-        : quoteAround(outcome, Array.from(outcome.slice(0, match.index)).length, Array.from(match[0]).length, quoteLimit);
-      const strings = figureStrings(outcome);
-      if (strings.length > 0) tail = `，提到「${strings.join("」「")}」`;
-    } else {
-      const hit = firstMatch(outcome, terms.flatMap(term => [term, ...councilSynonyms(term)]));
-      quote = hit === null ? quoteFromStart(outcome, quoteLimit) : quoteAround(outcome, hit.index, hit.length, quoteLimit);
-    }
-    return `${term === undefined ? "" : `第${term}屆 `}${dayOf(record)} ${name !== "" ? `${name}議員問` : "被問到"}「${clipExcerpt(excerpt, excerptLimit)}」，${who}答「${quote}」${tail}`;
-  };
+  const item = (entry, excerptLimit, quoteLimit) => qaItemText(entry, excerptLimit, quoteLimit, { mode, noFigures, wantedRe, terms });
 
   let closing;
   if (mode === "how" || mode === "figures") {
@@ -235,4 +249,72 @@ export function applyReplyPool(sentences, pageRecords, pool, question, keyword, 
     extras.push(record);
   }
   return { sentences: [lead, scope, ...kept], extras };
+}
+
+// A reply question naming several council terms lists each term's own replies.
+// The term comes only from the searched date range, never from case_number.
+export function replyTermSentences(groups, question, keyword) {
+  if (!Array.isArray(groups)) return [];
+  const compact = typeof question === "string" ? question.replace(/\s+/g, "") : "";
+  const mode = MODES.get(councilQaIntentPrefix(question));
+  const councilor = councilorIn(
+    groups.flatMap(group => Array.isArray(group?.records) ? group.records : []), compact);
+  const terms = (typeof keyword === "string" ? keyword : "").split(/\s+/)
+    .filter(term => term !== "" && term.replace(/議員$/, "") !== councilor && !GENERIC_TERMS.has(term));
+  const label = terms.length > 0 ? `對「${terms.join("、")}」` : "";
+  const wantedRe = wantedReFor(compact);
+  const withReplies = [];
+  const sentences = groups.map(group => {
+    const { term, from, to, more } = group ?? {};
+    const seen = new Set();
+    let pool = [];
+    for (const record of Array.isArray(group?.records) ? group.records : []) {
+      if (record === null || typeof record !== "object" || record.kind !== "council_qa"
+        || !Number.isSafeInteger(record.id)
+        || typeof record.outcome !== "string" || record.outcome.trim() === ""
+        || typeof record.event_date !== "string" || !DATE_PREFIX.test(record.event_date)
+        || seen.has(record.id)) continue;
+      const day = record.event_date.slice(0, 10);
+      if (day < from || day > to) continue;
+      seen.add(record.id);
+      pool.push(record);
+    }
+    if (councilor !== null) pool = pool.filter(record => proposerNames(record).includes(councilor));
+    if (terms.length > 0) {
+      const topical = pool.filter(record => typeof record.title === "string"
+        && terms.every(term => [term, ...councilSynonyms(term)].some(word => record.title.includes(word))));
+      if (topical.length > 0) pool = topical;
+    }
+    const byOutcome = new Map();
+    for (const record of pool) {
+      const outcome = record.outcome.replace(/\s+/g, "");
+      const prev = byOutcome.get(outcome);
+      if (prev === undefined || dayOf(record) > dayOf(prev)) byOutcome.set(outcome, record);
+    }
+    pool = [...byOutcome.values()];
+    let noFigures = false;
+    if (mode === "figures") {
+      const matched = pool.filter(record => figureStringsOf(wantedRe, record.outcome.replace(/\s+/g, "")).length > 0);
+      if (matched.length > 0) pool = matched;
+      else noFigures = true;
+    }
+    if (pool.length === 0) {
+      return { text: `第${term}屆（${from} 至 ${to}）本站查不到警察局${label}的答復，不能據此認定這一屆警察局沒有答復。`, record_ids: [] };
+    }
+    withReplies.push(term);
+    const shown = [...pool].sort((a, b) => byDay(b, a)).slice(0, 3);
+    const n = pool.length;
+    const build = (excerptLimit, quoteLimit) =>
+      `第${term}屆（${from} 至 ${to}）警察局${label}的答復查到 ${n} 筆${more === true ? "以上" : ""}，由新到舊列出 ${shown.length} 筆：`
+      + shown.map(record => qaItemText({ record }, excerptLimit, quoteLimit, { mode, noFigures, wantedRe, terms })).join("；") + "。";
+    const seenIds = new Set();
+    const record_ids = shown.map(record => record.id).filter(id => !seenIds.has(id) && seenIds.add(id));
+    return finish(build(24, 40), build(40, 90), record_ids);
+  });
+  if (withReplies.length >= 2) {
+    sentences.push({ text: "說法是否改變，本站不判斷，請比對各筆官方原文。", record_ids: [] });
+  } else if (withReplies.length === 1) {
+    sentences.push({ text: `只有第${withReplies[0]}屆查得到答復，無法比對前後說法。`, record_ids: [] });
+  }
+  return sentences;
 }

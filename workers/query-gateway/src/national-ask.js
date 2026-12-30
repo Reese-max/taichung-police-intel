@@ -27,7 +27,7 @@ import { applyCouncilorAskedCountLead } from "./national-councilor-count-lead.js
 import { applyEarliestAskedLead } from "./national-earliest-lead.js";
 import { applyCatalogCouncilorLead, applyCatalogCouncilorRankLead, applyCatalogForecastLead } from "./national-catalog-councilor-lead.js";
 import { usesCouncilPool, applyCouncilPool } from "./national-council-pool.js";
-import { usesReplyPool, applyReplyPool } from "./national-reply-pool-lead.js";
+import { usesReplyPool, applyReplyPool, replyTermSentences } from "./national-reply-pool-lead.js";
 import { COUNCIL_TOPIC_TERMS, councilTopicTerms, mainCouncilTopic } from "./national-topic-terms.js";
 import { asciiDigits, explicitPeriod, stripExplicitPeriod } from "./national-asked-period.js";
 import { precinctsFromQuestion, stripPrecincts } from "./national-precinct.js";
@@ -1791,7 +1791,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     let councilTermsApplied = false;
     const councilTerms = councilScope && filters.kind === undefined && !/提案|議案|法案|修法/.test(question)
       && typeof filters.jurisdiction === "string" && filters.jurisdiction !== ""
-      && !asksAboutReply(question) && !asksTermGrowth(question)
+      && (!asksAboutReply(question) || usesReplyPool(question)) && !asksTermGrowth(question)
       ? askedCouncilTerms(question, filters.jurisdiction, taipeiDay()) : [];
     if (councilTerms.length >= 2) {
       const used = councilTerms.slice(-3);
@@ -1820,7 +1820,9 @@ export async function handleNationalAsk(request, env, responseJson) {
       }
       if (!aborted) {
         councilTermsApplied = true;
-        const termSentences = councilTermSentences(groups);
+        const termSentences = usesReplyPool(question)
+          ? replyTermSentences(groups, question, filters.q ?? "")
+          : councilTermSentences(groups);
         const omitted = councilTerms.slice(0, councilTerms.length - used.length);
         const kept = answer.sentences.filter(sentence =>
           (Array.isArray(sentence?.record_ids) && sentence.record_ids.length === 0)
@@ -1874,7 +1876,7 @@ export async function handleNationalAsk(request, env, responseJson) {
         }
       }
     }
-    if (councilScope && usesReplyPool(question)
+    if (!councilTermsApplied && councilScope && usesReplyPool(question)
       && typeof filters.jurisdiction === "string" && filters.jurisdiction !== "") {
       const seen = new Set(result.records.map(record => record?.id));
       const pool = [...result.records];
