@@ -10,6 +10,8 @@ import {
 } from "./national-forecast.js";
 import { FOLLOWUP_PHRASES, POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 import { classifyCommitment, excludedCommitmentNote } from "./national-commitment-kind.js";
+import { councilTopicTerms } from "./national-topic-terms.js";
+import { councilSynonyms } from "./national-synonyms.js";
 
 const FOLLOWUP_COMMITMENT_PREFIX = "答復中含會後追蹤承諾";
 const CASE_LIST_PREFIXES = Object.freeze([REASK_PREFIX, UNCLEAR_REPLY_PREFIX, IMPROVEMENT_PLEDGE_PREFIX, FOLLOWUP_COMMITMENT_PREFIX]);
@@ -18,6 +20,45 @@ const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 // Mirrors national-unclear-reply-lead.js
 const ANSWER_FIGURE_RE = /[0-9０-９]+(?:[.,，][0-9０-９]+)*(?:年底|年度|個月|年|月底|月|日|名|人|件|處|支|座|輛|部|萬|億|元|%|％)/;
 const DEFERRED_PHRASES = Object.freeze(["會後提供", "會後補充", "書面資料", "書面答復", "書面回復", "專案報告", "再了解", "再確認", "無法回答", "沒有資料", "手上沒有"]);
+const TRAFFIC_TERMS = ["違停", "違規停車", "酒駕", "酒測", "測速", "拖吊", "闖紅燈", "行人", "科技執法", "車禍", "飆車"];
+
+export function splitCasesByTopic(records, question) {
+  const topics = typeof question === "string" ? councilTopicTerms(question.replace(/\s+/g, "")) : [];
+  const kept = [], excluded = [];
+  const words = topics.flatMap(topic => [topic, ...councilSynonyms(topic), ...(topic === "交通" ? TRAFFIC_TERMS : [])]);
+  const phrases = [...FOLLOWUP_PHRASES, ...IMPROVEMENT_PLEDGE_PHRASES, ...UNCLEAR_REPLY_PHRASES, ...DEFERRED_PHRASES];
+  for (const record of records) {
+    const marker = "議員問警察局：";
+    const index = typeof record?.title === "string" ? record.title.indexOf(marker) : -1;
+    const matches = text => words.some(word => text.includes(word));
+    const outcome = typeof record?.outcome === "string" ? record.outcome.replace(/\s+/g, "") : "";
+    const relevant = topics.length === 0 || record?.kind !== "council_qa" || index === -1
+      || matches(record.title.slice(index + marker.length))
+      || outcome.split(/[。！？；!?;]/).some(sentence => matches(sentence) && phrases.some(phrase => sentence.includes(phrase)));
+    (relevant ? kept : excluded).push(record);
+  }
+  return { topics, kept, excluded };
+}
+
+export function topicScopedCase(records, question, prefix, build) {
+  if (!Array.isArray(records) || councilQaIntentPrefix(question) !== prefix || asksLatestFollowup(question)) return build(records);
+  const { topics, kept, excluded } = splitCasesByTopic(records, question);
+  if (!excluded.length) return build(records);
+  const topic = topics.join("、");
+  const note = `另有 ${excluded.length} 筆答復的質詢摘錄與承諾用語所在句子都沒有提到「${topic}」，主題可能不同，未列入。`;
+  const result = build(kept);
+  if (result !== null) return { ...result, text: result.text + note, ...(result.source_text !== undefined ? { source_text: result.source_text + note } : {}) };
+  const opening = prefix === UNCLEAR_REPLY_PREFIX ? `本次查詢查不到警察局對「${topic}」沒有明確答復的質詢。`
+    : prefix === REASK_PREFIX ? `本次查詢查不到警察局對「${topic}」承諾後，同一議員又再追問的紀錄。`
+      : `本次查詢查不到警察局針對「${topic}」的承諾。`;
+  return { text: opening + note, record_ids: [] };
+}
+
+export function dropCaseSentences(sentences, records, question, prefix) {
+  if (!Array.isArray(sentences) || !Array.isArray(records) || councilQaIntentPrefix(question) !== prefix
+    || asksLatestFollowup(question) || !splitCasesByTopic(records, question).excluded.length) return sentences;
+  return sentences.filter(sentence => !CASE_LIST_PREFIXES.some(item => typeof sentence?.text === "string" && sentence.text.startsWith(item)));
+}
 const DEFERRED_RE = /再查(?![獲緝扣處])/;
 const GENERIC_TERMS = new Set(["警察", "警政", "警局", "警員", "員警"]);
 const EXTRA_TOPIC_TERMS = Object.freeze(["宿舍", "科技執法", "交通", "志工"]);
@@ -227,10 +268,12 @@ export function councilCaseListSentence(records, question) {
   if (typeof question !== "string" || !Array.isArray(records)) return null;
   const prefix = councilQaIntentPrefix(question);
   if (!CASE_LIST_PREFIXES.includes(prefix) || asksLatestFollowup(question)) return null;
-  let eligible = eligibleOf(records);
-  const compact = question.replace(/\s+/g, "");
-  const councilor = eligible.map(entry => entry.name)
-    .find(name => name !== "" && compact.includes(name)) ?? null;
-  if (councilor !== null) eligible = eligible.filter(entry => entry.name === councilor);
-  return prefix === REASK_PREFIX ? reaskSentence(eligible) : listSentence(eligible, question, prefix);
+  return topicScopedCase(records, question, prefix, rows => {
+    let eligible = eligibleOf(rows);
+    const compact = question.replace(/\s+/g, "");
+    const councilor = eligible.map(entry => entry.name)
+      .find(name => name !== "" && compact.includes(name)) ?? null;
+    if (councilor !== null) eligible = eligible.filter(entry => entry.name === councilor);
+    return prefix === REASK_PREFIX ? reaskSentence(eligible) : listSentence(eligible, question, prefix);
+  });
 }

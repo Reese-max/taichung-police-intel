@@ -1,8 +1,13 @@
 import { councilQaIntentPrefix, asksLatestFollowup, meetingTypeFromQuestion } from "./national-forecast.js";
 import { FOLLOWUP_PHRASES } from "./national-answer.js";
 import { classifyCommitment, excludedCommitmentNote } from "./national-commitment-kind.js";
+import { topicScopedCase, dropCaseSentences } from "./national-council-case-list.js";
 
 export function followupCommitmentLeadSentence(records, question) {
+  return topicScopedCase(records, question, "答復中含會後追蹤承諾", rows => buildFollowupCommitmentLead(rows, question));
+}
+
+function buildFollowupCommitmentLead(records, question) {
   if (typeof question !== "string" || !Array.isArray(records)
     || councilQaIntentPrefix(question) !== "答復中含會後追蹤承諾" || asksLatestFollowup(question)) return null;
   const qa = records.filter(record => record !== null && typeof record === "object"
@@ -96,6 +101,7 @@ export function applyFollowupCommitmentLead(sentences, records, question) {
   if (!Array.isArray(sentences)) return sentences;
   const lead = followupCommitmentLeadSentence(records, question);
   if (lead === null) return sentences;
+  sentences = dropCaseSentences(sentences, records, question, "答復中含會後追蹤承諾");
   const first = sentences[0]?.text;
   if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) return [lead, ...sentences.slice(1)];
   return [lead, ...sentences];

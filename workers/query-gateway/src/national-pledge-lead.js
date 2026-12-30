@@ -1,7 +1,12 @@
 import { councilQaIntentPrefix, IMPROVEMENT_PLEDGE_PREFIX, IMPROVEMENT_PLEDGE_PHRASES, meetingTypeFromQuestion } from "./national-forecast.js";
 import { classifyCommitment, excludedCommitmentNote } from "./national-commitment-kind.js";
+import { topicScopedCase, dropCaseSentences } from "./national-council-case-list.js";
 
 export function improvementPledgeLeadSentence(records, question) {
+  return topicScopedCase(records, question, IMPROVEMENT_PLEDGE_PREFIX, rows => buildImprovementPledgeLead(rows, question));
+}
+
+function buildImprovementPledgeLead(records, question) {
   if (typeof question !== "string" || !Array.isArray(records) || councilQaIntentPrefix(question) !== IMPROVEMENT_PLEDGE_PREFIX) return null;
   const qa = records.filter(record => record !== null && typeof record === "object"
     && Number.isSafeInteger(record.id) && record.kind === "council_qa"
@@ -86,6 +91,7 @@ export function applyImprovementPledgeLead(sentences, records, question) {
   if (!Array.isArray(sentences)) return sentences;
   const lead = improvementPledgeLeadSentence(records, question);
   if (lead === null) return sentences;
+  sentences = dropCaseSentences(sentences, records, question, IMPROVEMENT_PLEDGE_PREFIX);
   const first = sentences[0]?.text;
   if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) return [lead, ...sentences.slice(1)];
   return [lead, ...sentences];
