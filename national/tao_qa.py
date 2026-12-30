@@ -38,7 +38,7 @@ def report_date(text):
         return None
 
 
-def _pairs(text):
+def _pairs(text, dropped=None):
     if not isinstance(text, str):
         raise ValueError("text must be a str")
     matches = list(MARKER_RE.finditer(text))
@@ -90,12 +90,12 @@ def _pairs(text):
             },
             run["answer_text"],
         )
-        for run in merge_qa_turns(turns)
+        for run in merge_qa_turns(turns, dropped=dropped)
     ]
 
 
-def parse_exchanges(text):
-    return [exchange for exchange, _ in _pairs(text)]
+def parse_exchanges(text, dropped=None):
+    return [exchange for exchange, _ in _pairs(text, dropped=dropped)]
 
 
 def followup_exchanges(text):
@@ -126,25 +126,32 @@ def _check_tycc_pdf_url(url):
         raise ValueError("url must be a tycc.gov.tw /upload/41/ PDF link")
 
 
-def report_qa_records(text, url):
-    """Loader-ready council_qa records for one Taoyuan police work-report PDF."""
+def report_qa_records(text, url, retracted=None):
+    """Loader-ready council_qa records for one Taoyuan police work-report PDF.
+
+    When `retracted` is a list it receives the external id of every run whose
+    question and reply could not be paired on-topic and of every skipped
+    exchange, so stored rows from earlier parses are withdrawn on re-read."""
     _check_tycc_pdf_url(url)
     if not isinstance(text, str):
         raise ValueError("text must be a str")
     event_date = report_date(text)
     url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()
+    prefix = "tao-qa:" + url_hash + ":"
+    dropped = []
     records = []
-    for exchange in parse_exchanges(text):
+    for exchange in parse_exchanges(text, dropped=dropped):
         councilor = exchange["councilor"].strip()
         question = exchange["question_excerpt"].strip()
         answer = exchange["answer_excerpt"].strip()
         answerer = exchange["answerer"].strip()
         if not councilor or not question or not answer:
+            dropped.append(exchange["turn_index"])
             continue
         records.append(
             {
                 "kind": "council_qa",
-                "external_id": "tao-qa:" + url_hash + ":" + str(exchange["turn_index"]),
+                "external_id": prefix + str(exchange["turn_index"]),
                 "title": councilor + "議員問警察局：" + question,
                 "case_number": TAO_QA_CASE_NUMBER,
                 "event_date": event_date,
@@ -154,32 +161,35 @@ def report_qa_records(text, url):
                 "official_url": url,
             }
         )
+    if isinstance(retracted, list):
+        retracted.extend(prefix + str(index) for index in dropped)
     return records
 
 
-def interpellation_qa_records(text, url):
+def interpellation_qa_records(text, url, retracted=None):
     """Loader-ready council_qa records holding only police answers from one
     Taoyuan 市政總質詢 PDF; excerpts are already capped at 120 chars by
-    `excerpt`."""
+    `excerpt`. `retracted` collects external ids as in report_qa_records."""
     _check_tycc_pdf_url(url)
     if not isinstance(text, str):
         raise ValueError("text must be a str")
     event_date = report_date(text)
     url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()
+    prefix = "tao-gi-qa:" + url_hash + ":"
+    dropped = []
     records = []
-    for exchange in parse_exchanges(text):
+    for exchange in parse_exchanges(text, dropped=dropped):
         councilor = exchange["councilor"].strip()
         question = exchange["question_excerpt"].strip()
         answer = exchange["answer_excerpt"].strip()
         answerer = exchange["answerer"].strip()
-        if "警察" not in answerer:
-            continue
-        if not councilor or not question or not answer:
+        if "警察" not in answerer or not councilor or not question or not answer:
+            dropped.append(exchange["turn_index"])
             continue
         records.append(
             {
                 "kind": "council_qa",
-                "external_id": "tao-gi-qa:" + url_hash + ":" + str(exchange["turn_index"]),
+                "external_id": prefix + str(exchange["turn_index"]),
                 "title": councilor + "議員問警察局：" + question,
                 "case_number": TAO_GI_QA_CASE_NUMBER,
                 "event_date": event_date,
@@ -189,6 +199,8 @@ def interpellation_qa_records(text, url):
                 "official_url": url,
             }
         )
+    if isinstance(retracted, list):
+        retracted.extend(prefix + str(index) for index in dropped)
     return records
 
 
