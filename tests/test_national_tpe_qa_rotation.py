@@ -99,6 +99,7 @@ class TpeDqQaRotationTests(unittest.TestCase):
         source = qa_source(copy.deepcopy(SOURCES["N-COUNCIL-TPE"]))
         adapter = TpeDqQaAdapter(
             source, session=Mock(headers={}), backfill=backfill, today=today)
+        adapter.RECENT_PAGES_PER_RUN = 0
         urls = []
         mapping = BODIES if bodies is None else bodies
 
