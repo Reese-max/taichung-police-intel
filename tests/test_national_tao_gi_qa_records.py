@@ -51,7 +51,7 @@ class InterpellationQaRecordsTests(unittest.TestCase):
                 "kind": "council_qa",
                 "external_id": "tao-gi-qa:"
                 + hashlib.sha256(URL.encode("utf-8")).hexdigest()
-                + ":0",
+                + ":2",
                 "title": "李家興議員問警察局：交通事故改善？",
                 "case_number": "市政總質詢",
                 "event_date": "2026-09-30",
