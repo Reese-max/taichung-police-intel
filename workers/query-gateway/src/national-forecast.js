@@ -1,4 +1,5 @@
 import { POLICE_SUBTOPIC_TERMS, FOLLOWUP_PHRASES } from "./national-answer.js";
+import { classifyCommitment, excludedCommitmentNote } from "./national-commitment-kind.js";
 
 export const FORECAST_NOTE = "排序只依本頁質詢問答的出現次數，不代表一定會被問；請以各紀錄官方連結查證原文。";
 export const COUNCILOR_NOTE = "只統計本頁列出的質詢問答，不代表該議員全部質詢紀錄；請以各紀錄官方連結查證原文。";
@@ -514,15 +515,14 @@ export function councilQaFollowupReaskSentence(records, options = {}) {
     && typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date));
   let commitments = qa
     .map(record => {
-      const compact = typeof record.outcome === "string" ? record.outcome.replace(/\s+/g, "") : "";
-      const phrases = FOLLOWUP_PHRASES.filter(phrase => compact.includes(phrase));
-      if (phrases.length === 0) return null;
+      const classified = classifyCommitment(record.outcome, FOLLOWUP_PHRASES);
+      if (classified === null || classified.kind !== "future") return null;
       const question = questionOf(record);
       return {
         record,
         name: record.proposer.trim(),
         day: record.event_date.slice(0, 10),
-        phrases,
+        phrases: classified.phrases,
         terms: POLICE_SUBTOPIC_TERMS.filter(term => question.includes(term)),
       };
     })
@@ -699,12 +699,11 @@ export function councilQaImprovementPledgeSentence(records, options = {}) {
     if (record === null || typeof record !== "object"
       || !Number.isSafeInteger(record.id) || record.kind !== "council_qa"
       || typeof record.outcome !== "string" || record.outcome.trim() === "") continue;
-    const compact = record.outcome.replace(/\s+/g, "");
-    const phrases = IMPROVEMENT_PLEDGE_PHRASES.filter(phrase => compact.includes(phrase));
-    if (phrases.length === 0) continue;
+    const classified = classifyCommitment(record.outcome, IMPROVEMENT_PLEDGE_PHRASES);
+    if (classified === null) continue;
     const day = typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date)
       ? record.event_date.slice(0, 10) : null;
-    kept.push({ record, phrases, day });
+    kept.push({ record, phrases: classified.phrases, kind: classified.kind, day });
   }
   const meetingType = typeof options?.meetingType === "string" ? options.meetingType.trim() : "";
   const councilor = typeof options?.councilor === "string" ? options.councilor.trim() : "";
@@ -728,8 +727,9 @@ export function councilQaImprovementPledgeSentence(records, options = {}) {
         : `只計案號含「${meetingType}」的紀錄，`;
     }
   }
-  if (scoped.length === 0) return null;
-  const ranked = [...scoped].sort((a, b) => {
+  const pledged = scoped.filter(entry => entry.kind === "future");
+  if (pledged.length === 0) return null;
+  const ranked = [...pledged].sort((a, b) => {
     if (a.day === null && b.day === null) return 0;
     if (a.day === null) return 1;
     if (b.day === null) return -1;
@@ -743,7 +743,7 @@ export function councilQaImprovementPledgeSentence(records, options = {}) {
       ? record.authority.trim() : "警察局";
     return `${day ?? "日期未標示"} ${asker}${who}答「${clip120(record.outcome.trim())}」（承諾用語：${phrases.join("、")}）`;
   });
-  const text = `${IMPROVEMENT_PLEDGE_PREFIX}的質詢問答 ${scoped.length} 筆（${scopeText}依日期由新到舊列前 ${shown.length} 筆，未標示日期者排在後面）：${items.join("；")}。${IMPROVEMENT_PLEDGE_NOTE}`;
+  const text = `${IMPROVEMENT_PLEDGE_PREFIX}的質詢問答 ${pledged.length} 筆（${scopeText}依日期由新到舊列前 ${shown.length} 筆，未標示日期者排在後面）：${items.join("；")}。${IMPROVEMENT_PLEDGE_NOTE}`;
   return { text, record_ids: shown.map(entry => entry.record.id) };
 }
 
@@ -816,9 +816,8 @@ export function councilQaLatestDaySentence(records, options = {}) {
         ? record.authority.trim() : "警察局";
       item += `，${who}答「${clip120(record.outcome.trim())}」`;
     }
-    const compact = typeof record.outcome === "string" ? record.outcome.replace(/\s+/g, "") : "";
-    const phrases = FOLLOWUP_PHRASES.filter(phrase => compact.includes(phrase));
-    if (phrases.length > 0) item += `（承諾用語：${phrases.join("、")}）`;
+    const classified = classifyCommitment(record.outcome, FOLLOWUP_PHRASES);
+    if (classified !== null && classified.kind === "future") item += `（承諾用語：${classified.phrases.join("、")}）`;
     return item;
   });
   const text = `${LATEST_DAY_PREFIX}${scoped ? `（只計${councilor}議員）` : ""}：${latestDay}${latestDayMeetingLabel(sameDay) || " "}共 ${sameDay.length} 筆${sameDay.length > 3 ? "（列前 3 筆）" : ""}：${items.join("；")}。${LATEST_DAY_NOTE}`;
@@ -857,13 +856,16 @@ export function councilQaLatestDayFollowupSentence(records, options = {}) {
     return day > max ? day : max;
   }, eligible[0].event_date.slice(0, 10));
   const sameDay = eligible.filter(record => record.event_date.slice(0, 10) === latestDay);
-  const pledged = sameDay
+  const classifieds = sameDay
     .filter(record => typeof record.outcome === "string" && record.outcome.trim() !== "")
-    .map(record => ({
-      record,
-      phrases: FOLLOWUP_PHRASES.filter(phrase => record.outcome.replace(/\s+/g, "").includes(phrase)),
-    }))
-    .filter(entry => entry.phrases.length > 0);
+    .map(record => ({ record, classified: classifyCommitment(record.outcome, FOLLOWUP_PHRASES) }))
+    .filter(entry => entry.classified !== null);
+  const excludedNote = excludedCommitmentNote(
+    classifieds.filter(entry => entry.classified.kind === "done").length,
+    classifieds.filter(entry => entry.classified.kind === "unclear").length);
+  const pledged = classifieds
+    .filter(entry => entry.classified.kind === "future")
+    .map(entry => ({ record: entry.record, phrases: entry.classified.phrases }));
   if (pledged.length > 0) {
     const shown = pledged.slice(0, 3);
     const items = shown.map(({ record, phrases }) => {
@@ -873,10 +875,10 @@ export function councilQaLatestDayFollowupSentence(records, options = {}) {
         ? record.authority.trim() : "警察局";
       return `${asker}問「${clip40(questionOf(record)) || "（無標題）"}」，${who}答「${clip120(record.outcome.trim())}」（承諾用語：${phrases.join("、")}）`;
     });
-    const text = `${LATEST_FOLLOWUP_PREFIX}${scoped ? `只計${councilor}議員，` : ""}${latestDay}${latestDayMeetingLabel(sameDay) || " "}共 ${sameDay.length} 筆質詢問答，其中 ${pledged.length} 筆答復含承諾用語${pledged.length > 3 ? "（列前 3 筆）" : ""}：${items.join("；")}。${LATEST_FOLLOWUP_NOTE}`;
+    const text = `${LATEST_FOLLOWUP_PREFIX}${scoped ? `只計${councilor}議員，` : ""}${latestDay}${latestDayMeetingLabel(sameDay) || " "}共 ${sameDay.length} 筆質詢問答，其中 ${pledged.length} 筆答復含承諾用語${pledged.length > 3 ? "（列前 3 筆）" : ""}：${items.join("；")}。${excludedNote}${LATEST_FOLLOWUP_NOTE}`;
     return { text, record_ids: shown.map(entry => entry.record.id) };
   }
-  const text = `${LATEST_FOLLOWUP_PREFIX}${scoped ? `只計${councilor}議員，` : ""}${latestDay}${latestDayMeetingLabel(sameDay) || " "}共 ${sameDay.length} 筆質詢問答，答復都沒有會後提供、書面資料等承諾用語。${LATEST_FOLLOWUP_NOTE}`;
+  const text = `${LATEST_FOLLOWUP_PREFIX}${scoped ? `只計${councilor}議員，` : ""}${latestDay}${latestDayMeetingLabel(sameDay) || " "}共 ${sameDay.length} 筆質詢問答，${excludedNote === "" ? "答復都沒有會後提供、書面資料等承諾用語。" : "沒有尚待追蹤的承諾。"}${excludedNote}${LATEST_FOLLOWUP_NOTE}`;
   return { text, record_ids: sameDay.slice(0, 3).map(record => record.id) };
 }
 
