@@ -30,6 +30,9 @@ export function describeFilters(filters) {
   if (typeof filters.precinct === "string" && filters.precinct) {
     parts.push(`分局「${filters.precinct}」`);
   }
+  if (typeof filters.district === "string" && filters.district) {
+    parts.push(`行政區「${filters.district}」`);
+  }
   const day = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
   const from = day(filters.from), to = day(filters.to);
   if (from && to) parts.push(`日期 ${from} 至 ${to}`);

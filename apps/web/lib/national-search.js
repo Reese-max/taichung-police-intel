@@ -68,6 +68,11 @@ const fail = code => { throw Object.assign(new Error(errorMessage(0, code)), { c
 const validExclusions = (values, count, length) => Array.isArray(values) && values.length >= 1 && values.length <= count
   && values.every(value => typeof value === "string" && value.trim() && !value.includes("\0") && [...value].length >= 2 && [...value].length <= length);
 
+function validDistricts(names) {
+  return Array.isArray(names) && names.length >= 1 && names.length <= 3
+    && names.every(name => typeof name === "string" && /^[一-鿿]{1,3}區$/.test(name));
+}
+
 export function buildSearchUrl(base, filters = {}, cursor = null) {
   if (!filters || typeof filters !== "object" || Array.isArray(filters)) fail("INVALID_ARGUMENTS");
   let url;
@@ -113,6 +118,10 @@ export function buildSearchUrl(base, filters = {}, cursor = null) {
   if (filters.meeting != null) {
     if (filters.scope !== "council" || !["general", "business"].includes(filters.meeting)) fail("INVALID_ARGUMENTS");
     url.searchParams.set("meeting", filters.meeting);
+  }
+  if (filters.districts != null) {
+    if (filters.scope !== "council" || !validDistricts(filters.districts)) fail("INVALID_ARGUMENTS");
+    for (const name of filters.districts) url.searchParams.append("district", name);
   }
   if (filters.precincts != null) {
     if (filters.scope !== "council" || !Array.isArray(filters.precincts)
@@ -257,7 +266,7 @@ export function validateAskResponse(json) {
     }
   }
   const result = { parser: json.parser, filters: json.filters, records, notice: json.notice, next_cursor, ...total, answer: validateAskAnswer(json.answer),
-    paging: { ...(json.scope === "council" ? { scope: "council", ...(["bill", "interpellation"].includes(json.council_type) ? { council_type: json.council_type } : {}), ...(["general", "business"].includes(json.meeting) ? { meeting: json.meeting } : {}), ...(typeof json.session === "string" && /^[1-9]\d?-[1-9]\d?-(regular|extra)$/.test(json.session) ? { session: json.session } : {}), ...(Array.isArray(json.precincts) && json.precincts.length >= 1 && json.precincts.length <= 3 && json.precincts.every(name => typeof name === "string" && /^[一-鿿]{2,7}分局$/.test(name)) ? { precincts: json.precincts } : {}), ...(json.bureau === "police" ? { bureau: "police" } : {}) } : {}), ...(json.filters.region === "six" ? { region: "six" } : {}) } };
+    paging: { ...(json.scope === "council" ? { scope: "council", ...(["bill", "interpellation"].includes(json.council_type) ? { council_type: json.council_type } : {}), ...(["general", "business"].includes(json.meeting) ? { meeting: json.meeting } : {}), ...(typeof json.session === "string" && /^[1-9]\d?-[1-9]\d?-(regular|extra)$/.test(json.session) ? { session: json.session } : {}), ...(Array.isArray(json.precincts) && json.precincts.length >= 1 && json.precincts.length <= 3 && json.precincts.every(name => typeof name === "string" && /^[一-鿿]{2,7}分局$/.test(name)) ? { precincts: json.precincts } : {}), ...(validDistricts(json.districts) ? { districts: json.districts } : {}), ...(json.bureau === "police" ? { bureau: "police" } : {}) } : {}), ...(json.filters.region === "six" ? { region: "six" } : {}) } };
   if (json.scope === "council") {
     for (const [field, count, length] of [["exclude", 20, 12], ["exclude_proposers", 5, 8]]) {
       if (validExclusions(json[field], count, length)) result.paging[field] = [...json[field]];
