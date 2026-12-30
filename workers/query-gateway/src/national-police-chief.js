@@ -145,7 +145,7 @@ export function stripChiefs(text, chiefs) {
     const forms = given !== ""
       ? [`${chief.name}(?:警察)?局長`, `${surname}(?:警察)?局長${given}`, `(?:警察)?局長${chief.name}`]
       : [`${chief.name}(?:警察)?局長`, `(?:警察)?局長${chief.name}`];
-    const pattern = new RegExp(`(?:警察局)?(?:前任|前|現任|時任)?(?:${forms.join("|")})(?:任內|時期|期間)?`, "g");
+    const pattern = new RegExp(`(?:前任|前|現任|時任)?(?:警察局)?(?:前任|前|現任|時任)?(?:${forms.join("|")})(?:任內|時期|期間)?`, "g");
     out = out.replace(pattern, "警察局");
     if (given !== "") out = out.split(chief.name).join("");
   }
