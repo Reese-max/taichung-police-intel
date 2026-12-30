@@ -46,25 +46,34 @@ export function sessionNeedle(session) {
   return `第${session.term}屆第${session.number}次${session.type === "regular" ? "定期" : "臨時"}`;
 }
 
-// Finds the one session phrase a question names, in whitespace-stripped coordinates.
-// Ambiguous questions (two 第N次, two relative forms, or explicit+relative) return null.
+// Finds the one session phrase a question names. Matching is whitespace-insensitive, but
+// phrase, start and end refer to the original text, so callers quote and strip what was
+// actually written. Ambiguous questions (two 第N次, two relative forms, or
+// explicit+relative) return null.
 function findSession(question) {
-  const text = question.replace(/\s+/g, "");
+  const positions = [];
+  for (let i = 0; i < question.length; i++) if (!/\s/.test(question[i])) positions.push(i);
+  const text = positions.map(i => question[i]).join("");
   if (EXCLUDED.test(text)) return null;
   if ([...text.matchAll(ORDINAL_RE)].length > 1) return null;
   const explicit = EXPLICIT_RE.exec(text);
   const relatives = [...text.matchAll(RELATIVE_RE)];
   if (relatives.length > 1 || (explicit !== null && relatives.length > 0)) return null;
+  const span = match => {
+    const start = positions[match.index], end = positions[match.index + match[0].length - 1] + 1;
+    return { start, end, phrase: question.slice(start, end) };
+  };
   if (explicit !== null) {
     const number = numeral(explicit[2]);
     const term = explicit[1] === undefined ? null : numeral(explicit[1]);
     if (!Number.isFinite(number) || (explicit[1] !== undefined && !Number.isFinite(term))) return null;
-    return { index: explicit.index, length: explicit[0].length,
-      asked: { phrase: explicit[0], relative: false, term, number, type: /臨時/.test(explicit[3]) ? "extra" : "regular" } };
+    const { start, end, phrase } = span(explicit);
+    return { start, end,
+      asked: { phrase, relative: false, term, number, type: /臨時/.test(explicit[3]) ? "extra" : "regular" } };
   }
   if (relatives.length === 1) {
-    const match = relatives[0];
-    return { index: match.index, length: match[0].length, asked: { phrase: match[0], relative: true } };
+    const { start, end, phrase } = span(relatives[0]);
+    return { start, end, asked: { phrase, relative: true } };
   }
   return null;
 }
@@ -78,10 +87,7 @@ export function stripCouncilSession(text) {
   if (typeof text !== "string") return text;
   const found = findSession(text);
   if (found === null) return text;
-  const positions = [];
-  for (let i = 0; i < text.length; i++) if (!/\s/.test(text[i])) positions.push(i);
-  const start = positions[found.index], end = positions[found.index + found.length - 1] + 1;
-  return text.slice(0, start) + text.slice(end);
+  return text.slice(0, found.start) + text.slice(found.end);
 }
 
 // The first 第N屆第N次定期/臨時 phrase in a stored label names its session; later 第N次
