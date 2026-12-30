@@ -41,6 +41,7 @@ import { asciiDigits, explicitPeriod, stripExplicitPeriod, relativeSpanRange, st
 import { splitFollowupPeriod, stripPeriods, relativeToNamedTerm, monthWithPreviousYear } from "./national-followup-period.js";
 import { addDistrictCity, districtsFromQuestion, stripDistricts, swapDistrict } from "./national-district.js";
 import { precinctsFromQuestion, stripPrecincts } from "./national-precinct.js";
+import { parseChiefLabel, chiefsFromQuestion, stripChiefs } from "./national-police-chief.js";
 import { namedCouncilCities, replaceCityLists, mergeCityAnswers } from "./national-named-cities.js";
 import { namedCouncilYears, replaceYearLists } from "./national-named-years.js";
 import { namedCouncilors, replaceCouncilorLists } from "./national-named-councilors.js";
@@ -1209,8 +1210,28 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     }
   }
   const sessionActive = sessionResolved?.status === "ok";
+  // 點名局長比照分局成為搜尋條件：官方議事錄的說話者標示存在 authority 欄，
+  // 先看這個縣市的質詢答復標示有沒有可解析的姓名；查庫失敗維持原行為。
+  let chiefs = [], answerers = [], unlabelledChiefNote = null;
+  if (councilScope && env.NATIONAL_DB && question.includes("局長")) {
+    const chiefCity = rulesFilters(resolvedQuestion).jurisdiction;
+    try {
+      const labelRows = await env.NATIONAL_DB.prepare(`SELECT DISTINCT authority FROM records WHERE kind = 'council_qa' AND authority LIKE '%局長%'${chiefCity ? " AND jurisdiction = ?" : ""} LIMIT 200`).bind(...(chiefCity ? [chiefCity] : [])).all();
+      if (labelRows?.success !== false && Array.isArray(labelRows?.results)) {
+        const labels = labelRows.results.map(row => row.authority).filter(value => typeof value === "string");
+        chiefs = chiefsFromQuestion(question, labels, { city: chiefCity });
+        if (chiefs.length > 0) {
+          if (labels.some(label => parseChiefLabel(label) !== null)) {
+            answerers = [...new Set(chiefs.flatMap(chief => chief.labels.length ? chief.labels : [`${chief.name}局長`]))].slice(0, 10);
+          } else if (typeof chiefCity === "string" && chiefs.some(chief => !chief.surnameOnly)) {
+            unlabelledChiefNote = `${chiefCity}的紀錄沒有標示答復人姓名，無法只列出「${chiefs.map(chief => `${chief.name}局長`).join("、")}」的答復，以下未依答復人篩選。`;
+          }
+        }
+      }
+    } catch { /* 查庫失敗就維持原解析，不改任何行為。 */ }
+  }
   // 會期取代屆期成為期間：組搜尋條件的文字先移除會期字眼，問句本身不改（standalone_question 保留）。
-  const forSearch = text => stripDistricts(sessionActive ? stripCouncilSession(text) : text, namedDistricts);
+  const forSearch = text => stripChiefs(stripDistricts(sessionActive ? stripCouncilSession(text) : text, namedDistricts), chiefs);
   // impliedDateRange 一律吃解析後的 filters.jurisdiction；呼叫方傳入 forSearch 後的問句文字。
   const impliedFiltersRange = (question, day, filters) => impliedDateRange(question, day, filters.jurisdiction);
 
@@ -1299,6 +1320,13 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
             if (!filters.topic && !filters.proposer) filters.topic = "police";
           }
         }
+        if (chiefs.length && typeof filters.q === "string") {
+          filters.q = stripChiefs(filters.q, chiefs);
+          if (!filters.q || /^(?:警察局|警局|警察局長|局長)$/.test(filters.q)) {
+            delete filters.q;
+            if (!filters.topic && !filters.proposer) filters.topic = "police";
+          }
+        }
         parser = { kind: "llm", model: parseModel }; }
       catch (error) {
         modelSnippet = error?.modelSnippet;
@@ -1363,6 +1391,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       for (const name of districts) url.searchParams.append("district", name);
     }
     if (options?.anyPrecinct !== true) for (const precinct of precincts) url.searchParams.append("precinct", precinct);
+    if (options?.anyAnswerer !== true) for (const answerer of answerers) url.searchParams.append("answerer", answerer);
     if (policeBureau && options?.anyBureau !== true) url.searchParams.set("bureau", "police");
     url.searchParams.set("limit", String(Number.isSafeInteger(options?.limit) && options.limit >= 1 ? options.limit : 20));
     if (typeof options?.cursor === "string") url.searchParams.set("cursor", options.cursor);
@@ -1768,7 +1797,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   } catch { source_synced = undefined; }
   const resultCouncilType = councilType === "interpellation" ? "interpellation"
     : councilType === "bill" && result.records.length > 0 && result.records.every(record => BILL_KINDS.includes(record.kind)) ? "bill" : null;
-  const answer = buildAskAnswer(result.records, { ...total, has_more: typeof result.next_cursor === "string", dropped_range: droppedRange, term_sorted: termSorted, filters: { ...filters, ...bothPlaces, ...(councilScope ? { scope: "council" } : {}), ...(resultCouncilType !== null ? { council_type: resultCouncilType } : {}), ...(districts.length ? { district: districts.join("、") } : {}), ...(precincts.length > 0 ? { precinct: precincts.join("、") } : {}) }, jurisdiction_counts: result.jurisdiction_counts, outside_range_counts: outsideRange, asks_interpellation: /質詢/.test(question), source_synced, meeting_type: meetingTypeFromQuestion(question), councilor: councilorName });
+  const answer = buildAskAnswer(result.records, { ...total, has_more: typeof result.next_cursor === "string", dropped_range: droppedRange, term_sorted: termSorted, filters: { ...filters, ...bothPlaces, ...(councilScope ? { scope: "council" } : {}), ...(resultCouncilType !== null ? { council_type: resultCouncilType } : {}), ...(districts.length ? { district: districts.join("、") } : {}), ...(precincts.length > 0 ? { precinct: precincts.join("、") } : {}), ...(answerers.length > 0 ? { answerer: chiefs.map(chief => `${chief.name}局長`).join("、") } : {}) }, jurisdiction_counts: result.jurisdiction_counts, outside_range_counts: outsideRange, asks_interpellation: /質詢/.test(question), source_synced, meeting_type: meetingTypeFromQuestion(question), councilor: councilorName });
   const countSentence = answer.sentences[0];
   const syncSentence = answer.sentences.find(sentence => typeof sentence?.text === "string" && sentence.text.startsWith("這些紀錄最近一次同步於")) ?? null;
   const forecast = councilQaTopicSentence(result.records, { councilor: councilorName, meetingType: meetingTypeFromQuestion(question) });
@@ -2499,6 +2528,35 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     } catch { /* A failed count keeps the plain note. */ }
     answer.sentences.splice(1, 0, { text, record_ids: [] });
   }
+  if (answerers.length > 0) {
+    const named = chiefs.map(chief => `${chief.name}局長`).join("、");
+    if (result.records.length === 0) {
+      let text = `本站查不到「${named}」符合條件的答復，因此不列出其他人的答復。`;
+      try {
+        const wideFilters = { ...filters };
+        if (typeof wideFilters.q === "string") {
+          const keyword = stripChiefs(wideFilters.q, chiefs);
+          if (keyword === "") delete wideFilters.q;
+          else wideFilters.q = keyword;
+        }
+        const anyAnswerer = await searchWith(wideFilters, undefined, { anyAnswerer: true });
+        if (anyAnswerer.ok) {
+          let found = await anyAnswerer.json();
+          if (!found.records.length && parser.kind === "rules" && typeof wideFilters.q === "string") {
+            found = (await rescueRuleKeyword(wideFilters, { anyAnswerer: true }))?.result ?? found;
+          }
+          if (Array.isArray(found.records) && found.records.length > 0) {
+            const n = Number.isSafeInteger(found.total) ? found.total : found.records.length;
+            text += `不限答復人時另有 ${n}${found.total_capped === true ? "+" : ""} 筆；要看請改問不限答復人。`;
+          }
+        }
+      } catch { /* A failed count keeps the plain note. */ }
+      answer.sentences.splice(1, 0, { text, record_ids: [] });
+    } else {
+      answer.sentences.splice(1, 0, { text: `只列出官方紀錄標示由「${named}」答復的質詢；只寫職稱、沒有寫姓名的答復未列入。${chiefs.some(chief => chief.surnameOnly) ? "官方紀錄只寫姓氏，無法確認是否為同一人。" : ""}`, record_ids: [] });
+    }
+  }
+  if (unlabelledChiefNote) answer.sentences.splice(1, 0, { text: unlabelledChiefNote, record_ids: [] });
   if (policeBureau) {
     let bureauSentence = null;
     const dqRows = result.records.filter(record => record?.source_id === "N-COUNCIL-TPE-DQ");
@@ -2523,7 +2581,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   }
   // A 質詢 question that still found nothing must say so and never list bills instead; when the same
   // conditions match bills (mostly undated, so the date range is dropped), only their count is reported.
-  if (councilType === "interpellation" && result.records.length === 0 && meeting === null && precincts.length === 0 && districts.length === 0) {
+  if (councilType === "interpellation" && result.records.length === 0 && meeting === null && precincts.length === 0 && districts.length === 0 && answerers.length === 0) {
     let text = "本站查不到符合條件的質詢紀錄，因此不列出議案。";
     if (filters.q !== undefined || filters.topic !== undefined || filters.proposer !== undefined) {
       try {
@@ -2585,7 +2643,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     }
   }
   if (plainTopicKeyword !== null && filters.q === plainTopicKeyword.topic) notice += ` 關鍵字「${plainTopicKeyword.original}」已改以主題「${plainTopicKeyword.topic}」查詢。`;
-  return reply(addExclusions({ parser, filters, standalone_question: question, records: responseRecords, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...(billSessionEmpty ? { total: responseRecords.length, total_capped: false } : total), ...(councilScope ? { scope: "council" } : {}), ...(resultCouncilType !== null ? { council_type: resultCouncilType } : {}), ...(meeting !== null ? { meeting } : {}), ...(sessionActive ? { session: sessionKey(sessionResolved.session) } : {}), ...(districts.length ? { districts } : {}), ...(precincts.length > 0 ? { precincts } : {}), ...(policeBureau ? { bureau: "police" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, exclusions, question), 200);
+  return reply(addExclusions({ parser, filters, standalone_question: question, records: responseRecords, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...(billSessionEmpty ? { total: responseRecords.length, total_capped: false } : total), ...(councilScope ? { scope: "council" } : {}), ...(resultCouncilType !== null ? { council_type: resultCouncilType } : {}), ...(meeting !== null ? { meeting } : {}), ...(sessionActive ? { session: sessionKey(sessionResolved.session) } : {}), ...(districts.length ? { districts } : {}), ...(precincts.length > 0 ? { precincts } : {}), ...(answerers.length > 0 ? { answerers } : {}), ...(policeBureau ? { bureau: "police" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, exclusions, question), 200);
 }
 
 export async function handleNationalAskUsage(request, env, responseJson) {
