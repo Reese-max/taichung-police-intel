@@ -98,6 +98,7 @@ class TxgQaAdapter(HttpAdapter):
         self.lookback_days = lookback_days
         self.backfill = backfill
         self.older_terms = older_terms
+        self.retracted_ids = []
         origin = urlsplit(source["endpoints"][0])
         self.origin = origin.scheme + "://" + origin.netloc
 
@@ -166,12 +167,20 @@ class TxgQaAdapter(HttpAdapter):
             return []
         # Only <=120-char excerpts survive in records; full paragraphs stay in memory only.
         paragraphs = self._paragraphs(detail["proceedingContents"])
-        return exchange_records(
+        dropped = []
+        records = exchange_records(
             {"proceedings_id": pid, "date": day,
              "session_display": text(detail, "sessionDisplay") or None,
              "meeting_type": meeting_type},
-            pair_police_exchanges(paragraphs) + topic_exchanges(paragraphs)
+            pair_police_exchanges(paragraphs, dropped=dropped)
+            + topic_exchanges(paragraphs)
             + unanswered_questions(paragraphs))
+        used = {record["external_id"] for record in records}
+        for index in dropped:
+            external_id = "txg-qa:" + pid + ":" + str(index)
+            if external_id not in used:
+                self.retracted_ids.append(external_id)
+        return records
 
     def _safe_meeting_records(self, pid, day):
         try:
@@ -193,6 +202,7 @@ class TxgQaAdapter(HttpAdapter):
         else:
             raise ValueError("invalid TXG QA resume cursor")
         self.warnings = []
+        self.retracted_ids = []
         window_days = (self.DAILY_LOOKBACK_DAYS
                        if cursor is None and not self.backfill
                        else self.lookback_days)

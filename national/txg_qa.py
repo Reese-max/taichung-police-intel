@@ -70,7 +70,7 @@ def _turns(paragraphs):
     return turns
 
 
-def pair_police_exchanges(paragraphs):
+def pair_police_exchanges(paragraphs, dropped=None):
     # A run: consecutive blocks belonging to one councilor or the police. A
     # different councilor or a non-questioning speaker (chair, other agencies)
     # ends the run, so one run covers one councilor's whole questioning.
@@ -83,7 +83,7 @@ def pair_police_exchanges(paragraphs):
             "answer_ordinal": run["answer_index"],
             "answer_excerpt": excerpt(run["answer_text"]),
         }
-        for run in merge_qa_turns(_turns(paragraphs))
+        for run in merge_qa_turns(_turns(paragraphs), dropped=dropped)
     ]
 
 
