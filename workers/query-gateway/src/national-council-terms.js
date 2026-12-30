@@ -9,6 +9,12 @@ const NUM_TOKEN = "[0-9]{1,2}|[一二三四五六七八九十]{1,3}";
 const RANGE_RE = new RegExp(`第(${NUM_TOKEN})屆?(?:到|至|~|～|-|－|—|–)(?:第)?(${NUM_TOKEN})屆`, "g");
 const LIST_RE = new RegExp(`第((?:${NUM_TOKEN})(?:(?:以及|和|與|及|或|、|，|,)(?:第)?(?:${NUM_TOKEN}))*)屆`, "g");
 const LIST_SEP = /以及|和|與|及|或|、|，|,/;
+// Repeated mentions each carry their own 屆 (「第三屆和第四屆」); the shared-屆
+// list above cannot see items after the first 屆, so scan 第N屆 separately.
+const REPEAT_RE = new RegExp(`第(${NUM_TOKEN})屆`, "g");
+// A separator plus N屆 following any 屆 belongs to the same term list
+// (「第3屆、4屆」), even when the item drops its 第.
+const NEXT_RE = new RegExp(`(?:以及|和|與|及|或|、|，|,)(?:第)?(${NUM_TOKEN})屆`, "g");
 const TWO_TERMS_RE = /(?:這|近|最近|過去)(?:兩|二|2)屆/;
 const PREV_TERM_RE = /(?:上|前)一?屆/;
 const CURR_TERM_RE = /本屆|今屆|這一?屆/;
@@ -53,6 +59,14 @@ export function askedCouncilTerms(question, jurisdiction, day) {
       if (Number.isFinite(n)) found.add(n);
     }
   }
+  for (const match of text.matchAll(REPEAT_RE)) {
+    const n = termNumber(match[1]);
+    if (Number.isFinite(n)) found.add(n);
+  }
+  for (const match of text.matchAll(NEXT_RE)) {
+    const n = termNumber(match[1]);
+    if (Number.isFinite(n)) found.add(n);
+  }
   if (current !== null) {
     if (TWO_TERMS_RE.test(text)) { found.add(current); found.add(current - 1); }
     if (PREV_TERM_RE.test(text)) found.add(current - 1);
@@ -75,6 +89,8 @@ export function stripCouncilTerms(question) {
   return question.replace(/\s+/g, "")
     .replace(RANGE_RE, "")
     .replace(LIST_RE, "")
+    .replace(REPEAT_RE, "")
+    .replace(NEXT_RE, "")
     .replace(/(?:這|近|最近|過去)(?:兩|二|2)屆/g, "")
     .replace(/(?:上|前)一?屆/g, "")
     .replace(/本屆|今屆|這一?屆/g, "")
