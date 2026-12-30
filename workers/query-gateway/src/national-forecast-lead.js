@@ -1,4 +1,4 @@
-import { councilQaIntentPrefix, BILL_REFERRAL_KINDS, LATEST_DAY_PREFIX, REPEAT_PREFIX, meetingTypeFromQuestion, asksLatestMeeting, asksLatestSession, asksTermGrowth, catalogMeetingKeywords, withoutReviewMeetings } from "./national-forecast.js";
+import { councilQaIntentPrefix, BILL_REFERRAL_KINDS, LATEST_DAY_PREFIX, REPEAT_PREFIX, meetingTypeFromQuestion, asksLatestMeeting, asksLatestSession, asksTermGrowth, catalogMeetingKeywords, withoutReviewMeetings, CATALOG_EVERY_DATE_PREFIX } from "./national-forecast.js";
 import { asksHowPoliceAnswered } from "./national-lead.js";
 import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 
@@ -536,10 +536,84 @@ export function applyCatalogLatestMeetingLead(sentences, records, question) {
   return [lead, ...sentences];
 }
 
+// Kaohsiung catalog titles open with the council session, e.g.
+// 第4屆第8次定期大會第23次會議--警消衛環部門業務報告與質詢.
+const CATALOG_SESSION_LABEL = /第[0-9一二三四五六七八九十]+屆第[0-9一二三四五六七八九十]+次(?:定期|臨時)大?會/;
+const CATALOG_DAY_WORDING = /每一?場|場場|每一?天|每日/;
+
+// A catalog session lead counts 會期, not days; the apply helpers use this to
+// drop the contradicting day-count sentence.
+export function isCatalogSessionLead(text) {
+  return typeof text === "string" && /^(?:本頁|本次查詢) \d+ 個會期（/.test(text);
+}
+
+// Session mode for repeat questions on catalog councils: one session's
+// 業務質詢 runs over several days, so a councilor counts once per 會期.
+function catalogEverySessionLead(pool, more) {
+  const sessions = new Map();
+  let unlabeled = 0;
+  for (const record of pool) {
+    if (record.session === null) {
+      unlabeled += 1;
+      continue;
+    }
+    const earliest = sessions.get(record.session);
+    if (earliest === undefined || record.day < earliest) sessions.set(record.session, record.day);
+  }
+  const ordered = [...sessions.entries()]
+    .sort((a, b) => a[1].localeCompare(b[1]) || a[0].localeCompare(b[0]))
+    .map(([label]) => label);
+  const counted = new Set(more ? ordered.slice(1) : ordered);
+  if (counted.size < 2) return null;
+  const labels = ordered.filter(label => counted.has(label));
+  const n = labels.length;
+  const first = labels[0];
+  const last = labels[n - 1];
+  const stats = new Map();
+  pool.forEach((record, index) => {
+    if (record.session === null || !counted.has(record.session)) return;
+    for (const name of record.names) {
+      let stat = stats.get(name);
+      if (stat === undefined) {
+        stat = { name, sessions: new Set(), latest: record.day, first: index };
+        stats.set(name, stat);
+      }
+      stat.sessions.add(record.session);
+      if (record.day > stat.latest) stat.latest = record.day;
+    }
+  });
+  const skipped = unlabeled > 0 ? `；另有 ${unlabeled} 筆未標示會期，未計入` : "";
+  const note = "；本站只收目錄資料，發言與答復內容請開官方原文查閱。";
+  let shownNames;
+  let text;
+  const every = [...stats.values()].filter(stat => stat.sessions.size === n);
+  if (every.length > 0) {
+    shownNames = every.slice(0, 40).map(stat => stat.name);
+    text = `本頁 ${n} 個會期（${first} 至 ${last}）每個會期都列名的議員：${shownNames.join("、")}${every.length > 40 ? `等 ${every.length} 位` : ""}${skipped}${note}`;
+  } else {
+    const shown = [...stats.values()]
+      .map(stat => ({ name: stat.name, count: stat.sessions.size, latest: stat.latest, first: stat.first }))
+      .sort((a, b) => b.count - a.count || b.latest.localeCompare(a.latest) || a.first - b.first)
+      .slice(0, 3);
+    shownNames = shown.map(group => group.name);
+    text = `本頁 ${n} 個會期（${first} 至 ${last}）沒有議員在每個會期都列名，列名會期最多的是${shown.map(group => `${group.name}（${group.count} 個會期）`).join("、")}${skipped}${note}`;
+  }
+  const shownSet = new Set(shownNames);
+  const seen = new Set();
+  const record_ids = [];
+  for (const record of pool) {
+    if (record.session === null || !counted.has(record.session)) continue;
+    if (seen.has(record.id) || !record.names.some(name => shownSet.has(name))) continue;
+    seen.add(record.id);
+    record_ids.push(record.id);
+  }
+  return { text, record_ids };
+}
+
 // Catalog-only repeat questions get a direct first sentence: councilors listed
 // on every meeting day in this page's transcript records (or the top three by
 // day count) — never record titles, per the Kaohsiung catalog rule.
-export function catalogEveryMeetingLeadSentence(records, question) {
+export function catalogEveryMeetingLeadSentence(records, question, { more = false } = {}) {
   if (typeof question !== "string" || !Array.isArray(records)) return null;
   const compact = question.replace(/\s+/g, "");
   if (councilQaIntentPrefix(question) !== REPEAT_PREFIX
@@ -558,7 +632,10 @@ export function catalogEveryMeetingLeadSentence(records, question) {
       .map(name => name.replace(/議員$/, ""))
       .filter(name => /^[\p{Script=Han}]{2,5}$/u.test(name)))];
     if (names.length === 0) continue;
-    eligible.push({ id: record.id, day: record.event_date.slice(0, 10), case_number: record.case_number, names });
+    const session = typeof record.title === "string"
+      ? (record.title.replace(/\s+/g, "").match(CATALOG_SESSION_LABEL)?.[0] ?? null)
+      : null;
+    eligible.push({ id: record.id, day: record.event_date.slice(0, 10), case_number: record.case_number, names, session });
   }
   const keywords = catalogMeetingKeywords(compact);
   let pool = eligible;
@@ -566,6 +643,11 @@ export function catalogEveryMeetingLeadSentence(records, question) {
     const typed = eligible.filter(record => typeof record.case_number === "string"
       && keywords.some(keyword => record.case_number.includes(keyword)));
     if (typed.length > 0) pool = typed;
+  }
+  const sessionLabels = new Set();
+  for (const record of pool) if (record.session !== null) sessionLabels.add(record.session);
+  if (sessionLabels.size >= 2 && !CATALOG_DAY_WORDING.test(compact)) {
+    return catalogEverySessionLead(pool, more);
   }
   const days = new Set(pool.map(record => record.day));
   if (days.size < 2) return null;
@@ -613,11 +695,15 @@ export function applyCatalogEveryMeetingLead(sentences, records, question) {
   if (!Array.isArray(sentences)) return sentences;
   const lead = catalogEveryMeetingLeadSentence(records, question);
   if (lead === null) return sentences;
-  const first = sentences[0]?.text;
+  const kept = isCatalogSessionLead(lead.text)
+    ? sentences.filter(sentence => typeof sentence?.text !== "string"
+        || !sentence.text.startsWith(CATALOG_EVERY_DATE_PREFIX))
+    : sentences;
+  const first = kept[0]?.text;
   if (typeof first === "string" && (first.startsWith("本頁有 ") || first.startsWith("相關紀錄"))) {
-    return [lead, ...sentences.slice(1)];
+    return [lead, ...kept.slice(1)];
   }
-  return [lead, ...sentences];
+  return [lead, ...kept];
 }
 
 const HISTORY_LISTING_REQUEST = /(?:質詢|提問|發言)(?:紀錄|記錄|內容|清單|列表|情形)|列出|整理|彙整|(?:問過|質詢過)(?:警察局|警局|警方)?的(?:事|題目|問題|議題)/;

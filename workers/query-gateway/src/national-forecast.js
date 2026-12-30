@@ -1113,9 +1113,14 @@ export function catalogMeetingKeywords(compact) {
 export function withoutReviewMeetings(records, question) {
   if (!Array.isArray(records) || typeof question !== "string") return records;
   if (!/業務質詢|部門質詢/.test(question.replace(/\s+/g, ""))) return records;
-  const filtered = records.filter(record =>
-    !(record !== null && typeof record === "object" && record.kind === "council_transcript"
-      && typeof record.title === "string" && record.title.includes("審查")));
+  const filtered = records.filter(record => {
+    if (record === null || typeof record !== "object" || record.kind !== "council_transcript"
+      || typeof record.title !== "string") return true;
+    if (record.title.includes("審查")) return false;
+    const cut = record.title.indexOf("--");
+    const tail = cut === -1 ? record.title : record.title.slice(cut + 2);
+    return !tail.includes("讀會") || tail.includes("質詢");
+  });
   if (!filtered.some(record => record !== null && typeof record === "object"
     && record.kind === "council_transcript")) return records;
   return filtered;
