@@ -17,7 +17,7 @@ const TAIL = "(?:\\s*(?:以來|起|迄今|至今))?(?:\\s*(?:期間|之間|為�
 const DATE = `(?:(?:民國\\s*)?${NUM}\\s*年\\s*${MON}\\s*月\\s*${DOM}\\s*日|${REL}\\s*${MON}\\s*月\\s*${DOM}\\s*日|${NUM}\\s*\\/\\s*${MON}\\s*\\/\\s*${DOM}|${NUM}\\s*-\\s*${MON}\\s*-\\s*${DOM})`;
 const TERM_LIST = `第\\s*${TOK}(?:\\s*(?:以及|和|與|及|、|，|,)\\s*(?:第\\s*)?${TOK})+\\s*屆`;
 const TERM = `第\\s*${TOK}\\s*屆`;
-const TERM_REL = `${RELATIVE_TERMS_SOURCE}|(?:上|前)一?屆|本屆|今屆|這一?屆`;
+const TERM_REL = `${RELATIVE_TERMS_SOURCE}|(?:上上|前前)一?屆|(?:上|前)一?屆|本屆|今屆|這一?屆`;
 const YEAR_SUFFIX = `(?:\\s*${MON}\\s*月)?(?:\\s*(?:[上下]半年|第\\s*[1-4一二三四]\\s*季|[Qq][1-4]))?`;
 const WHOLE = `(?:${NUM}\\s*年?|${REL}(?:度)?)\\s*(?:全年度|全年|整年)`;
 const YEAR = `(?:(?:民國\\s*)?${NUM}\\s*年|${REL})(?:度)?${YEAR_SUFFIX}`;
@@ -47,7 +47,7 @@ export function splitFollowupPeriod(text) {
   return { period: text.slice(index, index + hit.length), rest: text.slice(0, index) + text.slice(index + hit.length) };
 }
 
-const SESSION = "第\\s*(?:[0-9]{1,2}|[一二三四五六七八九十]{1,3})\\s*次(?:定期大會|定期會|臨時會)|上個會期|本會期|這個會期";
+const SESSION = "上上一?[個次]?(?:會期|定期會)|第\\s*(?:[0-9]{1,2}|[一二三四五六七八九十]{1,3})\\s*次(?:定期大會|定期會|臨時會)|上個會期|本會期|這個會期";
 
 // 移除問句裡所有期間寫法（連帶緊貼前面的「從／自／在」）與會期字眼：
 // 前一題的舊期間與舊會期不能和新期間合併。
@@ -75,11 +75,12 @@ export function stripPeriods(text) {
 // 點名包括第3、4屆這類並列寫法——前一題點了多屆或只說「這一屆」時維持原樣，
 // 由期間規則以今天為準。
 export function relativeToNamedTerm(period, previous) {
-  if (typeof period !== "string" || typeof previous !== "string" || !/^(?:上|前)一?屆$/.test(period)) return period;
+  if (typeof period !== "string" || typeof previous !== "string" || !/^(?:(?:上上|前前)|(?:上|前))一?屆$/.test(period)) return period;
   const named = namedTermNumbers(asciiDigits(previous));
   if (named.size !== 1) return period;
   const n = [...named][0];
-  return n >= 2 ? `第${n - 1}屆` : period;
+  const offset = /^(?:上上|前前)/.test(period) ? 2 : 1;
+  return n > offset ? `第${n - offset}屆` : period;
 }
 
 export function monthWithPreviousYear(period, previous) {
