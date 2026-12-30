@@ -2068,7 +2068,9 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
           && !text.startsWith("質詢問答（依日期由新到舊）：");
       });
     }
-    answer.sentences = leadTemplateAnswer(answer.sentences, leadRecords, [missingCouncilor, uncoveredNote, uncoveredCouncil], filters, question);
+    answer.sentences = topicScoped
+      ? leadTemplateAnswer(answer.sentences, leadRecords, [missingCouncilor, uncoveredNote, uncoveredCouncil], filters, question)
+      : leadTemplateAnswer(answer.sentences, result.records, [missingCouncilor, uncoveredNote, uncoveredCouncil], filters, question);
     answer.sentences = applyEarlierReplies(answer.sentences, result.records, question, filters);
     answer.sentences = applyEarlierFigures(answer.sentences, result.records, question);
     answer.sentences = applyOfficialLatestLead(answer.sentences, result.records);
@@ -2076,15 +2078,25 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     answer.sentences = applyLyInterpLatestLead(answer.sentences, result.records);
     answer.sentences = applyLyBillLatestLead(answer.sentences, result.records);
     answer.sentences = applyForecastLead(answer.sentences, result.records, question);
-    answer.sentences = applyCouncilorRankLead(answer.sentences, leadRecords, question);
-    answer.sentences = applyCouncilorRankExamples(answer.sentences, leadRecords, question);
+    answer.sentences = topicScoped
+      ? applyCouncilorRankLead(answer.sentences, leadRecords, question)
+      : applyCouncilorRankLead(answer.sentences, result.records, question);
+    answer.sentences = topicScoped
+      ? applyCouncilorRankExamples(answer.sentences, leadRecords, question)
+      : applyCouncilorRankExamples(answer.sentences, result.records, question);
     answer.sentences = applyBillResultLead(answer.sentences, result.records, question);
     answer.sentences = applyPendingReplyLead(answer.sentences, result.records, question);
-    answer.sentences = applyFollowupCommitmentLead(answer.sentences, leadRecords, question);
-    answer.sentences = applyReaskLead(answer.sentences, leadRecords, question);
+    answer.sentences = topicScoped
+      ? applyFollowupCommitmentLead(answer.sentences, leadRecords, question)
+      : applyFollowupCommitmentLead(answer.sentences, result.records, question);
+    answer.sentences = topicScoped
+      ? applyReaskLead(answer.sentences, leadRecords, question)
+      : applyReaskLead(answer.sentences, result.records, question);
     answer.sentences = applyLatestMeetingLead(answer.sentences, result.records, question);
     answer.sentences = applyCatalogLatestMeetingLead(answer.sentences, result.records, question);
-    answer.sentences = applyRepeatAskerLead(answer.sentences, leadRecords, question);
+    answer.sentences = topicScoped
+      ? applyRepeatAskerLead(answer.sentences, leadRecords, question)
+      : applyRepeatAskerLead(answer.sentences, result.records, question);
     answer.sentences = applyCatalogEveryMeetingLead(answer.sentences, result.records, question);
     answer.sentences = applyCatalogCouncilorLead(answer.sentences, result.records, question);
     answer.sentences = applyCatalogCouncilorRankLead(answer.sentences, result.records, question);
@@ -2094,8 +2106,12 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     answer.sentences = applyCouncilorAskedYesNoLead(answer.sentences, result.records, question);
     answer.sentences = applyCouncilorAskedCountLead(answer.sentences, result.records, question);
     answer.sentences = applyEarliestAskedLead(answer.sentences, result.records, question, typeof result.next_cursor === "string");
-    answer.sentences = applyUnclearReplyLead(answer.sentences, leadRecords, question);
-    answer.sentences = applyImprovementPledgeLead(answer.sentences, leadRecords, question);
+    answer.sentences = topicScoped
+      ? applyUnclearReplyLead(answer.sentences, leadRecords, question)
+      : applyUnclearReplyLead(answer.sentences, result.records, question);
+    answer.sentences = topicScoped
+      ? applyImprovementPledgeLead(answer.sentences, leadRecords, question)
+      : applyImprovementPledgeLead(answer.sentences, result.records, question);
     if (crossCityPooled === null) {
       answer.sentences = applyCrossCityLead(answer.sentences, result.records, question);
     } else {
