@@ -29,6 +29,7 @@ import { applyCatalogCouncilorLead, applyCatalogCouncilorRankLead, applyCatalogF
 import { usesCouncilPool, applyCouncilPool } from "./national-council-pool.js";
 import { usesReplyPool, applyReplyPool } from "./national-reply-pool-lead.js";
 import { COUNCIL_TOPIC_TERMS, councilTopicTerms, mainCouncilTopic } from "./national-topic-terms.js";
+import { asciiDigits, explicitPeriod, stripExplicitPeriod } from "./national-asked-period.js";
 
 export const MODEL = "MiniMax-M2.7";
 export const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
@@ -97,6 +98,9 @@ function taipeiDay() {
 
 export function impliedDateRange(question, day, jurisdiction, { vague = true } = {}) {
   if (typeof question !== "string") return {};
+  question = asciiDigits(question);
+  const stated = explicitPeriod(question, day);
+  if (stated !== null) return stated;
   const back = n => new Date(Date.parse(day + "T00:00:00Z") - n * 86400000).toISOString().slice(0, 10);
   const westernYear = value => { const n = Number(value); return n < 200 ? n + 1911 : n; };
   const Y = Number(day.slice(0, 4));
@@ -433,7 +437,7 @@ export function rulesFiltersWithPeriod(question, day) {
   const range = impliedDateRange(question, day, base.jurisdiction, { vague: false });
   if (range.from === undefined && range.to === undefined) return openPoliceTopicFilters(base, question);
   // 年份是期間而非關鍵字：重算前先移除，免得「2025 年」留在 q 裡
-  return openPoliceTopicFilters({ ...rulesFilters(question.replace(/(?<![0-9])(?:20\d{2}|1[01]\d)\s*年(?:度)?(?:\s*(?:1[0-2]|0?[1-9])\s*月)?/g, "")), ...range }, question);
+  return openPoliceTopicFilters({ ...rulesFilters(stripExplicitPeriod(question).replace(/(?<![0-9])(?:20\d{2}|1[01]\d)\s*年(?:度)?(?:\s*(?:1[0-2]|0?[1-9])\s*月)?/g, "")), ...range }, question);
 }
 
 export function openPoliceTopicFilters(filters, question) {
@@ -968,6 +972,8 @@ export async function handleNationalAsk(request, env, responseJson) {
         if (councilScope && !/提案|議案|法案|修法/.test(question)) {
           const askedTerms = askedCouncilTerms(question, filters.jurisdiction, day);
           if (askedTerms.length > 0) { filters.from = askedTerms[0].from; filters.to = askedTerms[askedTerms.length - 1].to; }
+          const stated = explicitPeriod(question, day);
+          if (stated !== null && stated.from !== undefined) { filters.from = stated.from; filters.to = stated.to; }
         }
         if (CROSS_COUNCIL.test(question)) delete filters.jurisdiction;
         if (/六都/.test(question)) filters.region = "six";
