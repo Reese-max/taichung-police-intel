@@ -1,6 +1,7 @@
 import { councilQaIntentPrefix, BILL_REFERRAL_KINDS, LATEST_DAY_PREFIX, REPEAT_PREFIX, meetingTypeFromQuestion, asksLatestMeeting, asksLatestSession, asksTermGrowth, catalogMeetingKeywords, withoutReviewMeetings, CATALOG_EVERY_DATE_PREFIX } from "./national-forecast.js";
 import { asksHowPoliceAnswered } from "./national-lead.js";
 import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
+import { councilTopicLabels, rankCouncilTopics } from "./national-topic-terms.js";
 
 const FORECAST_PREFIX = "依本頁質詢問答排序，議員較常問警察局的警政詞：";
 const GENERIC_TERMS = new Set(["警察", "警政", "警局", "警員", "員警"]);
@@ -73,15 +74,11 @@ export function forecastLeadSentence(records, question) {
       break;
     }
   }
-  const rank = pool => TERMS
-    .map(({ term, index }) => ({ term, index, count: pool.filter(record => record.title.includes(term)).length }))
-    .filter(entry => entry.count > 0)
-    .sort((a, b) => b.count - a.count || a.index - b.index);
   let pool = qa;
   if (councilor !== null) {
     pool = qa.filter(record => typeof record.proposer === "string" && record.proposer.includes(councilor));
   }
-  let ranked = rank(pool);
+  let ranked = rankCouncilTopics(pool);
   let fallbackName = null;
   let fallbackRecords = null;
   if (councilor !== null && ranked.length === 0) {
@@ -89,7 +86,7 @@ export function forecastLeadSentence(records, question) {
     fallbackRecords = pool;
     pool = qa;
     councilor = null;
-    ranked = rank(pool);
+    ranked = rankCouncilTopics(pool);
   }
   if (ranked.length === 0) return null;
   // A term every title shares (e.g. the searched topic) tops the ranking but
@@ -125,7 +122,7 @@ export function forecastLeadSentence(records, question) {
   const seen = new Set();
   const record_ids = [];
   for (const record of pool) {
-    if (seen.has(record.id) || !shownTerms.some(term => record.title.includes(term))) continue;
+    if (seen.has(record.id) || !shownTerms.some(term => councilTopicLabels(record.title).includes(term))) continue;
     seen.add(record.id);
     record_ids.push(record.id);
   }
@@ -141,7 +138,7 @@ export function forecastLeadSentence(records, question) {
   const latestDated = term => {
     let best = null;
     for (const record of pool) {
-      if (!record.title.includes(term) || day(record) === "") continue;
+      if (!councilTopicLabels(record.title).includes(term) || day(record) === "") continue;
       if (best === null || day(record) > day(best)) best = record;
     }
     return best;
@@ -789,10 +786,7 @@ export function councilorHistoryTopicsSentence(records, question) {
   const councilor = eligible.flatMap(record => record.names).find(name => compact.includes(name));
   if (councilor === undefined) return null;
   const pool = eligible.filter(record => record.names.includes(councilor));
-  const ranked = TERMS
-    .map(({ term, index }) => ({ term, index, count: pool.filter(record => record.title.includes(term)).length }))
-    .filter(entry => entry.count > 0)
-    .sort((a, b) => b.count - a.count || a.index - b.index);
+  const ranked = rankCouncilTopics(pool);
   if (ranked.length === 0) return null;
   const shown = ranked.slice(0, 3);
   const items = shown.map(({ term, count }) => `「${term}」${count} 筆`).join("、");
@@ -801,7 +795,7 @@ export function councilorHistoryTopicsSentence(records, question) {
   const seen = new Set();
   const record_ids = [];
   for (const record of pool) {
-    if (seen.has(record.id) || !shownTerms.some(term => record.title.includes(term))) continue;
+    if (seen.has(record.id) || !shownTerms.some(term => councilTopicLabels(record.title).includes(term))) continue;
     seen.add(record.id);
     record_ids.push(record.id);
   }

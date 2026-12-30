@@ -2,6 +2,7 @@ import { councilQaIntentPrefix, REPEAT_PREFIX, REASK_PREFIX, UNCLEAR_REPLY_PREFI
 import { asksHowPoliceAnswered } from "./national-lead.js";
 import { POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 import { councilorRankLeadSentence, councilorRankExamplesSentence, forecastLeadSentence, repeatAskerLeadSentence, catalogEveryMeetingLeadSentence, isCatalogSessionLead } from "./national-forecast-lead.js";
+import { COUNCIL_TOPIC_LABELS, councilTopicLabels } from "./national-topic-terms.js";
 import { reaskLeadSentence } from "./national-reask-lead.js";
 import { unclearReplyLeadSentence } from "./national-unclear-reply-lead.js";
 import { improvementPledgeLeadSentence } from "./national-pledge-lead.js";
@@ -60,10 +61,11 @@ function limitCitations(record_ids, pool, text) {
     .sort((a, b) => recordDay(b).localeCompare(recordDay(a)));
   const namePool = new Set();
   for (const record of pool) for (const name of proposerNames(record)) namePool.add(name);
-  const labels = [...new Set([...namePool, ...POLICE_SUBTOPIC_TERMS].filter(label => text.includes(label)))]
+  const labels = [...new Set([...namePool, ...POLICE_SUBTOPIC_TERMS, ...COUNCIL_TOPIC_LABELS].filter(label => text.includes(label)))]
     .sort((a, b) => text.indexOf(a) - text.indexOf(b));
   const matches = (record, label) => proposerNames(record).includes(label)
-    || (typeof record.title === "string" && record.title.includes(label));
+    || (typeof record.title === "string" && record.title.includes(label))
+    || councilTopicLabels(record.title).includes(label);
   const queues = labels.map(label => ({ taken: 0, items: candidates.filter(record => matches(record, label)) }));
   const picked = [];
   const pickedIds = new Set();
