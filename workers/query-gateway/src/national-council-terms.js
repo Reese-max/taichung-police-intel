@@ -126,6 +126,24 @@ export function relativeTermContext(question, jurisdiction, day) {
   return { current, from: `${2022 - 4 * (base - current)}-12-25` };
 }
 
+// Decides whether a relative phrase should count back from the previous term:
+// catalog-only kinds (transcript / written interpellation titles, dates and
+// councilors, no police reply) do not prove the new term has answers. `pin`
+// stays true while the new term has no council_qa row but the previous term
+// does; catalog-only cities like Kaohsiung keep the old any-row behaviour.
+export async function newTermStatus(db, { city, from, previousFrom, day, catalogCounts }) {
+  const grouped = await db.prepare("SELECT kind, COUNT(*) AS n FROM records WHERE jurisdiction = ? AND event_date >= ? AND event_date <= ? AND kind IN ('council_qa','council_transcript','council_written_interpellation') GROUP BY kind")
+    .bind(city, from, day).all();
+  const rows = Array.isArray(grouped?.results) ? grouped.results : [];
+  if (rows.length === 0) return { pin: true, catalog: 0 };
+  if (rows.some(row => row?.kind === "council_qa")) return { pin: false, catalog: 0 };
+  const catalog = rows.reduce((sum, row) => sum + Number(row?.n ?? 0), 0);
+  if (catalogCounts === true) return { pin: false, catalog };
+  const found = await db.prepare("SELECT 1 AS found FROM records WHERE jurisdiction = ? AND event_date >= ? AND event_date < ? AND kind = 'council_qa' LIMIT 1")
+    .bind(city, previousFrom, from).first();
+  return found ? { pin: true, catalog } : { pin: false, catalog };
+}
+
 // Rewrites relative term phrases into explicit term numbers counted back from
 // the previous term: 這兩屆 -> 第3屆、第4屆, 本屆 -> 第4屆 (when current is 5).
 // 上一屆/前屆 only pins when the same question also said 本屆 — decided from the
