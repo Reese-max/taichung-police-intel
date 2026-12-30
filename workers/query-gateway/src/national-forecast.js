@@ -1,5 +1,6 @@
 import { POLICE_SUBTOPIC_TERMS, FOLLOWUP_PHRASES } from "./national-answer.js";
 import { classifyCommitment, excludedCommitmentNote } from "./national-commitment-kind.js";
+import { councilTopicLabels, rankCouncilTopics } from "./national-topic-terms.js";
 
 export const FORECAST_NOTE = "排序只依本頁質詢問答的出現次數，不代表一定會被問；請以各紀錄官方連結查證原文。";
 export const COUNCILOR_NOTE = "只統計本頁列出的質詢問答，不代表該議員全部質詢紀錄；請以各紀錄官方連結查證原文。";
@@ -40,10 +41,7 @@ export function councilWrittenTopicSentence(records, options = {}) {
       scopeNote = `（只計${councilor}議員的 ${own.length} 筆）`;
     }
   }
-  const ranked = POLICE_SUBTOPIC_TERMS
-    .map((term, index) => ({ term, index, matches: pool.filter(record => record.title.trim().includes(term)) }))
-    .filter(entry => !["警察", "警政", "警局"].includes(entry.term) && entry.matches.length > 0)
-    .sort((a, b) => b.matches.length - a.matches.length || a.index - b.index);
+  const ranked = rankCouncilTopics(pool);
   if (ranked.length === 0) return null;
   const dayOf = record => typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date)
     ? record.event_date.slice(0, 10) : null;
@@ -70,7 +68,7 @@ export function councilWrittenTopicSentence(records, options = {}) {
     : `最常見的「${top.term}」最近一筆依據：${basisDay}「${title}」。`;
   const text = WRITTEN_TOPIC_PREFIX + scopeNote + items.join("、")
     + (ranked.length > 3 ? `等 ${ranked.length} 個詞` : "") + "。" + basisText + WRITTEN_TOPIC_NOTE;
-  const record_ids = [...new Set(pool.filter(record => shown.some(entry => record.title.trim().includes(entry.term)))
+  const record_ids = [...new Set(pool.filter(record => shown.some(entry => councilTopicLabels(record.title).includes(entry.term)))
     .map(record => record.id))];
   return { text, record_ids };
 }
@@ -134,10 +132,6 @@ export function councilQaTopicSentence(records, options = {}) {
     && Number.isSafeInteger(record.id) && record.kind === "council_qa");
   const councilor = typeof options?.councilor === "string" ? options.councilor.trim() : "";
   const meetingType = typeof options?.meetingType === "string" ? options.meetingType.trim() : "";
-  const rank = pool => POLICE_SUBTOPIC_TERMS
-    .map((term, index) => ({ term, index, matches: pool.filter(record => questionOf(record).includes(term)) }))
-    .filter(entry => entry.matches.length > 0)
-    .sort((a, b) => b.matches.length - a.matches.length || a.index - b.index);
   let pool = qa, scopeNote = "", scopedByCouncilor = false;
   if (councilor !== "") {
     const own = qa.filter(record => typeof record.proposer === "string" && record.proposer.includes(councilor));
@@ -147,10 +141,10 @@ export function councilQaTopicSentence(records, options = {}) {
       scopedByCouncilor = true;
     }
   }
-  let ranked = rank(pool);
+  let ranked = rankCouncilTopics(pool);
   if (meetingType !== "") {
     const typed = pool.filter(record => typeof record.case_number === "string" && record.case_number.includes(meetingType));
-    const typedRanked = rank(typed);
+    const typedRanked = rankCouncilTopics(typed);
     if (typedRanked.length > 0) {
       pool = typed;
       ranked = typedRanked;
@@ -195,8 +189,7 @@ export function councilQaTopicSentence(records, options = {}) {
   const record_ids = [];
   for (const record of pool) {
     if (seen.has(record.id)) continue;
-    const question = questionOf(record);
-    if (shownTerms.some(term => question.includes(term))) {
+    if (shownTerms.some(term => councilTopicLabels(record.title).includes(term))) {
       seen.add(record.id);
       record_ids.push(record.id);
     }

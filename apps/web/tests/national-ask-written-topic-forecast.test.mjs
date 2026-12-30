@@ -14,7 +14,7 @@ const records = [
 
 test("ranks written titles and optionally scopes to a councilor", () => {
   const unscoped = {
-    text: WRITTEN_TOPIC_PREFIX + "詐騙 2 筆（最近 2026-05-10）、員警 1 筆、監視器 1 筆（最近 2026-04-02）。最常見的「詐騙」最近一筆依據：2026-05-10「詐騙車手查緝成效」。" + WRITTEN_TOPIC_NOTE,
+    text: WRITTEN_TOPIC_PREFIX + "詐騙 2 筆（最近 2026-05-10）、監視器 1 筆（最近 2026-04-02）、超勤 1 筆。最常見的「詐騙」最近一筆依據：2026-05-10「詐騙車手查緝成效」。" + WRITTEN_TOPIC_NOTE,
     record_ids: [1, 2, 3, 6],
   };
   assert.deepEqual(councilWrittenTopicSentence(records), unscoped);

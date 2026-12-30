@@ -31,7 +31,7 @@ test("fallback keeps the dated basis in source_text", () => {
 });
 
 test("fallback counts every scoped record without a counted term", () => {
-  const F = { id: 6, kind: "council_qa", proposer: "陳美麗", title: "分局廳舍" };
+  const F = { id: 6, kind: "council_qa", proposer: "陳美麗", title: "分局預算" };
   const lead = forecastLeadSentence([A, B, C, D, E, F], QUESTION);
   assert.ok(lead.text.includes("陳美麗議員在本頁的 2 筆質詢標題"));
   assert.deepEqual(lead.record_ids.slice(-2), [5, 6]);
