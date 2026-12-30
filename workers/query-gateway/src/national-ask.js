@@ -661,11 +661,13 @@ function firstObject(content) {
 function validateFilters(content) {
   const data = JSON.parse(firstObject(content));
   for (const key of ["jurisdiction", "from", "to"]) if (data?.[key] === null || data?.[key] === "") delete data[key];
+  // 「警政」「治安」這類泛稱是主題而非關鍵字：模型可以只回 topic 不回 q，等同規則解析出的 topic: "police"。
+  const topicOnly = data?.topic === "police" && (typeof data?.q !== "string" || !data.q.trim());
   if (!data || typeof data !== "object" || Array.isArray(data)
-    || typeof data.q !== "string" || !data.q.trim() || data.q.trim().length > 50 || data.q.includes("\0")
+    || (!topicOnly && (typeof data.q !== "string" || !data.q.trim() || data.q.trim().length > 50 || data.q.includes("\0")))
     || (data.from !== undefined && !validDate(data.from)) || (data.to !== undefined && !validDate(data.to))
     || (data.from && data.to && data.from > data.to)) throw new Error("invalid output");
-  const parsed = rulesFilters(data.q, true);
+  const parsed = topicOnly ? { topic: "police" } : rulesFilters(data.q, true);
   if (!parsed.q && parsed.topic !== "police" && parsed.kind !== "stats_bulletin" && parsed.kind !== "police_press_release" && parsed.kind !== "fraud_statistic" && parsed.kind !== "dataset" && parsed.kind !== "police_law_order" && parsed.kind !== "police_law_draft" && parsed.kind !== "constitutional_judgment" && parsed.kind !== "constitutional_interpretation" && parsed.kind !== "cib_case_news") throw new Error("invalid output");
   const place = typeof data.jurisdiction === "string" ? data.jurisdiction.trim().replace(/^台/, "臺") : "";
   const jurisdiction = [place, `${place}市`, `${place}縣`].find(name => JURISDICTIONS.has(name));

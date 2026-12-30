@@ -95,7 +95,7 @@ test("later pages of a widened search stay untyped", async () => {
   };
   const originalFetch = globalThis.fetch, originalError = console.error;
   console.error = () => {};
-  globalThis.fetch = async () => Response.json({ choices: [{ message: { content: JSON.stringify({ q: "警政", jurisdiction: "桃園市" }) } }] });
+  globalThis.fetch = async () => Response.json({ choices: [{ message: { content: JSON.stringify({ topic: "police", jurisdiction: "桃園市" }) } }] });
   try {
     const result = await ask("桃園市議會的警政議案，議員最常問什麼？");
     assert.equal(result.council_type, undefined);
