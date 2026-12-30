@@ -8,7 +8,8 @@ from math import ceil
 
 from intel_v2 import http_fetch
 from national.tnn_list import list_proceedings_pdfs
-from national.tnn_qa import is_page_furniture_answer, proceedings_qa_records
+from national.tnn_qa import (is_mismatched_pair, is_page_furniture_answer,
+                             proceedings_qa_records)
 from .http import HttpAdapter
 
 QA_SOURCE_ID = "N-COUNCIL-TNN-QA"
@@ -95,7 +96,7 @@ class TnnQaAdapter(HttpAdapter):
     PDF_MAX_BYTES = 400 * 1024 * 1024
 
     def __init__(self, source, *, session=None, backfill=False, today=None,
-                 stored_outcomes=None):
+                 stored_outcomes=None, stored_titles=None):
         super().__init__(source, session=session)
         if type(backfill) is not bool:
             raise ValueError("backfill must be a bool")
@@ -105,6 +106,8 @@ class TnnQaAdapter(HttpAdapter):
         self.today = today
         self.stored_outcomes = ([] if stored_outcomes is None
                                 else list(stored_outcomes))
+        self.stored_titles = ({} if stored_titles is None
+                              else dict(stored_titles))
         self.retracted_ids = []
 
     def fetch(self, source, cursor):
@@ -124,6 +127,21 @@ class TnnQaAdapter(HttpAdapter):
             self.warnings.append(
                 f"TNN QA stored check: {len(self.stored_outcomes)} stored, "
                 f"{len(self.retracted_ids)} page header only")
+        # Stored pairs whose question and reply are on different topics are
+        # retracted the same way; no PDF download is needed for this check.
+        mismatched = 0
+        for external_id, outcome in self.stored_outcomes:
+            if (isinstance(external_id, str)
+                    and external_id.startswith("tnn-qa:")
+                    and external_id not in self.retracted_ids
+                    and is_mismatched_pair(
+                        self.stored_titles.get(external_id), outcome)):
+                self.retracted_ids.append(external_id)
+                mismatched += 1
+        if self.stored_titles:
+            self.warnings.append(
+                f"TNN QA stored check: {mismatched} question and reply on "
+                "different topics")
         response = self.response(LIST_URL, max_bytes=self.PAGE_MAX_BYTES)
         try:
             page = response.content.decode("utf-8-sig", errors="replace")
@@ -208,7 +226,8 @@ class TnnQaAdapter(HttpAdapter):
             # Parse outside the fetch try/except: a ValueError from
             # proceedings_qa_records is a record-parser failure, not a PDF
             # fetch failure, so it must not be mislabeled and skipped here.
-            found = proceedings_qa_records(pages, entry["url"])
+            found = proceedings_qa_records(
+                pages, entry["url"], retracted=self.retracted_ids)
             if not found:
                 self.warnings.append(
                     "TNN QA proceedings yielded no exchanges: " + entry["title"]

@@ -74,15 +74,29 @@ def _answer_body(turn):
 # subject. Deliberately narrower than QA_TOPIC_GROUPS: words such as 監視器,
 # 警力, 檢舉, 派出所, 裝備 and 巡邏 occur in replies on any subject.
 _TOPIC_FAMILIES = (
-    ("詐騙", "詐欺", "打詐"),
-    ("毒品", "毒駕"),
+    ("詐騙", "詐欺", "打詐", "防詐", "反詐"),
+    ("毒品", "毒駕", "唾液"),
     ("毒駕", "酒駕", "酒測", "酒後駕車", "科技執法", "測速", "違停",
      "違規停車", "拖吊", "交通事故", "車禍", "交通違規", "交通執法",
-     "闖紅燈", "行人", "噪音", "改裝車", "飆車"),
-    ("宿舍", "廳舍", "重建", "整建"),
+     "闖紅燈", "行人", "噪音", "改裝車", "飆車", "唾液"),
+    ("宿舍", "廳舍", "重建", "整建", "選址", "遷建",
+     "增設派出所", "設置派出所", "設立派出所"),
     ("竊盜", "失竊"),
     ("槍枝", "槍砲", "槍擊", "幫派", "黑道", "鬥毆"),
     ("家暴", "家庭暴力", "性侵", "跟騷", "跟蹤騷擾"),
+)
+
+# (question terms, reply terms): these words are too common in replies to be
+# topic families — 警力 and 交通 appear in answers on any subject — so they are
+# checked only from the question side. A reply that names a family but says
+# nothing about the asked topic is a mismatch.
+_ASKED_ONLY_TOPICS = (
+    (("警力", "員額", "缺額", "缺員", "編制", "人力"),
+     ("警力", "員額", "缺額", "缺員", "編制", "人力",
+      "補足", "分發", "招募", "特考")),
+    (("壅塞", "塞車", "車流", "交通疏導"),
+     ("壅塞", "塞車", "車流", "疏導", "交通", "路口", "號誌", "路段",
+      "違停", "違規停車", "拖吊")),
 )
 
 
@@ -101,7 +115,26 @@ def _shown_families(text):
 def _conflict(question, answer):
     asked = _shown_families(question)
     replied = _shown_families(answer)
-    return bool(asked) and bool(replied) and asked.isdisjoint(replied)
+    if asked:
+        return bool(replied) and asked.isdisjoint(replied)
+    if replied:
+        asked_only = [entry for entry in _ASKED_ONLY_TOPICS
+                      if any(term in "".join(excerpt_clean(question).split())
+                             for term in entry[0])]
+        if asked_only:
+            squashed = "".join(answer.split())
+            return not any(term in squashed for _, reply_terms in asked_only
+                           for term in reply_terms)
+    return False
+
+
+def topic_conflict(question, answer):
+    """_conflict() for two non-blank strings; False for anything else."""
+    if not isinstance(question, str) or not isinstance(answer, str):
+        return False
+    if not question.strip() or not answer.strip():
+        return False
+    return _conflict(question, answer)
 
 
 def _from_term(text, terms):
@@ -137,7 +170,8 @@ def _repair_pairing(before, answer_body):
                 _from_term(answer_body, terms))
     if before:
         nearest = before[-1]
-        if is_substantive(nearest["text"]) and not _families(nearest["text"]):
+        if (is_substantive(nearest["text"]) and not _families(nearest["text"])
+                and not _conflict(nearest["text"], answer_body)):
             return _skip_courtesy(nearest["text"]), answer_body
     return None
 
