@@ -140,7 +140,8 @@ class ChairHandoffAdapterTests(unittest.TestCase):
             [record["external_id"] for record in records],
             ["txg-qa:" + PID + ":2"])
         self.assertTrue(records[0]["outcome"])
-        self.assertEqual(adapter.retracted_ids, ["txg-qa:" + PID + ":0"])
+        self.assertEqual(adapter.retracted_ids,
+                         ["txg-qa:" + PID + ":0", "txg-qa:" + PID + ":9"])
 
     def test_empty_meeting_retracts_nothing(self):
         rows = [para(0, "主席", "開會")]

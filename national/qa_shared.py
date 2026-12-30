@@ -181,6 +181,31 @@ def mismatched_stored_ids(stored_outcomes, stored_titles, prefixes):
     return found
 
 
+def stale_document_ids(stored_outcomes, prefix, found_ids):
+    """Stored ids of one re-read document that the parse no longer produces.
+
+    stored_outcomes: list of (external_id, outcome) pairs; prefix: str the
+    document's ids start with; found_ids: iterable of the ids this re-read
+    produced. Returns the distinct str ids under prefix absent from
+    found_ids, in input order. An empty found_ids returns [] — an empty
+    parse must never delete anything — and a parse that lost more than
+    half the document's stored rows returns None: it is not trusted.
+    """
+    stored = []
+    seen = set()
+    for external_id, _ in stored_outcomes:
+        if (isinstance(external_id, str) and external_id.startswith(prefix)
+                and external_id not in seen):
+            seen.add(external_id)
+            stored.append(external_id)
+    found = set(found_ids)
+    if not found:
+        return []
+    if len(found) * 2 < len(stored):
+        return None
+    return [external_id for external_id in stored if external_id not in found]
+
+
 def _from_term(text, terms):
     """Text from the sentence holding the earliest term, or the cleaned text."""
     collapsed = clean_cjk_spaces(" ".join(text.split()))

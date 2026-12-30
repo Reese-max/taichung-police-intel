@@ -1,11 +1,13 @@
 """Taoyuan council police work-report and 市政總質詢 PDFs: emit council_qa records."""
 import copy
+import hashlib
 import io
 from datetime import date
 
 import requests
 
-from national.qa_shared import is_mismatched_pair, mismatched_stored_ids
+from national.qa_shared import (
+    is_mismatched_pair, mismatched_stored_ids, stale_document_ids)
 from national.tao_qa import (
     interpellation_qa_records,
     list_report_pdfs,
@@ -145,9 +147,30 @@ class TaoQaAdapter(HttpAdapter):
                 f"({type(error).__name__})")
             return None
 
+    def _retract_stale_rows(self, item, found):
+        """Withdraw stored rows of this PDF whose position the re-read no
+        longer produces; a parse that lost more than half the stored rows
+        is not trusted and withdraws nothing."""
+        kind = ("tao-qa:" if item["kind"] == "police_report"
+                else "tao-gi-qa:")
+        prefix = kind + hashlib.sha256(
+            item["url"].encode("utf-8")).hexdigest() + ":"
+        stale = stale_document_ids(
+            self.stored_outcomes, prefix,
+            [record["external_id"] for record in found])
+        if stale is None:
+            self.warnings.append(
+                "TAO QA re-read kept stored rows: " + str(len(found))
+                + " found for " + item["title"])
+            return
+        for external_id in stale:
+            if external_id not in self.retracted_ids:
+                self.retracted_ids.append(external_id)
+
     def _interpellation_records(self, text, item):
         found = interpellation_qa_records(
             text, item["url"], retracted=self.retracted_ids)
+        self._retract_stale_rows(item, found)
         self._gi_parsed += 1
         if found:
             self._gi_with_police += 1
@@ -250,6 +273,7 @@ class TaoQaAdapter(HttpAdapter):
                 continue
             found = report_qa_records(
                 text, item["url"], retracted=self.retracted_ids)
+            self._retract_stale_rows(item, found)
             if not found:
                 self.warnings.append(
                     "TAO QA report yielded no exchanges: " + item["title"])
@@ -333,6 +357,7 @@ class TaoQaAdapter(HttpAdapter):
                 if item["kind"] == "police_report":
                     found = report_qa_records(
                         text, item["url"], retracted=self.retracted_ids)
+                    self._retract_stale_rows(item, found)
                     if not found:
                         self.warnings.append(
                             "TAO QA report yielded no exchanges: "

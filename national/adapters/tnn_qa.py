@@ -1,5 +1,6 @@
 """Tainan council proceedings PDFs: download the newest regular-session 議事錄 and emit council_qa records."""
 import copy
+import hashlib
 import re
 import requests
 import tempfile
@@ -7,6 +8,7 @@ from datetime import date
 from math import ceil
 
 from intel_v2 import http_fetch
+from national.qa_shared import stale_document_ids
 from national.tnn_list import list_proceedings_pdfs
 from national.tnn_qa import (is_mismatched_pair, is_page_furniture_answer,
                              proceedings_qa_records)
@@ -228,6 +230,23 @@ class TnnQaAdapter(HttpAdapter):
             # fetch failure, so it must not be mislabeled and skipped here.
             found = proceedings_qa_records(
                 pages, entry["url"], retracted=self.retracted_ids)
+            # A re-read of this PDF replaces every stored row of it:
+            # page/index positions the parse no longer produces are stale
+            # and are withdrawn. A parse that lost more than half the
+            # PDF's stored rows is not trusted and withdraws nothing.
+            stale = stale_document_ids(
+                self.stored_outcomes,
+                "tnn-qa:" + hashlib.sha256(
+                    entry["url"].encode("utf-8")).hexdigest() + ":",
+                [record["external_id"] for record in found])
+            if stale is None:
+                self.warnings.append(
+                    "TNN QA re-read kept stored rows: " + str(len(found))
+                    + " found for " + entry["title"])
+            else:
+                for external_id in stale:
+                    if external_id not in self.retracted_ids:
+                        self.retracted_ids.append(external_id)
             if not found:
                 self.warnings.append(
                     "TNN QA proceedings yielded no exchanges: " + entry["title"]
