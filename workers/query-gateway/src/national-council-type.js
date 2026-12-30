@@ -27,6 +27,14 @@ export function councilRecordType(question) {
   return null;
 }
 
+// Taipei catalogs 警政衛生 written interpellations under one source: a question naming the police
+// filters out catalog rows already answered by another bureau. Words like 衛生 veto the reading.
+export function asksPoliceBureau(question) {
+  if (typeof question !== "string") return false;
+  const text = question.replace(/\s/g, "");
+  return /警察|警政|警局|警方|員警|警員|分局|派出所/.test(text) && !/衛生|環保|環境|消防|社會局|動保|長照|醫院|食安/.test(text);
+}
+
 // Bill titles rarely contain the bare word 警政/警察局 itself, so a generic police keyword searches the police topic.
 export function billPoliceTopic(filters, type) {
   if (type !== "bill" || filters.kind !== undefined || typeof filters.q !== "string" || !/^(?:警政|警察|警察局|警局|警方)$/.test(filters.q.trim())) return filters;

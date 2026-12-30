@@ -1,6 +1,6 @@
 import { councilSynonyms } from "./national-synonyms.js";
 import { billSessionRequest, fetchTxgPoliceBills, billSessionSentences } from "./national-bill-session.js";
-import { BILL_KINDS, INTERPELLATION_KINDS, COUNCIL_MEETINGS, billPoliceTopic, councilRecordType, councilMeeting } from "./national-council-type.js";
+import { BILL_KINDS, INTERPELLATION_KINDS, COUNCIL_MEETINGS, billPoliceTopic, councilRecordType, councilMeeting, asksPoliceBureau } from "./national-council-type.js";
 import { handleNational } from "./national.js";
 import { buildAskAnswer, POLICE_SUBTOPIC_TERMS } from "./national-answer.js";
 import { councilWrittenTopicSentence, councilQaTopicSentence, councilQaCouncilorSentence, councilQaAnswerTimelineSentence, councilQaRepeatSentence, councilQaFollowupReaskSentence, councilQaAnswerFiguresSentence, councilBillReferralSentence, councilCrossCityTermSentence, councilQaIntentPrefix, CROSS_CITY_PREFIX, councilQaUnclearReplySentence, UNCLEAR_REPLY_PREFIX, councilQaImprovementPledgeSentence, IMPROVEMENT_PLEDGE_PREFIX, councilCatalogSpeakerSentence, prioritizeCouncilQaSentences, promoteCouncilQaIntentSentence, txgBillReviewSession, councilBillReviewDatesSentence, asksTermGrowth, councilTermGrowthSentence, councilQaTermAnswerSentence, TERM_ANSWER_PREFIX, councilQaLatestDaySentence, LATEST_DAY_PREFIX, asksLatestFollowup, councilQaLatestDayFollowupSentence, meetingTypeFromQuestion, CROSS_CITY_JURISDICTIONS, asksLatestSession, councilCatalogEveryDateSentence } from "./national-forecast.js";
@@ -1044,9 +1044,16 @@ export async function handleNationalAsk(request, env, responseJson) {
   }
   const meeting = councilScope ? councilMeeting(question) : null;
   const precincts = councilScope ? precinctsFromQuestion(question) : [];
+  const policeBureau = councilScope && asksPoliceBureau(question);
   // Cursors from searches whose council_type was dropped: their next pages must stay untyped too.
   const widenedCursors = new Set();
+  // The retries below can end on a search whose arguments differ from `filters` (e.g. a proposer
+  // retry, or a count retry that dropped the meeting/precinct constraint); an unfiltered recount
+  // must repeat the last search actually run, sort and widening options included.
+  let finalSearch = { searchFilters: filters, sort: undefined, options: undefined };
   const searchWith = async (searchFilters, sort, options) => {
+    // Pool and prefetch pages (skipTotals) are auxiliary and never produce the listed result.
+    if (options?.skipTotals !== true) finalSearch = { searchFilters, sort, options };
     const url = new URL("/national/search", request.url);
     for (const [key, value] of Object.entries(searchFilters)) url.searchParams.set(key, value);
     if (typeof sort === "string") url.searchParams.set("sort", sort);
@@ -1055,6 +1062,7 @@ export async function handleNationalAsk(request, env, responseJson) {
     if (councilType !== null && !widened) url.searchParams.set("council_type", councilType);
     if (meeting !== null && options?.anyMeeting !== true) url.searchParams.set("meeting", meeting);
     if (options?.anyPrecinct !== true) for (const precinct of precincts) url.searchParams.append("precinct", precinct);
+    if (policeBureau && options?.anyBureau !== true) url.searchParams.set("bureau", "police");
     url.searchParams.set("limit", String(Number.isSafeInteger(options?.limit) && options.limit >= 1 ? options.limit : 20));
     if (typeof options?.cursor === "string") url.searchParams.set("cursor", options.cursor);
     if (!searchFilters.jurisdiction) url.searchParams.set("facet", "jurisdiction");
@@ -2027,6 +2035,28 @@ export async function handleNationalAsk(request, env, responseJson) {
     } catch { /* A failed count keeps the plain note. */ }
     answer.sentences.splice(1, 0, { text, record_ids: [] });
   }
+  if (policeBureau) {
+    let bureauSentence = null;
+    const dqRows = result.records.filter(record => record?.source_id === "N-COUNCIL-TPE-DQ");
+    if (dqRows.length > 0) {
+      let text = "臺北市議會把警政與衛生質詢編在同一類；官方已答復、但本站查不到警察局答復的質詢未列入。";
+      const unreplied = dqRows.filter(record => typeof record?.official_url !== "string" || !record.official_url.includes("/pdf/docReply.html?rid=")).length;
+      if (unreplied > 0) text += `其中 ${unreplied} 筆尚未見官方答復，看不出由哪個局處承辦，請以官方原文為準。`;
+      bureauSentence = { text, record_ids: [] };
+    } else if (result.records.length === 0 && filters.jurisdiction === "臺北市") {
+      try {
+        const anyBureau = await searchWith(finalSearch.searchFilters, finalSearch.sort, { ...finalSearch.options, anyBureau: true });
+        if (anyBureau.ok) {
+          const found = await anyBureau.json();
+          if (Array.isArray(found.records) && found.records.length > 0) {
+            const n = Number.isSafeInteger(found.total) ? found.total : found.records.length;
+            bureauSentence = { text: `本站查不到警察局承辦的符合紀錄；不限承辦局處時另有 ${n}${found.total_capped === true ? "+" : ""} 筆臺北市議會紀錄，未列入。`, record_ids: [] };
+          }
+        }
+      } catch { /* A failed count adds no note. */ }
+    }
+    if (bureauSentence !== null) answer.sentences.splice(1, 0, bureauSentence);
+  }
   const responseRecords = [...result.records, ...crossCityExtras, ...citedExtras, ...councilPoolExtras, ...billSessionExtras];
   if (councilScope && typeof filters.q === "string" && filters.q.trim()) {
     for (const term of filters.q.trim().split(/\s+/)) {
@@ -2044,7 +2074,7 @@ export async function handleNationalAsk(request, env, responseJson) {
       }
     }
   }
-  return reply({ parser, filters, standalone_question: question, records: responseRecords, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...(billSessionEmpty ? { total: responseRecords.length, total_capped: false } : total), ...(councilScope ? { scope: "council" } : {}), ...(resultCouncilType !== null ? { council_type: resultCouncilType } : {}), ...(meeting !== null ? { meeting } : {}), ...(precincts.length > 0 ? { precincts } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
+  return reply({ parser, filters, standalone_question: question, records: responseRecords, next_cursor: typeof result.next_cursor === "string" ? result.next_cursor : null, ...(billSessionEmpty ? { total: responseRecords.length, total_capped: false } : total), ...(councilScope ? { scope: "council" } : {}), ...(resultCouncilType !== null ? { council_type: resultCouncilType } : {}), ...(meeting !== null ? { meeting } : {}), ...(precincts.length > 0 ? { precincts } : {}), ...(policeBureau ? { bureau: "police" } : {}), ...(Array.isArray(result.jurisdiction_counts) ? { jurisdiction_counts: result.jurisdiction_counts } : {}), notice, answer }, 200);
 }
 
 export async function handleNationalAskUsage(request, env, responseJson) {
