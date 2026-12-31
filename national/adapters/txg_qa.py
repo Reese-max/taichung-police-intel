@@ -68,6 +68,14 @@ class TxgQaAdapter(HttpAdapter):
     SECOND_TERM_WINDOWS_PER_RUN modulo the window count. With 49
     windows and 3 per run, 17 consecutive daily runs cover the whole
     2nd term.
+    With first_term=True a daily run additionally walks the 1st
+    council term's transcripts (2011-12-30..2014-12-24), which no
+    window above ever reads: up to FIRST_TERM_WINDOWS_PER_RUN
+    OLDER_WINDOW_DAYS-day windows per run between FIRST_TERM_START
+    and the day before SECOND_TERM_START, chosen by
+    today.toordinal() * FIRST_TERM_WINDOWS_PER_RUN modulo the window
+    count. The range is 1,091 days, 37 windows of 30 days, so 13
+    consecutive daily runs cover the whole 1st term.
     The listing is filtered by keywordList=警察局 and by the list row's
     meetingTypeName before the meeting cap.
     """
@@ -96,10 +104,15 @@ class TxgQaAdapter(HttpAdapter):
     # windows at a time when second_term=True.
     SECOND_TERM_START = date(2014, 12, 25)
     SECOND_TERM_WINDOWS_PER_RUN = 3
+    # The 1st council term's transcripts run 2011-12-30..2014-12-24 and
+    # sit entirely before SECOND_TERM_START; daily runs walk them
+    # FIRST_TERM_WINDOWS_PER_RUN windows at a time when first_term=True.
+    FIRST_TERM_START = date(2011, 12, 30)
+    FIRST_TERM_WINDOWS_PER_RUN = 3
 
     def __init__(self, source, *, session=None, today=None, lookback_days=30,
                  backfill=False, older_terms=False, second_term=False,
-                 rotation_windows_per_run=1,
+                 first_term=False, rotation_windows_per_run=1,
                  stored_outcomes=None, stored_titles=None):
         super().__init__(source, session=session)
         if isinstance(lookback_days, bool) or not isinstance(lookback_days, int) \
@@ -120,11 +133,14 @@ class TxgQaAdapter(HttpAdapter):
             raise ValueError("older_terms must be a bool")
         if type(second_term) is not bool:
             raise ValueError("second_term must be a bool")
+        if type(first_term) is not bool:
+            raise ValueError("first_term must be a bool")
         self.today = today
         self.lookback_days = lookback_days
         self.backfill = backfill
         self.older_terms = older_terms
         self.second_term = second_term
+        self.first_term = first_term
         self.rotation_windows_per_run = rotation_windows_per_run
         self.stored_outcomes = ([] if stored_outcomes is None
                                 else list(stored_outcomes))
@@ -386,6 +402,11 @@ class TxgQaAdapter(HttpAdapter):
                     self.SECOND_TERM_START,
                     self.OLDEST_DATE - timedelta(days=1),
                     self.SECOND_TERM_WINDOWS_PER_RUN, "second-term", read_ids))
+            if self.first_term:
+                records.extend(self._walk_older(
+                    self.FIRST_TERM_START,
+                    self.SECOND_TERM_START - timedelta(days=1),
+                    self.FIRST_TERM_WINDOWS_PER_RUN, "first-term", read_ids))
             next_cursor = None
         else:
             previous = since - timedelta(days=1)

@@ -99,6 +99,15 @@
 - 議員 speaker 標籤形式 `X議員YYY`（例 `張廖議員乃綸`、`吳議員瓊華`、`曾議員朝榮`），`councilor_name` 接受；另見破損字形形式 `張議員?分`（2015-11-26、27 兩場皆見）與 `段議員緯?`（2015-11-26），`?` 取代原字。`councilor_name` 原本拒收，已擴充接受 `?`／`？` 字元。`主席(陳議員成添)`、`主席（尤議員碧鈴）` 等主席標籤仍歸 non-councilor。
 - 補充：另以 `keywordList=警察局` 探 2015-06-01..2015-06-30，回 `totalCount=90`、去重後 7 場全為市政總質詢（06-01、02、03、04、05、08、09）；抽查 2015-06-08（1,627 段）與 2015-06-09（957 段，第2屆第1次定期會）皆無警察局 speaker 標籤，`pair_police_exchanges` 各得 0 筆。
 
+### 臺中第1屆議事錄探測結果
+
+- 探測日：2026-12-31；本節數字以 4 次唯讀 GET 驗證（間隔 ≥3 秒），只用 `FrontList`／`FrontDetail`。
+- 採用的 30 天清單窗口：`FrontList?dateStart=2013-11-01&dateEnd=2013-11-30&keywordList=警察局&pageNumber=1&pageSize=1000` 回 200、`totalCount=159` 列（row 為段落層級）；去重後 11 場，其中 **10 場市政總質詢**（2013-11-07、08、11、12、13、14、15、18、19、20）與 1 場都發建設水利業務質詢。先探的 2013-05-01..2013-05-30 窗口回 `totalCount=36`、去重後 10 場皆為業務質詢或大會，無市政總質詢。
+- 從上述同一清單開啟的兩場市政總質詢（皆第1屆第6次定期會）：
+  - 2013-11-08，`https://yishi.tccc.gov.tw/meeting-records/4da4360a-c251-439f-8a66-32b79ebe0039`，801 段，`pair_police_exchanges` 得 **1** 筆；警察 speaker 標籤 `警察局刁局長建生`。
+  - 2013-11-13，`https://yishi.tccc.gov.tw/meeting-records/1f5585f2-2630-40d4-a629-099ffb0d2edd`，954 段，`pair_police_exchanges` 得 **3** 筆；警察 speaker 標籤同為 `警察局刁局長建生`。
+- 議員 speaker 標籤形式 `X議員YYY`（例 `曾議員朝榮`、`李議員天生`、`賴議員義鍠`），`councilor_name` 接受，這兩場未見破損字形；`主席（邱議員素貞）`、`主席（何議員敏誠）` 等主席標籤（全形括號）仍歸 non-councilor。第1屆所見標籤不需要 `councilor_name` 或 `is_police` 擴充。
+
 ---
 
 ## 二、高雄市議會（cissearch.kcc.gov.tw）
