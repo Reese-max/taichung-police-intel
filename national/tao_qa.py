@@ -32,11 +32,15 @@ MARKER_RE = re.compile(
 )
 # 市政總質詢 marker set: every bureau answer is a turn boundary so police
 # replies can be told apart from the 市長/處長/其他局處 turns around them.
+# Speaker names may hold CJK compatibility ideographs (黎/劉/李 in 第1屆
+# session volumes are U+F900 block), which the surname and label classes
+# therefore accept alongside 一-鿿.
 GI_MARKER_RE = re.compile(
     r"(?:^|(?<=[。！？；」]))[ 　\t]*"
-    r"(?:(?P<sur>" + SURNAME_PATTERN + r")議員(?P<given>[一-鿿]{1,3})問[:：]"
+    r"(?:(?P<sur>" + SURNAME_PATTERN + r"|[豈-﫿])議員"
+    r"(?P<given>[一-鿿豈-﫿]{1,3})問[:：]"
     r"|再問[:：]"
-    r"|(?P<label>[一-鿿]{0,8}(?:市長|局長|處長|隊長|科長|主任委員|主任|主委|所長|秘書長|執行長))答[:：])",
+    r"|(?P<label>[一-鿿豈-﫿]{0,8}(?:市長|局長|處長|隊長|科長|主任委員|主任|主委|所長|秘書長|執行長))答[:：])",
     re.MULTILINE,
 )
 
@@ -556,52 +560,93 @@ def report_pdf_records(items):
 # stored twice, so they are deliberately left out.
 VOLUME_SESSIONS = {(2, 7): 2022, (2, 8): 2022, (3, 1): 2023,
                    (3, 2): 2023, (3, 3): 2024}
+# The earlier regular sessions on the same mid=44 list, in the same
+# two-sessions-a-year pattern, taking police Q&A back to 2015.
+OLDER_VOLUME_SESSIONS = {(1, 1): 2015, (1, 2): 2015, (1, 3): 2016,
+                         (1, 4): 2016, (1, 5): 2017, (1, 6): 2017,
+                         (1, 7): 2018, (1, 8): 2018, (2, 1): 2019,
+                         (2, 2): 2019, (2, 3): 2020, (2, 4): 2020,
+                         (2, 5): 2021, (2, 6): 2021}
 
 _VOLUME_STEM_RE = re.compile(
-    r"^壹、第\s*([0-9]+)\s*屆第\s*([0-9]+)\s*次定期會")
+    r"^壹、第\s*([0-9一二三四五六七八九十]+)\s*屆第\s*([0-9一二三四五六七八九十]+)\s*次定期會")
+_VOLUME_CJK_NUM = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
+                   "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
+# 第1屆 volume text writes the ROC year with the compatibility ideograph
+# 年 (U+F9A6) instead of 年.
 _VOLUME_TAIL_DATE_RE = re.compile(
-    r"[（(]([0-9]{2,3})年([0-9]{1,2})月([0-9]{1,2})日[）)]$")
+    r"[（(]([0-9]{2,3})[年年]([0-9]{1,2})月([0-9]{1,2})日[）)]$")
 _VOLUME_TIME_DATE_RE = re.compile(
-    r"^(?:會議)?時間：(?:中華)?民國([0-9]{2,3})年([0-9]{1,2})月([0-9]{1,2})日")
+    r"^(?:會議)?時間：(?:中華)?民國([0-9]{2,3})[年年]([0-9]{1,2})月([0-9]{1,2})日")
 _VOLUME_PAGE_ONLY_RE = re.compile(r"[．.]*[0-9]+[．.]*")
 
 
-def list_session_volumes(page_html):
+def _volume_number(text):
+    """A session number written in Arabic or Chinese (1-10) numerals."""
+    if text.isdigit():
+        return int(text)
+    return _VOLUME_CJK_NUM.get(text)
+
+
+def list_session_volumes(page_html, sessions=None):
     """壹、第N屆第M次定期會 volume links of file.aspx?mid=44, in page order.
 
-    Only /upload/44/ PDF links on www.tycc.gov.tw whose (term, session) is in
-    VOLUME_SESSIONS are kept; 貳、/參、 volumes, 臨時會 volumes, other hosts
-    and duplicate URLs are dropped. Returned URLs are percent-encoded."""
+    Only /upload/44/ PDF or ZIP links on www.tycc.gov.tw whose (term,
+    session) is in `sessions` — VOLUME_SESSIONS when None — are kept;
+    貳、/參、 volumes, 臨時會 volumes, other hosts and duplicate URLs are
+    dropped. 第2屆第5次定期會 is published only as a ZIP of the session's
+    files, so both extensions count as the volume. The volume name is read
+    from the file name and, on older pages whose file names are bare
+    timestamps, from the link's title or text; term and session may be
+    Arabic or Chinese numerals. Returned URLs are percent-encoded."""
     if not isinstance(page_html, str):
         raise ValueError("page_html must be a str")
-    hrefs = re.findall(r"href\s*=\s*[\"']([^\"']+)[\"']", page_html,
-                       re.IGNORECASE)
+    wanted = VOLUME_SESSIONS if sessions is None else sessions
     results = []
     seen = set()
-    for value in hrefs:
-        value = html.unescape(value).strip()
+    for anchor in re.finditer(
+            r"<a\b([^>]*)>(.*?)</a>", page_html, re.IGNORECASE | re.DOTALL):
+        attrs, inner = anchor.group(1), anchor.group(2)
+        href = re.search(r"(?<![-\w])href\s*=\s*[\"']([^\"']+)[\"']",
+                         attrs, re.IGNORECASE)
+        if href is None:
+            continue
+        value = html.unescape(href.group(1)).strip()
         url = urljoin(TYCC_BASE + "/TC/", value)
         parts = urlsplit(url)
         if parts.scheme + "://" + parts.netloc != TYCC_BASE:
             continue
         path = unquote(parts.path)
         if not path.startswith("/upload/44/") or \
-                not path.lower().endswith(".pdf"):
+                not path.lower().endswith((".pdf", ".zip")):
             continue
         filename = path.rsplit("/", 1)[-1]
-        match = _VOLUME_STEM_RE.match(re.sub(r"^[0-9]+", "", filename))
+        title = re.sub(r"^[0-9]+", "", filename)
+        if title.lower().endswith((".pdf", ".zip")):
+            title = title[:-4]
+        match = _VOLUME_STEM_RE.match(title.strip())
         if match is None:
-            continue
-        term, session = int(match.group(1)), int(match.group(2))
-        if (term, session) not in VOLUME_SESSIONS:
+            title_attr = re.search(
+                r"(?<![-\w])title\s*=\s*[\"']([^\"']*)[\"']", attrs,
+                re.IGNORECASE)
+            title = (html.unescape(title_attr.group(1)).strip()
+                     if title_attr else "")
+            if not title:
+                title = html.unescape(
+                    re.sub(r"<[^>]+>", "", inner)).strip()
+            title = re.sub(r"^(?:pdf|zip)\s*", "", title,
+                           flags=re.IGNORECASE).strip()
+            match = _VOLUME_STEM_RE.match(title)
+            if match is None:
+                continue
+        term = _volume_number(match.group(1))
+        session = _volume_number(match.group(2))
+        if term is None or session is None or (term, session) not in wanted:
             continue
         encoded = TYCC_BASE + quote(unquote(parts.path), safe="/")
         if encoded in seen:
             continue
         seen.add(encoded)
-        title = re.sub(r"^[0-9]+", "", filename)
-        if title.lower().endswith(".pdf"):
-            title = title[:-4]
         results.append({"title": title.strip(), "term": term,
                         "session": session, "url": encoded})
     return results
@@ -621,10 +666,11 @@ def _check_tycc_volume_url(url):
             and not parts.query
             and not parts.fragment
             and unquote(parts.path).startswith("/upload/44/")
-            and parts.path.lower().endswith(".pdf")
+            and parts.path.lower().endswith((".pdf", ".zip"))
         )
     if not valid:
-        raise ValueError("url must be a tycc.gov.tw /upload/44/ PDF link")
+        raise ValueError(
+            "url must be a tycc.gov.tw /upload/44/ PDF or ZIP link")
 
 
 def _volume_heading_date(line, expected_year):
@@ -674,9 +720,12 @@ def volume_qa_records(pages, url, term, session, retracted=None):
         raise ValueError("pages must be a list of str") from None
     if any(not isinstance(page, str) for page in pages):
         raise ValueError("each page must be a str")
-    if (term, session) not in VOLUME_SESSIONS:
-        raise ValueError("(term, session) must be in VOLUME_SESSIONS")
-    expected_year = VOLUME_SESSIONS[(term, session)]
+    expected_year = VOLUME_SESSIONS.get(
+        (term, session), OLDER_VOLUME_SESSIONS.get((term, session)))
+    if expected_year is None:
+        raise ValueError(
+            "(term, session) must be in VOLUME_SESSIONS or "
+            "OLDER_VOLUME_SESSIONS")
     case_number = f"議事錄 第{term}屆第{session}次定期會"
     prefix = ("tao-vol-qa:"
               + hashlib.sha256(url.encode("utf-8")).hexdigest() + ":")
