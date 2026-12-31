@@ -14,6 +14,7 @@ from national.ntp_record import (enclosing_block, has_bureau_chief_label,
                                  police_deputy_names, record_qa_records,
                                  transcript_date, transcript_text,
                                  transcript_turns)
+from national.qa_shared import stale_document_ids
 from .ntp_catalog import INDEX_URL, catalog_source
 from .tnn_qa import pdf_pages
 from .http import HttpAdapter
@@ -112,6 +113,16 @@ class NtpRecordAdapter(HttpAdapter):
     its regular sessions are read from FOURTH_TERM_LIST_URL with the
     same per-run rotation, and a "NTP fourth-term transcripts read"
     warning is appended.
+    Each re-read transcript also withdraws its own stored rows the new
+    parse no longer produces: ids are positional
+    (ntp-rec:<agenda_id>:<first_index>[:<topic>]), so a parser fix or an
+    inserted paragraph would otherwise leave the old row beside the new
+    one. stale_document_ids compares self.stored_outcomes under the
+    transcript's prefix with the ids just parsed and the difference goes
+    to self.retracted_ids for the loader's delete path; a parse that lost
+    more than half of the transcript's stored rows is not trusted and
+    withdraws nothing with a "NTP re-read kept stored rows" warning, and
+    an empty parse or a failed fetch withdraws nothing either.
     """
 
     MAX_BOOKS = 8
@@ -126,7 +137,7 @@ class NtpRecordAdapter(HttpAdapter):
     PDF_MAX_BYTES = 20 * 1024 * 1024
 
     def __init__(self, source, *, session=None, today=None, older_terms=False,
-                 second_term=False):
+                 second_term=False, stored_outcomes=None):
         super().__init__(source, session=session)
         if today is not None and type(today) is not date:
             raise ValueError("today must be a date")
@@ -137,6 +148,9 @@ class NtpRecordAdapter(HttpAdapter):
         self.today = today
         self.older_terms = older_terms
         self.second_term = second_term
+        self.stored_outcomes = ([] if stored_outcomes is None
+                                else list(stored_outcomes))
+        self.retracted_ids = []
 
     def _read(self, url):
         response = self.response(url, max_bytes=self.PAGE_MAX_BYTES)
@@ -203,6 +217,7 @@ class NtpRecordAdapter(HttpAdapter):
         if cursor is not None:
             raise ValueError("NTP transcripts have no resume cursor")
         self.warnings = []
+        self.retracted_ids = []
         self.base_records = 0
         index_html = self._read(INDEX_URL)
         sessions = []
@@ -336,7 +351,26 @@ class NtpRecordAdapter(HttpAdapter):
             1 for turn in turns if turn["key"][0] == "councilor")
         if not chiefs and not deputies:
             stats["no_chief"] += 1
-        return record_qa_records(meeting, page, attendance)
+        found = record_qa_records(meeting, page, attendance)
+        # A re-read of this transcript replaces every stored row of it:
+        # positions the parse no longer produces are stale and are
+        # withdrawn through retracted_ids. A parse that lost more than
+        # half the transcript's stored rows is not trusted and withdraws
+        # nothing; an empty parse returns [] from the helper, so it
+        # withdraws nothing either.
+        stale = stale_document_ids(
+            self.stored_outcomes,
+            "ntp-rec:" + meeting["agenda_id"] + ":",
+            [record["external_id"] for record in found])
+        if stale is None:
+            self.warnings.append(
+                "NTP re-read kept stored rows: " + str(len(found))
+                + " found for " + meeting["url"])
+        else:
+            for external_id in stale:
+                if external_id not in self.retracted_ids:
+                    self.retracted_ids.append(external_id)
+        return found
 
     def _term_records(self, index_sessions, read_ids, term, list_url, label):
         """The `term`-th term walk: OLDER_BOOKS_PER_RUN regular sessions
