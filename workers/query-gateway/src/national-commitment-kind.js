@@ -8,6 +8,51 @@ const FUTURE_RE = /會後(?!已|有)|(?<!已|已經|業已)將(?!近|軍)|(?<!�
 
 const SENTENCE_SPLIT = /[。！？；!?;]/;
 const CLAUSE_SPLIT = /[，,]/;
+const PENDING_RES = [
+  /彙辦中/,
+  /(?:俟|(?<![期招接對優等不交])待).{0,30}[後再即另].{0,12}(?:回復|回覆|答復|答覆|函復|函覆|提供|說明|報告)/,
+  /(?:另案|另行|後續)再?(?:回復|回覆|答復|答覆|函復|函覆)/,
+];
+
+// A reply that is still being prepared (「彙辦中」「俟彙整後回復」「另案函復」)
+// means the bureau still owes the councilor something; already-delivered
+// clauses before it do not close it, a delivered clause after it does.
+export function pendingReplyMatch(outcome) {
+  if (typeof outcome !== "string") return null;
+  const compact = outcome.replace(/\s+/g, "");
+  if (compact === "") return null;
+  for (const sentence of compact.split(SENTENCE_SPLIT)) {
+    if (sentence === "") continue;
+    const clauses = [];
+    let pos = 0;
+    for (const text of sentence.split(CLAUSE_SPLIT)) {
+      clauses.push({ text, start: pos, end: pos + text.length });
+      pos += text.length + 1;
+    }
+    const candidates = [];
+    for (const re of PENDING_RES) {
+      for (const match of sentence.matchAll(new RegExp(re.source, "g"))) {
+        candidates.push({ index: match.index, text: match[0] });
+      }
+    }
+    candidates.sort((a, b) => a.index - b.index);
+    for (const candidate of candidates) {
+      if (/已|業經/.test(candidate.text)) continue;
+      const index = clauses.findIndex(clause => candidate.index >= clause.start && candidate.index < clause.end);
+      const delivered = index !== -1 && clauses.slice(index + 1).some(clause => DELIVERED_RE.test(clause.text));
+      if (!delivered) return candidate.text;
+    }
+  }
+  return null;
+}
+
+export function classifyTracked(outcome, phrases) {
+  const base = classifyCommitment(outcome, phrases);
+  const pending = pendingReplyMatch(outcome);
+  if (pending === null) return base;
+  if (base !== null && base.kind === "future") return { kind: "future", phrases: [...base.phrases, pending] };
+  return { kind: "future", phrases: [pending] };
+}
 
 export function classifyCommitment(outcome, phrases) {
   if (typeof outcome !== "string" || !Array.isArray(phrases)) return null;
