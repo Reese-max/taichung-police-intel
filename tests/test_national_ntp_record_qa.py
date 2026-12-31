@@ -405,7 +405,7 @@ class NationalSyncNtpRecordTests(unittest.TestCase):
              "N-COUNCIL-NWT-REC", "--dry-run"])
         self.assertEqual(code, 0)
         kwargs = constructor.call_args.kwargs
-        self.assertEqual(set(kwargs), {"today"})
+        self.assertEqual(set(kwargs), {"today", "older_terms"})
         self.assertIs(type(kwargs["today"]), date)
         self.assertNotIn("N-COUNCIL-NWT-REC", self.cli.PAUSED_SOURCES)
         self.assertIn("N-COUNCIL-NWT-QA", self.cli.PAUSED_SOURCES)
