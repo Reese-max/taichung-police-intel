@@ -5,9 +5,18 @@ import re
 from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
 from national.ntp_annex import GUID_RE, LINK_RE, NTPBOOK_BASE, TAG_RE
-from national.qa_shared import SURNAME_PATTERN, excerpt_clean, merge_qa_turns
+from national.qa_shared import (
+    QA_TOPIC_GROUPS,
+    SURNAME_PATTERN,
+    clean_cjk_spaces,
+    excerpt_clean,
+    merge_qa_turns,
+    topic_conflict,
+    topic_qa_turns,
+)
 
 RECORD_PATH = "/Home/BookAgenda/ViewRecord"
+MAX_EXTRA_TOPICS = 6
 
 # The 2026-12-31 probe in docs/govintel/COUNCIL_PREP_SOURCES.md
 # 「新北會議紀錄文字版探測結果」 confirms the official 摘要紀錄 lists
@@ -280,6 +289,115 @@ def transcript_turns(text, chiefs):
     return turns
 
 
+_HANDOFF_TITLES = ("議長", "市長", "秘書長")
+
+
+def _drop_handoffs(turns):
+    """Drop `other` groups that are only a chair/mayor hand-off to the police.
+
+    A maximal group of consecutive `other` turns is removed only when it
+    sits directly between a councilor turn and a police turn, every speaker
+    in it (whitespace removed) is 主席 or carries 議長/市長/秘書長, and
+    every text is at most 40 whitespace-free characters. Any other `other`
+    turn stays, so another bureau's reply still ends the questioning and
+    its question can never be paired with a police reply.
+    """
+    kept = []
+    index = 0
+    while index < len(turns):
+        if turns[index]["key"][0] != "other":
+            kept.append(turns[index])
+            index += 1
+            continue
+        end = index
+        while end < len(turns) and turns[end]["key"][0] == "other":
+            end += 1
+        group = turns[index:end]
+        if (index > 0 and turns[index - 1]["key"][0] == "councilor"
+                and end < len(turns) and turns[end]["key"][0] == "police"
+                and all(
+                    (speaker := "".join(turn["speaker"].split())) == "主席"
+                    or any(title in speaker for title in _HANDOFF_TITLES)
+                    for turn in group)
+                and all(len("".join(turn["text"].split())) <= 40
+                        for turn in group)):
+            index = end
+        else:
+            kept.extend(group)
+            index = end
+    return kept
+
+
+def extra_topic_exchanges(turns, main_runs):
+    """One extra exchange per additional police topic a councilor raises.
+
+    turns: transcript_turns output; main_runs: the merge_qa_turns(
+    other_breaks=False) result already stored. Works on copies whose text
+    has CJK line-wrap spaces removed (監視\\n器 -> 監視器); the input turns
+    are never mutated. Candidates are every merge_qa_turns item of the
+    hand-off-free turns, then every topic_qa_turns item; each councilor
+    keeps one covered set of QA_TOPIC_GROUPS for the whole transcript,
+    seeded from that councilor's main_runs excerpts, and yields at most
+    MAX_EXTRA_TOPICS items.
+    """
+    kept = _drop_handoffs([
+        {**turn, "text": clean_cjk_spaces(" ".join(turn["text"].split()))}
+        for turn in turns
+    ])
+    main_answers = {}
+    covered = {}
+    for run in main_runs:
+        main_answers.setdefault(run["councilor"], set()).add(
+            run["answer_index"])
+        seen = covered.setdefault(run["councilor"], set())
+        for text in (excerpt_clean(run["question_text"]),
+                     excerpt_clean(run["answer_text"])):
+            seen.update(
+                number for number, group in enumerate(QA_TOPIC_GROUPS)
+                if any(term in text for term in group))
+    results = []
+    extras = {}
+    for item in list(merge_qa_turns(kept)) + list(topic_qa_turns(kept)):
+        councilor = item["councilor"]
+        if extras.get(councilor, 0) >= MAX_EXTRA_TOPICS:
+            continue
+        question = excerpt_clean(item["question_text"])
+        answer = excerpt_clean(item["answer_text"])
+        if (not question.strip() or not answer.strip()
+                or topic_conflict(question, answer)):
+            continue
+        seen = covered.setdefault(councilor, set())
+        if "topic" in item:
+            group = next((number for number, entry
+                          in enumerate(QA_TOPIC_GROUPS)
+                          if entry[0] == item["topic"]), None)
+            if group is None or group in seen:
+                continue
+            seen.add(group)
+            topic = item["topic"]
+        else:
+            if item["answer_index"] in main_answers.get(councilor, ()):
+                continue
+            named = [number for number, entry in enumerate(QA_TOPIC_GROUPS)
+                     if any(term in question for term in entry)]
+            first = next((number for number in named if number not in seen),
+                         None)
+            if first is None:
+                continue
+            seen.update(named)
+            topic = QA_TOPIC_GROUPS[first][0]
+        results.append({
+            "councilor": councilor,
+            "first_index": item["first_index"],
+            "topic": topic,
+            "question": question,
+            "answerer": item["answerer"],
+            "answer": answer,
+        })
+        extras[councilor] = extras.get(councilor, 0) + 1
+    return results
+
+
 def record_qa_records(meeting, page_html, attendance_text=""):
     """council_qa records pairing councilor questions with police answers."""
     if not isinstance(meeting, dict):
@@ -302,8 +420,9 @@ def record_qa_records(meeting, page_html, attendance_text=""):
         case_number = session_label
     url = meeting.get("url") or (
         NTPBOOK_BASE + RECORD_PATH + "?cBookAgendaID=" + str(meeting.get("agenda_id")))
+    main_runs = merge_qa_turns(turns, other_breaks=False)
     records = []
-    for run in merge_qa_turns(turns, other_breaks=False):
+    for run in main_runs:
         question = excerpt_clean(run["question_text"])
         answer = excerpt_clean(run["answer_text"])
         if not question or not answer:
@@ -318,6 +437,25 @@ def record_qa_records(meeting, page_html, attendance_text=""):
             "proposer": run["councilor"].strip(),
             "authority": run["answerer"],
             "outcome": answer,
+            "official_url": url,
+        })
+    used = {record["external_id"] for record in records}
+    for item in extra_topic_exchanges(turns, main_runs):
+        external_id = ("ntp-rec:" + str(meeting.get("agenda_id")) + ":"
+                       + str(item["first_index"]) + ":" + item["topic"])
+        if external_id in used:
+            continue
+        used.add(external_id)
+        records.append({
+            "kind": "council_qa",
+            "external_id": external_id,
+            "title": item["councilor"].strip()
+                     + "議員問警察局：" + item["question"],
+            "case_number": case_number,
+            "event_date": event_date,
+            "proposer": item["councilor"].strip(),
+            "authority": item["answerer"],
+            "outcome": item["answer"],
             "official_url": url,
         })
     return records
