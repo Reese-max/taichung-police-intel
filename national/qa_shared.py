@@ -40,6 +40,34 @@ def excerpt_clean(text, limit=EXCERPT_LIMIT):
     return excerpt(clean_cjk_spaces(" ".join(text.split())), limit)
 
 
+# NFKC maps U+F9A6 to 簾 (U+7C3E); the 第1屆 session volumes' PDF text
+# layer writes the ROC-year glyph 年 with that code point instead.
+_IDEOGRAPH_EXCEPTIONS = {"\uf9a6": "年"}
+
+
+def unify_ideographs(text):
+    """Compatibility ideographs and Kangxi radicals -> normal characters.
+
+    Some PDF text layers (e.g. the Taoyuan 第1屆 session volumes) write
+    characters such as 李, 劉 or the year marker 年 as U+F900-block
+    compatibility ideographs — identical on screen, different code point,
+    so a name or quote typed normally never matches. Each character in
+    U+F900-U+FAFF, U+2F800-U+2FA1F and U+2F00-U+2FDF is replaced by its
+    one-character NFKC form (plus the exceptions above); everything else —
+    full-width punctuation and digits, 啓/啟, 台/臺, Latin letters — stays
+    exactly as it is, so the string length and all positions are kept.
+    The whole string is NOT NFKC-normalized.
+    """
+    if not isinstance(text, str):
+        raise ValueError("text must be a str")
+    return "".join(
+        _IDEOGRAPH_EXCEPTIONS.get(ch) or unicodedata.normalize("NFKC", ch)
+        if ("\uf900" <= ch <= "\ufaff" or "\u2f00" <= ch <= "\u2fdf"
+                or "\U0002f800" <= ch <= "\U0002fa1f")
+        else ch
+        for ch in text)
+
+
 def is_substantive(text):
     """A turn counts only if >=15 chars survive once whitespace and punctuation go."""
     kept = [

@@ -18,6 +18,7 @@ from intel_v2 import http_fetch
 from national.adapters.html import Document
 from national.adapters.tao_qa import pdf_text
 from national.adapters.tnn_qa import pdf_pages
+from national.qa_shared import unify_ideographs
 from national.tcc_dq import parse_dq_reply
 from national.tnn_qa import following_text, strip_page_furniture
 
@@ -54,7 +55,7 @@ def compact(text):
     """Remove ALL whitespace, including the full-width space U+3000."""
     if not isinstance(text, str):
         raise ValueError("text must be a str")
-    return _WS_RE.sub("", text)
+    return _WS_RE.sub("", unify_ideographs(text))
 
 
 def clean_quote(text):
