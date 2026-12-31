@@ -2,7 +2,7 @@ import { askedExclusions, withExclusions } from "./national-exclusions.js";
 import { councilSynonyms } from "./national-synonyms.js";
 import { plainCouncilTopic } from "./national-topic-modifier.js";
 import { titleStoredCouncilors } from "./national-untitled-councilor.js";
-import { canonicalName } from "./national-name-variants.js";
+import { canonicalName, nameSpellings } from "./national-name-variants.js";
 import { billSessionRequest, fetchTxgPoliceBills, billSessionSentences } from "./national-bill-session.js";
 import { BILL_KINDS, INTERPELLATION_KINDS, COUNCIL_MEETINGS, billPoliceTopic, councilRecordType, councilMeeting, asksPoliceBureau } from "./national-council-type.js";
 import { handleNational } from "./national.js";
@@ -1021,7 +1021,7 @@ function addExclusions(payload, exclusions, question) {
   return payload;
 }
 
-export async function handleNationalAsk(request, env, responseJson, { singleCity = false, exclusions: inheritedExclusions = null } = {}) {
+export async function handleNationalAsk(request, env, responseJson, { singleCity = false, exclusions: inheritedExclusions = null, groupProposer } = {}) {
   const reply = (payload, status) => responseJson(payload, status, request, env);
   if (request.method !== "POST") return reply({ error: "NOT_FOUND" }, 404);
   let question, historyQuestions = [];
@@ -1089,6 +1089,8 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   const showTraitNote = traits.length > 0 && councilorNameFromQuestion(question) === null && namedCouncilors(question).length === 0;
   const fanOut = async (names, replace, by, note = null) => {
     const selected = names.slice(0, 3), omitted = names.slice(3);
+    // 名單含異體字時，每人各自計數，避免首頁全屬一人時把整個主題的總數算給他。
+    const hasVariants = by === "councilor" && selected.some(name => nameSpellings(name).length > 1);
     const outcomes = await Promise.all(selected.map(async name => {
       const city = by === "councilor" ? `${name}議員` : name;
       const headers = new Headers({ "Content-Type": "application/json" });
@@ -1099,7 +1101,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         ? { question: by === "councilor" ? focus : replace(focus, name), history: [{ question: rewritten }] }
         : { question: rewritten };
       try {
-        const response = await handleNationalAsk(new Request(request.url, { method: "POST", headers, body: JSON.stringify(body) }), env, responseJson, { singleCity: true, exclusions });
+        const response = await handleNationalAsk(new Request(request.url, { method: "POST", headers, body: JSON.stringify(body) }), env, responseJson, { singleCity: true, exclusions, groupProposer: hasVariants ? name : undefined });
         if (!response.ok) return { city, data: null, response };
         let data = await response.json();
         if (by === "session" && data.session === undefined) {
@@ -1412,6 +1414,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   // must repeat the last search actually run, sort and widening options included.
   let finalSearch = { searchFilters: filters, sort: undefined, options: undefined };
   const searchWith = async (searchFilters, sort, options) => {
+    if (groupProposer) searchFilters = { ...searchFilters, proposer: groupProposer };
     // Pool and prefetch pages (skipTotals) are auxiliary and never produce the listed result.
     if (options?.skipTotals !== true) finalSearch = { searchFilters, sort, options };
     const url = new URL("/national/search", request.url);
@@ -1625,11 +1628,11 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       }
     }
   }
-  // 指名一位議員、首頁或後續頁可能混到其他議員的紀錄：沿用原條件加 proposer 重查，讓列出的紀錄、
+  // 指名一位議員、首頁卻混到其他議員的紀錄：沿用原條件加 proposer 重查，讓列出的紀錄、
   // 總筆數、後續翻頁與各項統計都只算該議員；重查失敗不回落到混雜頁。
   if (councilScope === true && councilorName !== null && filters.kind === undefined && filters.proposer === undefined
     && result.records.some(record => typeof record?.proposer === "string" && record.proposer.includes(councilorName))
-    && (result.next_cursor || result.records.some(record => !(typeof record?.proposer === "string" && record.proposer.includes(councilorName))))
+    && result.records.some(record => !(typeof record?.proposer === "string" && record.proposer.includes(councilorName)))
     && !asksOtherCouncilors(question, councilorName)) {
     const own = { ...filters, proposer: councilorName };
     const retry = await searchWith(own, termSorted ? "term" : undefined);
