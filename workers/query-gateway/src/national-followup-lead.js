@@ -1,9 +1,14 @@
 import { councilQaIntentPrefix, asksLatestFollowup, meetingTypeFromQuestion } from "./national-forecast.js";
 import { FOLLOWUP_PHRASES } from "./national-answer.js";
-import { classifyCommitment, excludedCommitmentNote } from "./national-commitment-kind.js";
-import { topicScopedCase, dropCaseSentences } from "./national-council-case-list.js";
+import { classifyTracked, excludedCommitmentNote } from "./national-commitment-kind.js";
+import { topicScopedCase, dropCaseSentences, councilCaseListSentence } from "./national-council-case-list.js";
 
 export function followupCommitmentLeadSentence(records, question) {
+  if (typeof question === "string" && councilQaIntentPrefix(question) === "答復中含會後追蹤承諾"
+    && /改善|加強|改進/.test(question.replace(/\s+/g, ""))) {
+    const listed = councilCaseListSentence(records, question);
+    if (listed !== null) return listed;
+  }
   return topicScopedCase(records, question, "答復中含會後追蹤承諾", rows => buildFollowupCommitmentLead(rows, question));
 }
 
@@ -15,7 +20,7 @@ function buildFollowupCommitmentLead(records, question) {
     && typeof record.outcome === "string" && record.outcome.trim() !== "");
   if (qa.length === 0) return null;
   const entries = qa.map(record => {
-    const classified = classifyCommitment(record.outcome, FOLLOWUP_PHRASES);
+    const classified = classifyTracked(record.outcome, FOLLOWUP_PHRASES);
     return {
       record,
       classified,

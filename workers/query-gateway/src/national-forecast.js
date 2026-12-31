@@ -21,6 +21,8 @@ export const UNCLEAR_REPLY_PHRASES = Object.freeze(["研議", "評估", "研究"
 export const IMPROVEMENT_PLEDGE_PREFIX = "答復中含改善或加強承諾";
 export const IMPROVEMENT_PLEDGE_NOTE = "只比對答復摘錄中的「會加強」「將改善」等用語；是否已辦理完成，市府後續書面答復與管考列管情形不在本站公開資料內，查不到；請以各紀錄官方連結查證原文。";
 export const IMPROVEMENT_PLEDGE_PHRASES = Object.freeze(["會加強", "將加強", "持續加強", "會改善", "將改善", "儘速改善", "會改進", "將改進", "會強化", "將強化", "持續強化", "會增設", "將增設", "會再加強", "將再加強", "會再改善", "將再改善", "會再強化", "將再強化", "持續改善", "積極改善"]);
+// These name a concrete future change; the other pledge phrases are routine measures.
+export const OPEN_IMPROVEMENT_PHRASES = Object.freeze(["會改善", "將改善", "儘速改善", "會改進", "將改進", "會增設", "將增設", "會再改善", "將再改善"]);
 
 const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 
@@ -1044,6 +1046,8 @@ function intentPrefixOf(text) {
   if (/重複|連續|每次|多次|一再|屢次|反覆/.test(text)) return REPEAT_PREFIX;
   if (/議案/.test(text) && /研究辦理|送市府/.test(text)) return BILL_REFERRAL_PREFIX;
   if (/明確|具體|含糊|模糊|籠統/.test(text) && /答|回應|回覆|回復|說明/.test(text)) return UNCLEAR_REPLY_PREFIX;
+  if (/改善|加強|改進/.test(text) && /會後|補資料|補充資料|結案|辦結|列管|追蹤/.test(text)
+    && !/最近一次|最近一場|最新一次|最新一場|最後一次|上一次|上次/.test(text)) return "答復中含會後追蹤承諾";
   if (/改善|加強|改進/.test(text)) return IMPROVEMENT_PLEDGE_PREFIX;
   if (/追蹤|承諾|會後|列管|結案|辦結|研究辦理/.test(text)) return "答復中含會後追蹤承諾";
   if (/最近一次|最近一場|最新一次|最新一場|最後一次|上一次|上次/.test(text)) return LATEST_DAY_PREFIX;
