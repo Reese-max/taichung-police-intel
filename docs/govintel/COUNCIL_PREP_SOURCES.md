@@ -336,6 +336,19 @@
 - 判定：有；pn=3、5、6、8 皆含更舊的警察局工作報告與市政總質詢 PDF，pn=4、7、9–12 無此兩類連結
 - 建議下一步：可擴充 tao_qa 加掃 pn=3..8 回補歷史問答；同一會次名稱會在不同分頁以不同 uploaded_on 重複出現（屆次不同），去重以 PDF url 為準。
 
+### 桃園議事錄分冊探測結果
+
+- 探測日期：2026-12-31
+- 請求次數：15（tycc.gov.tw 連線嘗試 6 次全數失敗：robots.txt GET×4、首頁 GET×1、TLS 握手診斷×1；連線診斷他站 GET×4；web.archive.org CDX GET×1 回 429；Common Crawl GET×4：collinfo 回 200、index 查詢逾時×1、504×2）
+- robots.txt：未取得；HTTPS GET 於 TLS 握手階段被重置或無回應（curl 35 Recv failure、schannel 未收到 ServerHello、openssl s_client 握手停滯、http port 80 逾時），未收到任何 HTTP 回應
+- 清單頁網址：`https://www.tycc.gov.tw/TC/file.aspx?mid=44`；本次連線於 TLS 握手失敗、HTTP 請求未送達，分頁方式未能確認
+- 分冊涵蓋年份：無法判定；清單頁無法開啟，web.archive.org 回 429、Common Crawl index 逾時／504，無任何分冊清單可佐證最舊與最新會期
+- 2022年抽查：`https://www.tycc.gov.tw/TC/file.aspx?mid=44` 連線於 TLS 握手被重置，未取得分冊 PDF；下載 0 bytes、頁數 0、文字層：無（未取得檔案）、「警察局」出現 0 次（無內文）、警察局答詢：無（未取得任何可用答詢）、parse_exchanges 0 組
+- 2023年抽查：`https://www.tycc.gov.tw/TC/file.aspx?mid=44` 同樣無法連線，未取得分冊 PDF；下載 0 bytes、頁數 0、文字層：無（未取得檔案）、「警察局」出現 0 次（無內文）、警察局答詢：無（未取得任何可用答詢）、parse_exchanges 0 組
+- 發言標示格式：無（未取得分冊內文，無法確認議員與警察局答復標示）
+- 判定：兩年皆無可用警察局答詢（本機至 tycc.gov.tw 連線於 TLS 握手被重置，未取得任何可用答詢；不代表證明分冊內容不含答詢）
+- 建議下一步：此來源對本機網路不可達，且封存管道（web.archive.org 回 429、Common Crawl index 504）亦被限流，無法建置或驗證 adapter，2022、2023 缺口依此路線不再開單；若日後連線恢復可重跑本探測
+
 ## 七、立法院（只限警政相關）
 
 - 站內已同步立法院議案與質詢，本次不重做。補充兩點：
