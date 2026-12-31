@@ -311,7 +311,6 @@ class NtpRecordAdapter(HttpAdapter):
         if not books:
             self.warnings.append(
                 "NTP older-term list held no regular sessions")
-            return []
         records = []
         read = 0
         chosen = 0

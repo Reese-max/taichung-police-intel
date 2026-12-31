@@ -295,6 +295,8 @@ class NtpRecordOlderTermAdapterTests(unittest.TestCase):
             for warning in adapter.warnings))
         self.assertIn("NTP older-term list held no regular sessions",
                       adapter.warnings)
+        self.assertIn("NTP older-term transcripts read: 0 of 0; "
+                      "police Q&A: 0; sessions: ", adapter.warnings)
 
     def test_empty_term_list_warns(self):
         pages = self.base_pages()
@@ -304,6 +306,8 @@ class NtpRecordOlderTermAdapterTests(unittest.TestCase):
         adapter.fetch(source, None)
         self.assertIn("NTP older-term list held no regular sessions",
                       adapter.warnings)
+        self.assertIn("NTP older-term transcripts read: 0 of 0; "
+                      "police Q&A: 0; sessions: ", adapter.warnings)
 
     def test_without_older_terms_no_term3_request(self):
         pages = self.base_pages()
