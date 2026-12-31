@@ -16,6 +16,7 @@ from national.qa_shared import (
     merge_qa_turns,
     topic_conflict,
     topic_qa_turns,
+    unify_ideographs,
 )
 
 TYCC_BASE = "https://www.tycc.gov.tw"
@@ -364,6 +365,7 @@ def report_qa_records(text, url, retracted=None):
     _check_tycc_pdf_url(url)
     if not isinstance(text, str):
         raise ValueError("text must be a str")
+    text = unify_ideographs(text)
     event_date = report_date(text)
     url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()
     prefix = "tao-qa:" + url_hash + ":"
@@ -426,6 +428,7 @@ def interpellation_qa_records(text, url, retracted=None):
     _check_tycc_pdf_url(url)
     if not isinstance(text, str):
         raise ValueError("text must be a str")
+    text = unify_ideographs(text)
     event_date = report_date(text)
     url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()
     prefix = "tao-gi-qa:" + url_hash + ":"
@@ -725,6 +728,7 @@ def volume_qa_records(pages, url, term, session, retracted=None):
         raise ValueError("pages must be a list of str") from None
     if any(not isinstance(page, str) for page in pages):
         raise ValueError("each page must be a str")
+    pages = [unify_ideographs(page) for page in pages]
     expected_year = VOLUME_SESSIONS.get(
         (term, session), OLDER_VOLUME_SESSIONS.get((term, session)))
     if expected_year is None:
