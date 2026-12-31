@@ -142,24 +142,26 @@ class NtpMeetingQaAdapter(HttpAdapter):
             meetings_read += 1
             turns = paragraphs(text)
             self.base_records += len(turns)
-            day = transcript_date(text) or entry["date"]
-            if day is None:
-                self.warnings.append(
-                    "NTP MTG QA skipped undated meeting: " + entry["url"])
-                continue
-            mtype = entry["meeting_type"]
-            if mtype == "院會":
-                first = MARKER_RE.search(text)
-                mtype = meeting_type(text[: first.start()] if first else text)
-            kept = meeting_qa_records(
-                text, entry["agenda_id"], day, entry["session_label"],
-                mtype, retracted=self.retracted_ids)
-            if any(record["outcome"] for record in kept):
-                meetings_with_police += 1
             if ("警察局" in text and not any(
                     turn["speaker"].startswith("警察局") for turn in turns)):
                 meetings_missing_speaker += 1
-            records.extend(kept)
+            day = transcript_date(text) or entry["date"]
+            kept = []
+            if day is None:
+                self.warnings.append(
+                    "NTP MTG QA skipped undated meeting: " + entry["url"])
+            else:
+                mtype = entry["meeting_type"]
+                if mtype == "院會":
+                    first = MARKER_RE.search(text)
+                    mtype = meeting_type(
+                        text[: first.start()] if first else text)
+                kept = meeting_qa_records(
+                    text, entry["agenda_id"], day, entry["session_label"],
+                    mtype, retracted=self.retracted_ids)
+                if any(record["outcome"] for record in kept):
+                    meetings_with_police += 1
+                records.extend(kept)
             stale = stale_document_ids(
                 self.stored_outcomes, "ntp-mtg:" + entry["agenda_id"] + ":",
                 [record["external_id"] for record in kept])
