@@ -89,10 +89,17 @@ class TxgQaAdapter(HttpAdapter):
     other walks; the run then appends one "TXG QA plenary sittings"
     warning with the record count.
     The listing is filtered by keywordList=警察局 and by the list row's
-    meetingTypeName before the meeting cap.
+    meetingTypeName before the meeting cap. The older terms' business-QA
+    sittings are named "X業務質詢" after the committee
+    (警消環衛業務質詢 is the one that questions the police bureau);
+    _is_qa_type reads them too, except the five committees in
+    NON_POLICE_COMMITTEES.
     """
 
     MEETING_TYPES = ("市政總質詢", "業務質詢", "各委員會審查議案")
+    # These committees do not question the police bureau, and skipping
+    # them keeps the daily request count low.
+    NON_POLICE_COMMITTEES = ("民政", "財政經濟", "教育文化", "交通地政", "都發建設水利")
     PAGE_SIZE = 1000
     # Measured 2026-12-08: the 2026-08-01..2026-12-08 window returns
     # totalPages 23 at PAGE_SIZE 1000, so the 150-day daily window stays
@@ -174,6 +181,15 @@ class TxgQaAdapter(HttpAdapter):
         origin = urlsplit(source["endpoints"][0])
         self.origin = origin.scheme + "://" + origin.netloc
 
+    def _is_qa_type(self, meeting_type):
+        value = "".join(meeting_type.split())
+        if value in self.MEETING_TYPES:
+            return True
+        if not value.endswith("業務質詢"):
+            return False
+        return not any(value.startswith(committee)
+                       for committee in self.NON_POLICE_COMMITTEES)
+
     def _meetings(self, since, until, types=None):
         meetings = {}
         excluded = set()
@@ -203,7 +219,7 @@ class TxgQaAdapter(HttpAdapter):
                 meetings[pid] = day
                 meeting_type = text(row, "meetingTypeName").strip()
                 if types is None:
-                    if meeting_type and meeting_type not in self.MEETING_TYPES:
+                    if meeting_type and not self._is_qa_type(meeting_type):
                         excluded.add(pid)
                 elif meeting_type not in types:
                     excluded.add(pid)
@@ -238,9 +254,8 @@ class TxgQaAdapter(HttpAdapter):
                 or not isinstance(detail.get("proceedingContents"), list)):
             raise ValueError("invalid transcript detail payload")
         meeting_type = text(detail, "meetingTypeName").strip()
-        allowed = (self.MEETING_TYPES + self.PLENARY_TYPES
-                   if self.plenary else self.MEETING_TYPES)
-        if meeting_type not in allowed:
+        if not self._is_qa_type(meeting_type) and not (
+                self.plenary and meeting_type in self.PLENARY_TYPES):
             return []
         # Only <=120-char excerpts survive in records; full paragraphs stay in memory only.
         paragraphs = self._paragraphs(detail["proceedingContents"])
