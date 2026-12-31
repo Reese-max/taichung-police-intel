@@ -11,7 +11,14 @@ test("proposer spellings are unique, bounded and restricted to glyph variants", 
   const names = nameSpellings("黃啟峰");
   assert.equal(names.length, 8);
   assert.equal(new Set(names).size, 8);
+  assert.deepEqual(nameSpellings("黄啓峯徳").slice(0, 2), ["黃啟峰德", "黄啓峯徳"]);
+  assert.equal(nameSpellings("黄啓峯徳").length, 8);
+  assert.deepEqual(nameSpellings("黄啓峯徳眞"), ["黃啟峰德真", "黄啓峯徳眞"]);
+  assert.equal(proposerMatch('李"啓'), 'proposer : ("李""啟" OR "李""啓")');
+  assert.equal(canonicalName("第3、4屆／第１０屆、第十屆"), "第3、4屆／第１０屆、第十屆");
   assert.equal(canonicalName(null), null);
+  assert.equal(canonicalName(undefined), undefined);
+  assert.deepEqual(nameSpellings(""), [""]);
   assert.equal(canonicalName("陳志杰"), "陳志杰");
   assert.equal(proposerMatch("李啓維"), 'proposer : ("李啟維" OR "李啓維")');
 });
@@ -49,7 +56,11 @@ test("national ask combines proposer spellings while public search preserves the
       assert.equal(result.total, 4);
       assert.equal(result.filters.proposer, "李啟維");
       assert.deepEqual(ids(result), expected);
-      for (const row of result.records) assert.equal(row.proposer, "李啟維");
+      for (const row of result.records) {
+        assert.equal(row.proposer, "李啟維");
+        assert.equal(row.title, `${row.id === 4 ? "李啟維" : "李啓維"}議員問警察局：交通執法事項${row.id}`);
+        assert.equal(row.official_url, `https://example.org/${row.id}`);
+      }
       for (const sentence of result.answer.sentences) assert.doesNotMatch(sentence.text, /王小明|李啟雄/);
       assert.deepEqual(ids(await ask(text.replace("議員", ""))), expected);
     }
