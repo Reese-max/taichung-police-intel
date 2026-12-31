@@ -137,7 +137,7 @@ def _turns(paragraphs):
     return _move_handoffs(turns)
 
 
-def pair_police_exchanges(paragraphs, dropped=None):
+def pair_police_exchanges(paragraphs, dropped=None, context=False):
     # A run: consecutive blocks belonging to one councilor or the police. A
     # different councilor or a non-questioning speaker (chair, other agencies)
     # ends the run, so one run covers one councilor's whole questioning.
@@ -153,7 +153,8 @@ def pair_police_exchanges(paragraphs, dropped=None):
             "answer_ordinal": run["answer_index"],
             "answer_excerpt": excerpt(run["answer_text"]),
         }
-        for run in merge_qa_turns(_turns(paragraphs), dropped=dropped)
+        for run in merge_qa_turns(_turns(paragraphs), dropped=dropped,
+                                  context=context)
     ]
 
 

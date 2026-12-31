@@ -271,7 +271,14 @@ def audit_record(record, document):
         title = record.get("title")
         if isinstance(title, str) and "：" in title:
             question = clean_quote(title.split("：", 1)[1])
-            if not question or question not in text:
+            # A stored question may join two verbatim passages with "…"
+            # (an earlier turn added as context to a short follow-up);
+            # each part is checked on its own when the whole is not found.
+            parts = [part for part in question.split("…") if part]
+            if not question or (
+                    question not in text
+                    and not (len(parts) >= 2
+                             and all(part in text for part in parts))):
                 findings.append({"kind": "question_not_found", "detail": ""})
     return findings
 

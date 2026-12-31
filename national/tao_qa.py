@@ -97,10 +97,11 @@ def _report_turns(text):
     return turns
 
 
-def _pairs(text, dropped=None, unpaired=None):
+def _pairs(text, dropped=None, unpaired=None, context=False):
     turns = _report_turns(text)
     unpaired_runs = []
-    runs = merge_qa_turns(turns, dropped=dropped, unpaired=unpaired_runs)
+    runs = merge_qa_turns(turns, dropped=dropped, unpaired=unpaired_runs,
+                          context=context)
     _collect_unpaired(unpaired, unpaired_runs)
 
     # Consecutive turns of one councilor merge into a single exchange; runs
@@ -127,8 +128,9 @@ def _collect_unpaired(unpaired, runs):
                          "turn_index": run["first_index"]} for run in runs)
 
 
-def parse_exchanges(text, dropped=None, unpaired=None):
-    return [exchange for exchange, _ in _pairs(text, dropped=dropped, unpaired=unpaired)]
+def parse_exchanges(text, dropped=None, unpaired=None, context=False):
+    return [exchange for exchange, _ in _pairs(
+        text, dropped=dropped, unpaired=unpaired, context=context)]
 
 
 def _police_turns(text, label_test):
@@ -190,7 +192,8 @@ def _police_turns(text, label_test):
     return kept
 
 
-def _police_segments(text, *, unpaired=None, label_test=lambda label: "警察" in label):
+def _police_segments(text, *, unpaired=None, label_test=lambda label: "警察" in label,
+                     context=False):
     """Exchange dicts (same keys as parse_exchanges) for 市政總質詢 text,
     where one councilor questions many bureaus in a row: only answer turns
     whose label contains 警察 count as replies, and every other bureau's
@@ -198,7 +201,7 @@ def _police_segments(text, *, unpaired=None, label_test=lambda label: "警察" i
     means the official handed the question to the police (請警察局長說明)."""
     kept = _police_turns(text, label_test)
     unpaired_runs = []
-    runs = merge_qa_turns(kept, unpaired=unpaired_runs)
+    runs = merge_qa_turns(kept, unpaired=unpaired_runs, context=context)
     _collect_unpaired(unpaired, unpaired_runs)
     return [
         {
@@ -368,8 +371,10 @@ def report_qa_records(text, url, retracted=None):
     records = []
     joint = is_joint_report(url)
     unpaired = []
-    exchanges = (_police_segments(text, label_test=_is_police_label, unpaired=unpaired) if joint
-                 else parse_exchanges(text, dropped=dropped, unpaired=unpaired))
+    exchanges = (_police_segments(text, label_test=_is_police_label, unpaired=unpaired,
+                                  context=True) if joint
+                 else parse_exchanges(text, dropped=dropped, unpaired=unpaired,
+                                      context=True))
     topic_items = _topic_exchanges(
         _police_turns(text, _is_police_label) if joint
         else _report_turns(text))
@@ -428,7 +433,7 @@ def interpellation_qa_records(text, url, retracted=None):
     unpaired = []
     topic_items = _topic_exchanges(
         _police_turns(text, lambda label: "警察" in label))
-    for exchange in _police_segments(text, unpaired=unpaired):
+    for exchange in _police_segments(text, unpaired=unpaired, context=True):
         councilor = exchange["councilor"].strip()
         question = exchange["question_excerpt"].strip()
         answer = exchange["answer_excerpt"].strip()
@@ -774,7 +779,8 @@ def volume_qa_records(pages, url, term, session, retracted=None):
         unpaired = []
         topic_items = _topic_exchanges(
             _police_turns(section_text, lambda label: "警察" in label))
-        for exchange in _police_segments(section_text, unpaired=unpaired):
+        for exchange in _police_segments(section_text, unpaired=unpaired,
+                                         context=True):
             councilor = exchange["councilor"].strip()
             question = exchange["question_excerpt"].strip()
             answer = exchange["answer_excerpt"].strip()
