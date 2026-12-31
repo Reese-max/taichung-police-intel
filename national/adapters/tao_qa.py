@@ -155,6 +155,7 @@ class TaoQaAdapter(HttpAdapter):
         self.stored_titles = ({} if stored_titles is None
                               else dict(stored_titles))
         self.retracted_ids = []
+        self._volume_guard_ok = set()
 
     def _download_pdf(self, item):
         try:
@@ -210,10 +211,13 @@ class TaoQaAdapter(HttpAdapter):
     def _retract_stale_volume_rows(self, item, found, pending):
         """stale_document_ids guard of _retract_stale_rows for tao-vol-qa ids.
 
-        Every withdrawal of the volume — the stored-row diff and the ids
-        the parser collected in `pending` — is committed only when the
-        re-read produced records and the guard accepts it; a refused or
-        empty re-read withdraws nothing."""
+        Every withdrawal of the volume — the stored-row diff, the ids
+        the parser collected in `pending`, and ids the stored-mismatch
+        check later flags — is committed only when the re-read produced
+        records and the guard accepts it; a refused or empty re-read
+        withdraws nothing. An accepted re-read records the volume's
+        prefix in self._volume_guard_ok so fetch's mismatch checks can
+        tell which volumes may be withdrawn."""
         if not found:
             return
         prefix = "tao-vol-qa:" + hashlib.sha256(
@@ -226,9 +230,18 @@ class TaoQaAdapter(HttpAdapter):
                 "TAO QA volume re-read kept stored rows: " + str(len(found))
                 + " found for " + item["title"])
             return
+        self._volume_guard_ok.add(prefix)
         for external_id in stale + pending:
             if external_id not in self.retracted_ids:
                 self.retracted_ids.append(external_id)
+
+    def _volume_id_withdrawable(self, external_id):
+        """False for a tao-vol-qa id whose volume's re-read the stale-row
+        guard did not accept this run; every other id is withdrawable."""
+        if not external_id.startswith("tao-vol-qa:"):
+            return True
+        return any(external_id.startswith(prefix)
+                   for prefix in self._volume_guard_ok)
 
     def _volume_list_items(self):
         """Session volumes found on file.aspx?mid=44 pages 1..VOLUME_LIST_PAGES.
@@ -320,6 +333,7 @@ class TaoQaAdapter(HttpAdapter):
 
     def fetch(self, source, cursor):
         self.retracted_ids = []
+        self._volume_guard_ok = set()
         self.base_records = 0
         self._gi_parsed = 0
         self._gi_with_police = 0
@@ -328,7 +342,8 @@ class TaoQaAdapter(HttpAdapter):
         kept = []
         for record in records:
             if is_mismatched_pair(record["title"], record["outcome"]):
-                if record["external_id"] not in self.retracted_ids:
+                if (self._volume_id_withdrawable(record["external_id"])
+                        and record["external_id"] not in self.retracted_ids):
                     self.retracted_ids.append(record["external_id"])
             else:
                 kept.append(record)
@@ -340,7 +355,8 @@ class TaoQaAdapter(HttpAdapter):
             self.stored_outcomes, self.stored_titles,
             ("tao-qa:", "tao-gi-qa:", "tao-vol-qa:"))
         for external_id in stored_mismatched:
-            if external_id not in self.retracted_ids:
+            if (self._volume_id_withdrawable(external_id)
+                    and external_id not in self.retracted_ids):
                 self.retracted_ids.append(external_id)
         if self.stored_titles:
             self.warnings.append(

@@ -315,6 +315,79 @@ class TaoQaVolumeAdapterTests(unittest.TestCase):
         self.assertEqual(
             adapter.retracted_ids.count(prefix + "0"), 1)
 
+    MISMATCH_TITLE = "王議員問警察局：請說明詐欺案件查緝成效"
+    MISMATCH_OUTCOME = "本局持續加強毒品查緝與掃蕩工作"
+
+    def _produced_volume_id(self, item):
+        found = volume_qa_records(
+            VOLUME_PAGES, item["url"], item["term"], item["session"])
+        return sorted(record["external_id"] for record in found)[0]
+
+    def test_mismatched_stored_volume_row_withdrawn_on_accepted_reread(self):
+        # A stored tao-vol-qa row the re-read still produces — so the
+        # stale-row diff never flags it — is withdrawn through the
+        # stored-mismatch check once the guard accepts the re-read.
+        day = DAYS[0]
+        item = self._downloaded_volume(day)
+        vol_id = self._produced_volume_id(item)
+        source, adapter, _ = self.adapter(
+            volumes=True, today=day,
+            stored_outcomes=[(vol_id, self.MISMATCH_OUTCOME)],
+            stored_titles={vol_id: self.MISMATCH_TITLE})
+        self.fetch(source, adapter)
+        self.assertIn(vol_id, adapter.retracted_ids)
+
+    def test_mismatched_stored_volume_row_respects_refused_reread(self):
+        # Same stored row, but the re-read loses more than half of the
+        # stored rows: the guard refuses and no tao-vol-qa id is
+        # withdrawn, not even through the stored-mismatch check.
+        day = DAYS[0]
+        item = self._downloaded_volume(day)
+        prefix = "tao-vol-qa:" + hashlib.sha256(
+            item["url"].encode("utf-8")).hexdigest() + ":"
+        vol_id = self._produced_volume_id(item)
+        stored = ([(vol_id, self.MISMATCH_OUTCOME)]
+                  + [(prefix + str(n), "") for n in range(100, 107)])
+        source, adapter, _ = self.adapter(
+            volumes=True, today=day, stored_outcomes=stored,
+            stored_titles={vol_id: self.MISMATCH_TITLE})
+        self.fetch(source, adapter)
+        self.assertNotIn(vol_id, adapter.retracted_ids)
+
+    def test_mismatched_stored_volume_row_respects_empty_reread(self):
+        # The re-read yields no record at all: nothing of the volume is
+        # withdrawn, including a stored row the mismatch check flags.
+        day = DAYS[0]
+        item = self._downloaded_volume(day)
+        prefix = "tao-vol-qa:" + hashlib.sha256(
+            item["url"].encode("utf-8")).hexdigest() + ":"
+        vol_id = prefix + "2"
+        pages = ["王議員小明問：請問警察局如何加強巡邏勤務？\n"
+                 "陳交通局長答：本市已推動路口改善並加強執法供參考。"]
+        source, adapter, _ = self.adapter(
+            volumes=True, today=day,
+            stored_outcomes=[(vol_id, self.MISMATCH_OUTCOME)],
+            stored_titles={vol_id: self.MISMATCH_TITLE})
+        self.fetch(source, adapter, pages=pages)
+        self.assertNotIn(vol_id, adapter.retracted_ids)
+
+    def test_mismatched_stored_row_of_unread_volume_not_withdrawn(self):
+        # A stored row of the other listed volume today's rotation does
+        # not download: its re-read never ran, so the guard accepts
+        # nothing for it either.
+        day = DAYS[0]
+        item = self._downloaded_volume(day)
+        other = next(volume for volume in list_session_volumes(LIST_PAGE)
+                     if volume["url"] != item["url"])
+        other_id = ("tao-vol-qa:" + hashlib.sha256(
+            other["url"].encode("utf-8")).hexdigest() + ":3")
+        source, adapter, _ = self.adapter(
+            volumes=True, today=day,
+            stored_outcomes=[(other_id, self.MISMATCH_OUTCOME)],
+            stored_titles={other_id: self.MISMATCH_TITLE})
+        self.fetch(source, adapter)
+        self.assertNotIn(other_id, adapter.retracted_ids)
+
 
 def load_cli():
     spec = importlib.util.spec_from_file_location(
