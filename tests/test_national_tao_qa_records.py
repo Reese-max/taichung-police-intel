@@ -40,7 +40,7 @@ def tao_source_with_qa_fields():
 class ReportQaRecordsTests(unittest.TestCase):
     def test_merged_records_with_exact_fields(self):
         records = report_qa_records(TEXT, URL)
-        self.assertEqual(len(records), 2)
+        self.assertEqual(len(records), 3)
         self.assertEqual(
             records[0],
             {
@@ -61,6 +61,11 @@ class ReportQaRecordsTests(unittest.TestCase):
         self.assertEqual(records[1]["authority"], "交通警察大隊長")
         self.assertEqual(records[1]["outcome"], "本大隊持續加強酒駕取締並調整勤務。")
         self.assertTrue(records[1]["external_id"].endswith(":4"))
+        # 陳雅倫's run also stores the 詐騙 reply as an extra-topic record.
+        self.assertTrue(records[2]["external_id"].endswith(":0:詐騙"))
+        self.assertEqual(records[2]["proposer"], "陳雅倫")
+        self.assertIn("詐騙", records[2]["title"])
+        self.assertIn("詐騙", records[2]["outcome"])
 
     def test_missing_date_gives_none(self):
         records = report_qa_records(

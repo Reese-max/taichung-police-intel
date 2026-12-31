@@ -46,18 +46,25 @@ def case_text(followup):
 
 class TaoyuanTopicPairingTests(unittest.TestCase):
     def test_followup_on_the_replys_topic_is_paired(self):
-        record, = interpellation_qa_records(case_text(FRAUD_Q), URL)
+        # The 科技執法 first question is also stored as an extra-topic record.
+        records = interpellation_qa_records(case_text(FRAUD_Q), URL)
+        self.assertEqual(len(records), 2)
+        record = records[0]
         self.assertIn("詐欺", record["title"])
         self.assertNotIn("科技執法", record["title"])
         self.assertTrue(record["outcome"].startswith("詐欺案件"))
         self.assertTrue(record["external_id"].endswith(":0"))
+        self.assertTrue(records[1]["external_id"].endswith(":0:科技執法"))
 
     def test_topic_free_followup_is_used_with_the_unchanged_reply(self):
         followup = "那今年的件數跟財損到底各是多少，請說明清楚。"
-        record, = interpellation_qa_records(case_text(followup), URL)
+        records = interpellation_qa_records(case_text(followup), URL)
+        self.assertEqual(len(records), 2)
+        record = records[0]
         self.assertEqual(record["title"],
                          "陳雅倫議員問警察局：" + followup)
         self.assertTrue(record["outcome"].startswith("詐欺案件"))
+        self.assertTrue(records[1]["external_id"].endswith(":0:科技執法"))
 
     def test_same_topic_followup_keeps_the_matching_reply(self):
         record, = interpellation_qa_records(
@@ -84,12 +91,16 @@ class TaoyuanTopicPairingTests(unittest.TestCase):
                  + "科技執法今年新增十二處。")
         text = (HEADER + "陳議員雅倫問：" + question
                 + "\n廖警察局長答：" + reply)
-        record, = interpellation_qa_records(text, URL)
+        # The question's tail 詐欺 part is also stored as an extra-topic record.
+        records = interpellation_qa_records(text, URL)
+        self.assertEqual(len(records), 2)
+        record = records[0]
         self.assertIn("科技執法", record["title"])
         self.assertIn("科技執法", record["outcome"])
         question_part = record["title"].split("議員問警察局：", 1)[1]
         self.assertLessEqual(len(question_part), 120)
         self.assertLessEqual(len(record["outcome"]), 120)
+        self.assertTrue(records[1]["external_id"].endswith(":0:詐騙"))
 
     def test_same_family_wording_is_kept(self):
         text = (HEADER
