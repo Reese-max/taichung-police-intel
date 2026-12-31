@@ -1,4 +1,4 @@
-"""Tests for the weekly rotation mode of the Tainan proceedings council_qa adapter."""
+"""Tests for the daily rotation mode of the Tainan proceedings council_qa adapter."""
 import contextlib
 import copy
 from datetime import date
@@ -82,35 +82,43 @@ class TnnQaRotationTests(unittest.TestCase):
         with patch("national.adapters.tnn_qa.pdf_pages", return_value=[TEXT]):
             return adapter.fetch(source, None)
 
-    def test_rotation_first_window(self):
+    def test_newest_session_day(self):
+        # Ordinal 2100 is 7 * 300: one day in seven re-reads the newest PDF.
         source, adapter, mock_response = self.adapter(
             today=date.fromordinal(7 * 300))
         self.fetch(source, adapter)
-        self.assertEqual(downloaded_urls(mock_response), [R6_URL, R5_URL])
-        self.assertIn("TNN QA PDF cap reached: kept 2 of 4 "
+        self.assertEqual(downloaded_urls(mock_response), [R6_URL])
+        self.assertIn("TNN QA PDF cap reached: kept 1 of 4 "
+                      "(newest session day)", adapter.warnings)
+
+    def test_first_older_day_reads_first_window(self):
+        source, adapter, mock_response = self.adapter(
+            today=date.fromordinal(7 * 300 + 1))
+        self.fetch(source, adapter)
+        self.assertEqual(downloaded_urls(mock_response), [R5_URL])
+        self.assertIn("TNN QA PDF cap reached: kept 1 of 4 "
                       "(rotation window 1 of 3)", adapter.warnings)
 
-    def test_same_week_same_window(self):
-        source, adapter, mock_response = self.adapter(
-            today=date.fromordinal(7 * 300 + 6))
-        self.fetch(source, adapter)
-        self.assertEqual(downloaded_urls(mock_response), [R6_URL, R5_URL])
+    def test_older_days_step_through_windows(self):
+        for ordinal, urls in ((7 * 300 + 2, [R4_URL]),
+                              (7 * 300 + 3, [R3_URL])):
+            with self.subTest(ordinal=ordinal):
+                source, adapter, mock_response = self.adapter(
+                    today=date.fromordinal(ordinal))
+                self.fetch(source, adapter)
+                self.assertEqual(downloaded_urls(mock_response), urls)
 
-    def test_rotation_second_window(self):
-        source, adapter, mock_response = self.adapter(
-            today=date.fromordinal(7 * 301))
-        self.fetch(source, adapter)
-        self.assertEqual(downloaded_urls(mock_response), [R6_URL, R4_URL])
-
-    def test_rotation_last_window(self):
-        source, adapter, mock_response = self.adapter(
-            today=date.fromordinal(7 * 302))
-        self.fetch(source, adapter)
-        self.assertEqual(downloaded_urls(mock_response), [R6_URL, R3_URL])
-        self.assertTrue(any(
-            warning.startswith("TNN QA PDF cap reached")
-            and warning.endswith("(rotation window 3 of 3)")
-            for warning in adapter.warnings))
+    def test_week_boundary_keeps_stepping(self):
+        # The last older-PDF day of week 300 and the first of week 301
+        # read consecutive windows; day 0 of week 301 re-reads r6.
+        for ordinal, urls in ((7 * 300 + 6, [R3_URL]),
+                              (7 * 301, [R6_URL]),
+                              (7 * 301 + 1, [R5_URL])):
+            with self.subTest(ordinal=ordinal):
+                source, adapter, mock_response = self.adapter(
+                    today=date.fromordinal(ordinal))
+                self.fetch(source, adapter)
+                self.assertEqual(downloaded_urls(mock_response), urls)
 
     def test_no_today_keeps_newest_only(self):
         source, adapter, mock_response = self.adapter()

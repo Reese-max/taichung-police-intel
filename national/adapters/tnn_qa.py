@@ -53,7 +53,7 @@ def qa_source(tnn_source):
         if field not in fields:
             fields.append(field)
     result["public_fields"] = fields
-    result["scope"] = {"jurisdiction": tnn_source["scope"]["jurisdiction"], "refresh_days": 7}
+    result["scope"] = {"jurisdiction": tnn_source["scope"]["jurisdiction"], "refresh_days": 1}
     result["known_bill_count"] = None
     result["capacity_estimate_mb"] = None
     result["notes"] = ["Derived in code from N-COUNCIL-TNN: proceedings PDFs on the "
@@ -75,19 +75,23 @@ def pdf_pages(handle):
 
 
 class TnnQaAdapter(HttpAdapter):
-    """Downloads the newest Tainan regular-session proceedings PDFs.
+    """Downloads Tainan regular-session proceedings PDFs, one per day.
 
     Only 定期會 links are fetched; PDF text is parsed in a temp file and
     never stored — records hold only <=120-char excerpts and the official
-    PDF page link. Weekly runs with `today` fetch the newest MAX_PDFS
-    PDFs plus one rotating window of ROTATION_PDFS older PDFs chosen by
-    today.toordinal() // 7, so successive weekly runs walk through the
-    older sessions. Weekly runs with `today`, like backfill runs, also
-    read download list pages 2..BACKFILL_LIST_PAGES so the rotation
-    covers sessions older than page 1. With backfill=True up to
-    BACKFILL_MAX_PDFS PDFs are fetched instead of MAX_PDFS. Each run logs
-    a `TNN QA coverage` warning naming the newest regular session on the
-    list and the latest meeting date found in the records.
+    PDF page link. Daily runs with `today` read the newest MAX_PDFS PDFs
+    on one day in seven (today.toordinal() % 7 == 0) and one rotating
+    window of ROTATION_PDFS older PDFs on each of the other six days,
+    chosen by week * 6 + day - 1 so consecutive older-PDF days step
+    through every older session, week boundaries included. When the
+    chosen older PDFs produce no records at all the run also reads the
+    newest PDF, so one old file without exchanges cannot turn the daily
+    sync red; a PDF is never read twice in one run. Runs with `today`,
+    like backfill runs, read download list pages 2..BACKFILL_LIST_PAGES
+    so the rotation covers sessions older than page 1. With backfill=True
+    up to BACKFILL_MAX_PDFS PDFs are fetched instead of MAX_PDFS. Each
+    run logs a `TNN QA coverage` warning naming the newest regular
+    session on the list and the latest meeting date found in the records.
     """
 
     MAX_PDFS = 1
@@ -177,6 +181,7 @@ class TnnQaAdapter(HttpAdapter):
                 "TNN QA list page listed no regular-session proceedings PDFs")
             return [], None
         newest_entry = entries[0]
+        fallback = []
         if self.backfill or self.today is None:
             max_pdfs = self.BACKFILL_MAX_PDFS if self.backfill else self.MAX_PDFS
             if len(entries) > max_pdfs:
@@ -188,20 +193,35 @@ class TnnQaAdapter(HttpAdapter):
             total = len(entries)
             newest = entries[: self.MAX_PDFS]
             older = entries[self.MAX_PDFS:]
-            entries = newest
-            if older:
+            week, day = divmod(self.today.toordinal(), 7)
+            if not older:
+                entries = newest
+            elif day == 0:
+                # One day in seven re-reads the newest session PDF.
+                entries = newest
+                self.warnings.append(
+                    f"TNN QA PDF cap reached: kept {len(entries)} of "
+                    f"{total} (newest session day)")
+            else:
+                # The other six days each read one window of the older
+                # PDFs. visit grows by exactly one per older-PDF day, week
+                # boundaries included, so no older PDF is skipped.
+                visit = week * 6 + day - 1
                 windows = ceil(len(older) / self.ROTATION_PDFS)
-                index = (self.today.toordinal() // 7) % windows
-                entries = newest + older[index * self.ROTATION_PDFS:
-                                          (index + 1) * self.ROTATION_PDFS]
-                if len(entries) < total:
-                    self.warnings.append(
-                        f"TNN QA PDF cap reached: kept {len(entries)} of "
-                        f"{total} (rotation window {index + 1} of {windows})")
+                index = visit % windows
+                entries = older[index * self.ROTATION_PDFS:
+                                (index + 1) * self.ROTATION_PDFS]
+                self.warnings.append(
+                    f"TNN QA PDF cap reached: kept {len(entries)} of "
+                    f"{total} (rotation window {index + 1} of {windows})")
+                fallback = newest
         records = []
         fetch_failures = 0
         last_error = None
-        for entry in entries:
+        read_urls = set()
+
+        def read_entry(entry):
+            nonlocal fetch_failures, last_error
             try:
                 with tempfile.TemporaryFile() as handle:
                     response = self.response(entry["url"], max_bytes=self.PDF_MAX_BYTES,
@@ -224,7 +244,7 @@ class TnnQaAdapter(HttpAdapter):
                 self.warnings.append(
                     "TNN QA PDF fetch failed: " + entry["title"] + ": "
                     + type(error).__name__)
-                continue
+                return []
             # Parse outside the fetch try/except: a ValueError from
             # proceedings_qa_records is a record-parser failure, not a PDF
             # fetch failure, so it must not be mislabeled and skipped here.
@@ -252,8 +272,22 @@ class TnnQaAdapter(HttpAdapter):
                     "TNN QA proceedings yielded no exchanges: " + entry["title"]
                     + ": " + (first_speaker_line("\n".join(pages))
                               or "no speaker lines"))
-            records.extend(found)
-        if entries and fetch_failures == len(entries):
+            return found
+
+        for entry in entries:
+            read_urls.add(entry["url"])
+            records.extend(read_entry(entry))
+        # An older-PDF day whose chosen PDFs produced no records at all
+        # also reads the newest PDF: check_zero_rows marks a run with no
+        # fetched records as ERROR, so one old PDF without exchanges must
+        # not turn the daily sync red. No PDF is read twice in one run.
+        if fallback and not records:
+            for entry in fallback:
+                if entry["url"] in read_urls:
+                    continue
+                read_urls.add(entry["url"])
+                records.extend(read_entry(entry))
+        if read_urls and fetch_failures == len(read_urls):
             # Every proceedings PDF failed (including a one-PDF run): report
             # an error like today's aborted run instead of silently writing
             # zero records.

@@ -171,7 +171,9 @@ def main():
         if not sources:
             parser.error("unknown source")
     else:
-        sources = sorted(sources, key=lambda source: source["national_source_id"].startswith("N-COUNCIL-"))
+        # Suffixed council sources (police Q&A, catalogs) run before the weekly bill lists so the time limit cannot skip them.
+        sources = sorted(sources, key=lambda source: (source["national_source_id"].startswith("N-COUNCIL-"),
+                                                      source["national_source_id"].count("-") == 2))
     runner = os.environ.get("NATIONAL_RUNNER", "github-actions")
     report = {"runner": runner, "runs": [], "exit_code": 0}
     store = None
