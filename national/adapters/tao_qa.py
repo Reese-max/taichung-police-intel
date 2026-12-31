@@ -19,6 +19,7 @@ from national.tao_qa import (
     list_session_volumes,
     parse_exchanges,
     report_qa_records,
+    strip_page_numbers,
     volume_qa_records,
 )
 from .http import HttpAdapter
@@ -77,7 +78,8 @@ def pdf_text(body):
         reader = pypdf.PdfReader(io.BytesIO(body))
         if reader.is_encrypted:
             raise ValueError("encrypted PDF")
-        return "\n".join(page.extract_text() or "" for page in reader.pages)
+        pages = [page.extract_text() or "" for page in reader.pages]
+        return "\n".join(strip_page_numbers(pages))
     except Exception:
         raise ValueError("unreadable PDF") from None
 

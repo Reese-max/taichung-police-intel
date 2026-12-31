@@ -585,6 +585,59 @@ _VOLUME_TIME_DATE_RE = re.compile(
     r"^(?:會議)?時間：(?:中華)?民國([0-9]{2,3})[年年]([0-9]{1,2})月([0-9]{1,2})日")
 _VOLUME_PAGE_ONLY_RE = re.compile(r"[．.]*[0-9]+[．.]*")
 
+# mid=41 page number observed 2026-09-23 (第20次會議 report PDF): every page's first line is ` - 12 - `.
+_PAGE_NUMBER_RE = re.compile(
+    r"[．.\-–—－]*([0-9０-９]{1,4})[．.\-–—－]*"
+    r"|第([0-9０-９]{1,4})頁(?:[，,]?共[0-9０-９]+頁)?"
+    r"|([0-9０-９]{1,4})/[0-9０-９]+")
+
+
+def strip_page_numbers(pages):
+    """Copy of `pages` with printed page numbers blanked at page edges.
+
+    A PDF's own page number sits on the first or last non-blank line of a
+    page; when a reply or a question runs over a page break the number lands
+    inside the stored excerpt and can be misread as a statistic. Only those
+    two edge lines are candidates — lines in the middle are never touched —
+    and only when the line, all whitespace removed, is completely one of the
+    _PAGE_NUMBER_RE shapes (ASCII or full-width digits; the page number is
+    the first number). A real figure wrapped onto an edge line is protected
+    by the offset rule: a candidate is blanked only when its offset (page
+    number minus the page's index in the list) is also found on another
+    page, so a document's own numbering — one offset throughout — is
+    stripped while a stray statistic, or a one-page document, is not."""
+    if isinstance(pages, (str, bytes)):
+        raise ValueError("pages must be a list of str")
+    try:
+        pages = list(pages)
+    except TypeError:
+        raise ValueError("pages must be a list of str") from None
+    if any(not isinstance(page, str) for page in pages):
+        raise ValueError("each page must be a str")
+    candidates = []
+    offsets = {}
+    for index, page in enumerate(pages):
+        lines = page.split("\n")
+        non_blank = [i for i, line in enumerate(lines) if line.strip()]
+        for i in {non_blank[0], non_blank[-1]} if non_blank else ():
+            match = _PAGE_NUMBER_RE.fullmatch("".join(lines[i].split()))
+            if match is None:
+                continue
+            number = int(next(g for g in match.groups() if g is not None))
+            offset = number - index
+            candidates.append((index, i, offset))
+            offsets.setdefault(offset, set()).add(index)
+    blank = {(index, i) for index, i, offset in candidates
+             if len(offsets[offset]) >= 2}
+    result = []
+    for index, page in enumerate(pages):
+        lines = page.split("\n")
+        for i in range(len(lines)):
+            if (index, i) in blank:
+                lines[i] = ""
+        result.append("\n".join(lines))
+    return result
+
 
 def _volume_number(text):
     """A session number written in Arabic or Chinese (1-10) numerals."""
