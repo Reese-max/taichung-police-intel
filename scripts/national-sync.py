@@ -50,6 +50,8 @@ from national.adapters.cons_interpretations import (CONS_INTERPRETATION_SOURCE_I
                                                     cons_interpretation_source)
 from national.adapters.cib_news import (CIB_NEWS_SOURCE_ID,
                                         CibNewsAdapter, cib_news_source)
+from national.adapters.moi_police_laws import (MOI_LAW_SOURCE_ID,
+                                               MoiPoliceLawsAdapter, moi_law_source)
 from national.adapters.tnn import TnnAdapter
 from national.adapters.khh import KhhAdapter
 from national.adapters.hua import HuaAdapter
@@ -72,7 +74,8 @@ ADAPTERS = {"txg": TxgAdapter, "kee": KeeAdapter, "tnn": TnnAdapter, "khh": KhhA
             "npa_law_draft": NpaLawDraftsAdapter,
             "cons_judgment": ConsJudgmentsAdapter,
             "cons_interp": ConsInterpretationsAdapter,
-            "cib_news": CibNewsAdapter}
+            "cib_news": CibNewsAdapter,
+            "moi_police_law": MoiPoliceLawsAdapter}
 SOURCE_ADAPTERS = {**{"N-COUNCIL-" + code.upper(): code for code in ("txg", "kee", "tnn", "khh", "hua", "hsz", "ila", "tpe")},
                    "N-LY-ID20-BILLS": "ly20", "N-LY-ID6-INTERP": "ly6",
                    "N-PCC-GPA": "pcc_gpa", "N-PCC-WEB": "pcc_web",
@@ -87,7 +90,8 @@ SOURCE_ADAPTERS = {**{"N-COUNCIL-" + code.upper(): code for code in ("txg", "kee
                    NPA_LAW_DRAFT_SOURCE_ID: "npa_law_draft",
                    CONS_JUDGMENT_SOURCE_ID: "cons_judgment",
                    CONS_INTERPRETATION_SOURCE_ID: "cons_interp",
-                   CIB_NEWS_SOURCE_ID: "cib_news"}
+                   CIB_NEWS_SOURCE_ID: "cib_news",
+                   MOI_LAW_SOURCE_ID: "moi_police_law"}
 # Reported as SKIPPED/PAUSED by the default sync; an explicit --source still runs them.
 PAUSED_SOURCES = {
     # 2026-12-24: of 88 sampled reply PDFs, 83 were page scans without a text layer; no run ever stored a row.
@@ -156,7 +160,7 @@ def main():
         sources = [*sources, tnn_qa_source(tnn)]
     sources = [*sources, npa_stats_source(), npa_news_source(), npa_fraud_source(),
                npa_law_order_source(), npa_law_draft_source(), cons_judgment_source(),
-               cons_interpretation_source(), cib_news_source()]
+               cons_interpretation_source(), cib_news_source(), moi_law_source()]
     if args.source:
         sources = [source for source in sources if source["national_source_id"] == args.source]
         if not sources:

@@ -13,6 +13,15 @@ test("law question listing law orders and drafts uses the law order note and the
   );
 });
 
+test("law question with a police_law record uses the law order note and its id", () => {
+  assert.deepEqual(
+    uncoveredSourceSentence("社會秩序維護法法規內容", [
+      { id: 7, kind: "police_law" },
+    ]),
+    { text: UNCOVERED_LAW_ORDER_NOTE, record_ids: [7] },
+  );
+});
+
 test("law ids keep input order, drop duplicates and invalid ids, cap at five", () => {
   const records = [2, 2, "4", 0, 3, 4, 5, 6, 7].map(id => ({ id, kind: "police_law_order" }));
   assert.deepEqual(uncoveredSourceSentence("警政署最近發布了哪些法規命令", records).record_ids, [2, 3, 4, 5, 6]);
