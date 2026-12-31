@@ -255,6 +255,7 @@ class NtpRecordAdapterTests(unittest.TestCase):
     def adapter(self, today=None, pages=None, failing=None):
         source = record_source(copy.deepcopy(NWT))
         adapter = NtpRecordAdapter(source, session=Mock(headers={}), today=today)
+        adapter.MAX_BOOKS = 4
         failing = failing or set()
 
         def respond(url, *, max_bytes, **kwargs):
