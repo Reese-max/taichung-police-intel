@@ -127,6 +127,17 @@
   - 2017-10-16，第2屆第6次定期會，`https://yishi.tccc.gov.tw/meeting-records/d40070a2-90e2-495a-b8a7-ede2a270454b`，251 段，無警察局 speaker 標籤，得 0 筆。
 - 結論：大會場次確實含有議員問警察局的配對答詢（6 場中 2 場合計 7 筆），`PLENARY_TYPES` 採 `("大會",)`。各窗口未見 `專案報告` 類型名稱；其餘出現的「X業務質詢」類型本次未開啟查驗，是否另含警察局答詢留待後續。
 
+### 臺中警消環衛業務質詢探測結果
+
+- 探測日：2027-01-01；本節數字以 4 次唯讀 GET 驗證（間隔 ≥3 秒），只用 `FrontList`／`FrontDetail`（另有 1 次 robots.txt HEAD 連線檢查）。
+- 清單窗口（沿用 `keywordList=警察局`；row 為段落層級，場次數依 proceedingsId 去重）：
+  - `FrontList?dateStart=2017-11-01&dateEnd=2017-11-30&keywordList=警察局&pageNumber=1&pageSize=1000`：`totalCount=158` 列、12 場，其中**警消環衛業務質詢 3 場**（2017-11-14、2017-11-15、2017-11-16）。
+  - `dateStart=2021-10-25&dateEnd=2021-11-23`：`totalCount=653` 列、16 場，其中**警消環衛業務質詢 3 場**（2021-11-16、2021-11-17、2021-11-18）。
+- 以 `FrontDetail` 各開啟 1 場警消環衛業務質詢；兩場皆有警察局 speaker 標籤，未加開第二場：
+  - 2017-11-14，第2屆第6次定期會，`https://yishi.tccc.gov.tw/meeting-records/6a8a753e-fed3-41f6-ae48-28a814ccf5b8`，1,159 段，警察 speaker 標籤 `警察局楊局長源明`，`pair_police_exchanges` 得 **2** 筆。
+  - 2021-11-16，第3屆第6次定期會，`https://yishi.tccc.gov.tw/meeting-records/a08cc19b-aa24-4663-b19d-e9b58681d85d`，1,665 段，警察 speaker 標籤 `警察局蔡局長蒼柏`、`警察局交通大隊陳松寅大隊長`、`警察局刑事警察大隊林明佐大隊長`，`pair_police_exchanges` 得 **19** 筆。
+- 結論：警消環衛業務質詢確實含議員問警察局的配對答詢（2 場合計 21 筆），是第2、3屆議員問警察局最主要的場次；其餘五個委員會的「X業務質詢」仍不開啟，以節省每日請求數。
+
 ---
 
 ## 二、高雄市議會（cissearch.kcc.gov.tw）
