@@ -11,8 +11,9 @@ from national.ntp_annex import (LINK_RE, NTPBOOK_BASE, TAG_RE,
                                 list_annex_books, list_term_books)
 from national.ntp_record import (enclosing_block, has_bureau_chief_label,
                                  list_record_links, police_chief_names,
-                                 record_qa_records, transcript_date,
-                                 transcript_text, transcript_turns)
+                                 police_deputy_names, record_qa_records,
+                                 transcript_date, transcript_text,
+                                 transcript_turns)
 from .ntp_catalog import INDEX_URL, catalog_source
 from .tnn_qa import pdf_pages
 from .http import HttpAdapter
@@ -76,11 +77,15 @@ class NtpRecordAdapter(HttpAdapter):
     ROTATION older ones chosen by today.toordinal(), so every transcript is
     reached within a few days (the last window may be shorter). Records hold
     only <=120-char excerpts and the official link; transcript text is never
-    stored. When a transcript carries 姓局長名： speaker labels but cannot
-    prove which one is the police chief, the 摘要紀錄 PDF linked in the same
-    agenda row is downloaded once and its attendance list (警察局局長…) used
-    as the proof — a PDF whose own date differs from the transcript's is
-    discarded; PDF text is never stored. A failed agenda page, transcript or
+    stored. The agenda-row date is the record's event_date in every term;
+    the transcript's own date is only a fallback for rows without one.
+    When a transcript carries 姓局長名： or 姓副局長名： speaker labels but
+    no turn can be proven a police speaker, the 摘要紀錄 PDF linked in the
+    same agenda row is downloaded once and its attendance list
+    (警察局局長…/警察局副局長…) used as the proof — deputy chiefs proven
+    the same way count as police speakers; a PDF whose own date differs
+    from the meeting's is discarded; PDF text is never stored. A failed
+    agenda page, transcript or
     attendance PDF is skipped with a warning; a failed index page raises.
     With older_terms=True and a `today` set, the same walk then continues
     into the OLDER_TERM-th council term (2018–2022): its regular sessions —
@@ -93,9 +98,7 @@ class NtpRecordAdapter(HttpAdapter):
     SECOND_TERM-th council term (2014–2018): its regular sessions come
     from the index page when it lists them, else from
     SECOND_TERM_LIST_URL, with the same per-run rotation and transcript
-    slice; because 2nd-term transcripts quote older dates inside speech,
-    every record of a dated agenda row takes that row's date as its
-    event_date. Each run logs a "NTP transcripts read" summary warning
+    slice. Each run logs a "NTP transcripts read" summary warning
     with read/records/no-chief counts, and — when at least one 摘要紀錄
     PDF was requested — a "NTP attendance lists read" warning; an
     older-term run appends a "NTP older-term transcripts read" warning
@@ -282,9 +285,12 @@ class NtpRecordAdapter(HttpAdapter):
         stats["read"] += 1
         read_ids.add(meeting["agenda_id"])
         text = transcript_text(page)
-        event_date = transcript_date(text) or meeting["event_date"]
+        event_date = meeting["event_date"] or transcript_date(text)
         attendance = ""
-        if (not police_chief_names(text, event_date)
+        chiefs = police_chief_names(text, event_date)
+        deputies = police_deputy_names(text)
+        if (not any(turn["key"][0] == "police"
+                    for turn in transcript_turns(text, chiefs, deputies))
                 and has_bureau_chief_label(text)
                 and meeting["summary_url"] is not None):
             stats["pdf_requested"] += 1
@@ -304,12 +310,13 @@ class NtpRecordAdapter(HttpAdapter):
                         + meeting["summary_url"])
                     attendance = ""
         chiefs = police_chief_names(text, event_date, attendance)
-        if attendance and chiefs:
+        deputies = police_deputy_names(text, attendance)
+        turns = transcript_turns(text, chiefs, deputies)
+        if attendance and any(turn["key"][0] == "police" for turn in turns):
             stats["pdf_proven"] += 1
         self.base_records += sum(
-            1 for turn in transcript_turns(text, chiefs)
-            if turn["key"][0] == "councilor")
-        if not chiefs:
+            1 for turn in turns if turn["key"][0] == "councilor")
+        if not chiefs and not deputies:
             stats["no_chief"] += 1
         return record_qa_records(meeting, page, attendance)
 
@@ -377,11 +384,6 @@ class NtpRecordAdapter(HttpAdapter):
                      "summary_url": link["summary_url"]},
                     stats, read_ids)
                 read += stats["read"] - before
-                if term == self.SECOND_TERM and link["event_date"]:
-                    # 2nd-term transcripts quote older dates inside speech,
-                    # so the agenda-row date outranks the parsed one.
-                    for record in meeting_records:
-                        record["event_date"] = link["event_date"]
                 records.extend(meeting_records)
         self.warnings.append(
             "NTP " + label + " transcripts read: {} of {}; police Q&A: {}; "
