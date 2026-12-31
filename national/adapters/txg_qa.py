@@ -220,7 +220,7 @@ class TxgQaAdapter(HttpAdapter):
             {"proceedings_id": pid, "date": day,
              "session_display": text(detail, "sessionDisplay") or None,
              "meeting_type": meeting_type},
-            pair_police_exchanges(paragraphs, dropped=dropped)
+            pair_police_exchanges(paragraphs, dropped=dropped, context=True)
             + topic_exchanges(paragraphs)
             + unanswered_questions(paragraphs))
         used = {record["external_id"] for record in records}

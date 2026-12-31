@@ -285,7 +285,67 @@ def names_police(text):
         word in "".join(text.split()) for word in POLICE_QUESTION_WORDS)
 
 
-def merge_qa_turns(turns, *, other_breaks=True, dropped=None, unpaired=None):
+def _police_topic_terms(text):
+    """Police topic terms found in text (matched with whitespace removed):
+    every QA_TOPIC_GROUPS term, every _TOPIC_FAMILIES term and the
+    question-side terms of each _ASKED_ONLY_TOPICS entry."""
+    squashed = "".join(text.split())
+    return [
+        term
+        for source in (QA_TOPIC_GROUPS, _TOPIC_FAMILIES,
+                       tuple(entry[0] for entry in _ASKED_ONLY_TOPICS))
+        for group in source
+        for term in group
+        if term in squashed
+    ]
+
+
+def _with_question_context(question_text, earlier, answer_text):
+    """Prepend the councilor's nearest earlier usable turn to a short
+    follow-up question so the stored title keeps its subject.
+
+    The question is left unchanged unless it is at most 30 characters, not
+    substantive and names no police topic term itself. `earlier` holds the
+    same councilor's turn dicts before the question turn, in order; the
+    nearest one that names a topic term or is substantive — thanks-only
+    turns such as 好，謝謝局長。 aside — supplies the passage, excerpted
+    from its topic term and cut so passage + "…" + question fits
+    EXCERPT_LIMIT with both parts verbatim. When the joined text would put
+    question and reply on different topics (which the adapters withdraw as
+    mismatched), or no earlier turn is usable, the question is returned as
+    it is."""
+    question = clean_cjk_spaces(" ".join(question_text.split()))
+    if (not question or len(question) > 30 or is_substantive(question)
+            or _police_topic_terms(question)):
+        return question_text
+    text = None
+    for turn in reversed(earlier):
+        candidate = clean_cjk_spaces(
+            " ".join(_skip_courtesy(turn["text"]).split()))
+        terms = _police_topic_terms(candidate)
+        if not terms and not is_substantive(candidate):
+            continue
+        if (not terms
+                and any(word in candidate for word in ("謝謝", "感謝", "辛苦"))
+                and not any(mark in candidate
+                            for mark in ("？", "?", "嗎", "呢"))):
+            continue
+        text = candidate
+        break
+    if text is None:
+        return question_text
+    terms = _police_topic_terms(text)
+    passage = _from_term(text, terms) if terms else text
+    passage = passage[:EXCERPT_LIMIT - len(question) - 1].rstrip("…")
+    joined = passage + "…" + question
+    if (topic_conflict(joined, answer_text)
+            or topic_conflict(joined, excerpt_clean(answer_text))):
+        return question_text
+    return joined
+
+
+def merge_qa_turns(turns, *, other_breaks=True, dropped=None, unpaired=None,
+                   context=False):
     """Merge a flat turn list into one exchange per councilor run.
 
     turns: iterable of dicts {key:(role,name), speaker:str, text:str, index:int}
@@ -321,6 +381,13 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None, unpaired=None):
     is skipped and the next reply is tried — and _repair_pairing likewise sees
     only turns after the boundary. With no such boundary (e.g. a mayor hands
     the same question on to the police) pairing is unchanged.
+
+    With context=True a paired question that is a short follow-up (at most 30
+    characters, not substantive, naming no topic term) gains the councilor's
+    nearest earlier usable turn as a "…"-joined prefix via
+    _with_question_context, so the stored question still says what it is
+    about. Only questions taken verbatim from one turn qualify; repaired
+    pairings and joined-block questions are left as they are.
     """
     blocks = []
     for turn in turns:
@@ -377,6 +444,7 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None, unpaired=None):
                         reply_index < member["index"] < police_index
                         for turn in question_turns for member in turn):
                     boundary = reply_index
+            question_index = None
             if boundary is None:
                 preceding = [member for member in candidates
                              if member["index"] < police_index]
@@ -384,6 +452,7 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None, unpaired=None):
                           if member["index"] < police_index]
                 if preceding:
                     question_text = _skip_courtesy(preceding[-1]["text"])
+                    question_index = preceding[-1]["index"]
                 else:
                     earlier = next(
                         (turn for turn in reversed(question_turns)
@@ -414,6 +483,7 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None, unpaired=None):
                 if question_member is None:
                     continue
                 question_text = _skip_courtesy(question_member["text"])
+                question_index = question_member["index"]
             answer_text = answer_body
             if _conflict(question_text, answer_body):
                 repaired = _repair_pairing(before, answer_body)
@@ -422,6 +492,12 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None, unpaired=None):
                         rejected_question = question_text
                     continue
                 question_text, answer_text = repaired
+            elif context and question_index is not None:
+                question_text = _with_question_context(
+                    question_text,
+                    [member for member in before
+                     if member["index"] < question_index],
+                    answer_text)
             exchange = {
                 "councilor": key[1],
                 "first_index": question_turns[0][0]["index"],

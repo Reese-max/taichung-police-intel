@@ -182,7 +182,7 @@ def meeting_date(text):
     return found
 
 
-def parse_exchanges(text, dropped=None, unpaired=None):
+def parse_exchanges(text, dropped=None, unpaired=None, context=False):
     if not isinstance(text, str):
         raise ValueError("text must be a str")
     # Furniture lines hold no colon, so marker order and turn_index — and the
@@ -225,7 +225,7 @@ def parse_exchanges(text, dropped=None, unpaired=None):
     # police answers are all non-substantive (<15 real chars) yield nothing.
     unpaired_runs = []
     runs = merge_qa_turns(turns, other_breaks=False, dropped=dropped,
-                          unpaired=unpaired_runs)
+                          unpaired=unpaired_runs, context=context)
     if isinstance(unpaired, list):
         unpaired.extend({"councilor": run["councilor"],
                          "question_excerpt": excerpt_clean(run["question_text"]),
@@ -303,7 +303,8 @@ def proceedings_qa_records(pages, url, event_date=None, retracted=None):
             if not tail or tail[-1] not in "。！？!?」":
                 next_marker = MARKER_RE.search(after)
                 page_input += "\n" + after[:next_marker.start() if next_marker else None]
-        exchanges = parse_exchanges(page_input, dropped=dropped, unpaired=unpaired)
+        exchanges = parse_exchanges(page_input, dropped=dropped,
+                                    unpaired=unpaired, context=True)
 
         combined = own + "\n" + after
         marks = list(MARKER_RE.finditer(combined))
@@ -324,7 +325,8 @@ def proceedings_qa_records(pages, url, event_date=None, retracted=None):
                                if next_index + 1 < len(marks) else len(combined))
                         cross_unpaired = []
                         cross_page = parse_exchanges(combined[question_mark.start():end],
-                                                     unpaired=cross_unpaired)
+                                                     unpaired=cross_unpaired,
+                                                     context=True)
                         if cross_page:
                             cross_page[0]["turn_index"] = councilor_index
                             exchanges.append(cross_page[0])
