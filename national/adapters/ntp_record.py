@@ -20,6 +20,8 @@ from .http import HttpAdapter
 RECORD_SOURCE_ID = "N-COUNCIL-NWT-REC"
 OLDER_TERM_LIST_URL = (NTPBOOK_BASE
                        + "/Home/AdvancedSearch/GetMdslList?mj=03")
+SECOND_TERM_LIST_URL = (NTPBOOK_BASE
+                        + "/Home/AdvancedSearch/GetMdslList?mj=02")
 
 _REGULAR_SESSION_RE = re.compile(r"第(\d+)屆第(\d+)次定期會")
 _SESSION_NAME_RE = re.compile(r"第\d+屆第\d+次\S{0,4}會")
@@ -87,30 +89,43 @@ class NtpRecordAdapter(HttpAdapter):
     today.toordinal() rotation, and per session the newest OLDER_TRANSCRIPTS
     質詢 transcripts (rotating one slice of that size) are read with the
     same per-meeting work. An agenda id already read this run is skipped.
-    Each run logs a "NTP transcripts read" summary warning with
-    read/records/no-chief counts, and — when at least one 摘要紀錄 PDF was
-    requested — a "NTP attendance lists read" warning; an older-term run
-    appends a "NTP older-term transcripts read" warning with read/chosen,
-    record count and the session labels walked.
+    With second_term=True the same walk then continues into the
+    SECOND_TERM-th council term (2014–2018): its regular sessions come
+    from the index page when it lists them, else from
+    SECOND_TERM_LIST_URL, with the same per-run rotation and transcript
+    slice; because 2nd-term transcripts quote older dates inside speech,
+    every record of a dated agenda row takes that row's date as its
+    event_date. Each run logs a "NTP transcripts read" summary warning
+    with read/records/no-chief counts, and — when at least one 摘要紀錄
+    PDF was requested — a "NTP attendance lists read" warning; an
+    older-term run appends a "NTP older-term transcripts read" warning
+    with read/chosen, record count and the session labels walked, and a
+    second-term run appends the same summary as "NTP second-term
+    transcripts read".
     """
 
     MAX_BOOKS = 8
     NEWEST = 6
     ROTATION = 24
     OLDER_TERM = 3
+    SECOND_TERM = 2
     OLDER_BOOKS_PER_RUN = 2
     OLDER_TRANSCRIPTS = 20
     PAGE_MAX_BYTES = 4 * 1024 * 1024
     PDF_MAX_BYTES = 20 * 1024 * 1024
 
-    def __init__(self, source, *, session=None, today=None, older_terms=False):
+    def __init__(self, source, *, session=None, today=None, older_terms=False,
+                 second_term=False):
         super().__init__(source, session=session)
         if today is not None and type(today) is not date:
             raise ValueError("today must be a date")
         if type(older_terms) is not bool:
             raise ValueError("older_terms must be a bool")
+        if type(second_term) is not bool:
+            raise ValueError("second_term must be a bool")
         self.today = today
         self.older_terms = older_terms
+        self.second_term = second_term
 
     def _read(self, url):
         response = self.response(url, max_bytes=self.PAGE_MAX_BYTES)
@@ -244,7 +259,13 @@ class NtpRecordAdapter(HttpAdapter):
                     stats["pdf_read"], stats["pdf_requested"],
                     stats["pdf_proven"]))
         if self.older_terms and self.today is not None:
-            records.extend(self._older_term_records(all_sessions, read_ids))
+            records.extend(self._term_records(
+                all_sessions, read_ids, self.OLDER_TERM,
+                OLDER_TERM_LIST_URL, "older-term"))
+        if self.second_term and self.today is not None:
+            records.extend(self._term_records(
+                all_sessions, read_ids, self.SECOND_TERM,
+                SECOND_TERM_LIST_URL, "second-term"))
         return records, None
 
     def _meeting_records(self, meeting, stats, read_ids):
@@ -292,25 +313,25 @@ class NtpRecordAdapter(HttpAdapter):
             stats["no_chief"] += 1
         return record_qa_records(meeting, page, attendance)
 
-    def _older_term_records(self, index_sessions, read_ids):
-        """The OLDER_TERM-th term walk: OLDER_BOOKS_PER_RUN regular sessions
+    def _term_records(self, index_sessions, read_ids, term, list_url, label):
+        """The `term`-th term walk: OLDER_BOOKS_PER_RUN regular sessions
         per run chosen by today.toordinal() rotation, one rotating
         OLDER_TRANSCRIPTS slice of 質詢 transcripts each."""
         books = [book for book in index_sessions
-                 if book["term"] == self.OLDER_TERM]
+                 if book["term"] == term]
         if not books:
             try:
-                payload = self._read(OLDER_TERM_LIST_URL)
-                books = list_term_books(payload, self.OLDER_TERM)
+                payload = self._read(list_url)
+                books = list_term_books(payload, term)
             except (requests.RequestException, ValueError) as error:
                 self.warnings.append(
-                    "NTP older-term list fetch failed: "
-                    + OLDER_TERM_LIST_URL
+                    "NTP " + label + " list fetch failed: "
+                    + list_url
                     + " (" + type(error).__name__ + ")")
                 books = []
         if not books:
             self.warnings.append(
-                "NTP older-term list held no regular sessions")
+                "NTP " + label + " list held no regular sessions")
         records = []
         read = 0
         chosen = 0
@@ -347,16 +368,22 @@ class NtpRecordAdapter(HttpAdapter):
             for link in links:
                 chosen += 1
                 before = stats["read"]
-                records.extend(self._meeting_records(
+                meeting_records = self._meeting_records(
                     {"agenda_id": link["agenda_id"],
                      "session_label": session_label,
                      "title": link["title"],
                      "event_date": link["event_date"],
                      "url": link["url"],
                      "summary_url": link["summary_url"]},
-                    stats, read_ids))
+                    stats, read_ids)
                 read += stats["read"] - before
+                if term == self.SECOND_TERM and link["event_date"]:
+                    # 2nd-term transcripts quote older dates inside speech,
+                    # so the agenda-row date outranks the parsed one.
+                    for record in meeting_records:
+                        record["event_date"] = link["event_date"]
+                records.extend(meeting_records)
         self.warnings.append(
-            "NTP older-term transcripts read: {} of {}; police Q&A: {}; "
+            "NTP " + label + " transcripts read: {} of {}; police Q&A: {}; "
             "sessions: {}".format(read, chosen, len(records), "、".join(labels)))
         return records
