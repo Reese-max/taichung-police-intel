@@ -27,7 +27,7 @@ def qa_source(txg_source):
     result["known_bill_count"] = None
     result["capacity_estimate_mb"] = None
     result["notes"] = ["Derived in code from N-COUNCIL-TXG: ProceedingsBackWeb transcripts "
-                       "(市政總質詢、業務質詢、各委員會審查議案) become council_qa records holding only "
+                       "(市政總質詢、業務質詢、各委員會審查議案、大會) become council_qa records holding only "
                        "<=120-char excerpts and the official link (NATIONAL_DATA_LAYER.md, PR #472)."]
     return result
 
@@ -76,6 +76,18 @@ class TxgQaAdapter(HttpAdapter):
     today.toordinal() * FIRST_TERM_WINDOWS_PER_RUN modulo the window
     count. The range is 1,091 days, 37 windows of 30 days, so 13
     consecutive daily runs cover the whole 1st term.
+    With plenary=True a daily run additionally walks 大會 (plenary
+    sitting) transcripts, which every walk above drops because their
+    meetingTypeName is not in MEETING_TYPES: up to
+    PLENARY_RECENT_WINDOWS_PER_RUN OLDER_WINDOW_DAYS-day windows per
+    run between CURRENT_TERM_START and today, plus up to
+    PLENARY_OLDER_WINDOWS_PER_RUN windows per run between
+    FIRST_TERM_START and the day before CURRENT_TERM_START, chosen by
+    today.toordinal() * per_run modulo the window count. These walks
+    pass types=PLENARY_TYPES to _meetings, so 大會 meetings never
+    spend the 60-meeting daily cap or the 20-meeting caps of the
+    other walks; the run then appends one "TXG QA plenary sittings"
+    warning with the record count.
     The listing is filtered by keywordList=警察局 and by the list row's
     meetingTypeName before the meeting cap.
     """
@@ -109,10 +121,19 @@ class TxgQaAdapter(HttpAdapter):
     # FIRST_TERM_WINDOWS_PER_RUN windows at a time when first_term=True.
     FIRST_TERM_START = date(2011, 12, 30)
     FIRST_TERM_WINDOWS_PER_RUN = 3
+    # 大會 (plenary sittings) are dropped by every walk above because
+    # their meetingTypeName is not in MEETING_TYPES; when plenary=True a
+    # daily run walks them in its own windows so they never consume the
+    # other walks' meeting caps. The 4th council term started
+    # 2022-12-25.
+    PLENARY_TYPES = ("大會",)
+    CURRENT_TERM_START = date(2022, 12, 25)
+    PLENARY_RECENT_WINDOWS_PER_RUN = 3
+    PLENARY_OLDER_WINDOWS_PER_RUN = 4
 
     def __init__(self, source, *, session=None, today=None, lookback_days=30,
                  backfill=False, older_terms=False, second_term=False,
-                 first_term=False, rotation_windows_per_run=1,
+                 first_term=False, plenary=False, rotation_windows_per_run=1,
                  stored_outcomes=None, stored_titles=None):
         super().__init__(source, session=session)
         if isinstance(lookback_days, bool) or not isinstance(lookback_days, int) \
@@ -135,12 +156,15 @@ class TxgQaAdapter(HttpAdapter):
             raise ValueError("second_term must be a bool")
         if type(first_term) is not bool:
             raise ValueError("first_term must be a bool")
+        if type(plenary) is not bool:
+            raise ValueError("plenary must be a bool")
         self.today = today
         self.lookback_days = lookback_days
         self.backfill = backfill
         self.older_terms = older_terms
         self.second_term = second_term
         self.first_term = first_term
+        self.plenary = plenary
         self.rotation_windows_per_run = rotation_windows_per_run
         self.stored_outcomes = ([] if stored_outcomes is None
                                 else list(stored_outcomes))
@@ -150,7 +174,7 @@ class TxgQaAdapter(HttpAdapter):
         origin = urlsplit(source["endpoints"][0])
         self.origin = origin.scheme + "://" + origin.netloc
 
-    def _meetings(self, since, until):
+    def _meetings(self, since, until, types=None):
         meetings = {}
         excluded = set()
         page = 1
@@ -178,7 +202,10 @@ class TxgQaAdapter(HttpAdapter):
                     raise ValueError("conflicting dates for the same meeting")
                 meetings[pid] = day
                 meeting_type = text(row, "meetingTypeName").strip()
-                if meeting_type and meeting_type not in self.MEETING_TYPES:
+                if types is None:
+                    if meeting_type and meeting_type not in self.MEETING_TYPES:
+                        excluded.add(pid)
+                elif meeting_type not in types:
                     excluded.add(pid)
             if page >= total_pages:
                 for pid in excluded:
@@ -211,7 +238,9 @@ class TxgQaAdapter(HttpAdapter):
                 or not isinstance(detail.get("proceedingContents"), list)):
             raise ValueError("invalid transcript detail payload")
         meeting_type = text(detail, "meetingTypeName").strip()
-        if meeting_type not in self.MEETING_TYPES:
+        allowed = (self.MEETING_TYPES + self.PLENARY_TYPES
+                   if self.plenary else self.MEETING_TYPES)
+        if meeting_type not in allowed:
             return []
         # Only <=120-char excerpts survive in records; full paragraphs stay in memory only.
         paragraphs = self._paragraphs(detail["proceedingContents"])
@@ -264,7 +293,8 @@ class TxgQaAdapter(HttpAdapter):
                 f"TXG QA detail fetch failed: {pid} ({type(error).__name__})")
             return []
 
-    def _walk_older(self, first_day, last_day, per_run, label, read_ids):
+    def _walk_older(self, first_day, last_day, per_run, label, read_ids,
+                    types=None):
         """Read up to per_run OLDER_WINDOW_DAYS-day windows between first_day and last_day.
 
         Window indexes rotate by visit = today.toordinal() * per_run + step
@@ -283,7 +313,8 @@ class TxgQaAdapter(HttpAdapter):
             end_day = min(start + timedelta(days=self.OLDER_WINDOW_DAYS - 1),
                           last_day)
             try:
-                listing = self._meetings(start.isoformat(), end_day.isoformat())
+                listing = self._meetings(start.isoformat(), end_day.isoformat(),
+                                         types=types)
             except http_fetch.RobotsDisallowed:
                 raise
             except (requests.RequestException, ValueError) as error:
@@ -407,6 +438,19 @@ class TxgQaAdapter(HttpAdapter):
                     self.FIRST_TERM_START,
                     self.SECOND_TERM_START - timedelta(days=1),
                     self.FIRST_TERM_WINDOWS_PER_RUN, "first-term", read_ids))
+            if self.plenary:
+                plenary = self._walk_older(
+                    self.CURRENT_TERM_START, self.today,
+                    self.PLENARY_RECENT_WINDOWS_PER_RUN, "plenary", read_ids,
+                    types=self.PLENARY_TYPES)
+                plenary += self._walk_older(
+                    self.FIRST_TERM_START,
+                    self.CURRENT_TERM_START - timedelta(days=1),
+                    self.PLENARY_OLDER_WINDOWS_PER_RUN, "older-plenary",
+                    read_ids, types=self.PLENARY_TYPES)
+                records.extend(plenary)
+                self.warnings.append(
+                    f"TXG QA plenary sittings: {len(plenary)} records")
             next_cursor = None
         else:
             previous = since - timedelta(days=1)

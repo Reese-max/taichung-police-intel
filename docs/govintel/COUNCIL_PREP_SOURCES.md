@@ -108,6 +108,25 @@
   - 2013-11-13，`https://yishi.tccc.gov.tw/meeting-records/1f5585f2-2630-40d4-a629-099ffb0d2edd`，954 段，`pair_police_exchanges` 得 **3** 筆；警察 speaker 標籤同為 `警察局刁局長建生`。
 - 議員 speaker 標籤形式 `X議員YYY`（例 `曾議員朝榮`、`李議員天生`、`賴議員義鍠`），`councilor_name` 接受，這兩場未見破損字形；`主席（邱議員素貞）`、`主席（何議員敏誠）` 等主席標籤（全形括號）仍歸 non-councilor。第1屆所見標籤不需要 `councilor_name` 或 `is_police` 擴充。
 
+### 臺中大會場次警察答詢探測結果
+
+- 探測日：2026-12-31；本節數字以 12 次唯讀 GET 驗證（間隔 ≥3 秒），只用 `FrontList`／`FrontDetail`（另有 1 次 robots.txt HEAD 連線檢查）。
+- 清單窗口與所見 `meetingTypeName`（去重場次數＝row 依 proceedingsId 去重）：
+  - `FrontList?dateStart=2026-07-31&dateEnd=2026-08-03&keywordList=警察局&pageNumber=1&pageSize=1000`：`totalCount=56` 列、2 場，全為 **大會**（2026-07-31、2026-08-03，第4屆第8次定期會）。
+  - `dateStart=2021-05-01&dateEnd=2021-05-30`：`totalCount=15`、5 場：大會 1、民政業務質詢 3、財政經濟業務質詢 1。
+  - `dateStart=2017-11-01&dateEnd=2017-11-30`：`totalCount=158`、12 場：警消環衛業務質詢 3、交通地政業務質詢 3、財政經濟業務質詢 3、都發建設水利業務質詢 2、教育文化業務質詢 1，無大會。
+  - 補探 `dateStart=2017-05-01&dateEnd=2017-05-30`：`totalCount=195`、13 場：業務質詢＋警消環衛／交通地政／教育文化／民政／財政經濟業務質詢，無大會。
+  - 補探 `dateStart=2021-10-25&dateEnd=2021-11-23`：`totalCount=653`、16 場：大會 2（2021-10-28、2021-11-23）＋六種「X業務質詢」。
+  - 補探 `dateStart=2017-10-16&dateEnd=2017-11-14`：`totalCount=34`、11 場：大會 1（2017-10-16，第2屆第6次定期會開議日）＋五種「X業務質詢」。
+- 以 `FrontDetail` 開啟的 6 場大會：
+  - 2026-08-03，第4屆第8次定期會，`https://yishi.tccc.gov.tw/meeting-records/3e59defd-dba4-4067-a42d-0f1017f12f13`，619 段，警察 speaker 標籤 `警察局吳局長敬田`，`pair_police_exchanges` 得 **5** 筆。
+  - 2026-07-31，第4屆第8次定期會，`https://yishi.tccc.gov.tw/meeting-records/ec8ef263-3932-433d-a7d0-bedf054f830f`，499 段，無警察局 speaker 標籤，得 0 筆（日期與 115-07-31 科技執法專案報告相符，屬專案報告型大會）。
+  - 2021-10-28，第3屆第6次定期會，`https://yishi.tccc.gov.tw/meeting-records/69d409e4-7c7c-448a-81f8-3ef22f5dd2ac`，84 段，警察 speaker 標籤 `警察局蔡局長蒼柏`，`pair_police_exchanges` 得 **2** 筆。
+  - 2021-11-23，第3屆第6次定期會，`https://yishi.tccc.gov.tw/meeting-records/6c61a479-7055-4f53-888b-f0a576fb4330`，964 段，無警察局 speaker 標籤，得 0 筆。
+  - 2021-05-11，第3屆第5次定期會，`https://yishi.tccc.gov.tw/meeting-records/54a6a0ab-fe6e-4c02-8862-e4d1c679aa9b`，77 段，無警察局 speaker 標籤，得 0 筆。
+  - 2017-10-16，第2屆第6次定期會，`https://yishi.tccc.gov.tw/meeting-records/d40070a2-90e2-495a-b8a7-ede2a270454b`，251 段，無警察局 speaker 標籤，得 0 筆。
+- 結論：大會場次確實含有議員問警察局的配對答詢（6 場中 2 場合計 7 筆），`PLENARY_TYPES` 採 `("大會",)`。各窗口未見 `專案報告` 類型名稱；其餘出現的「X業務質詢」類型本次未開啟查驗，是否另含警察局答詢留待後續。
+
 ---
 
 ## 二、高雄市議會（cissearch.kcc.gov.tw）
