@@ -38,6 +38,46 @@ DQ_POLICE_ACT_RE = re.compile(
     r"|(?<!移請)(?<!移請本府)(?:本府)?警察局(?:（下稱警察局）)?"
     r"(?:[^，。；、]{0,12}分局|(?:已|將|依|辦理|表示|說明))"
 )
+DQ_COOPERATE_SUFFIXES = (
+    "會同", "協同", "偕同", "配合", "協助", "協請", "函請", "轉請",
+    "商請", "洽請", "移請",
+)
+DQ_POINT_MARKER_RE = re.compile(r"[一二三四五六七八九十]{1,3}、")
+DQ_POINT_MARKER_PREV = frozenset("。．；;：:！!？?」）)")
+DQ_OTHER_BUREAU_RE = re.compile(
+    r"[。；]\s*(?:另，?)?本府(?:"
+    "衛生局|環境保護局|環保局|消防局|社會局|交通局|教育局|工務局|"
+    "民政局|都市發展局|都發局|勞動局|文化局|產業發展局|地政局|法務局|"
+    "觀光傳播局|商業處|建築管理工程處)"
+)
+
+
+def _police_act_match(reply_text):
+    """First DQ_POLICE_ACT_RE match that is not another bureau's cooperation mention."""
+    for match in DQ_POLICE_ACT_RE.finditer(reply_text):
+        offset = match.group(0).find("警察局")
+        before = reply_text[:match.start() + offset].rstrip()
+        if before.endswith("本府"):
+            before = before[:-2].rstrip()
+        if not before.endswith(DQ_COOPERATE_SUFFIXES):
+            return match
+    return None
+
+
+def _police_quote_end(reply_text, start):
+    """Position after start where the police point ends: next point or another bureau."""
+    rest = reply_text[start:]
+    cut = len(rest)
+    for match in DQ_POINT_MARKER_RE.finditer(rest):
+        pos = match.start()
+        if pos == 0 or rest[pos - 1].isspace() \
+                or rest[pos - 1] in DQ_POINT_MARKER_PREV:
+            cut = pos
+            break
+    bureau_match = DQ_OTHER_BUREAU_RE.search(rest)
+    if bureau_match is not None:
+        cut = min(cut, bureau_match.start() + 1)
+    return start + cut
 
 
 def _has_class(node, token):
@@ -311,9 +351,10 @@ def parse_dq_reply(page_html):
             text = re.sub(r"^一、\s*復貴會[^。]*號函[。．]\s*(?=二、)", "", text)
             text = re.sub(r"^[一二三四五六七八九十]+、\s*", "", text)
             if prefix and "警" not in prefix:
-                act_match = DQ_POLICE_ACT_RE.search(reply_text)
+                act_match = _police_act_match(reply_text)
                 if act_match is not None:
-                    text = reply_text[act_match.start():].strip()
+                    end = _police_quote_end(reply_text, act_match.end())
+                    text = reply_text[act_match.start():end].strip()
         else:
             for label in DQ_EXCERPT_LABELS:
                 text = text.replace(label, "")
@@ -323,7 +364,7 @@ def parse_dq_reply(page_html):
         "reply_date": reply_date,
         "doc_number": doc_number,
         "is_police": bool(
-            ("警" in prefix) or DQ_POLICE_ACT_RE.search(reply_text)
+            ("警" in prefix) or _police_act_match(reply_text) is not None
         ),
         "excerpt": excerpt,
     }
