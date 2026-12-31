@@ -265,6 +265,7 @@ def main():
                         options["today"] = datetime.now(timezone.utc).date()
                     if adapter_name == "tao_qa" and not args.backfill:
                         options["older_pages"] = True
+                        options["volumes"] = True
                     if adapter_name == "txg_qa" and not args.backfill:
                         options["older_terms"] = True
                         options["second_term"] = True
