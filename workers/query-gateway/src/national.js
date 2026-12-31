@@ -1,4 +1,5 @@
 import { councilSynonyms } from "./national-synonyms.js";
+import { canonicalName, nameSpellings, proposerMatch } from "./national-name-variants.js";
 import { BILL_KINDS, INTERPELLATION_KINDS, COUNCIL_MEETINGS } from "./national-council-type.js";
 import { DISTRICTS_BY_CITY, districtCondition } from "./national-district.js";
 import { PRECINCT_NAMES, precinctSpellings } from "./national-precinct.js";
@@ -128,7 +129,8 @@ function searchQuery(params, feed = false) {
   for (const [key, column, maxCount, maxLength] of [["exclude", "title", 20, 12], ["exclude_proposer", "proposer", 5, 8]]) {
     const items = params.getAll(key);
     if (items.length && (!scopeCouncil || items.length > maxCount || items.some(value => !value.trim() || value.includes("\0") || [...value].length < 2 || [...value].length > maxLength))) throw new Error("invalid exclusion");
-    for (const value of items) { conditions.push(`instr(COALESCE(r.${column}, ''), ?) = 0`); values.push(value); }
+    const exclusions = key === "exclude_proposer" ? items.flatMap(nameSpellings) : items;
+    for (const value of exclusions) { conditions.push(`instr(COALESCE(r.${column}, ''), ?) = 0`); values.push(value); }
   }
   if (params.has("meeting")) {
     const meetings = params.getAll("meeting");
@@ -181,16 +183,17 @@ function searchQuery(params, feed = false) {
     if (!proposer || proposer.length > 50 || proposer.includes("\0")) throw new Error("invalid proposer");
     if ([...proposer].length >= 3) {
       conditions.push("r.id IN (SELECT rowid FROM bill_people_fts WHERE bill_people_fts MATCH ?)");
-      values.push('proposer : "' + proposer.replaceAll('"', '""') + '"');
-    } else if (scopeCouncil) {
+      values.push(proposerMatch(proposer));
+    } else {
+      if (!scopeCouncil && !params.get("source_id")) throw new Error("short proposer requires source_id");
+      const spellings = nameSpellings(proposer);
       // 兩字姓名進不了 FTS；議會範圍內把提案人清單的分隔符（、 ， , ； ; 空白）與「議員」
       // 正規化成逗號後整名比對，「李中」才不會誤中「李中興」。
-      conditions.push("instr(',' || replace(replace(replace(replace(replace(replace(COALESCE(r.proposer, ''), '議員', ''), '、', ','), '，', ','), '；', ','), ';', ','), ' ', ',') || ',', ?) > 0");
-      values.push("," + proposer + ",");
-    } else {
-      if (!params.get("source_id")) throw new Error("short proposer requires source_id");
-      conditions.push("r.proposer LIKE ? ESCAPE '\\'");
-      values.push("%" + proposer.replace(/[\\%_]/g, "\\$&") + "%");
+      const condition = scopeCouncil
+        ? "instr(',' || replace(replace(replace(replace(replace(replace(COALESCE(r.proposer, ''), '議員', ''), '、', ','), '，', ','), '；', ','), ';', ','), ' ', ',') || ',', ?) > 0"
+        : "r.proposer LIKE ? ESCAPE '\\'";
+      conditions.push(spellings.length === 1 ? condition : "(" + spellings.map(() => condition).join(" OR ") + ")");
+      for (const name of spellings) values.push(scopeCouncil ? "," + name + "," : "%" + name.replace(/[\\%_]/g, "\\$&") + "%");
     }
   }
   for (const [key, operator] of [["from", ">="], ["to", "<="]]) {
@@ -349,7 +352,11 @@ export async function handleNational(request, env, responseJson, options = {}) {
         try { total = (await env.NATIONAL_DB.prepare(query.count.sql).bind(...query.count.values).first())?.total; } catch { total = undefined; }
       }
     }
-    return reply({ records: rows.map(project), next_cursor: result.results.length > query.limit
+    const records = rows.map(project);
+    if (options.canonicalNames === true) {
+      for (const row of records) row.proposer = canonicalName(row.proposer);
+    }
+    return reply({ records, next_cursor: result.results.length > query.limit
       ? (query.sortTerm ? encodeTermCursor(rows.at(-1)) : query.sortRecent ? encodeRecentCursor(rows.at(-1)) : encodeCursor(rows.at(-1))) : null,
       ...(Number.isSafeInteger(total) && total >= 0 ? { total: Math.min(total, TOTAL_CAP), total_capped: total > TOTAL_CAP } : {}),
       ...(jurisdiction_counts ? { jurisdiction_counts } : {}) }, 200);
