@@ -2,6 +2,7 @@ import { askedExclusions, withExclusions } from "./national-exclusions.js";
 import { councilSynonyms } from "./national-synonyms.js";
 import { plainCouncilTopic } from "./national-topic-modifier.js";
 import { titleStoredCouncilors } from "./national-untitled-councilor.js";
+import { canonicalName } from "./national-name-variants.js";
 import { billSessionRequest, fetchTxgPoliceBills, billSessionSentences } from "./national-bill-session.js";
 import { BILL_KINDS, INTERPELLATION_KINDS, COUNCIL_MEETINGS, billPoliceTopic, councilRecordType, councilMeeting, asksPoliceBureau } from "./national-council-type.js";
 import { handleNational } from "./national.js";
@@ -1035,7 +1036,13 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     question = parseResearchInput({ question: body.question.trim(), public_data_only: true }).question;
     historyQuestions = (body.history ?? []).map(item => parseResearchInput({ question: item.question.trim(), public_data_only: true }).question);
   } catch (error) { return reply({ error: error.code === "INPUT_RESTRICTED" ? "INPUT_RESTRICTED" : "INVALID_ARGUMENTS" }, 400); }
-  if (!singleCity) [question, ...historyQuestions] = await titleStoredCouncilors(env.NATIONAL_DB, [question, ...historyQuestions]);
+  if (!singleCity) {
+    const originals = [question, ...historyQuestions];
+    const titled = await titleStoredCouncilors(env.NATIONAL_DB, originals.map(canonicalName));
+    [question, ...historyQuestions] = titled.map((text, index) =>
+      councilorNameFromQuestion(text) !== null || namedCouncilors(text).length > 0 || askedExclusions(text)?.councilors.length > 0
+        ? text : originals[index]);
+  }
   [question, ...historyQuestions] = [question, ...historyQuestions].map(item => rewriteOlderRelativeDates(item, taipeiDay()));
   const originalQuestion = question, originalHistory = historyQuestions;
   const ownExclusions = askedExclusions(question);
@@ -1427,7 +1434,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     url.searchParams.set("limit", String(Number.isSafeInteger(options?.limit) && options.limit >= 1 ? options.limit : 20));
     if (typeof options?.cursor === "string") url.searchParams.set("cursor", options.cursor);
     if (!searchFilters.jurisdiction) url.searchParams.set("facet", "jurisdiction");
-    let found = await handleNational(new Request(url), env, responseJson, options);
+    let found = await handleNational(new Request(url), env, responseJson, { ...options, canonicalNames: true });
     // Only a bill question widens to other council records when its own kind finds nothing without a date
     // range (bills are mostly undated: the range is dropped later instead). A 質詢 question keeps
     // council_type=interpellation on every retry and page, so an empty page is never filled with bills.
@@ -1436,7 +1443,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       && !url.searchParams.has("from") && !url.searchParams.has("to")
       && (await found.clone().json()).records.length === 0) {
       url.searchParams.delete("council_type");
-      found = await handleNational(new Request(url), env, responseJson, options);
+      found = await handleNational(new Request(url), env, responseJson, { ...options, canonicalNames: true });
       widened = true;
     }
     if (widened && found.ok) {
@@ -1618,11 +1625,11 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       }
     }
   }
-  // 指名一位議員、首頁卻混到其他議員的紀錄：沿用原條件加 proposer 重查，讓列出的紀錄、
+  // 指名一位議員、首頁或後續頁可能混到其他議員的紀錄：沿用原條件加 proposer 重查，讓列出的紀錄、
   // 總筆數、後續翻頁與各項統計都只算該議員；重查失敗不回落到混雜頁。
   if (councilScope === true && councilorName !== null && filters.kind === undefined && filters.proposer === undefined
     && result.records.some(record => typeof record?.proposer === "string" && record.proposer.includes(councilorName))
-    && result.records.some(record => !(typeof record?.proposer === "string" && record.proposer.includes(councilorName)))
+    && (result.next_cursor || result.records.some(record => !(typeof record?.proposer === "string" && record.proposer.includes(councilorName))))
     && !asksOtherCouncilors(question, councilorName)) {
     const own = { ...filters, proposer: councilorName };
     const retry = await searchWith(own, termSorted ? "term" : undefined);
