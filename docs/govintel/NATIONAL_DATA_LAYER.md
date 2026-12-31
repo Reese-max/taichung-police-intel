@@ -563,6 +563,7 @@ API 陷阱與處理：
 | `N-COUNCIL-KHH-CAT` | 高雄 | `N-COUNCIL-KHH` | `council_transcript` | 質詢答復譯文稿只存目錄資料（標題、日期、類別、官方連結），不存全文、不摘錄引文 |
 | `N-COUNCIL-NWT-CAT` | 新北 | `N-COUNCIL-NWT` | `council_written_interpellation` | ntpbook 附錄書面質詢目錄資料 |
 | `N-COUNCIL-NWT-QA` | 新北 | `N-COUNCIL-NWT` | `council_qa` | 議員個人書面質詢及答復 PDF 中的警察局答復，≤120 字摘錄 |
+| `N-COUNCIL-NWT-REC` | 新北 | `N-COUNCIL-NWT` | `council_qa` | 院會質詢逐字稿（ViewRecord）中的警察局問答，問答各 ≤120 字摘錄 |
 | `N-COUNCIL-TPE-DQ` | 臺北 | `N-COUNCIL-TPE` | `council_written_interpellation` | 書面質詢「警政衛生」目錄資料（標題、日期、會期、議員、官方連結） |
 | `N-COUNCIL-TPE-QA` | 臺北 | `N-COUNCIL-TPE` | `council_qa` | docReply 答復頁的警察局答復日期、發文字號與 ≤120 字摘錄 |
 | `N-COUNCIL-TNN-QA` | 臺南 | `N-COUNCIL-TNN` | `council_qa` | 定期會議事錄 PDF 中的警察局問答，≤120 字摘錄 |
