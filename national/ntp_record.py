@@ -124,6 +124,23 @@ def list_record_links(page_html, base=NTPBOOK_BASE):
         block = page_html[span[0]:span[1]] if span else match.group(0)
         if block.count(RECORD_PATH) > 1:
             block = match.group(0)
+        summary_url = None
+        for link in LINK_RE.finditer(block):
+            href = html.unescape(link.group(2)).strip()
+            url = urljoin(base + "/", href)
+            parts = urlsplit(url)
+            if parts.scheme + "://" + parts.netloc != base:
+                continue
+            path = unquote(parts.path)
+            if not (path.startswith("/Mam/BookAgendaAnnex/")
+                    and path.lower().endswith(".pdf")):
+                continue
+            link_text = "".join(
+                html.unescape(TAG_RE.sub("", link.group(3))).split())
+            if "摘要紀錄" not in link_text:
+                continue
+            summary_url = url
+            break
         title = _squashed(block)
         seen.add(agenda_id)
         results.append({
@@ -131,6 +148,7 @@ def list_record_links(page_html, base=NTPBOOK_BASE):
             "title": title,
             "event_date": _row_date(title),
             "url": base + RECORD_PATH + "?cBookAgendaID=" + agenda_id,
+            "summary_url": summary_url,
         })
     return results
 
@@ -189,27 +207,46 @@ def transcript_date(text):
     return None
 
 
-def police_chief_names(text, event_date):
+def police_chief_names(text, event_date, attendance_text=""):
     """Full names of the police chief this page proves: names carried by a
-    姓局長名： speaker label that the whitespace-free text also calls 警察局長
-    (警察局局長方仰寧 / 警察局長方仰寧 / 警察局方局長仰寧), plus CONFIRMED_CHIEFS
-    once event_date is on or after their first confirmed date."""
+    姓局長名： speaker label that the whitespace-free transcript — or the
+    day's 摘要紀錄 attendance text — also calls 警察局長 (警察局局長方仰寧 /
+    警察局長方仰寧 / 警察局代理局長方仰寧 / 警察局方局長仰寧), plus
+    CONFIRMED_CHIEFS once event_date is on or after their first confirmed
+    date. Candidate names only ever come from transcript speaker labels,
+    never from the attendance text."""
     if not isinstance(text, str):
         raise ValueError("text must be a str")
+    if not isinstance(attendance_text, str):
+        raise ValueError("attendance_text must be a str")
     squashed = "".join(text.split())
-    chiefs = set()
+    attendance = "".join(attendance_text.split())
+    proven = set()
     for match in _CHIEF_LABEL_RE.finditer(squashed):
         name = match.group("sur") + match.group("given")
         label = match.group(0)[:-1]
-        if ("警察局局長" + name in squashed
-                or "警察局長" + name in squashed
-                or "警察局" + label in squashed):
-            chiefs.add(name)
+        proofs = ("警察局局長" + name, "警察局長" + name,
+                  "警察局代理局長" + name, "警察局" + label)
+        if any(proof in squashed or proof in attendance for proof in proofs):
+            proven.add(name)
+    # 陳國 / 陳國忠: when a proven name is a prefix of another proven name it
+    # is the shorter spelling of the same chief — keep only the longer one.
+    chiefs = {name for name in proven
+              if not any(other != name and other.startswith(name)
+                         for other in proven)}
     if isinstance(event_date, str) and event_date:
         for name, since in CONFIRMED_CHIEFS:
             if event_date >= since:
                 chiefs.add(name)
     return chiefs
+
+
+def has_bureau_chief_label(text):
+    """True when the whitespace-free text holds at least one 姓局長名：
+    speaker label."""
+    if not isinstance(text, str):
+        raise ValueError("text must be a str")
+    return _CHIEF_LABEL_RE.search("".join(text.split())) is not None
 
 
 def _label_boundary(text, pos):
@@ -243,7 +280,7 @@ def transcript_turns(text, chiefs):
     return turns
 
 
-def record_qa_records(meeting, page_html):
+def record_qa_records(meeting, page_html, attendance_text=""):
     """council_qa records pairing councilor questions with police answers."""
     if not isinstance(meeting, dict):
         raise ValueError("meeting must be a dict")
@@ -253,7 +290,7 @@ def record_qa_records(meeting, page_html):
     event_date = transcript_date(text) or meeting.get("event_date")
     if not event_date:
         return []
-    chiefs = police_chief_names(text, event_date)
+    chiefs = police_chief_names(text, event_date, attendance_text)
     turns = transcript_turns(text, chiefs)
     session_label = meeting.get("session_label") or ""
     meeting_title = meeting.get("title") or ""

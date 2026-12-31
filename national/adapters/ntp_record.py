@@ -2,16 +2,18 @@
 from datetime import date
 import html
 import re
+import tempfile
 from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
 import requests
 
 from national.ntp_annex import LINK_RE, NTPBOOK_BASE, TAG_RE, list_annex_books
-from national.ntp_record import (enclosing_block, list_record_links,
-                                 police_chief_names, record_qa_records,
-                                 transcript_date, transcript_text,
-                                 transcript_turns)
+from national.ntp_record import (enclosing_block, has_bureau_chief_label,
+                                 list_record_links, police_chief_names,
+                                 record_qa_records, transcript_date,
+                                 transcript_text, transcript_turns)
 from .ntp_catalog import INDEX_URL, catalog_source
+from .tnn_qa import pdf_pages
 from .http import HttpAdapter
 
 RECORD_SOURCE_ID = "N-COUNCIL-NWT-REC"
@@ -69,15 +71,22 @@ class NtpRecordAdapter(HttpAdapter):
     ROTATION older ones chosen by today.toordinal(), so every transcript is
     reached within a few days (the last window may be shorter). Records hold
     only <=120-char excerpts and the official link; transcript text is never
-    stored. A failed agenda page or transcript is skipped with a warning; a
-    failed index page raises. Each run logs a "NTP transcripts read" summary
-    warning with read/records/no-chief counts.
+    stored. When a transcript carries 姓局長名： speaker labels but cannot
+    prove which one is the police chief, the 摘要紀錄 PDF linked in the same
+    agenda row is downloaded once and its attendance list (警察局局長…) used
+    as the proof — a PDF whose own date differs from the transcript's is
+    discarded; PDF text is never stored. A failed agenda page, transcript or
+    attendance PDF is skipped with a warning; a failed index page raises.
+    Each run logs a "NTP transcripts read" summary warning with
+    read/records/no-chief counts, and — when at least one 摘要紀錄 PDF was
+    requested — a "NTP attendance lists read" warning.
     """
 
-    MAX_BOOKS = 4
+    MAX_BOOKS = 8
     NEWEST = 6
-    ROTATION = 12
+    ROTATION = 24
     PAGE_MAX_BYTES = 4 * 1024 * 1024
+    PDF_MAX_BYTES = 20 * 1024 * 1024
 
     def __init__(self, source, *, session=None, today=None):
         super().__init__(source, session=session)
@@ -91,6 +100,17 @@ class NtpRecordAdapter(HttpAdapter):
             return response.content.decode("utf-8-sig", errors="replace")
         finally:
             response.close()
+
+    def _attendance_text(self, url):
+        with tempfile.TemporaryFile() as handle:
+            response = self.response(url, max_bytes=self.PDF_MAX_BYTES,
+                                     output_file=handle)
+            try:
+                handle.flush()
+            finally:
+                response.close()
+            handle.seek(0)
+            return "\n".join(pdf_pages(handle))
 
     def _book_session(self, index_html, book):
         """(term, session) of a 定期會 book — from its link label, or from the
@@ -174,6 +194,7 @@ class NtpRecordAdapter(HttpAdapter):
                     "title": link["title"],
                     "event_date": link["event_date"],
                     "url": link["url"],
+                    "summary_url": link["summary_url"],
                 })
         dated = [item for item in candidates if item["event_date"]]
         undated = [item for item in candidates if not item["event_date"]]
@@ -190,6 +211,9 @@ class NtpRecordAdapter(HttpAdapter):
         records = []
         read = 0
         no_chief = 0
+        pdf_requested = 0
+        pdf_read = 0
+        pdf_proven = 0
         for meeting in chosen:
             try:
                 page = self._read(meeting["url"])
@@ -201,15 +225,42 @@ class NtpRecordAdapter(HttpAdapter):
             read += 1
             text = transcript_text(page)
             event_date = transcript_date(text) or meeting["event_date"]
-            chiefs = police_chief_names(text, event_date)
+            attendance = ""
+            if (not police_chief_names(text, event_date)
+                    and has_bureau_chief_label(text)
+                    and meeting["summary_url"] is not None):
+                pdf_requested += 1
+                try:
+                    attendance = self._attendance_text(meeting["summary_url"])
+                except (requests.RequestException, ValueError) as error:
+                    self.warnings.append(
+                        "NTP attendance PDF failed: " + meeting["summary_url"]
+                        + " (" + type(error).__name__ + ")")
+                    attendance = ""
+                else:
+                    pdf_read += 1
+                    pdf_date = transcript_date(attendance)
+                    if pdf_date is not None and pdf_date != event_date:
+                        self.warnings.append(
+                            "NTP attendance PDF date mismatch: "
+                            + meeting["summary_url"])
+                        attendance = ""
+            chiefs = police_chief_names(text, event_date, attendance)
+            if attendance and chiefs:
+                pdf_proven += 1
             self.base_records += sum(
                 1 for turn in transcript_turns(text, chiefs)
                 if turn["key"][0] == "councilor")
             if not chiefs:
                 no_chief += 1
-            records.extend(record_qa_records(meeting, page))
+            records.extend(record_qa_records(meeting, page, attendance))
         self.warnings.append(
             "NTP transcripts read: {} of {}; police Q&A: {}; "
             "without an identified police chief: {}".format(
                 read, len(chosen), len(records), no_chief))
+        if pdf_requested:
+            self.warnings.append(
+                "NTP attendance lists read: {} of {}; "
+                "police chief proven: {}".format(
+                    pdf_read, pdf_requested, pdf_proven))
         return records, None
