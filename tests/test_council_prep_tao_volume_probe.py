@@ -91,7 +91,7 @@ class TaoVolumeProbeSectionTests(unittest.TestCase):
     def test_probe_date_format(self):
         sub = self._subsection_lines()
         value = self._value(sub, "- 探測日期：").strip()
-        self.assertRegex(value, r"^\d{4}-\d{2}-\d{2}")
+        self.assertRegex(value, r"^\d{4}-\d{2}-\d{2}$")
 
     def test_request_count_range(self):
         sub = self._subsection_lines()
