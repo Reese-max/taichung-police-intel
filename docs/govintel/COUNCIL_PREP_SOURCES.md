@@ -269,6 +269,7 @@
 - 授權與robots：`https://ntpbook.ntp.gov.tw/robots.txt` 回 404（無限制）；頁尾僅「新北市議會，機關地址：22044新北市板橋區文化路二段166號 電話：886-2-22521212」，無著作權聲明
 - 判定：有文字版警察局答詢——院會與審查會會議紀錄皆為含文字層的 HTML 逐字稿，3 份院會紀錄均見議員質詢後警察局長答復，例「林議員國春：……行人應該走在斑馬線上對不對？局長。 方局長仰寧：行人穿越道，是，各類的行人穿越道。」
 - 建議下一步：會期清單 `https://ntpbook.ntp.gov.tw/Home/Home/IndexByMJ` 取 book_id 開 `/Home/BookAgenda?cBookMdslID=<guid>`；紀錄頁 `ViewRecord?cBookAgendaID=<guid>`（院會）與 `ViewExamRecord?bookAgendaID=<guid>&examId=NN`（審查會）；以「<姓>議員<名>：」切質詢、「方局長仰寧：」等警察局官銜切答復；近兩年約涵蓋第4屆第5–8次定期會，按抽樣密度粗估 800–1,600 組警察局答詢可入庫
+- 實作前複查（2026-12-31，接續上節探測）：以唯讀 GET 重開 IndexByMJ、`BookAgenda?cBookMdslID=496a0400-…`、3 份已知 ViewRecord 並打算再開一場第4屆早期會期逐字稿看前警察局長標示；`ntpbook.ntp.gov.tw` 自本機的連線在 TLS handshake 即被遠端重設（curl 35 `Recv failure: Connection was reset`、requests `WinError 10054`；http 80 連線逾時），共 5 次請求間隔 ≥3 秒全數失敗，頁面無法再開。解析器依本節 2026-12-31 探測記載的標記撰寫：ViewRecord 為含文字層的單一 HTML 文字流、發言者以「姓氏＋職稱＋名：」標示（議員「林議員國春：」、官員「方局長仰寧：」「侯市長友宜：」、主席台「主 席：」）、摘要紀錄列席載「警察局局長方仰寧」。因未能開啟早期會期逐字稿，無法確認更早期警察局長，程式常數 NTP_POLICE_CHIEFS 僅列方仰寧一人；連線恢復後若要加早期局長，需先開一場該任期 ViewRecord 確認其以警察局長身分答詢。
 
 ## 六、桃園市議會
 

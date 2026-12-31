@@ -314,6 +314,7 @@ class NtpMeetingQaAdapterTests(unittest.TestCase):
         self.assertEqual([r["event_date"] for r in records], ["2026-09-16"])
         self.assertTrue(any("skipped undated meeting" in warning
                             for warning in adapter.warnings))
+        self.assertEqual(adapter.base_records, 6)
 
     def test_stale_ids_only_for_reread_meeting(self):
         source, adapter, _ = self.adapter(
