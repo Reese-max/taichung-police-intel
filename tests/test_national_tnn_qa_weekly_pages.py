@@ -1,4 +1,4 @@
-"""Tests that weekly Tainan QA syncs read later list pages for rotation."""
+"""Tests that daily Tainan QA syncs read later list pages for rotation."""
 import json
 import unittest
 from datetime import date
@@ -85,7 +85,7 @@ class TnnQaWeeklyPagesTests(unittest.TestCase):
         with patch("national.adapters.tnn_qa.pdf_pages", return_value=[TEXT]):
             return adapter.fetch(source, None)
 
-    def test_weekly_reads_later_pages(self):
+    def test_daily_reads_later_pages(self):
         source, adapter, mock_response = self.adapter(
             PAGES, today=date.fromordinal(7 * 300))
         self.fetch(source, adapter)
@@ -93,29 +93,31 @@ class TnnQaWeeklyPagesTests(unittest.TestCase):
             requested_page_urls(mock_response),
             [LIST_URL, topage(2), topage(3), topage(4)])
 
-    def test_weekly_rotation_reaches_page_four(self):
+    def test_daily_rotation_reaches_page_four(self):
+        # Day 4 of week 300: visit 1803, window index 3 of 4 -> r38.
         source, adapter, mock_response = self.adapter(
-            PAGES, today=date.fromordinal(7 * 303))
+            PAGES, today=date.fromordinal(7 * 300 + 4))
         self.fetch(source, adapter)
-        self.assertEqual(downloaded_urls(mock_response), [R6_URL, R38_URL])
+        self.assertEqual(downloaded_urls(mock_response), [R38_URL])
         self.assertIn(
-            "TNN QA PDF cap reached: kept 2 of 5 "
+            "TNN QA PDF cap reached: kept 1 of 5 "
             "(rotation window 4 of 4)", adapter.warnings)
 
-    def test_weekly_rotation_reaches_page_two(self):
+    def test_daily_rotation_reaches_page_two(self):
+        # Day 2 of week 300: visit 1801, window index 1 of 4 -> r2.
         source, adapter, mock_response = self.adapter(
-            PAGES, today=date.fromordinal(7 * 301))
+            PAGES, today=date.fromordinal(7 * 300 + 2))
         self.fetch(source, adapter)
-        self.assertEqual(downloaded_urls(mock_response), [R6_URL, R2_URL])
+        self.assertEqual(downloaded_urls(mock_response), [R2_URL])
 
-    def test_weekly_stops_at_empty_page(self):
+    def test_daily_stops_at_empty_page(self):
         pages = {LIST_URL: PAGES[LIST_URL]}
         source, adapter, mock_response = self.adapter(
-            pages, today=date.fromordinal(7 * 300))
+            pages, today=date.fromordinal(7 * 300 + 1))
         self.fetch(source, adapter)
         self.assertEqual(
             requested_page_urls(mock_response), [LIST_URL, topage(2)])
-        self.assertEqual(downloaded_urls(mock_response), [R6_URL, R5_URL])
+        self.assertEqual(downloaded_urls(mock_response), [R5_URL])
 
     def test_no_today_no_backfill_reads_page_one_only(self):
         source, adapter, mock_response = self.adapter(PAGES, today=None)

@@ -66,7 +66,7 @@ class QaSourceTests(unittest.TestCase):
         self.assertEqual(source["national_source_id"], "N-COUNCIL-TNN-QA")
         self.assertEqual(source["endpoints"], [LIST_URL])
         self.assertEqual(source["scope"],
-                         {"jurisdiction": "臺南市", "refresh_days": 7})
+                         {"jurisdiction": "臺南市", "refresh_days": 1})
         self.assertIn("proposer", source["public_fields"])
         self.assertIn("outcome", source["public_fields"])
         self.assertIsNone(source["known_bill_count"])
