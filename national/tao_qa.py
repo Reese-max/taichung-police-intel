@@ -10,9 +10,12 @@ from national.followup import followup_terms
 from national.qa_shared import (
     EXCERPT_LIMIT,
     SURNAME_PATTERN,
+    clean_cjk_spaces,
     excerpt,
     excerpt_clean,
     merge_qa_turns,
+    topic_conflict,
+    topic_qa_turns,
 )
 
 TYCC_BASE = "https://www.tycc.gov.tw"
@@ -49,7 +52,7 @@ def report_date(text):
         return None
 
 
-def _pairs(text, dropped=None, unpaired=None):
+def _report_turns(text):
     if not isinstance(text, str):
         raise ValueError("text must be a str")
     matches = list(MARKER_RE.finditer(text))
@@ -87,7 +90,11 @@ def _pairs(text, dropped=None, unpaired=None):
                 "text": body,
                 "index": index,
             })
+    return turns
 
+
+def _pairs(text, dropped=None, unpaired=None):
+    turns = _report_turns(text)
     unpaired_runs = []
     runs = merge_qa_turns(turns, dropped=dropped, unpaired=unpaired_runs)
     _collect_unpaired(unpaired, unpaired_runs)
@@ -120,12 +127,10 @@ def parse_exchanges(text, dropped=None, unpaired=None):
     return [exchange for exchange, _ in _pairs(text, dropped=dropped, unpaired=unpaired)]
 
 
-def _police_segments(text, *, unpaired=None, label_test=lambda label: "警察" in label):
-    """Exchange dicts (same keys as parse_exchanges) for 市政總質詢 text,
-    where one councilor questions many bureaus in a row: only answer turns
-    whose label contains 警察 count as replies, and every other bureau's
-    answer ends the run — unless a police reply follows it directly, which
-    means the official handed the question to the police (請警察局長說明)."""
+def _police_turns(text, label_test):
+    """GI_MARKER_RE turns where an answer turn is a police turn only when
+    `label_test` says so; `other` turns directly before a police turn are
+    dropped (the official handed the question to the police)."""
     if not isinstance(text, str):
         raise ValueError("text must be a str")
     matches = list(GI_MARKER_RE.finditer(text))
@@ -178,7 +183,16 @@ def _police_segments(text, *, unpaired=None, label_test=lambda label: "警察" i
         if end >= len(turns) or turns[end]["key"][0] != "police":
             kept.extend(turns[index:end])
         index = end
+    return kept
 
+
+def _police_segments(text, *, unpaired=None, label_test=lambda label: "警察" in label):
+    """Exchange dicts (same keys as parse_exchanges) for 市政總質詢 text,
+    where one councilor questions many bureaus in a row: only answer turns
+    whose label contains 警察 count as replies, and every other bureau's
+    answer ends the run — unless a police reply follows it directly, which
+    means the official handed the question to the police (請警察局長說明)."""
+    kept = _police_turns(text, label_test)
     unpaired_runs = []
     runs = merge_qa_turns(kept, unpaired=unpaired_runs)
     _collect_unpaired(unpaired, unpaired_runs)
@@ -200,6 +214,66 @@ def followup_exchanges(text):
         for exchange, body in _pairs(text)
         if (terms := followup_terms(body))
     ]
+
+
+def _topic_exchanges(turns):
+    """One extra exchange per additional police topic inside each run.
+
+    `topic_qa_turns` sees copies whose text has CJK line-wrap spaces removed
+    (PDF line breaks split words such as 監視\n器); the input turns are never
+    mutated. Items whose councilor, question or answer is blank, or whose
+    question and answer are on different topics, are dropped."""
+    copies = [
+        {**turn, "text": clean_cjk_spaces(" ".join(turn["text"].split()))}
+        for turn in turns
+    ]
+    items = []
+    for run in topic_qa_turns(copies):
+        question = excerpt_clean(run["question_text"])
+        answer = excerpt_clean(run["answer_text"])
+        if (not run["councilor"].strip() or not question.strip()
+                or not answer.strip()
+                or topic_conflict(question, answer)):
+            continue
+        items.append({
+            "councilor": run["councilor"],
+            "question_excerpt": question,
+            "answerer": run["answerer"],
+            "answer_excerpt": answer,
+            "turn_index": run["first_index"],
+            "answer_index": run["answer_index"],
+            "topic": run["topic"],
+        })
+    return items
+
+
+def _topic_record(item, external_id, case_number, event_date, url):
+    councilor = item["councilor"].strip()
+    return {
+        "kind": "council_qa",
+        "external_id": external_id,
+        "title": councilor + "議員問警察局：" + item["question_excerpt"].strip(),
+        "case_number": case_number,
+        "event_date": event_date,
+        "proposer": councilor,
+        "authority": item["answerer"].strip() or "警察局",
+        "outcome": item["answer_excerpt"].strip(),
+        "official_url": url,
+    }
+
+
+def _append_topics(records, items, prefix, case_number, event_date, url,
+                   answerer_test):
+    used = {record["external_id"] for record in records}
+    for item in items:
+        if not answerer_test(item["answerer"].strip()):
+            continue
+        external_id = prefix + str(item["turn_index"]) + ":" + item["topic"]
+        if external_id in used:
+            continue
+        records.append(
+            _topic_record(item, external_id, case_number, event_date, url))
+        used.add(external_id)
 
 
 def _check_tycc_pdf_url(url):
@@ -292,6 +366,9 @@ def report_qa_records(text, url, retracted=None):
     unpaired = []
     exchanges = (_police_segments(text, label_test=_is_police_label, unpaired=unpaired) if joint
                  else parse_exchanges(text, dropped=dropped, unpaired=unpaired))
+    topic_items = _topic_exchanges(
+        _police_turns(text, _is_police_label) if joint
+        else _report_turns(text))
     for exchange in exchanges:
         councilor = exchange["councilor"].strip()
         question = exchange["question_excerpt"].strip()
@@ -314,6 +391,9 @@ def report_qa_records(text, url, retracted=None):
             }
         )
     _append_unpaired(records, unpaired, prefix, TAO_QA_CASE_NUMBER, event_date, url)
+    _append_topics(records, topic_items, prefix, TAO_QA_CASE_NUMBER,
+                   event_date, url,
+                   _is_police_label if joint else lambda answerer: True)
     if joint:
         _retract_unused_questions(text, prefix, records, retracted)
     elif isinstance(retracted, list):
@@ -342,6 +422,8 @@ def interpellation_qa_records(text, url, retracted=None):
     prefix = "tao-gi-qa:" + url_hash + ":"
     records = []
     unpaired = []
+    topic_items = _topic_exchanges(
+        _police_turns(text, lambda label: "警察" in label))
     for exchange in _police_segments(text, unpaired=unpaired):
         councilor = exchange["councilor"].strip()
         question = exchange["question_excerpt"].strip()
@@ -363,6 +445,8 @@ def interpellation_qa_records(text, url, retracted=None):
             }
         )
     _append_unpaired(records, unpaired, prefix, TAO_GI_QA_CASE_NUMBER, event_date, url)
+    _append_topics(records, topic_items, prefix, TAO_GI_QA_CASE_NUMBER,
+                   event_date, url, lambda answerer: "警察" in answerer)
     _retract_unused_questions(text, prefix, records, retracted)
     return records
 
@@ -627,6 +711,7 @@ def volume_qa_records(pages, url, term, session, retracted=None):
     sections.append((section_date, section_start, section_lines))
 
     records = []
+    topic_records = []
     used_ids = set()
     used_questions = set()
     question_marks = []
@@ -638,6 +723,8 @@ def volume_qa_records(pages, url, term, session, retracted=None):
             gi_offset + index for index, match in enumerate(matches)
             if match.group("label") is None)
         unpaired = []
+        topic_items = _topic_exchanges(
+            _police_turns(section_text, lambda label: "警察" in label))
         for exchange in _police_segments(section_text, unpaired=unpaired):
             councilor = exchange["councilor"].strip()
             question = exchange["question_excerpt"].strip()
@@ -681,7 +768,21 @@ def volume_qa_records(pages, url, term, session, retracted=None):
                 "official_url": url + "#page=" + str(page_no)})
             used_ids.add(external_id)
             used_questions.add(n)
+        for item in topic_items:
+            if "警察" not in item["answerer"].strip():
+                continue
+            n = gi_offset + item["turn_index"]
+            external_id = prefix + str(n) + ":" + item["topic"]
+            if external_id in used_ids:
+                continue
+            page_no = bisect_right(
+                starts, start + matches[item["answer_index"]].start())
+            topic_records.append(
+                _topic_record(item, external_id, case_number, event_date,
+                              url + "#page=" + str(page_no)))
+            used_ids.add(external_id)
         gi_offset += len(matches)
+    records.extend(topic_records)
     if isinstance(retracted, list):
         for n in question_marks:
             candidate = prefix + str(n)
