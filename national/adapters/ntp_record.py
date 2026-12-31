@@ -23,6 +23,8 @@ OLDER_TERM_LIST_URL = (NTPBOOK_BASE
                        + "/Home/AdvancedSearch/GetMdslList?mj=03")
 SECOND_TERM_LIST_URL = (NTPBOOK_BASE
                         + "/Home/AdvancedSearch/GetMdslList?mj=02")
+FOURTH_TERM_LIST_URL = (NTPBOOK_BASE
+                        + "/Home/AdvancedSearch/GetMdslList?mj=04")
 
 _REGULAR_SESSION_RE = re.compile(r"第(\d+)屆第(\d+)次定期會")
 _SESSION_NAME_RE = re.compile(r"第\d+屆第\d+次\S{0,4}會")
@@ -104,7 +106,12 @@ class NtpRecordAdapter(HttpAdapter):
     older-term run appends a "NTP older-term transcripts read" warning
     with read/chosen, record count and the session labels walked, and a
     second-term run appends the same summary as "NTP second-term
-    transcripts read".
+    transcripts read". With older_terms=True the FOURTH_TERM-th term
+    (2022–2026) is guarded too: once the index's newest listed term
+    moves past it — or the index lists no regular session at all —
+    its regular sessions are read from FOURTH_TERM_LIST_URL with the
+    same per-run rotation, and a "NTP fourth-term transcripts read"
+    warning is appended.
     """
 
     MAX_BOOKS = 8
@@ -112,6 +119,7 @@ class NtpRecordAdapter(HttpAdapter):
     ROTATION = 24
     OLDER_TERM = 3
     SECOND_TERM = 2
+    FOURTH_TERM = 4
     OLDER_BOOKS_PER_RUN = 2
     OLDER_TRANSCRIPTS = 20
     PAGE_MAX_BYTES = 4 * 1024 * 1024
@@ -261,6 +269,16 @@ class NtpRecordAdapter(HttpAdapter):
                 "police chief proven: {}".format(
                     stats["pdf_read"], stats["pdf_requested"],
                     stats["pdf_proven"]))
+        if (self.older_terms and self.today is not None
+                and (not all_sessions
+                     or all_sessions[0]["term"] > self.FOURTH_TERM)):
+            if not all_sessions:
+                self.warnings.append(
+                    "NTP index listed no regular sessions; read the 4th "
+                    "term from its own list")
+            records.extend(self._term_records(
+                all_sessions, read_ids, self.FOURTH_TERM,
+                FOURTH_TERM_LIST_URL, "fourth-term"))
         if self.older_terms and self.today is not None:
             records.extend(self._term_records(
                 all_sessions, read_ids, self.OLDER_TERM,
