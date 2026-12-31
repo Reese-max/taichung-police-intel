@@ -1,5 +1,6 @@
 import { FIELDS, TERM_SQL, SESSION_SQL } from "./national.js";
 import { asksLatestSession } from "./national-forecast.js";
+import { canonicalName } from "./national-name-variants.js";
 
 const SELECT = FIELDS.map(field => `r.${field}`).join(",");
 const CASE_NUMBER = /^第\s*(\d+)\s*屆\s*第\s*(\d+)\s*次\s*(定期會|臨時會)\s*(.*)$/;
@@ -110,7 +111,7 @@ export function billSessionSentences(rows, request) {
   }
   const councilor = typeof request.councilor === "string" && request.councilor !== "" ? request.councilor : null;
   if (councilor !== null) {
-    pool = pool.filter(entry => typeof entry.row.proposer === "string" && entry.row.proposer.includes(councilor));
+    pool = pool.filter(entry => typeof entry.row.proposer === "string" && canonicalName(entry.row.proposer).includes(canonicalName(councilor)));
     if (pool.length === 0) return null;
   }
   const terms = Array.isArray(request.terms) ? request.terms.filter(term => typeof term === "string" && term !== "") : [];

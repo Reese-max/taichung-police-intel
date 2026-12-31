@@ -2,6 +2,7 @@ import { askedExclusions, withExclusions } from "./national-exclusions.js";
 import { councilSynonyms } from "./national-synonyms.js";
 import { plainCouncilTopic } from "./national-topic-modifier.js";
 import { titleStoredCouncilors } from "./national-untitled-councilor.js";
+import { canonicalName, nameSpellings } from "./national-name-variants.js";
 import { billSessionRequest, fetchTxgPoliceBills, billSessionSentences } from "./national-bill-session.js";
 import { BILL_KINDS, INTERPELLATION_KINDS, COUNCIL_MEETINGS, billPoliceTopic, councilRecordType, councilMeeting, asksPoliceBureau } from "./national-council-type.js";
 import { handleNational } from "./national.js";
@@ -1020,7 +1021,7 @@ function addExclusions(payload, exclusions, question) {
   return payload;
 }
 
-export async function handleNationalAsk(request, env, responseJson, { singleCity = false, exclusions: inheritedExclusions = null } = {}) {
+export async function handleNationalAsk(request, env, responseJson, { singleCity = false, exclusions: inheritedExclusions = null, groupProposer } = {}) {
   const reply = (payload, status) => responseJson(payload, status, request, env);
   if (request.method !== "POST") return reply({ error: "NOT_FOUND" }, 404);
   let question, historyQuestions = [];
@@ -1035,7 +1036,13 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     question = parseResearchInput({ question: body.question.trim(), public_data_only: true }).question;
     historyQuestions = (body.history ?? []).map(item => parseResearchInput({ question: item.question.trim(), public_data_only: true }).question);
   } catch (error) { return reply({ error: error.code === "INPUT_RESTRICTED" ? "INPUT_RESTRICTED" : "INVALID_ARGUMENTS" }, 400); }
-  if (!singleCity) [question, ...historyQuestions] = await titleStoredCouncilors(env.NATIONAL_DB, [question, ...historyQuestions]);
+  if (!singleCity) {
+    const originals = [question, ...historyQuestions];
+    const titled = await titleStoredCouncilors(env.NATIONAL_DB, originals.map(canonicalName));
+    [question, ...historyQuestions] = titled.map((text, index) =>
+      councilorNameFromQuestion(text) !== null || namedCouncilors(text).length > 0 || askedExclusions(text)?.councilors.length > 0
+        ? text : originals[index]);
+  }
   [question, ...historyQuestions] = [question, ...historyQuestions].map(item => rewriteOlderRelativeDates(item, taipeiDay()));
   const originalQuestion = question, originalHistory = historyQuestions;
   const ownExclusions = askedExclusions(question);
@@ -1082,6 +1089,8 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   const showTraitNote = traits.length > 0 && councilorNameFromQuestion(question) === null && namedCouncilors(question).length === 0;
   const fanOut = async (names, replace, by, note = null) => {
     const selected = names.slice(0, 3), omitted = names.slice(3);
+    // 名單含異體字時，每人各自計數，避免首頁全屬一人時把整個主題的總數算給他。
+    const hasVariants = by === "councilor" && selected.some(name => nameSpellings(name).length > 1);
     const outcomes = await Promise.all(selected.map(async name => {
       const city = by === "councilor" ? `${name}議員` : name;
       const headers = new Headers({ "Content-Type": "application/json" });
@@ -1092,7 +1101,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         ? { question: by === "councilor" ? focus : replace(focus, name), history: [{ question: rewritten }] }
         : { question: rewritten };
       try {
-        const response = await handleNationalAsk(new Request(request.url, { method: "POST", headers, body: JSON.stringify(body) }), env, responseJson, { singleCity: true, exclusions });
+        const response = await handleNationalAsk(new Request(request.url, { method: "POST", headers, body: JSON.stringify(body) }), env, responseJson, { singleCity: true, exclusions, groupProposer: hasVariants ? name : undefined });
         if (!response.ok) return { city, data: null, response };
         let data = await response.json();
         if (by === "session" && data.session === undefined) {
@@ -1405,6 +1414,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   // must repeat the last search actually run, sort and widening options included.
   let finalSearch = { searchFilters: filters, sort: undefined, options: undefined };
   const searchWith = async (searchFilters, sort, options) => {
+    if (groupProposer) searchFilters = { ...searchFilters, proposer: groupProposer };
     // Pool and prefetch pages (skipTotals) are auxiliary and never produce the listed result.
     if (options?.skipTotals !== true) finalSearch = { searchFilters, sort, options };
     const url = new URL("/national/search", request.url);
@@ -1427,7 +1437,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     url.searchParams.set("limit", String(Number.isSafeInteger(options?.limit) && options.limit >= 1 ? options.limit : 20));
     if (typeof options?.cursor === "string") url.searchParams.set("cursor", options.cursor);
     if (!searchFilters.jurisdiction) url.searchParams.set("facet", "jurisdiction");
-    let found = await handleNational(new Request(url), env, responseJson, options);
+    let found = await handleNational(new Request(url), env, responseJson, { ...options, canonicalNames: true });
     // Only a bill question widens to other council records when its own kind finds nothing without a date
     // range (bills are mostly undated: the range is dropped later instead). A 質詢 question keeps
     // council_type=interpellation on every retry and page, so an empty page is never filled with bills.
@@ -1436,7 +1446,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       && !url.searchParams.has("from") && !url.searchParams.has("to")
       && (await found.clone().json()).records.length === 0) {
       url.searchParams.delete("council_type");
-      found = await handleNational(new Request(url), env, responseJson, options);
+      found = await handleNational(new Request(url), env, responseJson, { ...options, canonicalNames: true });
       widened = true;
     }
     if (widened && found.ok) {

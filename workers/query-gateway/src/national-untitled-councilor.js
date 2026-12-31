@@ -1,5 +1,6 @@
 import { COMMON_SURNAMES, RARE_SURNAMES, COMPOUND_SURNAMES, councilorNameCandidate, councilorNameFromQuestion } from "./national-ask.js";
 import { namedCouncilors } from "./national-named-councilors.js";
+import { canonicalName, proposerMatch } from "./national-name-variants.js";
 
 export function untitledNameCandidates(text) {
   if (typeof text !== "string" || /立法院|立委|立法委員/.test(text) || namedCouncilors(text).length >= 2) return [];
@@ -26,10 +27,10 @@ export async function titleStoredCouncilors(db, texts) {
     const names = [...new Set(candidates.flat().map(candidate => candidate.name))].slice(0, 12);
     if (!names.length) return texts;
     const sql = "SELECT r.proposer AS proposer FROM records r WHERE r.id IN (SELECT rowid FROM bill_people_fts WHERE bill_people_fts MATCH ?) AND +r.kind IN ('council_qa','council_written_interpellation','council_transcript','bill') LIMIT 20";
-    const results = await Promise.all(names.map(name => db.prepare(sql).bind(`proposer : "${name}"`).all()));
+    const results = await Promise.all(names.map(name => db.prepare(sql).bind(proposerMatch(name)).all()));
     if (results.some(result => result.success === false)) return texts;
     const stored = new Set(names.filter((name, i) => results[i].results.some(row =>
-      (row.proposer ?? "").split(/[、，,；;\s]+/).some(part => part.replace(/議員$/, "") === name))));
+      (row.proposer ?? "").split(/[、，,；;\s]+/).some(part => canonicalName(part.replace(/議員$/, "")) === canonicalName(name)))));
     return texts.map((text, i) => {
       let output = "", end = 0;
       for (const { name, index } of candidates[i]) {
