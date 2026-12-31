@@ -265,6 +265,8 @@ def main():
                         options["stored_titles"] = store.stored_titles(source["national_source_id"])
                     if adapter_name in ("npa_stats", "npa_news", "ntp_rec"):
                         options["today"] = datetime.now(timezone.utc).date()
+                    if adapter_name == "ntp_rec" and not args.backfill:
+                        options["older_terms"] = True
                     if adapter_name == "tao_qa" and not args.backfill:
                         options["older_pages"] = True
                         options["volumes"] = True

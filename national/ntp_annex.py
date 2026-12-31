@@ -2,6 +2,7 @@
 from datetime import date
 import hashlib
 import html
+import json
 import re
 from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
@@ -24,6 +25,80 @@ GUID_RE = re.compile(
 TERM_SESSION_RE = re.compile(r"第(\d+)屆第(\d+)次")
 ANNEX_FOLDER_RE = re.compile(r"/Mam/BookAnnex/(\d{4})(\d{2})/")
 MONTH_DAY_FMT_RE = re.compile(r"\d{2}-\d{2}")
+
+_FW_DIGITS = str.maketrans("０１２３４５６７８９", "0123456789")
+_CN_DIGITS = {"零": 0, "〇": 0, "一": 1, "二": 2, "兩": 2, "三": 3, "四": 4,
+              "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+_NUM_CHARS = "0-9０-９零〇一二三四五六七八九十兩"
+_TERM_ITEM_RE = re.compile(
+    r"第([" + _NUM_CHARS + r"、，,]+)屆第([" + _NUM_CHARS + r"]+)次定期會")
+
+
+def _book_numeral(text):
+    """An ASCII/full-width digit string or a Chinese numeral as an int."""
+    text = text.translate(_FW_DIGITS)
+    if text.isdigit():
+        return int(text)
+    digits = []
+    total = 0
+    for ch in text:
+        if ch in _CN_DIGITS:
+            digits.append(_CN_DIGITS[ch])
+        elif ch == "十":
+            total += (digits.pop() if digits else 1) * 10
+        else:
+            return None
+    if total and digits:
+        return total + int("".join(str(d) for d in digits))
+    if total:
+        return total
+    if digits:
+        return int("".join(str(d) for d in digits)) if len(digits) > 1 else digits[0]
+    return None
+
+
+def list_term_books(payload, term):
+    """Regular-session (定期會) books of one council term parsed from the
+    AdvancedSearch/GetMdslList JSON payload: dicts {book_id, term, session},
+    newest first, without duplicate book ids. 臨時會, 成立大會, rows of other
+    terms and rows without a valid GUID are left out."""
+    if isinstance(term, bool) or not isinstance(term, int) or term < 1:
+        raise ValueError("term must be a positive int")
+    if isinstance(payload, (bytes, bytearray)):
+        payload = payload.decode("utf-8-sig", errors="replace")
+    if isinstance(payload, str):
+        payload = json.loads(payload)
+    if not isinstance(payload, list):
+        raise ValueError("payload must be a JSON list")
+    books = []
+    seen = set()
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        value = item.get("Value")
+        label = item.get("Text")
+        if not isinstance(value, str) or not isinstance(label, str):
+            continue
+        book_id = value.strip()
+        if not GUID_RE.fullmatch(book_id):
+            continue
+        match = _TERM_ITEM_RE.search("".join(label.split()))
+        if match is None:
+            continue
+        terms = [_book_numeral(part)
+                 for part in re.split(r"[、，,]", match.group(1))]
+        if term not in terms:
+            continue
+        session = _book_numeral(match.group(2))
+        if session is None:
+            continue
+        book_id = book_id.lower()
+        if book_id in seen:
+            continue
+        seen.add(book_id)
+        books.append({"book_id": book_id, "term": term, "session": session})
+    books.sort(key=lambda book: book["session"], reverse=True)
+    return books
 
 
 def list_written_interpellation_pdfs(page_html, base=NTPBOOK_BASE):

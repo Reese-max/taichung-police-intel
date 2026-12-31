@@ -7,7 +7,8 @@ from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
 import requests
 
-from national.ntp_annex import LINK_RE, NTPBOOK_BASE, TAG_RE, list_annex_books
+from national.ntp_annex import (LINK_RE, NTPBOOK_BASE, TAG_RE,
+                                list_annex_books, list_term_books)
 from national.ntp_record import (enclosing_block, has_bureau_chief_label,
                                  list_record_links, police_chief_names,
                                  record_qa_records, transcript_date,
@@ -17,6 +18,8 @@ from .tnn_qa import pdf_pages
 from .http import HttpAdapter
 
 RECORD_SOURCE_ID = "N-COUNCIL-NWT-REC"
+OLDER_TERM_LIST_URL = (NTPBOOK_BASE
+                       + "/Home/AdvancedSearch/GetMdslList?mj=03")
 
 _REGULAR_SESSION_RE = re.compile(r"第(\d+)屆第(\d+)次定期會")
 _SESSION_NAME_RE = re.compile(r"第\d+屆第\d+次\S{0,4}會")
@@ -77,22 +80,37 @@ class NtpRecordAdapter(HttpAdapter):
     as the proof — a PDF whose own date differs from the transcript's is
     discarded; PDF text is never stored. A failed agenda page, transcript or
     attendance PDF is skipped with a warning; a failed index page raises.
+    With older_terms=True and a `today` set, the same walk then continues
+    into the OLDER_TERM-th council term (2018–2022): its regular sessions —
+    taken from the index page when it lists them, else from
+    OLDER_TERM_LIST_URL — are visited OLDER_BOOKS_PER_RUN books per run by
+    today.toordinal() rotation, and per session the newest OLDER_TRANSCRIPTS
+    質詢 transcripts (rotating one slice of that size) are read with the
+    same per-meeting work. An agenda id already read this run is skipped.
     Each run logs a "NTP transcripts read" summary warning with
     read/records/no-chief counts, and — when at least one 摘要紀錄 PDF was
-    requested — a "NTP attendance lists read" warning.
+    requested — a "NTP attendance lists read" warning; an older-term run
+    appends a "NTP older-term transcripts read" warning with read/chosen,
+    record count and the session labels walked.
     """
 
     MAX_BOOKS = 8
     NEWEST = 6
     ROTATION = 24
+    OLDER_TERM = 3
+    OLDER_BOOKS_PER_RUN = 2
+    OLDER_TRANSCRIPTS = 20
     PAGE_MAX_BYTES = 4 * 1024 * 1024
     PDF_MAX_BYTES = 20 * 1024 * 1024
 
-    def __init__(self, source, *, session=None, today=None):
+    def __init__(self, source, *, session=None, today=None, older_terms=False):
         super().__init__(source, session=session)
         if today is not None and type(today) is not date:
             raise ValueError("today must be a date")
+        if type(older_terms) is not bool:
+            raise ValueError("older_terms must be a bool")
         self.today = today
+        self.older_terms = older_terms
 
     def _read(self, url):
         response = self.response(url, max_bytes=self.PAGE_MAX_BYTES)
@@ -170,6 +188,7 @@ class NtpRecordAdapter(HttpAdapter):
                              "term": info[0], "session": info[1]})
         sessions.sort(key=lambda item: (item["term"], item["session"]),
                       reverse=True)
+        all_sessions = sessions
         sessions = sessions[: self.MAX_BOOKS]
         candidates = []
         seen = set()
@@ -209,58 +228,136 @@ class NtpRecordAdapter(HttpAdapter):
                 chosen = chosen + older[index * self.ROTATION:
                                         (index + 1) * self.ROTATION]
         records = []
-        read = 0
-        no_chief = 0
-        pdf_requested = 0
-        pdf_read = 0
-        pdf_proven = 0
+        read_ids = set()
+        stats = {"read": 0, "no_chief": 0, "pdf_requested": 0,
+                 "pdf_read": 0, "pdf_proven": 0}
         for meeting in chosen:
-            try:
-                page = self._read(meeting["url"])
-            except (requests.RequestException, ValueError) as error:
-                self.warnings.append(
-                    "NTP transcript fetch failed: " + meeting["url"]
-                    + " (" + type(error).__name__ + ")")
-                continue
-            read += 1
-            text = transcript_text(page)
-            event_date = transcript_date(text) or meeting["event_date"]
-            attendance = ""
-            if (not police_chief_names(text, event_date)
-                    and has_bureau_chief_label(text)
-                    and meeting["summary_url"] is not None):
-                pdf_requested += 1
-                try:
-                    attendance = self._attendance_text(meeting["summary_url"])
-                except (requests.RequestException, ValueError) as error:
-                    self.warnings.append(
-                        "NTP attendance PDF failed: " + meeting["summary_url"]
-                        + " (" + type(error).__name__ + ")")
-                    attendance = ""
-                else:
-                    pdf_read += 1
-                    pdf_date = transcript_date(attendance)
-                    if pdf_date is not None and pdf_date != event_date:
-                        self.warnings.append(
-                            "NTP attendance PDF date mismatch: "
-                            + meeting["summary_url"])
-                        attendance = ""
-            chiefs = police_chief_names(text, event_date, attendance)
-            if attendance and chiefs:
-                pdf_proven += 1
-            self.base_records += sum(
-                1 for turn in transcript_turns(text, chiefs)
-                if turn["key"][0] == "councilor")
-            if not chiefs:
-                no_chief += 1
-            records.extend(record_qa_records(meeting, page, attendance))
+            records.extend(self._meeting_records(meeting, stats, read_ids))
         self.warnings.append(
             "NTP transcripts read: {} of {}; police Q&A: {}; "
             "without an identified police chief: {}".format(
-                read, len(chosen), len(records), no_chief))
-        if pdf_requested:
+                stats["read"], len(chosen), len(records), stats["no_chief"]))
+        if stats["pdf_requested"]:
             self.warnings.append(
                 "NTP attendance lists read: {} of {}; "
                 "police chief proven: {}".format(
-                    pdf_read, pdf_requested, pdf_proven))
+                    stats["pdf_read"], stats["pdf_requested"],
+                    stats["pdf_proven"]))
+        if self.older_terms and self.today is not None:
+            records.extend(self._older_term_records(all_sessions, read_ids))
         return records, None
+
+    def _meeting_records(self, meeting, stats, read_ids):
+        """One transcript's records: read the ViewRecord page, its date, the
+        摘要紀錄 attendance PDF when the chief needs proving, and emit the
+        police Q&A. A failed transcript or PDF warns and yields nothing."""
+        try:
+            page = self._read(meeting["url"])
+        except (requests.RequestException, ValueError) as error:
+            self.warnings.append(
+                "NTP transcript fetch failed: " + meeting["url"]
+                + " (" + type(error).__name__ + ")")
+            return []
+        stats["read"] += 1
+        read_ids.add(meeting["agenda_id"])
+        text = transcript_text(page)
+        event_date = transcript_date(text) or meeting["event_date"]
+        attendance = ""
+        if (not police_chief_names(text, event_date)
+                and has_bureau_chief_label(text)
+                and meeting["summary_url"] is not None):
+            stats["pdf_requested"] += 1
+            try:
+                attendance = self._attendance_text(meeting["summary_url"])
+            except (requests.RequestException, ValueError) as error:
+                self.warnings.append(
+                    "NTP attendance PDF failed: " + meeting["summary_url"]
+                    + " (" + type(error).__name__ + ")")
+                attendance = ""
+            else:
+                stats["pdf_read"] += 1
+                pdf_date = transcript_date(attendance)
+                if pdf_date is not None and pdf_date != event_date:
+                    self.warnings.append(
+                        "NTP attendance PDF date mismatch: "
+                        + meeting["summary_url"])
+                    attendance = ""
+        chiefs = police_chief_names(text, event_date, attendance)
+        if attendance and chiefs:
+            stats["pdf_proven"] += 1
+        self.base_records += sum(
+            1 for turn in transcript_turns(text, chiefs)
+            if turn["key"][0] == "councilor")
+        if not chiefs:
+            stats["no_chief"] += 1
+        return record_qa_records(meeting, page, attendance)
+
+    def _older_term_records(self, index_sessions, read_ids):
+        """The OLDER_TERM-th term walk: OLDER_BOOKS_PER_RUN regular sessions
+        per run chosen by today.toordinal() rotation, one rotating
+        OLDER_TRANSCRIPTS slice of 質詢 transcripts each."""
+        books = [book for book in index_sessions
+                 if book["term"] == self.OLDER_TERM]
+        if not books:
+            try:
+                payload = self._read(OLDER_TERM_LIST_URL)
+                books = list_term_books(payload, self.OLDER_TERM)
+            except (requests.RequestException, ValueError) as error:
+                self.warnings.append(
+                    "NTP older-term list fetch failed: "
+                    + OLDER_TERM_LIST_URL
+                    + " (" + type(error).__name__ + ")")
+                books = []
+        if not books:
+            self.warnings.append(
+                "NTP older-term list held no regular sessions")
+            return []
+        records = []
+        read = 0
+        chosen = 0
+        labels = []
+        stats = {"read": 0, "no_chief": 0, "pdf_requested": 0,
+                 "pdf_read": 0, "pdf_proven": 0}
+        for step in range(min(self.OLDER_BOOKS_PER_RUN, len(books))):
+            visit = self.today.toordinal() * self.OLDER_BOOKS_PER_RUN + step
+            book = books[visit % len(books)]
+            agenda_url = (NTPBOOK_BASE + "/Home/BookAgenda?cBookMdslID="
+                          + book["book_id"])
+            try:
+                agenda_page = self._read(agenda_url)
+            except (requests.RequestException, ValueError) as error:
+                self.warnings.append(
+                    "NTP agenda page fetch failed: " + agenda_url
+                    + " (" + type(error).__name__ + ")")
+                continue
+            session_label = "第{}屆第{}次定期會".format(
+                book["term"], book["session"])
+            labels.append(session_label)
+            links = [link for link in list_record_links(agenda_page)
+                     if "質詢" in link["title"]
+                     and link["agenda_id"] not in read_ids]
+            dated = [link for link in links if link["event_date"]]
+            undated = [link for link in links if not link["event_date"]]
+            dated.sort(key=lambda link: link["event_date"], reverse=True)
+            links = dated + undated
+            if len(links) > self.OLDER_TRANSCRIPTS:
+                slices = -(-len(links) // self.OLDER_TRANSCRIPTS)
+                cut = (visit // len(books)) % slices
+                links = links[cut * self.OLDER_TRANSCRIPTS:
+                              (cut + 1) * self.OLDER_TRANSCRIPTS]
+            for link in links:
+                chosen += 1
+                before = stats["read"]
+                records.extend(self._meeting_records(
+                    {"agenda_id": link["agenda_id"],
+                     "session_label": session_label,
+                     "title": link["title"],
+                     "event_date": link["event_date"],
+                     "url": link["url"],
+                     "summary_url": link["summary_url"]},
+                    stats, read_ids))
+                read += stats["read"] - before
+        self.warnings.append(
+            "NTP older-term transcripts read: {} of {}; police Q&A: {}; "
+            "sessions: {}".format(read, chosen, len(records), "、".join(labels)))
+        return records
