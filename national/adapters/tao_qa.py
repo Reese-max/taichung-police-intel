@@ -396,12 +396,18 @@ class TaoQaAdapter(HttpAdapter):
             records += self._one_volume_records(
                 recent[self.today.toordinal() % len(recent)])
         if self.older_volumes:
-            older = [item for item in items
+            found = {(item["term"], item["session"]): item
+                     for item in items
                      if (item["term"], item["session"])
-                     in OLDER_VOLUME_SESSIONS]
-            if older:
-                records += self._one_volume_records(
-                    older[self.today.toordinal() % len(older)])
+                     in OLDER_VOLUME_SESSIONS}
+            keys = sorted(OLDER_VOLUME_SESSIONS)
+            key = keys[self.today.toordinal() % len(keys)]
+            if key in found:
+                records += self._one_volume_records(found[key])
+            else:
+                self.warnings.append(
+                    f"TAO QA volume 第{key[0]}屆第{key[1]}次定期會 "
+                    "not on the list pages")
         return records
 
     def _with_volume_records(self, records):

@@ -283,6 +283,28 @@ class TaoQaOlderVolumesAdapterTests(unittest.TestCase):
         for key in OLDER_VOLUME_SESSIONS:
             self.assertIn(by_key[key], downloaded)
 
+    def test_missing_scheduled_older_keeps_schedule(self):
+        older_key = _picked(OLDER_VOLUME_SESSIONS, DAY0)
+        page = ("<html><body>" + "".join(
+            _volume_link(term, session)
+            for term, session in
+            sorted(VOLUME_SESSIONS) + sorted(OLDER_VOLUME_SESSIONS)
+            if (term, session) != older_key) + "</body></html>")
+        source, adapter, mock_response = self.adapter(
+            list_page=page, volumes=True, older_volumes=True, today=DAY0)
+        records, _ = self.fetch(
+            source, adapter,
+            pages=_pages_for_year(
+                VOLUME_SESSIONS[_picked(VOLUME_SESSIONS, DAY0)]))
+        downloaded = self.volume_urls(mock_response)
+        self.assertEqual(len(downloaded), 1)
+        self.assertTrue(any(
+            record["external_id"].startswith("tao-vol-qa:")
+            for record in records))
+        label = f"第{older_key[0]}屆第{older_key[1]}次定期會"
+        self.assertTrue(any(
+            label in warning for warning in adapter.warnings))
+
     def test_older_volumes_false_downloads_one_volume(self):
         source, adapter, mock_response = self.adapter(
             volumes=True, today=DAY0)
