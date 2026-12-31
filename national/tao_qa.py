@@ -591,12 +591,14 @@ def _volume_number(text):
 def list_session_volumes(page_html, sessions=None):
     """壹、第N屆第M次定期會 volume links of file.aspx?mid=44, in page order.
 
-    Only /upload/44/ PDF links on www.tycc.gov.tw whose (term, session) is in
-    `sessions` — VOLUME_SESSIONS when None — are kept; 貳、/參、 volumes,
-    臨時會 volumes, other hosts and duplicate URLs are dropped. The volume
-    name is read from the file name and, on older pages whose file names
-    are bare timestamps, from the link's title or text; term and session
-    may be Arabic or Chinese numerals. Returned URLs are percent-encoded."""
+    Only /upload/44/ PDF or ZIP links on www.tycc.gov.tw whose (term,
+    session) is in `sessions` — VOLUME_SESSIONS when None — are kept;
+    貳、/參、 volumes, 臨時會 volumes, other hosts and duplicate URLs are
+    dropped. 第2屆第5次定期會 is published only as a ZIP of the session's
+    files, so both extensions count as the volume. The volume name is read
+    from the file name and, on older pages whose file names are bare
+    timestamps, from the link's title or text; term and session may be
+    Arabic or Chinese numerals. Returned URLs are percent-encoded."""
     if not isinstance(page_html, str):
         raise ValueError("page_html must be a str")
     wanted = VOLUME_SESSIONS if sessions is None else sessions
@@ -616,11 +618,11 @@ def list_session_volumes(page_html, sessions=None):
             continue
         path = unquote(parts.path)
         if not path.startswith("/upload/44/") or \
-                not path.lower().endswith(".pdf"):
+                not path.lower().endswith((".pdf", ".zip")):
             continue
         filename = path.rsplit("/", 1)[-1]
         title = re.sub(r"^[0-9]+", "", filename)
-        if title.lower().endswith(".pdf"):
+        if title.lower().endswith((".pdf", ".zip")):
             title = title[:-4]
         match = _VOLUME_STEM_RE.match(title.strip())
         if match is None:
@@ -664,10 +666,11 @@ def _check_tycc_volume_url(url):
             and not parts.query
             and not parts.fragment
             and unquote(parts.path).startswith("/upload/44/")
-            and parts.path.lower().endswith(".pdf")
+            and parts.path.lower().endswith((".pdf", ".zip"))
         )
     if not valid:
-        raise ValueError("url must be a tycc.gov.tw /upload/44/ PDF link")
+        raise ValueError(
+            "url must be a tycc.gov.tw /upload/44/ PDF or ZIP link")
 
 
 def _volume_heading_date(line, expected_year):

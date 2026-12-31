@@ -2,6 +2,9 @@
 import copy
 import hashlib
 import io
+import re
+import zipfile
+import xml.etree.ElementTree as ET
 from datetime import date
 
 import requests
@@ -46,8 +49,9 @@ def qa_source(tao_source):
                        "police answers only) and the official link; PDF text is "
                        "parsed in memory and never stored. Daily runs also read "
                        "one recent and one older 議事錄 session volume a day "
-                       "from file.aspx?mid=44 "
-                       "(2015-2024 sessions), split it at each sitting's date "
+                       "from file.aspx?mid=44 (2015-2024 sessions; "
+                       "第2屆第5次定期會 is a ZIP whose member documents are "
+                       "read the same way), split it at each sitting's date "
                        "heading and store police answers as tao-vol-qa records "
                        "with the same excerpt rules."]
     return result
@@ -91,6 +95,58 @@ def pdf_pages(body):
         raise ValueError("unreadable PDF") from None
 
 
+_DOCX_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+# An OLE2 .doc member holds its text as UTF-16LE runs in the WordDocument
+# stream; a raw decode recovers them with binary formatting interleaved,
+# which this keep-filter (CJK, compatibility and full-width forms, ASCII)
+# strips to line breaks.
+_DOC_TEXT_RE = re.compile(
+    r"[\t\n\r -~　-〿一-鿿豈-﫿＀-￯]+")
+
+
+def _docx_page(body):
+    """One text page for a .docx zip member: its document.xml paragraphs."""
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(body))
+        root = ET.fromstring(archive.read("word/document.xml"))
+    except Exception:
+        raise ValueError("unreadable DOCX") from None
+    return "\n".join("".join(node.text or ""
+                             for node in para.iter(_DOCX_W + "t"))
+                     for para in root.iter(_DOCX_W + "p"))
+
+
+def _doc_page(body):
+    """One best-effort text page for an OLE2 .doc member."""
+    return "\n".join(piece for piece in _DOC_TEXT_RE.findall(
+        body.decode("utf-16-le", errors="ignore")) if piece.strip())
+
+
+def _zip_pages(body):
+    """Text pages of every document inside a session-volume ZIP archive.
+
+    第2屆第5次定期會 is published as a ZIP of the session's files — PDF
+    scans plus .docx and OLE2 .doc minutes — instead of one PDF. Members
+    contribute pages in archive order: a PDF its pages, a docx or doc one
+    page of extracted text; members of other types are skipped."""
+    if not isinstance(body, bytes):
+        raise ValueError("body must be bytes")
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(body))
+        pages = []
+        for name in archive.namelist():
+            lower = name.lower()
+            if lower.endswith(".pdf"):
+                pages.extend(pdf_pages(archive.read(name)))
+            elif lower.endswith(".docx"):
+                pages.append(_docx_page(archive.read(name)))
+            elif lower.endswith(".doc"):
+                pages.append(_doc_page(archive.read(name)))
+        return pages
+    except Exception:
+        raise ValueError("unreadable ZIP") from None
+
+
 class TaoQaAdapter(HttpAdapter):
     """Downloads the newest Taoyuan police work-report and 市政總質詢 PDFs.
 
@@ -119,7 +175,9 @@ class TaoQaAdapter(HttpAdapter):
     scan also collects the OLDER_VOLUME_SESSIONS volumes (2015-2021) and
     the run reads one older volume a day the same way, so each older
     volume is loaded within fourteen days; older_volumes without volumes
-    reads no volume.
+    reads no volume. A volume published as a ZIP — the observed form of
+    第2屆第5次定期會 — is opened in memory and every .pdf, .docx and .doc
+    member's text is parsed like a PDF volume's pages.
     A failed PDF or older-list-page download is skipped with a warning,
     so the other PDFs' records are still returned; a failed volume list
     page, volume download or volume read likewise warns and never drops
@@ -297,10 +355,12 @@ class TaoQaAdapter(HttpAdapter):
                 f"({type(error).__name__})")
             return []
         try:
-            pages = pdf_pages(body)
+            pages = (_zip_pages(body)
+                     if item["url"].lower().endswith(".zip")
+                     else pdf_pages(body))
         except ValueError:
             self.warnings.append(
-                f"TAO QA volume {label}: could not read PDF")
+                f"TAO QA volume {label}: could not read volume")
             return []
         pending = []
         found = volume_qa_records(pages, item["url"], item["term"],

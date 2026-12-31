@@ -5,6 +5,7 @@ import importlib.util
 import io
 import json
 import unittest
+import zipfile
 from datetime import date, timedelta
 from unittest.mock import Mock, patch
 
@@ -32,17 +33,26 @@ OLDER_LIST_PAGE = ("<html><body>"
     '<a title="貳、第2屆第10-12次臨時會" '
     'href="/upload/44/2021102120373984256.pdf"><i>pdf</i>'
     '<p>貳、第2屆第10-12次臨時會</p></a>'
+    '<a title="壹、第2屆第5次定期會" '
+    'href="/upload/44/2021110319201618752.zip"><i>zip</i>'
+    '<p>壹、第2屆第5次定期會</p></a>'
     '<a title="壹、第1屆第5次定期會" '
     'href="https://example.com/upload/44/2021102120233241677.pdf">'
     'other host</a>'
     "</body></html>")
 
 VOL23_URL = ("https://www.tycc.gov.tw/upload/44/2021102120334721257.pdf")
+ZIP25_URL = ("https://www.tycc.gov.tw/upload/44/2021110319201618752.zip")
 
 
 def _volume_link(term, session):
     """Older pages name files by timestamp and keep the volume name in the
-    link title/text; recent ones carry it in the file name."""
+    link title/text; recent ones carry it in the file name. 第2屆第5次
+    is published only as a ZIP, matching the observed site."""
+    if (term, session) == (2, 5):
+        return ('<a title="壹、第2屆第5次定期會" '
+                'href="/upload/44/2021110319201618752.zip">'
+                '<i>zip</i><p>壹、第2屆第5次定期會</p></a>')
     if (term, session) in OLDER_VOLUME_SESSIONS:
         return (f'<a title="壹、第{term}屆第{session}次定期會" '
                 f'href="/upload/44/2021102{term}{session:02d}00000000.pdf">'
@@ -62,6 +72,43 @@ OLDER_PAGES = [
      "王議員小明問：請問警察局如何加強校園周邊巡邏勤務？\n"
      "許警察局長答：本局已增強校園巡邏密度並精進勤務配置。\n"),
 ]
+
+ZIP25_DOCX_TEXT = (
+    "（二十一）警察局（110年4月15日）\n"
+    "游議員吾和問：請問警察局如何取締改裝車輛噪音？\n"
+    "陳警察局長答：本局已購置測速照相設備並配合聯合稽查。\n")
+ZIP25_DOC_TEXT = (
+    "市政總質詢（110年5月6日）\n"
+    "李議員柏坊問：請警察局說明校園周邊巡邏勤務。\n"
+    "許警察局長答：本局已增強校園巡邏密度並精進勤務配置。\n")
+
+
+def _docx_bytes(text):
+    """A minimal .docx: the observed archive stores 質詢 as OOXML."""
+    body = "".join("<w:p><w:r><w:t>" + line + "</w:t></w:r></w:p>"
+                   for line in text.splitlines())
+    xml = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+           '<w:document xmlns:w="http://schemas.openxmlformats.org/'
+           'wordprocessingml/2006/main"><w:body>' + body
+           + "</w:body></w:document>")
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("word/document.xml", xml)
+    return buffer.getvalue()
+
+
+def _volume_zip():
+    """The observed archive form of 壹、第2屆第5次定期會: the session's
+    documents packed as .docx and OLE2 .doc members instead of one PDF."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr(
+            "5.壹-五、單位質詢/21.警察局工作報告（110.04.15）.docx",
+            _docx_bytes(ZIP25_DOCX_TEXT))
+        archive.writestr(
+            "6.壹-六、市政總質詢/36.市政總質詢(110.05.06).doc",
+            ZIP25_DOC_TEXT.encode("utf-16-le"))
+    return buffer.getvalue()
 
 FIRST_PAGE = ("<html><body>"
     '<a href="/upload/41/2026100210000000000警察局工作報告及說明.pdf">工作報告</a>'
@@ -107,9 +154,11 @@ class OlderListSessionVolumesTests(unittest.TestCase):
         pairs = [(item["term"], item["session"]) for item in items]
         self.assertIn((2, 3), pairs)
         self.assertIn((1, 2), pairs)
+        self.assertIn((2, 5), pairs)
         self.assertNotIn((3, 1), pairs)
         urls = [item["url"] for item in items]
         self.assertIn(VOL23_URL, urls)
+        self.assertIn(ZIP25_URL, urls)
         self.assertTrue(all(
             url.startswith("https://www.tycc.gov.tw/upload/44/")
             for url in urls))
@@ -128,6 +177,13 @@ class OlderVolumeQaRecordsTests(unittest.TestCase):
         self.assertIn("#page=", record["official_url"])
         self.assertTrue(record["external_id"].startswith("tao-vol-qa:"))
 
+    def test_zip_url_accepted(self):
+        records = volume_qa_records(
+            [ZIP25_DOCX_TEXT], ZIP25_URL, 2, 5)
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["event_date"], "2021-04-15")
+        self.assertEqual(records[0]["case_number"], "議事錄 第2屆第5次定期會")
+
     def test_unknown_session_raises(self):
         with self.assertRaises(ValueError):
             volume_qa_records(OLDER_PAGES, VOL23_URL, 3, 8)
@@ -145,6 +201,8 @@ class TaoQaOlderVolumesAdapterTests(unittest.TestCase):
                 return Mock(content=list_page.encode("utf-8"))
             if url in fail_urls:
                 raise requests.RequestException("boom")
+            if url.lower().endswith(".zip"):
+                return Mock(content=_volume_zip())
             return Mock(content=b"%PDF")
 
         patcher = patch.object(adapter, "response", side_effect=respond)
@@ -168,7 +226,7 @@ class TaoQaOlderVolumesAdapterTests(unittest.TestCase):
     def volume_urls(mock_response):
         return [url for url in TaoQaOlderVolumesAdapterTests.requested(mock_response)
                 if url.startswith("https://www.tycc.gov.tw/upload/44/")
-                and url.endswith(".pdf")]
+                and url.endswith((".pdf", ".zip"))]
 
     def test_older_volumes_must_be_bool(self):
         with self.assertRaises(ValueError):
@@ -189,6 +247,25 @@ class TaoQaOlderVolumesAdapterTests(unittest.TestCase):
                                        **OLDER_VOLUME_SESSIONS})}
         self.assertIn(by_key[recent_key], downloaded)
         self.assertIn(by_key[older_key], downloaded)
+
+    def test_zip_only_session_downloads_and_parses(self):
+        older_keys = sorted(OLDER_VOLUME_SESSIONS)
+        index = older_keys.index((2, 5))
+        today = date.fromordinal(
+            DAY0.toordinal() + ((index - DAY0.toordinal()) % len(older_keys)))
+        source, adapter, mock_response = self.adapter(
+            volumes=True, older_volumes=True, today=today)
+        records, _ = self.fetch(source, adapter)
+        self.assertIn(ZIP25_URL, self.volume_urls(mock_response))
+        volume_records = [r for r in records
+                          if r["external_id"].startswith("tao-vol-qa:")
+                          and r["case_number"] == "議事錄 第2屆第5次定期會"]
+        self.assertEqual(len(volume_records), 2)
+        self.assertEqual({r["event_date"] for r in volume_records},
+                         {"2021-04-15", "2021-05-06"})
+        self.assertTrue(all(
+            r["official_url"].startswith(ZIP25_URL + "#page=")
+            for r in volume_records))
 
     def test_fourteen_days_cover_all_older_volumes(self):
         downloaded = set()
