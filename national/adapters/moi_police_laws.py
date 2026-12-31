@@ -160,6 +160,9 @@ def moi_law_record(item):
     """
     if not isinstance(item, dict):
         raise ValueError("item must be a dict")
+    law_id = moi_law_id(item.get("url"))
+    if law_id is None:
+        return None
     title = item.get("title")
     if not isinstance(title, str) or not title.strip():
         raise ValueError("item title must be a non-blank str")
@@ -169,9 +172,6 @@ def moi_law_record(item):
     category = item.get("category")
     if category is not None and not isinstance(category, str):
         raise ValueError("item category must be a str or None")
-    law_id = moi_law_id(item.get("url"))
-    if law_id is None:
-        return None
     case_number = "內政部主管法規（警政）"
     if category:
         case_number += "・" + category
