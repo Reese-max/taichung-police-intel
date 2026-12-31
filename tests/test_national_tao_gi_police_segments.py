@@ -94,7 +94,9 @@ class PoliceSegmentsTests(unittest.TestCase):
     def test_report_records_still_follow_parse_exchanges(self):
         exchanges = parse_exchanges(TEXT)
         records = report_qa_records(TEXT, URL)
-        self.assertEqual(len(records), len(exchanges))
+        # The run's 酒駕 and 詐騙 replies are stored as extra-topic records
+        # after the main records, so records = main exchanges + 2.
+        self.assertEqual(len(records), len(exchanges) + 2)
         for exchange, record in zip(exchanges, records):
             self.assertEqual(
                 record["external_id"],
@@ -103,6 +105,8 @@ class PoliceSegmentsTests(unittest.TestCase):
                 + ":"
                 + str(exchange["turn_index"]),
             )
+        self.assertTrue(records[1]["external_id"].endswith(":0:酒駕"))
+        self.assertTrue(records[2]["external_id"].endswith(":0:詐騙"))
 
 
 if __name__ == "__main__":
