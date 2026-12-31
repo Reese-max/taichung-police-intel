@@ -9,6 +9,7 @@ import requests
 from national.qa_shared import (
     is_mismatched_pair, mismatched_stored_ids, stale_document_ids)
 from national.tao_qa import (
+    OLDER_VOLUME_SESSIONS,
     VOLUME_SESSIONS,
     interpellation_qa_records,
     list_report_pdfs,
@@ -44,8 +45,9 @@ def qa_source(tao_source):
                        "records holding only <=120-char excerpts (市政總質詢 keeps "
                        "police answers only) and the official link; PDF text is "
                        "parsed in memory and never stored. Daily runs also read "
-                       "one 議事錄 session volume a day from file.aspx?mid=44 "
-                       "(2022-2024 sessions), split it at each sitting's date "
+                       "one recent and one older 議事錄 session volume a day "
+                       "from file.aspx?mid=44 "
+                       "(2015-2024 sessions), split it at each sitting's date "
                        "heading and store police answers as tao-vol-qa records "
                        "with the same excerpt rules."]
     return result
@@ -113,6 +115,11 @@ class TaoQaAdapter(HttpAdapter):
     per run — the (term, session)-sorted entry today.toordinal() picks —
     and emits tao-vol-qa records split at each sitting's date heading, so
     all five volumes are loaded within five days.
+    With older_volumes=True on top of volumes=True the same single list
+    scan also collects the OLDER_VOLUME_SESSIONS volumes (2015-2021) and
+    the run reads one older volume a day the same way, so each older
+    volume is loaded within fourteen days; older_volumes without volumes
+    reads no volume.
     A failed PDF or older-list-page download is skipped with a warning,
     so the other PDFs' records are still returned; a failed volume list
     page, volume download or volume read likewise warns and never drops
@@ -136,7 +143,7 @@ class TaoQaAdapter(HttpAdapter):
 
     def __init__(self, source, *, session=None, backfill=False, today=None,
                  older_pages=False, stored_outcomes=None, stored_titles=None,
-                 volumes=False):
+                 volumes=False, older_volumes=False):
         super().__init__(source, session=session)
         if type(backfill) is not bool:
             raise ValueError("backfill must be a bool")
@@ -150,6 +157,9 @@ class TaoQaAdapter(HttpAdapter):
         if type(volumes) is not bool:
             raise ValueError("volumes must be a bool")
         self.volumes = volumes
+        if type(older_volumes) is not bool:
+            raise ValueError("older_volumes must be a bool")
+        self.older_volumes = older_volumes
         self.stored_outcomes = ([] if stored_outcomes is None
                                 else list(stored_outcomes))
         self.stored_titles = ({} if stored_titles is None
@@ -243,12 +253,12 @@ class TaoQaAdapter(HttpAdapter):
         return any(external_id.startswith(prefix)
                    for prefix in self._volume_guard_ok)
 
-    def _volume_list_items(self):
+    def _volume_list_items(self, sessions):
         """Session volumes found on file.aspx?mid=44 pages 1..VOLUME_LIST_PAGES.
 
-        Pages are read in order and the scan stops as soon as all five
-        VOLUME_SESSIONS sessions are found; a failed page warns and the scan
-        continues on the next page."""
+        Pages are read in order and the scan stops as soon as every key of
+        `sessions` is found; a failed page warns and the scan continues on
+        the next page."""
         found = {}
         for pn in range(1, self.VOLUME_LIST_PAGES + 1):
             try:
@@ -258,7 +268,7 @@ class TaoQaAdapter(HttpAdapter):
                     page = response.content.decode("utf-8-sig")
                 finally:
                     response.close()
-                items = list_session_volumes(page)
+                items = list_session_volumes(page, sessions)
             except (requests.RequestException, ValueError,
                     UnicodeDecodeError) as error:
                 self.warnings.append(
@@ -267,16 +277,12 @@ class TaoQaAdapter(HttpAdapter):
                 continue
             for item in items:
                 found.setdefault((item["term"], item["session"]), item)
-            if len(found) == len(VOLUME_SESSIONS):
+            if len(found) == len(sessions):
                 break
         return [found[key] for key in sorted(found)]
 
-    def _volume_records(self):
-        """Download and parse the single session volume today's run reads."""
-        items = self._volume_list_items()
-        if not items:
-            return []
-        item = items[self.today.toordinal() % len(items)]
+    def _one_volume_records(self, item):
+        """Download, parse and withdraw-as-needed one session volume item."""
         label = f"第{item['term']}屆第{item['session']}次定期會"
         try:
             response = self.response(item["url"],
@@ -311,6 +317,32 @@ class TaoQaAdapter(HttpAdapter):
             f"{dates[0] if dates else None} to "
             f"{dates[-1] if dates else None}")
         return found
+
+    def _volume_records(self):
+        """Download and parse the session volumes today's run reads.
+
+        The list pages are scanned once, until every key of the wanted
+        session dicts is found or VOLUME_LIST_PAGES is reached; the run
+        then reads the recent volume today's ordinal picks and, with
+        older_volumes=True, one older volume picked the same way."""
+        sessions = dict(VOLUME_SESSIONS)
+        if self.older_volumes:
+            sessions.update(OLDER_VOLUME_SESSIONS)
+        items = self._volume_list_items(sessions)
+        recent = [item for item in items
+                  if (item["term"], item["session"]) in VOLUME_SESSIONS]
+        records = []
+        if recent:
+            records += self._one_volume_records(
+                recent[self.today.toordinal() % len(recent)])
+        if self.older_volumes:
+            older = [item for item in items
+                     if (item["term"], item["session"])
+                     in OLDER_VOLUME_SESSIONS]
+            if older:
+                records += self._one_volume_records(
+                    older[self.today.toordinal() % len(older)])
+        return records
 
     def _with_volume_records(self, records):
         if self.volumes and not self.backfill:
