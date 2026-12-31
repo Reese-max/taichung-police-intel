@@ -2,8 +2,9 @@
 import hashlib
 import html
 import re
+from bisect import bisect_right
 from datetime import date
-from urllib.parse import urljoin, urlsplit, unquote
+from urllib.parse import quote, urljoin, urlsplit, unquote
 
 from national.followup import followup_terms
 from national.qa_shared import (
@@ -463,4 +464,228 @@ def report_pdf_records(items):
                 "official_url": url,
             }
         )
+    return records
+
+
+# Session volumes on file.aspx?mid=44: (term, session) -> calendar year.
+# Later sessions are covered by the mid=41 police PDFs already and would be
+# stored twice, so they are deliberately left out.
+VOLUME_SESSIONS = {(2, 7): 2022, (2, 8): 2022, (3, 1): 2023,
+                   (3, 2): 2023, (3, 3): 2024}
+
+_VOLUME_STEM_RE = re.compile(
+    r"^壹、第\s*([0-9]+)\s*屆第\s*([0-9]+)\s*次定期會")
+_VOLUME_TAIL_DATE_RE = re.compile(
+    r"[（(]([0-9]{2,3})年([0-9]{1,2})月([0-9]{1,2})日[）)]$")
+_VOLUME_TIME_DATE_RE = re.compile(
+    r"^(?:會議)?時間：(?:中華)?民國([0-9]{2,3})年([0-9]{1,2})月([0-9]{1,2})日")
+_VOLUME_PAGE_ONLY_RE = re.compile(r"[．.]*[0-9]+[．.]*")
+
+
+def list_session_volumes(page_html):
+    """壹、第N屆第M次定期會 volume links of file.aspx?mid=44, in page order.
+
+    Only /upload/44/ PDF links on www.tycc.gov.tw whose (term, session) is in
+    VOLUME_SESSIONS are kept; 貳、/參、 volumes, 臨時會 volumes, other hosts
+    and duplicate URLs are dropped. Returned URLs are percent-encoded."""
+    if not isinstance(page_html, str):
+        raise ValueError("page_html must be a str")
+    hrefs = re.findall(r"href\s*=\s*[\"']([^\"']+)[\"']", page_html,
+                       re.IGNORECASE)
+    results = []
+    seen = set()
+    for value in hrefs:
+        value = html.unescape(value).strip()
+        url = urljoin(TYCC_BASE + "/TC/", value)
+        parts = urlsplit(url)
+        if parts.scheme + "://" + parts.netloc != TYCC_BASE:
+            continue
+        path = unquote(parts.path)
+        if not path.startswith("/upload/44/") or \
+                not path.lower().endswith(".pdf"):
+            continue
+        filename = path.rsplit("/", 1)[-1]
+        match = _VOLUME_STEM_RE.match(re.sub(r"^[0-9]+", "", filename))
+        if match is None:
+            continue
+        term, session = int(match.group(1)), int(match.group(2))
+        if (term, session) not in VOLUME_SESSIONS:
+            continue
+        encoded = TYCC_BASE + quote(unquote(parts.path), safe="/")
+        if encoded in seen:
+            continue
+        seen.add(encoded)
+        title = re.sub(r"^[0-9]+", "", filename)
+        if title.lower().endswith(".pdf"):
+            title = title[:-4]
+        results.append({"title": title.strip(), "term": term,
+                        "session": session, "url": encoded})
+    return results
+
+
+def _check_tycc_volume_url(url):
+    valid = False
+    if isinstance(url, str):
+        try:
+            parts = urlsplit(url)
+        except ValueError:
+            parts = None
+        valid = (
+            parts is not None
+            and parts.scheme == "https"
+            and parts.netloc == "www.tycc.gov.tw"
+            and not parts.query
+            and not parts.fragment
+            and unquote(parts.path).startswith("/upload/44/")
+            and parts.path.lower().endswith(".pdf")
+        )
+    if not valid:
+        raise ValueError("url must be a tycc.gov.tw /upload/44/ PDF link")
+
+
+def _volume_heading_date(line, expected_year):
+    """ROC date of a date-heading line, else None.
+
+    With whitespace removed a heading is either a short sentence-free line
+    ending in a parenthesised ROC date — （二十一）警察局（111年8月30日）,
+    including a bare （111年8月17日） left when the bureau name wrapped to the
+    previous line — or starts with 時間：/會議時間： followed by an optional
+    中華 and 民國<y>年<m>月<d>日. An invalid date or a date of another year
+    is not a heading."""
+    squashed = "".join(line.split())
+    if not squashed:
+        return None
+    match = _VOLUME_TIME_DATE_RE.match(squashed)
+    if match is None and len(squashed) <= 60 and not any(
+            mark in squashed for mark in "。？！?!"):
+        match = _VOLUME_TAIL_DATE_RE.search(squashed)
+    if match is None:
+        return None
+    roc_year, month, day = (int(group) for group in match.groups())
+    if roc_year + 1911 != expected_year:
+        return None
+    try:
+        return date(roc_year + 1911, month, day).isoformat()
+    except ValueError:
+        return None
+
+
+def volume_qa_records(pages, url, term, session, retracted=None):
+    """Loader-ready council_qa records for one mid=44 session volume.
+
+    The volume text is split into sections at date heading lines and
+    _police_segments runs per section, so a question never pairs with a
+    reply of another sitting; only answerers containing 警察 count. Text
+    before the first heading yields records with event_date None. Each
+    external_id is tao-vol-qa:<sha256 of url>:<n> where n is the question
+    marker's position among all GI_MARKER_RE matches of the whole volume,
+    and official_url carries the marker's 1-based #page. When `retracted`
+    is a list it receives the ids of question markers no record uses."""
+    _check_tycc_volume_url(url)
+    if isinstance(pages, (str, bytes)):
+        raise ValueError("pages must be a list of str")
+    try:
+        pages = list(pages)
+    except TypeError:
+        raise ValueError("pages must be a list of str") from None
+    if any(not isinstance(page, str) for page in pages):
+        raise ValueError("each page must be a str")
+    if (term, session) not in VOLUME_SESSIONS:
+        raise ValueError("(term, session) must be in VOLUME_SESSIONS")
+    expected_year = VOLUME_SESSIONS[(term, session)]
+    case_number = f"議事錄 第{term}屆第{session}次定期會"
+    prefix = ("tao-vol-qa:"
+              + hashlib.sha256(url.encode("utf-8")).hexdigest() + ":")
+
+    starts = []
+    chunks = []
+    pos = 0
+    for page in pages:
+        starts.append(pos)
+        cleaned = "\n".join(
+            "" if _VOLUME_PAGE_ONLY_RE.fullmatch(line.strip()) else line
+            for line in page.splitlines())
+        chunks.append(cleaned)
+        pos += len(cleaned) + 1
+    text = "\n".join(chunks)
+
+    sections = []
+    section_date = None
+    section_start = 0
+    section_lines = []
+    pos = 0
+    for line in text.split("\n"):
+        heading = _volume_heading_date(line, expected_year)
+        if heading is not None:
+            sections.append((section_date, section_start, section_lines))
+            section_date = heading
+            section_start = pos
+            section_lines = [line]
+        else:
+            section_lines.append(line)
+        pos += len(line) + 1
+    sections.append((section_date, section_start, section_lines))
+
+    records = []
+    used_ids = set()
+    used_questions = set()
+    question_marks = []
+    gi_offset = 0
+    for event_date, start, lines in sections:
+        section_text = "\n".join(lines)
+        matches = list(GI_MARKER_RE.finditer(section_text))
+        question_marks.extend(
+            gi_offset + index for index, match in enumerate(matches)
+            if match.group("label") is None)
+        unpaired = []
+        for exchange in _police_segments(section_text, unpaired=unpaired):
+            councilor = exchange["councilor"].strip()
+            question = exchange["question_excerpt"].strip()
+            answer = exchange["answer_excerpt"].strip()
+            answerer = exchange["answerer"].strip()
+            if ("警察" not in answerer or not councilor or not question
+                    or not answer):
+                continue
+            n = gi_offset + exchange["turn_index"]
+            page_no = bisect_right(
+                starts,
+                start + matches[exchange["turn_index"]].start())
+            records.append({
+                "kind": "council_qa",
+                "external_id": prefix + str(n),
+                "title": councilor + "議員問警察局：" + question,
+                "case_number": case_number,
+                "event_date": event_date,
+                "proposer": councilor,
+                "authority": answerer,
+                "outcome": answer,
+                "official_url": url + "#page=" + str(page_no),
+            })
+            used_ids.add(records[-1]["external_id"])
+            used_questions.add(n)
+        for item in unpaired:
+            n = gi_offset + item["turn_index"]
+            councilor = item["councilor"].strip()
+            question = item["question_excerpt"].strip()
+            external_id = prefix + str(n)
+            if external_id in used_ids or not councilor or not question:
+                continue
+            page_no = bisect_right(
+                starts, start + matches[item["turn_index"]].start())
+            records.append({
+                "kind": "council_qa", "external_id": external_id,
+                "title": councilor + "議員問警察局：" + question,
+                "case_number": case_number, "event_date": event_date,
+                "proposer": councilor, "authority": "警察局",
+                "outcome": None,
+                "official_url": url + "#page=" + str(page_no)})
+            used_ids.add(external_id)
+            used_questions.add(n)
+        gi_offset += len(matches)
+    if isinstance(retracted, list):
+        for n in question_marks:
+            candidate = prefix + str(n)
+            if (n not in used_questions and candidate not in used_ids
+                    and candidate not in retracted):
+                retracted.append(candidate)
     return records

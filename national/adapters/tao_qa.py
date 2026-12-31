@@ -9,10 +9,13 @@ import requests
 from national.qa_shared import (
     is_mismatched_pair, mismatched_stored_ids, stale_document_ids)
 from national.tao_qa import (
+    VOLUME_SESSIONS,
     interpellation_qa_records,
     list_report_pdfs,
+    list_session_volumes,
     parse_exchanges,
     report_qa_records,
+    volume_qa_records,
 )
 from .http import HttpAdapter
 from .tao_catalog import MEETING_URL, ROBOTS_REDIRECT, current_report_pdfs
@@ -40,7 +43,11 @@ def qa_source(tao_source):
                        "市政總質詢 PDFs on meeting.aspx?mid=41 become council_qa "
                        "records holding only <=120-char excerpts (市政總質詢 keeps "
                        "police answers only) and the official link; PDF text is "
-                       "parsed in memory and never stored."]
+                       "parsed in memory and never stored. Daily runs also read "
+                       "one 議事錄 session volume a day from file.aspx?mid=44 "
+                       "(2022-2024 sessions), split it at each sitting's date "
+                       "heading and store police answers as tao-vol-qa records "
+                       "with the same excerpt rules."]
     return result
 
 
@@ -48,6 +55,12 @@ def older_list_url(pn):
     if type(pn) is not int or pn < 2:
         raise ValueError("pn must be an int >= 2")
     return f"https://www.tycc.gov.tw/TC/meeting.aspx?pn={pn}&mid=41&c=20&b=&s=&key="
+
+
+def volume_list_url(pn):
+    if type(pn) is not int or pn < 1:
+        raise ValueError("pn must be an int >= 1")
+    return f"https://www.tycc.gov.tw/TC/file.aspx?pn={pn}&mid=44&cid=&cchk="
 
 
 def pdf_text(body):
@@ -59,6 +72,19 @@ def pdf_text(body):
         if reader.is_encrypted:
             raise ValueError("encrypted PDF")
         return "\n".join(page.extract_text() or "" for page in reader.pages)
+    except Exception:
+        raise ValueError("unreadable PDF") from None
+
+
+def pdf_pages(body):
+    if not isinstance(body, bytes):
+        raise ValueError("body must be bytes")
+    try:
+        import pypdf
+        reader = pypdf.PdfReader(io.BytesIO(body))
+        if reader.is_encrypted:
+            raise ValueError("encrypted PDF")
+        return [page.extract_text() or "" for page in reader.pages]
     except Exception:
         raise ValueError("unreadable PDF") from None
 
@@ -81,8 +107,16 @@ class TaoQaAdapter(HttpAdapter):
     window of OLDER_PAGE_PDFS PDFs not already listed on the first page; when
     that page lists no new police PDFs the run falls back once to the next
     page in OLDER_LIST_PAGES.
+    With volumes=True a daily run additionally reads the file.aspx?mid=44
+    session-volume list pages pn=1..VOLUME_LIST_PAGES until all five
+    VOLUME_SESSIONS volumes are found, then downloads exactly one volume
+    per run — the (term, session)-sorted entry today.toordinal() picks —
+    and emits tao-vol-qa records split at each sitting's date heading, so
+    all five volumes are loaded within five days.
     A failed PDF or older-list-page download is skipped with a warning,
-    so the other PDFs' records are still returned. Each run that read at
+    so the other PDFs' records are still returned; a failed volume list
+    page, volume download or volume read likewise warns and never drops
+    the other records. Each run that read at
     least one 市政總質詢 PDF logs a "TAO QA interpellations" warning with
     how many had police answers and the answerer labels seen.
     """
@@ -97,9 +131,12 @@ class TaoQaAdapter(HttpAdapter):
     OLDER_PAGE_PDFS = 4
     PAGE_MAX_BYTES = 4 * 1024 * 1024
     PDF_MAX_BYTES = 16 * 1024 * 1024
+    VOLUME_LIST_PAGES = 6
+    VOLUME_MAX_BYTES = 64 * 1024 * 1024
 
     def __init__(self, source, *, session=None, backfill=False, today=None,
-                 older_pages=False, stored_outcomes=None, stored_titles=None):
+                 older_pages=False, stored_outcomes=None, stored_titles=None,
+                 volumes=False):
         super().__init__(source, session=session)
         if type(backfill) is not bool:
             raise ValueError("backfill must be a bool")
@@ -110,6 +147,9 @@ class TaoQaAdapter(HttpAdapter):
         if type(older_pages) is not bool:
             raise ValueError("older_pages must be a bool")
         self.older_pages = older_pages
+        if type(volumes) is not bool:
+            raise ValueError("volumes must be a bool")
+        self.volumes = volumes
         self.stored_outcomes = ([] if stored_outcomes is None
                                 else list(stored_outcomes))
         self.stored_titles = ({} if stored_titles is None
@@ -167,6 +207,96 @@ class TaoQaAdapter(HttpAdapter):
             if external_id not in self.retracted_ids:
                 self.retracted_ids.append(external_id)
 
+    def _retract_stale_volume_rows(self, item, found):
+        """stale_document_ids guard of _retract_stale_rows for tao-vol-qa ids."""
+        prefix = "tao-vol-qa:" + hashlib.sha256(
+            item["url"].encode("utf-8")).hexdigest() + ":"
+        stale = stale_document_ids(
+            self.stored_outcomes, prefix,
+            [record["external_id"] for record in found])
+        if stale is None:
+            self.warnings.append(
+                "TAO QA volume re-read kept stored rows: " + str(len(found))
+                + " found for " + item["title"])
+            return
+        for external_id in stale:
+            if external_id not in self.retracted_ids:
+                self.retracted_ids.append(external_id)
+
+    def _volume_list_items(self):
+        """Session volumes found on file.aspx?mid=44 pages 1..VOLUME_LIST_PAGES.
+
+        Pages are read in order and the scan stops as soon as all five
+        VOLUME_SESSIONS sessions are found; a failed page warns and the scan
+        continues on the next page."""
+        found = {}
+        for pn in range(1, self.VOLUME_LIST_PAGES + 1):
+            try:
+                response = self.response(volume_list_url(pn),
+                                         max_bytes=self.PAGE_MAX_BYTES)
+                try:
+                    page = response.content.decode("utf-8-sig")
+                finally:
+                    response.close()
+                items = list_session_volumes(page)
+            except (requests.RequestException, ValueError,
+                    UnicodeDecodeError) as error:
+                self.warnings.append(
+                    f"TAO QA volume list page pn={pn} failed "
+                    f"({type(error).__name__})")
+                continue
+            for item in items:
+                found.setdefault((item["term"], item["session"]), item)
+            if len(found) == len(VOLUME_SESSIONS):
+                break
+        return [found[key] for key in sorted(found)]
+
+    def _volume_records(self):
+        """Download and parse the single session volume today's run reads."""
+        items = self._volume_list_items()
+        if not items:
+            return []
+        item = items[self.today.toordinal() % len(items)]
+        label = f"第{item['term']}屆第{item['session']}次定期會"
+        try:
+            response = self.response(item["url"],
+                                     max_bytes=self.VOLUME_MAX_BYTES)
+            try:
+                body = response.content
+            finally:
+                response.close()
+        except (requests.RequestException, ValueError) as error:
+            self.warnings.append(
+                f"TAO QA volume {label}: download failed "
+                f"({type(error).__name__})")
+            return []
+        try:
+            pages = pdf_pages(body)
+        except ValueError:
+            self.warnings.append(
+                f"TAO QA volume {label}: could not read PDF")
+            return []
+        found = volume_qa_records(pages, item["url"], item["term"],
+                                  item["session"],
+                                  retracted=self.retracted_ids)
+        self.base_records += len(found)
+        self._retract_stale_volume_rows(item, found)
+        if not found:
+            self.warnings.append(f"TAO QA volume {label}: no records")
+            return []
+        dates = sorted(record["event_date"] for record in found
+                       if record["event_date"])
+        self.warnings.append(
+            f"TAO QA volume {label}: {len(found)} records, dated "
+            f"{dates[0] if dates else None} to "
+            f"{dates[-1] if dates else None}")
+        return found
+
+    def _with_volume_records(self, records):
+        if self.volumes and not self.backfill:
+            records = records + self._volume_records()
+        return records
+
     def _interpellation_records(self, text, item):
         found = interpellation_qa_records(
             text, item["url"], retracted=self.retracted_ids)
@@ -201,7 +331,7 @@ class TaoQaAdapter(HttpAdapter):
         # self.warnings, so this check must come after it.
         stored_mismatched = mismatched_stored_ids(
             self.stored_outcomes, self.stored_titles,
-            ("tao-qa:", "tao-gi-qa:"))
+            ("tao-qa:", "tao-gi-qa:", "tao-vol-qa:"))
         for external_id in stored_mismatched:
             if external_id not in self.retracted_ids:
                 self.retracted_ids.append(external_id)
@@ -237,7 +367,7 @@ class TaoQaAdapter(HttpAdapter):
         if not reports:
             self.warnings.append("TAO QA page listed no police work-report PDFs")
             if not interpellations:
-                return [], None
+                return self._with_volume_records([]), None
         if self.backfill:
             if len(reports) > self.BACKFILL_MAX_REPORTS:
                 total = len(reports)
@@ -319,7 +449,7 @@ class TaoQaAdapter(HttpAdapter):
             first_urls = {item["url"] for item in items}
             older = self._older_page_items(pn, first_urls, sort_key)
             if older is None:
-                return records, None
+                return self._with_volume_records(records), None
             if not older:
                 self.warnings.append(
                     f"TAO QA older list page pn={pn} "
@@ -330,12 +460,12 @@ class TaoQaAdapter(HttpAdapter):
                     f"PDFs; fell back to pn={next_pn}")
                 older = self._older_page_items(next_pn, first_urls, sort_key)
                 if older is None:
-                    return records, None
+                    return self._with_volume_records(records), None
                 if not older:
                     self.warnings.append(
                         f"TAO QA older list page pn={next_pn} "
                         "listed no new police PDFs")
-                    return records, None
+                    return self._with_volume_records(records), None
                 pn = next_pn
             windows = -(-len(older) // self.OLDER_PAGE_PDFS)
             index = (self.today.toordinal() // len(pages)) % windows
@@ -366,4 +496,4 @@ class TaoQaAdapter(HttpAdapter):
                 else:
                     records.extend(
                         self._interpellation_records(text, item))
-        return records, None
+        return self._with_volume_records(records), None
