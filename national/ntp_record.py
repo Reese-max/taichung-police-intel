@@ -34,6 +34,8 @@ LABEL_RE = re.compile(
 _BOUNDARY = "。！？!?」）"
 _CHIEF_LABEL_RE = re.compile(
     r"(?P<sur>" + SURNAME_PATTERN + r")局長(?P<given>" + _GIVEN + r")[：:]")
+_DEPUTY_LABEL_RE = re.compile(
+    r"(?P<sur>" + SURNAME_PATTERN + r")副局長(?P<given>" + _GIVEN + r")[：:]")
 
 _SCRIPT_STYLE_RE = re.compile(
     r"<(script|style)\b[^>]*>.*?</\1[^>]*>", re.IGNORECASE | re.DOTALL)
@@ -250,6 +252,33 @@ def police_chief_names(text, event_date, attendance_text=""):
     return chiefs
 
 
+def police_deputy_names(text, attendance_text=""):
+    """Full names of the police deputy chiefs this page proves: names carried
+    by a 姓副局長名： speaker label that the whitespace-free transcript — or
+    the day's 摘要紀錄 attendance text — also calls 警察局副局長
+    (警察局副局長江振茂 / 警察局江副局長振茂). Candidate names only ever come
+    from transcript speaker labels, never from the attendance text; another
+    bureau's deputy proves nothing."""
+    if not isinstance(text, str):
+        raise ValueError("text must be a str")
+    if not isinstance(attendance_text, str):
+        raise ValueError("attendance_text must be a str")
+    squashed = "".join(text.split())
+    attendance = "".join(attendance_text.split())
+    proven = set()
+    for match in _DEPUTY_LABEL_RE.finditer(squashed):
+        name = match.group("sur") + match.group("given")
+        label = match.group(0)[:-1]
+        proofs = ("警察局副局長" + name, "警察局" + label)
+        if any(proof in squashed or proof in attendance for proof in proofs):
+            proven.add(name)
+    # Same prefix rule as police_chief_names: when a proven name is a prefix
+    # of another proven name it is the shorter spelling — keep the longer one.
+    return {name for name in proven
+            if not any(other != name and other.startswith(name)
+                       for other in proven)}
+
+
 def has_bureau_chief_label(text):
     """True when the whitespace-free text holds at least one 姓局長名：
     speaker label."""
@@ -262,11 +291,12 @@ def _label_boundary(text, pos):
     return pos == 0 or text[pos - 1].isspace() or text[pos - 1] in _BOUNDARY
 
 
-def transcript_turns(text, chiefs):
+def transcript_turns(text, chiefs, deputies=()):
     """Split the transcript at speaker labels into merge_qa_turns turn dicts."""
     if not isinstance(text, str):
         raise ValueError("text must be a str")
     chiefs = set(chiefs or ())
+    deputies = set(deputies or ())
     matches = [match for match in LABEL_RE.finditer(text)
                if _label_boundary(text, match.start())]
     turns = []
@@ -275,11 +305,12 @@ def transcript_turns(text, chiefs):
         body = text[match.end():end]
         label = match.group("label")
         title = match.group("title")
+        name = match.group("sur") + match.group("given") if title else ""
         if title == "議員":
-            name = match.group("sur") + match.group("given")
             turns.append({"key": ("councilor", name), "speaker": name,
                           "text": body, "index": index})
-        elif title == "局長" and match.group("sur") + match.group("given") in chiefs:
+        elif (title == "局長" and name in chiefs
+              or title == "副局長" and name in deputies):
             turns.append({"key": ("police", label),
                           "speaker": "警察局" + label,
                           "text": body, "index": index})
@@ -405,11 +436,12 @@ def record_qa_records(meeting, page_html, attendance_text=""):
     if not isinstance(page_html, str):
         raise ValueError("page_html must be a str")
     text = transcript_text(page_html)
-    event_date = transcript_date(text) or meeting.get("event_date")
+    event_date = meeting.get("event_date") or transcript_date(text)
     if not event_date:
         return []
     chiefs = police_chief_names(text, event_date, attendance_text)
-    turns = transcript_turns(text, chiefs)
+    deputies = police_deputy_names(text, attendance_text)
+    turns = transcript_turns(text, chiefs, deputies)
     session_label = meeting.get("session_label") or ""
     meeting_title = meeting.get("title") or ""
     if "總質詢" in meeting_title:
