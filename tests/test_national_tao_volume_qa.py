@@ -188,11 +188,11 @@ class TaoQaVolumeAdapterTests(unittest.TestCase):
     def requested(mock_response):
         return [call.args[0] for call in mock_response.call_args_list]
 
-    def fetch(self, source, adapter):
+    def fetch(self, source, adapter, pages=VOLUME_PAGES):
         with patch("national.adapters.tao_qa.pdf_text",
                    return_value=TEXT), \
                 patch("national.adapters.tao_qa.pdf_pages",
-                      return_value=VOLUME_PAGES):
+                      return_value=pages):
             return adapter.fetch(source, None)
 
     def test_volumes_must_be_bool(self):
@@ -272,13 +272,48 @@ class TaoQaVolumeAdapterTests(unittest.TestCase):
         item = self._downloaded_volume(day)
         prefix = "tao-vol-qa:" + hashlib.sha256(
             item["url"].encode("utf-8")).hexdigest() + ":"
-        stored = [(prefix + str(n), "") for n in range(100, 110)]
+        # prefix+"0" and prefix+"6" are question-marker positions the
+        # parser itself flags as unused on this fixture; a refused re-read
+        # must withdraw them no more than the plain stale-row diff.
+        stored = ([(prefix + "0", ""), (prefix + "6", "")]
+                  + [(prefix + str(n), "") for n in range(100, 108)])
         source, adapter, _ = self.adapter(
             volumes=True, today=day, stored_outcomes=stored)
         self.fetch(source, adapter)
         self.assertFalse(any(
             external_id in adapter.retracted_ids
             for external_id, _ in stored))
+
+    def test_retract_guard_when_parse_finds_no_records(self):
+        day = DAYS[0]
+        item = self._downloaded_volume(day)
+        prefix = "tao-vol-qa:" + hashlib.sha256(
+            item["url"].encode("utf-8")).hexdigest() + ":"
+        # The re-read yields no record but still flags question marker 0
+        # as unused; an empty parse withdraws nothing, stored or pending.
+        pages = ["王議員小明問：請問警察局如何加強巡邏勤務？\n"
+                 "陳交通局長答：本市已推動路口改善並加強執法供參考。"]
+        stored = [(prefix + "0", ""), (prefix + "9", "")]
+        source, adapter, _ = self.adapter(
+            volumes=True, today=day, stored_outcomes=stored)
+        self.fetch(source, adapter, pages=pages)
+        self.assertFalse(any(
+            external_id in adapter.retracted_ids
+            for external_id, _ in stored))
+
+    def test_pending_withdrawals_committed_on_accepted_reread(self):
+        day = DAYS[0]
+        item = self._downloaded_volume(day)
+        prefix = "tao-vol-qa:" + hashlib.sha256(
+            item["url"].encode("utf-8")).hexdigest() + ":"
+        # Stored prefix+"0" is an unused question marker: it enters
+        # retracted_ids once when the guard accepts the re-read.
+        stored = [(prefix + "0", "")]
+        source, adapter, _ = self.adapter(
+            volumes=True, today=day, stored_outcomes=stored)
+        self.fetch(source, adapter)
+        self.assertEqual(
+            adapter.retracted_ids.count(prefix + "0"), 1)
 
 
 def load_cli():

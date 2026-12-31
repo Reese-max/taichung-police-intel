@@ -207,8 +207,15 @@ class TaoQaAdapter(HttpAdapter):
             if external_id not in self.retracted_ids:
                 self.retracted_ids.append(external_id)
 
-    def _retract_stale_volume_rows(self, item, found):
-        """stale_document_ids guard of _retract_stale_rows for tao-vol-qa ids."""
+    def _retract_stale_volume_rows(self, item, found, pending):
+        """stale_document_ids guard of _retract_stale_rows for tao-vol-qa ids.
+
+        Every withdrawal of the volume — the stored-row diff and the ids
+        the parser collected in `pending` — is committed only when the
+        re-read produced records and the guard accepts it; a refused or
+        empty re-read withdraws nothing."""
+        if not found:
+            return
         prefix = "tao-vol-qa:" + hashlib.sha256(
             item["url"].encode("utf-8")).hexdigest() + ":"
         stale = stale_document_ids(
@@ -219,7 +226,7 @@ class TaoQaAdapter(HttpAdapter):
                 "TAO QA volume re-read kept stored rows: " + str(len(found))
                 + " found for " + item["title"])
             return
-        for external_id in stale:
+        for external_id in stale + pending:
             if external_id not in self.retracted_ids:
                 self.retracted_ids.append(external_id)
 
@@ -276,11 +283,11 @@ class TaoQaAdapter(HttpAdapter):
             self.warnings.append(
                 f"TAO QA volume {label}: could not read PDF")
             return []
+        pending = []
         found = volume_qa_records(pages, item["url"], item["term"],
-                                  item["session"],
-                                  retracted=self.retracted_ids)
+                                  item["session"], retracted=pending)
         self.base_records += len(found)
-        self._retract_stale_volume_rows(item, found)
+        self._retract_stale_volume_rows(item, found, pending)
         if not found:
             self.warnings.append(f"TAO QA volume {label}: no records")
             return []
