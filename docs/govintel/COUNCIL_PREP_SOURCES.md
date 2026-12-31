@@ -311,6 +311,24 @@
 - 較早會期接入：2026-12-31 開啟第4屆第1次定期會（2023，112-04-27 市政總質詢 ViewRecord d8d7a6de-e410-4fe1-ac09-6b2ebc497041）與第5次定期會（2025，114-05-07 業務質詢 c60829e9-41ae-4023-8e73-b6c952d4e1b8、114-04-24 預備會議 207dc042-f499-4b15-9b1d-94380aa5f60d）之逐字稿與同列摘要紀錄 PDF；摘要紀錄皆有文字層，列席名單以「警察局局長廖訓誠」標示局長；解析器產出：2023-04-27→0 筆（局長列席未發言）、2025-05-07→4 筆、2025-04-24→0 筆（預備會議無質詢）
 - 第3屆接入：2026-12-31 確認 IndexByMJ 首頁只列所選屆次（預設第4屆），第3屆會期清單走 `https://ntpbook.ntp.gov.tw/Home/AdvancedSearch/GetMdslList?mj=03`（JSON Text/Value，含第3屆第1–8次定期會與臨時會、成立大會、程序會）；抽查第8次定期會 `BookAgenda?cBookMdslID=0145f45c-c787-4e74-946d-78ddbd5c0a51`（質詢列 23 筆）之 2022-08-24 業務質詢 `https://ntpbook.ntp.gov.tw/Home/BookAgenda/ViewRecord?cBookAgendaID=ce438c80-28ef-4505-9caa-d8b811666ad4` 配同列摘要紀錄（列席名單同載「警察局局長黃宗仁」，答復標示「黃局長宗仁：」）得 record_qa_records 2 筆，與第5次定期會 `BookAgenda?cBookMdslID=189e4f45-e07f-4d1f-b2a7-267893a34844` 之 2021-04-20 業務質詢 `https://ntpbook.ntp.gov.tw/Home/BookAgenda/ViewRecord?cBookAgendaID=546eca72-e7f4-47ca-ae8e-9fe9d317bd43`（局長列席未發言）得 0 筆；兩份逐字稿標題日期均為「111年09月23日」式無「民國」前缀，event_date 由議程列日期補上
 
+### 新北第2屆會議紀錄探測結果
+
+- 探測日期：2027-01-01
+- 請求次數：13（robots.txt GET×1、AdvancedSearch/GetMdslList?mj=02 GET×1、BookAgenda GET×2、ViewRecord GET×5、摘要紀錄 PDF GET×4）
+- robots.txt：HTTP 404（無此檔＝無爬蟲限制）
+- 會期清單網址：https://ntpbook.ntp.gov.tw/Home/AdvancedSearch/GetMdslList?mj=02
+- 檢查會期：第2屆第2次定期會（質詢列 20 場）；第2屆第8次定期會（質詢列 22 場）
+- 抽查紀錄1：第2屆第2次定期會市政總質詢，2015-10-27，https://ntpbook.ntp.gov.tw/Home/BookAgenda/ViewRecord?cBookAgendaID=21bebd50-59a6-4947-9f15-1bf5a9327948，573835 bytes，文字層：有，警察局答詢：有，解析器：2 筆
+- 抽查紀錄2：第2屆第2次定期會業務質詢（一、二審各機關業務報告及質詢），2015-10-02，https://ntpbook.ntp.gov.tw/Home/BookAgenda/ViewRecord?cBookAgendaID=e3d151e1-7d12-48fa-8057-513b37ceadb2，336084 bytes，文字層：有，警察局答詢：無，解析器：0 筆
+- 抽查紀錄3：第2屆第8次定期會預備會議（議程含市政總質詢抽籤），2018-08-23，https://ntpbook.ntp.gov.tw/Home/BookAgenda/ViewRecord?cBookAgendaID=aa70b124-e68f-4cf4-8f6e-6e7e6baab61c，74249 bytes，文字層：有，警察局答詢：無，解析器：0 筆
+- 抽查紀錄4：第2屆第8次定期會業務質詢（一、六審各機關聯合業務報告及質詢），2018-09-03，https://ntpbook.ntp.gov.tw/Home/BookAgenda/ViewRecord?cBookAgendaID=3b9fe62c-d3dc-4bc4-b19c-4e5d9b7c6e14，382565 bytes，文字層：有，警察局答詢：有，解析器：0 筆
+- 抽查紀錄5：第2屆第8次定期會市政總質詢，2018-09-25，https://ntpbook.ntp.gov.tw/Home/BookAgenda/ViewRecord?cBookAgendaID=340136b8-027e-4868-892e-0e61176e1da7，497168 bytes，文字層：有，警察局答詢：無，解析器：0 筆
+- 發言標示格式：議員質詢如「廖議員裕德：」「陳議員世榮：」；警察局長答復「胡局長木源：」；副局長代理答復「江副局長振茂：」；其他局處如「江局長俊霆：」
+- 局長證明：第2次定期會 2015-10-27 與第8次定期會 2018-09-25 之摘要紀錄列席名單皆載「警察局局長胡木源」；2018-09-03 業務質詢摘要紀錄載「警察局副局長江振茂」並註「警察局胡局長因髖部開刀，術後靜養」
+- 解析器產出：2 筆（抽查紀錄1–5 各為 2、0、0、0、0 筆）
+- 判定：第2屆有文字版警察局答詢——第2、8次定期會院會逐字稿皆為含文字層 HTML，市政總質詢場見議員質詢後「胡局長木源：」逐段答復，業務質詢場警察業務由「江副局長振茂：」答復
+- 建議下一步：會期清單 `https://ntpbook.ntp.gov.tw/Home/AdvancedSearch/GetMdslList?mj=02` 列第2屆 8 次定期會（質詢列各約 20–22 場），現存 0 筆；抽查 5 場中 2 場有警察局答詢、解析器產出 2 筆，預計全屆約 160 場質詢可入庫約 60 筆；解析器漏讀副局長銜答復（「江副局長振茂：」，摘要紀錄作「警察局副局長江振茂」），且逐字稿內文民國日期可能誤取引文日期（第8次定期會總質詢 transcript_date 誤為 103-12-10、實為 2018-09-25），接入單宜一併處理
+
 ## 六、桃園市議會
 
 - **會議記錄 PDF（依日期、依局處，含警察局問答）**　已確認：`https://www.tycc.gov.tw/TC/meeting.aspx?mid=41`
