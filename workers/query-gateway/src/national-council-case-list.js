@@ -4,12 +4,13 @@ import {
   meetingTypeFromQuestion,
   IMPROVEMENT_PLEDGE_PHRASES,
   IMPROVEMENT_PLEDGE_PREFIX,
+  OPEN_IMPROVEMENT_PHRASES,
   REASK_PREFIX,
   UNCLEAR_REPLY_PHRASES,
   UNCLEAR_REPLY_PREFIX,
 } from "./national-forecast.js";
 import { FOLLOWUP_PHRASES } from "./national-answer.js";
-import { classifyCommitment, excludedCommitmentNote } from "./national-commitment-kind.js";
+import { classifyCommitment, classifyTracked, excludedCommitmentNote, pendingReplyMatch } from "./national-commitment-kind.js";
 import { councilTopicLabels, councilTopicTerms } from "./national-topic-terms.js";
 import { councilSynonyms } from "./national-synonyms.js";
 
@@ -34,7 +35,8 @@ export function splitCasesByTopic(records, question) {
     const outcome = typeof record?.outcome === "string" ? record.outcome.replace(/\s+/g, "") : "";
     const relevant = topics.length === 0 || record?.kind !== "council_qa" || index === -1
       || matches(record.title.slice(index + marker.length))
-      || outcome.split(/[。！？；!?;]/).some(sentence => matches(sentence) && phrases.some(phrase => sentence.includes(phrase)));
+      || outcome.split(/[。！？；!?;]/).some(sentence => matches(sentence)
+        && (phrases.some(phrase => sentence.includes(phrase)) || pendingReplyMatch(sentence) !== null));
     (relevant ? kept : excluded).push(record);
   }
   return { topics, kept, excluded };
@@ -151,6 +153,9 @@ function finish(text, full, record_ids) {
 
 function listSentence(eligible, question, prefix) {
   const isCommitment = prefix === IMPROVEMENT_PLEDGE_PREFIX || prefix === FOLLOWUP_COMMITMENT_PREFIX;
+  const mixed = prefix === FOLLOWUP_COMMITMENT_PREFIX && /改善|加強|改進/.test(question.replace(/\s+/g, ""));
+  const phrases = prefix === IMPROVEMENT_PLEDGE_PREFIX ? IMPROVEMENT_PLEDGE_PHRASES
+    : mixed ? [...new Set([...FOLLOWUP_PHRASES, ...OPEN_IMPROVEMENT_PHRASES])] : FOLLOWUP_PHRASES;
   const cases = [];
   for (const entry of eligible) {
     if (entry.outcome === null) continue;
@@ -161,13 +166,14 @@ function listSentence(eligible, question, prefix) {
       if (study !== null) cases.push({ ...entry, group: 1, match: study });
       continue;
     }
-    const phrases = prefix === IMPROVEMENT_PLEDGE_PREFIX ? IMPROVEMENT_PLEDGE_PHRASES : FOLLOWUP_PHRASES;
     if (!isCommitment) {
       const match = firstMatch(entry.outcome, phrases);
       if (match !== null) cases.push({ ...entry, group: 0, match });
       continue;
     }
-    const classified = classifyCommitment(entry.outcome, phrases);
+    const classified = prefix === FOLLOWUP_COMMITMENT_PREFIX
+      ? classifyTracked(entry.outcome, phrases)
+      : classifyCommitment(entry.outcome, phrases);
     if (classified !== null) {
       cases.push({ ...entry, group: 0, match: firstMatch(entry.outcome, classified.phrases), kind: classified.kind });
     }
@@ -177,7 +183,27 @@ function listSentence(eligible, question, prefix) {
     const typed = cases.filter(entry => typeof entry.record.case_number === "string" && entry.record.case_number.includes(type));
     if (typed.length > 0) cases.splice(0, cases.length, ...typed);
   }
-  if (cases.length === 0) return null;
+  let routine = [];
+  if (mixed) {
+    const routinePhrases = IMPROVEMENT_PLEDGE_PHRASES.filter(phrase => !OPEN_IMPROVEMENT_PHRASES.includes(phrase));
+    routine = eligible.filter(entry => entry.outcome !== null
+      && classifyTracked(entry.outcome, phrases) === null
+      && routinePhrases.some(phrase => entry.outcome.includes(phrase)));
+    if (type !== null) {
+      const typed = routine.filter(entry => typeof entry.record.case_number === "string" && entry.record.case_number.includes(type));
+      if (typed.length > 0) routine = typed;
+    }
+  }
+  const routineNote = routine.length > 0
+    ? `另有 ${routine.length} 筆只是持續加強等一般措施，沒有承諾後續提供或改善事項，未列入。`
+    : "";
+  if (cases.length === 0) {
+    if (routine.length === 0) return null;
+    return {
+      text: "本次查詢的警察局答復中，查不到尚待追蹤的承諾。" + routineNote,
+      record_ids: routine.slice(0, 5).map(entry => entry.record.id),
+    };
+  }
   cases.sort((a, b) => a.group - b.group || byDayDesc(a, b));
   const listed = isCommitment ? cases.filter(entry => entry.kind === "future") : cases;
   const note = isCommitment
@@ -187,7 +213,7 @@ function listSentence(eligible, question, prefix) {
     : "";
   if (isCommitment && listed.length === 0) {
     return {
-      text: "本次查詢的警察局答復中，查不到尚待追蹤的承諾。" + note,
+      text: "本次查詢的警察局答復中，查不到尚待追蹤的承諾。" + note + routineNote,
       record_ids: cases.slice(0, 5).map(entry => entry.record.id),
     };
   }
@@ -199,7 +225,7 @@ function listSentence(eligible, question, prefix) {
       : `警察局答復中承諾會後提供或後續辦理的事項，本次查詢找到 ${listed.length} 筆，列出 ${shown.length} 筆：`;
   const closing = prefix === UNCLEAR_REPLY_PREFIX
     ? "。只依答復摘錄的用語判斷，會後是否已補答，本站公開資料查不到。"
-    : "。以上均未找到公開結案證據，不代表尚未辦理。" + note;
+    : "。以上均未找到公開結案證據，不代表尚未辦理。" + note + routineNote;
   const build = (excerptLimit, quoteLimit) => opening + shown.map(entry =>
     `${entry.day} ${entry.name}議員問「${clipExcerpt(entry.excerpt, excerptLimit)}」，` +
     `${entry.who}答「${quoteAround(entry.outcome, entry.match.index, entry.match.length, quoteLimit)}」`
