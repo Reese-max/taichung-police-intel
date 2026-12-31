@@ -17,8 +17,10 @@ from national.qa_shared import (
 
 TXG_MEETING_RECORD_BASE = "https://yishi.tccc.gov.tw/meeting-records/"
 
+# The name part also accepts ?/？: 2nd-term transcripts carry a corrupted
+# glyph in place of a name character (張議員?分 = 張加分), seen 2026-12-31.
 _COUNCILOR_RE = re.compile(
-    r"^(" + SURNAME_PATTERN + r")議員([一-鿿]{1,3})$")
+    r"^(" + SURNAME_PATTERN + r")議員([一-鿿?？]{1,3})$")
 
 
 def councilor_name(speaker):
