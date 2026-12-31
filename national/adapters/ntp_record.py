@@ -1,0 +1,215 @@
+"""New Taipei ntpbook plenary transcripts: read ViewRecord 質詢 pages and emit council_qa records."""
+from datetime import date
+import html
+import re
+from urllib.parse import parse_qs, unquote, urljoin, urlsplit
+
+import requests
+
+from national.ntp_annex import LINK_RE, NTPBOOK_BASE, TAG_RE, list_annex_books
+from national.ntp_record import (enclosing_block, list_record_links,
+                                 police_chief_names, record_qa_records,
+                                 transcript_date, transcript_text,
+                                 transcript_turns)
+from .ntp_catalog import INDEX_URL, catalog_source
+from .http import HttpAdapter
+
+RECORD_SOURCE_ID = "N-COUNCIL-NWT-REC"
+
+_REGULAR_SESSION_RE = re.compile(r"第(\d+)屆第(\d+)次定期會")
+_SESSION_NAME_RE = re.compile(r"第\d+屆第\d+次\S{0,4}會")
+_OTHER_SESSION_WORDS = ("臨時會", "臨時大會", "成立大會")
+_BOOK_PATHS = ("/home/bookagenda", "/home/bookannex")
+
+
+def record_source(nwt_source):
+    if not isinstance(nwt_source, dict) or nwt_source.get("national_source_id") != "N-COUNCIL-NWT":
+        raise ValueError("record_source expects the N-COUNCIL-NWT registry row")
+    result = catalog_source(nwt_source)
+    result["national_source_id"] = RECORD_SOURCE_ID
+    result["endpoints"] = [INDEX_URL]
+    fields = list(result["public_fields"])
+    for field in ("proposer", "outcome"):
+        if field not in fields:
+            fields.append(field)
+    result["public_fields"] = fields
+    result["scope"] = {"jurisdiction": nwt_source["scope"]["jurisdiction"], "refresh_days": 1}
+    result["notes"] = ["Derived in code from N-COUNCIL-NWT: ntpbook plenary ViewRecord "
+                       "質詢 transcripts become council_qa records holding only <=120-char "
+                       "question/answer excerpts and the official transcript link; transcript "
+                       "text is parsed in memory and never stored."]
+    return result
+
+
+def _link_book_id(match):
+    """The lowercased cBookMdslID of a BookAgenda/BookAnnex link, else None."""
+    href = html.unescape(match.group(2)).strip()
+    url = urljoin(NTPBOOK_BASE + "/", href)
+    parts = urlsplit(url)
+    if parts.scheme + "://" + parts.netloc != NTPBOOK_BASE:
+        return None
+    if unquote(parts.path).lower() not in _BOOK_PATHS:
+        return None
+    for name, values in parse_qs(parts.query).items():
+        if name.lower() == "cbookmdslid" and values:
+            return values[0].strip().lower()
+    return None
+
+
+def _squashed(html_fragment):
+    return "".join(html.unescape(TAG_RE.sub("", html_fragment)).split())
+
+
+class NtpRecordAdapter(HttpAdapter):
+    """Reads ntpbook plenary 質詢 transcripts (ViewRecord HTML pages).
+
+    The newest MAX_BOOKS regular sessions (定期會) of the index are scanned;
+    every BookAgenda row naming 質詢 is a transcript candidate. Each daily run
+    reads the NEWEST candidates plus, with `today`, one rotating window of
+    ROTATION older ones chosen by today.toordinal(), so every transcript is
+    reached within a few days (the last window may be shorter). Records hold
+    only <=120-char excerpts and the official link; transcript text is never
+    stored. A failed agenda page or transcript is skipped with a warning; a
+    failed index page raises. Each run logs a "NTP transcripts read" summary
+    warning with read/records/no-chief counts.
+    """
+
+    MAX_BOOKS = 4
+    NEWEST = 6
+    ROTATION = 12
+    PAGE_MAX_BYTES = 4 * 1024 * 1024
+
+    def __init__(self, source, *, session=None, today=None):
+        super().__init__(source, session=session)
+        if today is not None and type(today) is not date:
+            raise ValueError("today must be a date")
+        self.today = today
+
+    def _read(self, url):
+        response = self.response(url, max_bytes=self.PAGE_MAX_BYTES)
+        try:
+            return response.content.decode("utf-8-sig", errors="replace")
+        finally:
+            response.close()
+
+    def _book_session(self, index_html, book):
+        """(term, session) of a 定期會 book — from its link label, or from the
+        markup around the book's link when the label lacks the session name."""
+        label = book["label"] or ""
+        if "定期會" in label and book["term"] and book["session"]:
+            return book["term"], book["session"]
+        # A label that itself names another meeting type (臨時會, 成立大會 ...)
+        # is dropped before the markup fallback so it can never borrow a
+        # neighbouring 定期會 name.
+        named = _SESSION_NAME_RE.search(label)
+        if (any(word in label for word in _OTHER_SESSION_WORDS)
+                or named is not None and "定期會" not in named.group(0)):
+            return None
+        for match in LINK_RE.finditer(index_html):
+            if _link_book_id(match) != book["book_id"]:
+                continue
+            span = enclosing_block(index_html, match.start(), match.end())
+            lo, hi = span if span else (match.start(), match.end())
+            before_start, after_end = lo, hi
+            for other in LINK_RE.finditer(index_html, lo, hi):
+                if other.start() == match.start():
+                    continue
+                if other.end() <= match.start():
+                    before_start = max(before_start, other.end())
+                elif other.start() >= match.end():
+                    after_end = min(after_end, other.start())
+            before = _squashed(index_html[before_start:match.start()])
+            after = _squashed(index_html[match.end():after_end])
+            # The session name nearest the link wins; a tie favours the
+            # name-before-link layout.
+            best = None
+            for found in _REGULAR_SESSION_RE.finditer(before):
+                distance = len(before) - found.end()
+                if best is None or distance <= best[0]:
+                    best = (distance, found)
+            for found in _REGULAR_SESSION_RE.finditer(after):
+                distance = found.start()
+                if best is None or distance < best[0]:
+                    best = (distance, found)
+            if best is not None:
+                return int(best[1].group(1)), int(best[1].group(2))
+        return None
+
+    def fetch(self, source, cursor):
+        if cursor is not None:
+            raise ValueError("NTP transcripts have no resume cursor")
+        self.warnings = []
+        self.base_records = 0
+        index_html = self._read(INDEX_URL)
+        sessions = []
+        for book in list_annex_books(index_html):
+            info = self._book_session(index_html, book)
+            if info is None:
+                continue
+            sessions.append({"book_id": book["book_id"],
+                             "term": info[0], "session": info[1]})
+        sessions.sort(key=lambda item: (item["term"], item["session"]),
+                      reverse=True)
+        sessions = sessions[: self.MAX_BOOKS]
+        candidates = []
+        seen = set()
+        for book in sessions:
+            agenda_url = (NTPBOOK_BASE + "/Home/BookAgenda?cBookMdslID="
+                          + book["book_id"])
+            try:
+                agenda_page = self._read(agenda_url)
+            except (requests.RequestException, ValueError) as error:
+                self.warnings.append(
+                    "NTP agenda page fetch failed: " + agenda_url
+                    + " (" + type(error).__name__ + ")")
+                continue
+            for link in list_record_links(agenda_page):
+                if "質詢" not in link["title"] or link["agenda_id"] in seen:
+                    continue
+                seen.add(link["agenda_id"])
+                candidates.append({
+                    "agenda_id": link["agenda_id"],
+                    "session_label": "第{}屆第{}次定期會".format(
+                        book["term"], book["session"]),
+                    "title": link["title"],
+                    "event_date": link["event_date"],
+                    "url": link["url"],
+                })
+        dated = [item for item in candidates if item["event_date"]]
+        undated = [item for item in candidates if not item["event_date"]]
+        dated.sort(key=lambda item: item["event_date"], reverse=True)
+        candidates = dated + undated
+        chosen = candidates[: self.NEWEST]
+        if self.today is not None:
+            older = candidates[self.NEWEST:]
+            if older:
+                windows = -(-len(older) // self.ROTATION)
+                index = self.today.toordinal() % windows
+                chosen = chosen + older[index * self.ROTATION:
+                                        (index + 1) * self.ROTATION]
+        records = []
+        read = 0
+        no_chief = 0
+        for meeting in chosen:
+            try:
+                page = self._read(meeting["url"])
+            except (requests.RequestException, ValueError) as error:
+                self.warnings.append(
+                    "NTP transcript fetch failed: " + meeting["url"]
+                    + " (" + type(error).__name__ + ")")
+                continue
+            read += 1
+            text = transcript_text(page)
+            event_date = transcript_date(text) or meeting["event_date"]
+            chiefs = police_chief_names(text, event_date)
+            self.base_records += sum(
+                1 for turn in transcript_turns(text, chiefs)
+                if turn["key"][0] == "councilor")
+            if not chiefs:
+                no_chief += 1
+            records.extend(record_qa_records(meeting, page))
+        self.warnings.append(
+            "NTP transcripts read: {} of {}; police Q&A: {}; "
+            "without an identified police chief: {}".format(
+                read, len(chosen), len(records), no_chief))
+        return records, None
