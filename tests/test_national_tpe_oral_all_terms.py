@@ -231,6 +231,39 @@ class TpeOralAllTermsTests(unittest.TestCase):
         self.assertIn(pdf_urls[SN_P14], by_url)
         self.assertIn(pdf_urls[SN_G14], by_url)
 
+    def test_legacy_sn_pages_do_not_stop_all_terms_walks(self):
+        """As on the site, the _qry lists open with pages of rows whose
+        FileGrpKindSN is 16-hex, which list_meetings parses to zero
+        rows; the walks must keep going to the supported rows behind
+        them."""
+        pages, pdf_urls = self.build_pages(
+            {OLDER_LIST_URL: [
+                [("第12屆第05次定期大會", "警政衛生",
+                  "警政衛生部門質詢第05組", "107/03/09",
+                  "9A5D276654A0E7C4")],
+                [("第13屆第08次定期大會", "警政衛生",
+                  "警政衛生部門質詢第10組", "111/11/07", SN_P14)],
+                []],
+             GENERAL_OLDER_LIST_URL: [
+                [("第12屆第05次定期大會", "大會",
+                  "市政總質詢第5組", "107/03/12", "8B5D276654A0E7C5")],
+                [("第13屆第08次定期大會", "大會",
+                  "市政總質詢第9組", "111/11/09", SN_G14)],
+                []]},
+            transcripts={SN_G14: general_transcript(
+                "質詢日期：中華民國 111年 11月 9日 \n")})
+        source, adapter, mock_response = self.adapter(
+            pages, today=date.fromordinal(738000), older_terms=True)
+        records, _ = adapter.fetch(source, None)
+        opened = self.page_urls(mock_response)
+        self.assertIn(pdf_urls[SN_P14], opened)
+        self.assertIn(pdf_urls[SN_G14], opened)
+        by_url = {record["official_url"]: record
+                  for record in records}
+        self.assertIn(pdf_urls[SN_P14], by_url)
+        self.assertEqual(by_url[pdf_urls[SN_G14]]["event_date"],
+                         "2022-11-09")
+
     def test_general_boundary_dates(self):
         """107/12/24 is never opened; 107/12/25, 111/12/24 and
         111/12/25 are."""

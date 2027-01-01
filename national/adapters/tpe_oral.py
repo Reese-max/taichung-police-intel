@@ -1,5 +1,6 @@
 """Taipei 警政衛生部門質詢 and 市政總質詢 oral transcripts: read 速記錄 PDFs and emit council_qa records."""
 from datetime import date
+import re
 import tempfile
 
 import requests
@@ -29,6 +30,13 @@ OLDER_LIST_URL = (LIST_URL
 # 市政總質詢 rows on pages 13-15).
 GENERAL_OLDER_LIST_URL = (GENERAL_LIST_URL
                           + "&_qry=018587f0-6c2e-42e9-b5c8-93b1f2e4a650")
+# A detail-page link marks a real list row. Rows of terms before the
+# 13th carry a 16-hex FileGrpKindSN, which list_meetings' 32-hex check
+# skips, so a page full of them parses to no rows without being the
+# end of the list.
+_DETAIL_LINK_RE = re.compile(
+    r"MeetingMinutesDetail\.aspx[^\"'<>\s]*FileGrpKindSN=[^\"'&<>\s]+",
+    re.IGNORECASE)
 
 
 def oral_source(tpe_source):
@@ -72,10 +80,12 @@ class TpeOralAdapter(HttpAdapter):
 
     Each list walk reads PageSize=100 list pages (at most LIST_PAGES,
     or OLDER_LIST_PAGES / GENERAL_OLDER_LIST_PAGES for the ascending
-    all-terms lists) and stops on an
-    empty page, a page with no new FileGrpKindSN, or a page where every
-    dated row is older than the floor — START_DATE, or OLDER_START_DATE
-    when older_terms is set; on the
+    all-terms lists) and stops on a page holding no
+    MeetingMinutesDetail link (a page whose rows all carry
+    pre-13th-term 16-hex FileGrpKindSNs parses to no rows and is
+    walked past), a page with no new FileGrpKindSN, or a page where
+    every dated row is older than the floor — START_DATE, or
+    OLDER_START_DATE when older_terms is set; on the
     警政衛生 list page 1 failing raises, a later page failing warns and
     stops, while the 大會 and all-terms lists warn and stop on any
     failed page without losing what was already read. 警政衛生 rows
@@ -205,7 +215,10 @@ class TpeOralAdapter(HttpAdapter):
         """Walk PageSize=100 list pages. seen collects every
         FileGrpKindSN met so a later list skips duplicates. A page whose
         dated rows are all older than floor (a descending list) ends
-        the walk."""
+        the walk; a page parsing to no rows ends it only when it holds
+        no MeetingMinutesDetail link — pre-13th-term rows carry 16-hex
+        SNs list_meetings skips, so a page full of them is walked
+        past."""
         rows = []
         for page in range(1, (pages or self.LIST_PAGES) + 1):
             try:
@@ -222,6 +235,8 @@ class TpeOralAdapter(HttpAdapter):
                 break
             page_rows = list_meetings(page_html)
             if not page_rows:
+                if _DETAIL_LINK_RE.search(page_html):
+                    continue
                 break
             fresh = [row for row in page_rows
                      if row["sn"].lower() not in seen]
