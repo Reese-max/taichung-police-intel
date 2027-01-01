@@ -167,6 +167,27 @@ class TpeOralCommitteeTests(unittest.TestCase):
             "TPE oral committee transcripts read: 1 of 1; "
             "police Q&A: 1", adapter.warnings)
 
+    def test_prefixless_inquiry_row_opened_and_labeled(self):
+        """A 專案小組調查<yymmdd>-N row carries no 警政衛生 in its name
+        but is still on this committee's list: it is opened and its
+        records are stored under the 警政衛生委員會 label."""
+        row = committee_row(name="專案小組調查1150506-1")
+        pages, pdf_urls = self.build_pages({LIST_URL: [[row], []]})
+        source, adapter, mock_response = self.adapter(
+            pages, committee=True)
+        records, _ = adapter.fetch(source, None)
+        self.assertIn(pdf_urls[SN_C1], self.page_urls(mock_response))
+        self.assertEqual(len(records), 1)
+        record = records[0]
+        self.assertEqual(record["kind"], "council_qa")
+        self.assertEqual(record["case_number"],
+                         "第14屆第08次定期大會 警政衛生委員會")
+        self.assertEqual(record["event_date"], "2026-05-06")
+        self.assertEqual(record["official_url"], pdf_urls[SN_C1])
+        self.assertIn(
+            "TPE oral committee transcripts read: 1 of 1; "
+            "police Q&A: 1", adapter.warnings)
+
     def test_field_old_and_undated_rows_never_opened(self):
         """A 考察 row, a committee row dated 111/10/05 and an undated
         committee row are never opened, also with older_terms=True."""
@@ -329,6 +350,8 @@ class MeetingLabelCommitteeTests(unittest.TestCase):
         self.assertEqual(meeting_label("警政衛生專案報告1150806"),
                          "警政衛生委員會")
         self.assertEqual(meeting_label("警政衛生分組審查1131219"),
+                         "警政衛生委員會")
+        self.assertEqual(meeting_label("警政衛生專案小組調查1150506-1"),
                          "警政衛生委員會")
         self.assertEqual(meeting_label("市政總質詢第1組"), "市政總質詢")
         self.assertEqual(meeting_label("市長施政報告質詢第3組"),

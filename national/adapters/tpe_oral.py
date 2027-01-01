@@ -66,7 +66,8 @@ def oral_source(tpe_source):
                        "refresh_days": 1}
     result["notes"] = ["Derived in code from N-COUNCIL-TPE: www.tcc.gov.tw "
                        "警政衛生部門質詢, 警政衛生委員會 meetings "
-                       "(部門工作報告/專案報告/分組審查) and 大會 "
+                       "(部門工作報告/專案報告/分組審查/專案小組調查) "
+                       "and 大會 "
                        "市政總質詢 速記錄 list rows "
                        "link to detail pages whose obasfront.tcc.gov.tw "
                        "transcript PDFs become council_qa records holding "
@@ -122,9 +123,12 @@ class TpeOralAdapter(HttpAdapter):
     read one rotating window of GENERAL_TWELFTH_PER_RUN meetings,
     reported as "TPE oral general 12th term". With committee=True, the
     same 警政衛生 list rows dated on or after START_DATE whose name
-    holds 警政衛生 but neither 質詢 nor 考察 (專案報告, 部門工作報告
-    and 分組審查 committee meetings, stored under the 警政衛生委員會
-    label) additionally read the COMMITTEE_NEWEST meetings plus one
+    holds 警政衛生 — or matches the observed prefix-less
+    專案小組調查<yymmdd>-N pattern — but neither 質詢 nor 考察
+    (部門工作報告, 專案報告, 分組審查 and 專案小組調查 committee
+    meetings, stored under the 警政衛生委員會 label; a name without
+    警政衛生 gains it as a prefix first) additionally read the
+    COMMITTEE_NEWEST meetings plus one
     rotating window of COMMITTEE_ROTATION older meetings chosen the
     same way, reported as "TPE oral committee transcripts read";
     records whose external_id an earlier walk already produced in the
@@ -160,9 +164,10 @@ class TpeOralAdapter(HttpAdapter):
     # Committee probe 2027-01-02 (11 read-only requests through the
     # Taiwan bridge): the 14th-term 警政衛生 list holds 235 rows, 101
     # without 質詢 in the name — patterns 警政衛生部門工作報告<yymmdd>,
-    # 警政衛生專案報告<yymmdd> and 警政衛生分組審查<yymmdd> (selected,
-    # stored as 警政衛生委員會) plus 專案小組調查<yymmdd>-N (no
-    # 警政衛生 in the name, stays unselected). All 4 sampled PDFs
+    # 警政衛生專案報告<yymmdd>, 警政衛生分組審查<yymmdd> and
+    # 專案小組調查<yymmdd>-N (the last carries no 警政衛生 in the name;
+    # selected too, its meeting name gains a 警政衛生 prefix so the
+    # stored label is still 警政衛生委員會). All 4 sampled PDFs
     # (第14屆第08/06/04/02次定期大會) have a text layer and no 質詢日期
     # line, so the list-row date is used; 2 produced council Q&A
     # records (5 and 22), the other 2 no police speaker.
@@ -423,10 +428,14 @@ class TpeOralAdapter(HttpAdapter):
                                             len(found12)))
         if self.committee:
             committee_meetings = self._meetings(
-                rows, lambda name: ("警政衛生" in name
+                rows, lambda name: (("警政衛生" in name
+                                     or "專案小組調查" in name)
                                     and "質詢" not in name
                                     and "考察" not in name),
                 START_DATE)
+            for meeting in committee_meetings:
+                if "警政衛生" not in meeting["name"]:
+                    meeting["name"] = "警政衛生" + meeting["name"]
             chosen = self._chosen(committee_meetings,
                                   self.COMMITTEE_NEWEST,
                                   self.COMMITTEE_ROTATION)
