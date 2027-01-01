@@ -236,6 +236,13 @@ function listSentence(eligible, question, prefix) {
 
 function reaskSentence(eligible) {
   const promisePhrases = [...FOLLOWUP_PHRASES, ...IMPROVEMENT_PLEDGE_PHRASES];
+  const topics = new Map(eligible.map(entry => [entry, topicsOf(entry.excerpt)]));
+  const byName = new Map();
+  for (const entry of eligible) {
+    const group = byName.get(entry.name);
+    if (group === undefined) byName.set(entry.name, [entry]);
+    else group.push(entry);
+  }
   const promises = eligible
     .filter(entry => entry.outcome !== null)
     .map(entry => {
@@ -244,16 +251,16 @@ function reaskSentence(eligible) {
         ...entry,
         classified,
         match: classified === null ? null : firstMatch(entry.outcome, classified.phrases),
-        topics: topicsOf(entry.excerpt),
+        topics: topics.get(entry),
       };
     })
     .filter(entry => entry.match !== null && entry.classified.kind === "future" && entry.topics.length > 0)
     .sort(byDayDesc);
   const pairs = [];
   for (const promise of promises) {
-    const later = eligible
-      .filter(entry => entry.name === promise.name && entry.day > promise.day)
-      .map(entry => ({ entry, shared: promise.topics.filter(term => topicsOf(entry.excerpt).includes(term)) }))
+    const later = (byName.get(promise.name) ?? [])
+      .filter(entry => entry.day > promise.day)
+      .map(entry => ({ entry, shared: promise.topics.filter(term => topics.get(entry).includes(term)) }))
       .filter(candidate => candidate.shared.length > 0)
       .sort((a, b) => byDayDesc(a.entry, b.entry));
     if (later.length > 0) pairs.push({ promise, later: later[0].entry, shared: later[0].shared });

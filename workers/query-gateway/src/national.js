@@ -56,7 +56,7 @@ export const SESSION_SQL = "(CASE WHEN instr(r.case_number,'屆') > 0 AND instr(
 const COUNCIL_KINDS = ["bill", "bill_gov", "bill_other", "ly_bill", "ly_interp", "council_transcript", "council_written_interpellation", "council_qa"];
 const SIX_MUNICIPALITIES = ["臺北市", "新北市", "桃園市", "臺中市", "臺南市", "高雄市"];
 
-function searchQuery(params, feed = false) {
+function searchQuery(params, feed = false, maxLimit = 50) {
   const conditions = [], values = [];
   const q = (params.get("q") || "").trim();
   if (q.length > 1000 || q.includes("\0")) throw new Error("invalid q");
@@ -254,7 +254,7 @@ function searchQuery(params, feed = false) {
   }
   const rawLimit = params.get("limit") ?? "20";
   if (!/^\d+$/.test(rawLimit) || !Number.isSafeInteger(Number(rawLimit)) || Number(rawLimit) < 1) throw new Error("invalid limit");
-  const limit = Math.min(50, Number(rawLimit));
+  const limit = Math.min(maxLimit, Number(rawLimit));
   values.push(limit + 1);
   return { sql: `SELECT ${sortTerm ? `${SELECT}, ${TERM_SQL} AS sort_term, ${SESSION_SQL} AS sort_session` : SELECT} FROM records r${conditions.length ? " WHERE " + conditions.join(" AND ") : ""} ORDER BY ${sortTerm ? `${TERM_SQL} DESC, ${SESSION_SQL} DESC, r.id DESC` : sortRecent ? "r.id DESC" : "r.event_date DESC,r.id DESC"} LIMIT ?`, values, limit, count, facet, sortRecent, sortTerm };
 }
@@ -284,7 +284,7 @@ export async function handleNational(request, env, responseJson, options = {}) {
   if (!search && !feed && !record) return reply({ error: "NOT_FOUND" }, 404);
   let query;
   try {
-    if (search || feed) query = searchQuery(url.searchParams, feed);
+    if (search || feed) query = searchQuery(url.searchParams, feed, Number.isSafeInteger(options.maxLimit) && options.maxLimit >= 1 && options.maxLimit <= 250 ? options.maxLimit : 50);
     else {
       const id = url.pathname.slice("/national/record/".length);
       if (!positiveId(id)) throw new Error("invalid id");
