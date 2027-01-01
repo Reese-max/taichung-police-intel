@@ -1,7 +1,7 @@
 import { councilQaIntentPrefix, REASK_PREFIX, IMPROVEMENT_PLEDGE_PHRASES } from "./national-forecast.js";
 import { FOLLOWUP_PHRASES } from "./national-answer.js";
 import { councilTopicLabels } from "./national-topic-terms.js";
-import { classifyCommitment } from "./national-commitment-kind.js";
+import { classifyTracked } from "./national-commitment-kind.js";
 import { topicScopedCase, dropCaseSentences } from "./national-council-case-list.js";
 
 export function reaskLeadSentence(records, question) {
@@ -27,7 +27,7 @@ function buildReaskLead(records, question) {
     });
   let commitments = qa
     .filter(entry => {
-      const classified = classifyCommitment(entry.record.outcome, [...FOLLOWUP_PHRASES, ...IMPROVEMENT_PLEDGE_PHRASES]);
+      const classified = classifyTracked(entry.record.outcome, [...FOLLOWUP_PHRASES, ...IMPROVEMENT_PLEDGE_PHRASES]);
       return classified !== null && classified.kind === "future";
     })
     .map(entry => ({ ...entry, terms: councilTopicLabels(entry.topic) }))
