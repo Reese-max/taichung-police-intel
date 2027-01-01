@@ -11,6 +11,7 @@ from national.qa_shared import (
     clean_cjk_spaces,
     excerpt_clean,
     merge_qa_turns,
+    promise_qa_turns,
     topic_conflict,
     topic_qa_turns,
 )
@@ -369,7 +370,8 @@ def extra_topic_exchanges(turns, main_runs):
     hand-off-free turns, then every topic_qa_turns item; each councilor
     keeps one covered set of QA_TOPIC_GROUPS for the whole transcript,
     seeded from that councilor's main_runs excerpts, and yields at most
-    MAX_EXTRA_TOPICS items.
+    MAX_EXTRA_TOPICS items. After those come the promise_qa_turns items,
+    which ignore the covered set and do not count toward MAX_EXTRA_TOPICS.
     """
     kept = _drop_handoffs([
         {**turn, "text": clean_cjk_spaces(" ".join(turn["text"].split()))}
@@ -388,6 +390,10 @@ def extra_topic_exchanges(turns, main_runs):
                 if any(term in text for term in group))
     results = []
     extras = {}
+    shown = [
+        (run["answer_index"], excerpt_clean(run["answer_text"]))
+        for run in main_runs
+    ]
     for item in list(merge_qa_turns(kept)) + list(topic_qa_turns(kept)):
         councilor = item["councilor"]
         if extras.get(councilor, 0) >= MAX_EXTRA_TOPICS:
@@ -426,6 +432,16 @@ def extra_topic_exchanges(turns, main_runs):
             "answer": answer,
         })
         extras[councilor] = extras.get(councilor, 0) + 1
+        shown.append((item["answer_index"], answer))
+    for item in promise_qa_turns(kept, shown):
+        results.append({
+            "councilor": item["councilor"],
+            "first_index": item["first_index"],
+            "topic": item["topic"],
+            "question": excerpt_clean(item["question_text"]),
+            "answerer": item["answerer"],
+            "answer": excerpt_clean(item["answer_text"]),
+        })
     return results
 
 

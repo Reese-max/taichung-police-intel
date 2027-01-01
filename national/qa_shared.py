@@ -577,6 +577,11 @@ QA_TOPIC_GROUPS = (
     ("超勤", "加班"),
 )
 
+# Id labels of the promise records promise_qa_turns emits, like the
+# QA_TOPIC_GROUPS labels but deliberately not topic groups: they never
+# cover a topic and no question wording is "about" them.
+PROMISE_TOPICS = ("承諾", "承諾2")
+
 _SENTENCE_ENDS = "。！？；!?;"
 
 
@@ -687,4 +692,173 @@ def topic_qa_turns(turns, *, limit=4):
                 })
                 covered.add(number)
                 extras += 1
+    return results
+
+
+# One compiled regex recognising the wordings a promise to report back can
+# take: (a) 會後 (not after 議 or 大) plus optional 再/另/會/將/來/馬上/
+# 儘快/盡快/儘速, then 提供/補充/說明/回報/回復/回覆/答復/答覆/向議員/
+# 跟議員/給議員; (b) a marker, optional 再/去/來/進一步, an inquiry verb
+# (了解/瞭解/確認/查證/查明/研究/研議/評估/討論/會勘/彙整), at most 15
+# characters that are not sentence enders, then a report verb; (c) a
+# marker, optional 再/來/持續/進一步/積極/審慎, then 研議; (d) a marker,
+# optional 以, 書面, optional 資料, then 提供/回復/回覆/答復/答覆; (e) the
+# fixed words 送市府研究, 研究辦理, 再向議員報告, 另行提供. The marker is
+# 再 (not after 一 or 不), 會 (not after 不議員協大社機工公) or 將.
+_PROMISE_MARKER = r"(?:(?<![一不])再|(?<![不議員協大社機工公])會|將)"
+_PROMISE_RE = re.compile(
+    r"(?<![議大])會後(?:再|另|會|將|來|馬上|儘快|盡快|儘速)*"
+    r"(?:提供|補充|說明|回報|回復|回覆|答復|答覆|向議員|跟議員|給議員)"
+    r"|" + _PROMISE_MARKER
+    + r"(?:再|去|來|進一步)*(?:了解|瞭解|確認|查證|查明|研究|研議|評估|討論|會勘|彙整)"
+    r"[^，,、。！？；!?;]{0,15}?(?:回報|回復|回覆|答復|答覆)"
+    r"|" + _PROMISE_MARKER + r"(?:再|來|持續|進一步|積極|審慎)*研議"
+    r"|" + _PROMISE_MARKER + r"(?:以)?書面(?:資料)?(?:提供|回復|回覆|答復|答覆)"
+    r"|送市府研究|研究辦理|再向議員報告|另行提供")
+_PROMISE_ENDERS = "，,、。！？；!?;"
+# Words that turn a would-be promise into a report of something already
+# done (已於會後提供), refused (無法會後提供) or denied (沒有提供): 未
+# counts only when not followed by 來, so 未來會後提供 stays a promise.
+_PROMISE_GIVEN = ("已", "業經", "曾", "剛", "不會", "無法", "沒有")
+_PROMISE_UNMET = re.compile(r"未(?!來)")
+
+
+def promise_match(text):
+    """(start, end) of the first still-open promise in `text`, else None.
+
+    The text is expected already cleaned with
+    clean_cjk_spaces(" ".join(text.split())). A candidate is rejected —
+    and the next one tried — when the clause holding it, from the last
+    ，,、。！？；!?; before it up to its end, says the thing is already
+    done, refused or denied (已, 業經, 曾, 剛, 不會, 無法, 沒有, 未 not
+    followed by 來). A non-str or blank value returns None.
+    """
+    if not isinstance(text, str) or not text.strip():
+        return None
+    pos = 0
+    while True:
+        match = _PROMISE_RE.search(text, pos)
+        if match is None:
+            return None
+        boundary = max(
+            text.rfind(mark, 0, match.start())
+            for mark in _PROMISE_ENDERS) + 1
+        window = text[boundary:match.end()]
+        if (not any(word in window for word in _PROMISE_GIVEN)
+                and _PROMISE_UNMET.search(window) is None):
+            return match.start(), match.end()
+        pos = match.start() + 1
+
+
+def promise_qa_turns(turns, shown=()):
+    """Up to two extra exchanges per councilor run quoting a promise sentence.
+
+    `turns` are the same turn dicts merge_qa_turns takes; `shown` is an
+    iterable of (answer_index, stored_excerpt) pairs already being stored.
+    Runs split exactly like topic_qa_turns: a different councilor or an
+    `other` block ends the run. Every police block of the run is checked
+    in order for a promise_match in its cleaned _answer_body text — a
+    short reply such as 這個會後提供 counts even though it is not
+    substantive, also when it is the run's only reply. A block is skipped
+    when `shown` already holds an excerpt at the same answer_index that
+    itself satisfies promise_match, because that promise is already
+    visible. The question is the run's last councilor turn before the
+    block passing _is_question_turn, else the last substantive councilor
+    turn before it, else the block is skipped; it goes through
+    _skip_courtesy and _with_question_context (with the promise excerpt
+    and the councilor turns earlier in the run), then is cut by
+    excerpt_around on its police topic terms or excerpt_clean when it has
+    none. The answer is one contiguous verbatim passage: the cleaned text
+    sliced from just after the previous _SENTENCE_ENDS character before
+    the match, cut by excerpt_around anchored on the matched text —
+    national/answer_audit.py looks the quote up as one string, so two
+    passages are never joined. A block is also skipped when
+    topic_conflict(question, answer) is true. Items carry topic 承諾 then
+    承諾2 and the same keys as topic_qa_turns items; question and answer
+    are each at most EXCERPT_LIMIT characters. The input turns are never
+    mutated.
+    """
+    blocks = []
+    for turn in turns:
+        if blocks and blocks[-1][0] == turn["key"]:
+            blocks[-1][1].append(turn)
+        else:
+            blocks.append((turn["key"], [turn]))
+
+    def joined(members):
+        return "".join(member["text"] for member in members)
+
+    shown_map = {}
+    for answer_index, stored in shown:
+        shown_map.setdefault(answer_index, []).append(stored)
+
+    def promised(stored):
+        return isinstance(stored, str) and promise_match(
+            clean_cjk_spaces(" ".join(stored.split()))) is not None
+
+    results = []
+    index = 0
+    while index < len(blocks):
+        key, members = blocks[index]
+        index += 1
+        if key[0] != "councilor":
+            continue
+        run = [(key, members)]
+        while index < len(blocks):
+            next_key, next_members = blocks[index]
+            if next_key == key or next_key[0] == "police":
+                run.append((next_key, next_members))
+            else:
+                break
+            index += 1
+        emitted = 0
+        for block_key, block_members in run:
+            if emitted >= len(PROMISE_TOPICS):
+                break
+            if block_key[0] != "police":
+                continue
+            answer_index = block_members[0]["index"]
+            body = clean_cjk_spaces(
+                " ".join(_answer_body(joined(block_members)).split()))
+            found = promise_match(body)
+            if (found is None
+                    or any(promised(stored)
+                           for stored in shown_map.get(answer_index, ()))):
+                continue
+            before = [member for member_key, member_block in run
+                      if member_key[0] == "councilor"
+                      for member in member_block
+                      if member["index"] < answer_index]
+            question_turn = next(
+                (member for member in reversed(before)
+                 if _is_question_turn(member["text"])),
+                next((member for member in reversed(before)
+                      if is_substantive(member["text"])), None))
+            if question_turn is None:
+                continue
+            start = max(
+                body.rfind(mark, 0, found[0])
+                for mark in _SENTENCE_ENDS) + 1
+            answer = excerpt_around(
+                body[start:], (body[found[0]:found[1]],))
+            question = _with_question_context(
+                _skip_courtesy(question_turn["text"]),
+                [member for member in before
+                 if member["index"] < question_turn["index"]],
+                answer)
+            terms = _police_topic_terms(question)
+            question = (excerpt_around(question, terms)
+                        if terms else excerpt_clean(question))
+            if topic_conflict(question, answer):
+                continue
+            results.append({
+                "councilor": key[1],
+                "first_index": run[0][1][0]["index"],
+                "topic": PROMISE_TOPICS[emitted],
+                "question_text": question,
+                "answerer": block_members[0]["speaker"],
+                "answer_index": answer_index,
+                "answer_text": answer,
+            })
+            emitted += 1
     return results

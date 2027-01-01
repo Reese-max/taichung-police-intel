@@ -5,7 +5,8 @@ from datetime import date
 from urllib.parse import urlsplit
 
 from national.ntp_record import extra_topic_exchanges
-from national.qa_shared import (QA_TOPIC_GROUPS, SURNAME_PATTERN, excerpt_clean,
+from national.qa_shared import (PROMISE_TOPICS, QA_TOPIC_GROUPS,
+                                SURNAME_PATTERN, excerpt_clean,
                                 is_mismatched_pair, is_substantive,
                                 merge_qa_turns)
 
@@ -425,7 +426,7 @@ def proceedings_qa_records(pages, url, event_date=None, retracted=None):
             if external_id in used:
                 continue
             covered = stored_topics.setdefault((councilor, page_date), set())
-            if item["topic"] in covered:
+            if item["topic"] not in PROMISE_TOPICS and item["topic"] in covered:
                 continue
             records.append({"kind": "council_qa", "external_id": external_id,
                             "title": councilor + "議員問警察局：" + question,
@@ -435,7 +436,8 @@ def proceedings_qa_records(pages, url, event_date=None, retracted=None):
                             "authority": answerer or "警察局", "outcome": answer,
                             "official_url": url + "#page=" + str(n)})
             used.add(external_id)
-            covered.add(item["topic"])
+            if item["topic"] not in PROMISE_TOPICS:
+                covered.add(item["topic"])
         if isinstance(retracted, list):
             for index in dropped:
                 external_id = "tnn-qa:" + url_hash + ":" + str(n) + ":" + str(index)
