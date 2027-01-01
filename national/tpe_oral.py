@@ -150,11 +150,15 @@ _LABEL_GROUP_RE = re.compile(r"第[0-9０-９零一二三四五六七八九十]+
 
 def meeting_label(name):
     """case_number label for a meeting row name: 警政衛生部門質詢 rows keep
-    the fixed 警政衛生部門質詢 label, 總質詢 rows are 市政總質詢, and any
-    other name loses whitespace and its trailing 第…組-style group part
-    (or falls back to 大會質詢 when nothing is left)."""
-    if not name or "警政衛生" in name:
+    the fixed 警政衛生部門質詢 label, other 警政衛生 rows (專案報告,
+    部門工作報告, 分組審查 committee meetings) are 警政衛生委員會,
+    總質詢 rows are 市政總質詢, and any other name loses whitespace and
+    its trailing 第…組-style group part (or falls back to 大會質詢 when
+    nothing is left)."""
+    if not name:
         return "警政衛生部門質詢"
+    if "警政衛生" in name:
+        return "警政衛生部門質詢" if "質詢" in name else "警政衛生委員會"
     if "總質詢" in name:
         return "市政總質詢"
     clean = "".join(str(name).split())
