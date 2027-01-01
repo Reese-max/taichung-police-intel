@@ -383,12 +383,15 @@ function rulesFilters(question, modelKeyword = false) {
   if (!modelKeyword) {
     const stripped = q.replace(/(?<![0-9０-９一二三四五六七八九十第])(?:這|本|上上|上|下|前|此|今)?(?:一個|一|個|次)?會期|(?:最新|最後|上上|上|這|本|此|前)一?次|一次|第\s*(?:[0-9０-９]{1,2}|[一二三四五六七八九十]{1,3})\s*屆(?:以來|起|迄今|至今)?|(?:(?:最近|過去|這|近)\s*[兩二三四234２３４]\s*|這一?|上上一?|前前一?|上一?|前一|本|今)屆(?:以來|起|迄今|至今)?|業務質詢|業務|以來|迄今|至今|過去|以前|之前|先前|從前|問到|問過|政府警察局|市政總質詢|市政總|質詢|書面|答應|提供|會後|追蹤|追問|事項|研議|最常|怎麼|如何|答復|答覆|回覆|回應|問題|議題|主題|哪些|有沒有|政府|連續|重複|多次|每次|幾次|屢次|反覆|再三|一再|同一個|同一|(?:數量|次數|件數|筆數)(?:增加|減少|上升|下降|成長|變多|變少)?|趨勢|最多|最少/g, "")
       .replace(FOLLOWUP_STATUS_PHRASE, "");
-    const terms = segmentWords(stripped).filter(word => word !== "中" && !FOLLOWUP_FILLER.test(word) && !COUNT_QUANTIFIER.test(word) && !ANSWER_QUALITY_FILLER.test(word));
-    q = terms.join("");
     // 質詢／備詢問句：句中已知的警政主題優先於最長殘詞（「針對」「我在」是功能詞不是主題）；
     // 提案／標案／採購類題目與各來源 kind 仍走原規則，不套主題詞。
     const councilTopicQuestion = !bulletin && !press && !fraud && !dataset && !lawDraft && !lawOrder && !constitutional && !interpretation && !cibNews
       && /議會|議員|質詢|答復|答覆|備詢/.test(question) && !/採購|標案|提案|議案|法案|修法/.test(question);
+    // 保留完整交通關鍵字，避免議員姓名與答詢機關讓「交通執法」被縮成「交通」。
+    const keyword = councilTopicQuestion && /交通(?:執法|違規|安全|大隊)/.test(stripped)
+      ? stripped.replace(councilorNameFromQuestion(question) ?? "", "").replace("警察局", "") : stripped;
+    const terms = segmentWords(keyword).filter(word => word !== "中" && !FOLLOWUP_FILLER.test(word) && !COUNT_QUANTIFIER.test(word) && !ANSWER_QUALITY_FILLER.test(word));
+    q = terms.join("");
     // 關鍵字一律收成六個字以內，不論原句是不是問句；優先留最長的主題詞，沒有才留最長的一般詞。
     if (q.length > 6) {
       const topic = councilTopicQuestion ? mainCouncilTopic(stripped) : null;

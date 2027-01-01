@@ -5,8 +5,7 @@ export function askedTopicSplit(records, question) {
   const topics = typeof question === "string" ? councilTopicTerms(question.replace(/\s+/g, "")) : [];
   const kept = [], excluded = [];
   if (!Array.isArray(records)) return { topics, kept, excluded };
-  const words = topics.flatMap(topic => [topic, ...councilSynonyms(topic),
-    ...(topic === "交通" ? ["違停", "違規停車", "酒駕", "酒測", "測速", "拖吊", "闖紅燈", "行人", "科技執法", "車禍", "飆車"] : [])]);
+  const words = topics.flatMap(topic => [topic, ...councilSynonyms(topic)]);
   const marker = "議員問警察局：";
   for (const record of records) {
     const index = typeof record?.title === "string" ? record.title.indexOf(marker) : -1;
