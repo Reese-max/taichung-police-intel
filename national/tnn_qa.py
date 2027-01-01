@@ -4,7 +4,8 @@ import re
 from datetime import date
 from urllib.parse import urlsplit
 
-from national.qa_shared import (SURNAME_PATTERN, excerpt_clean,
+from national.ntp_record import extra_topic_exchanges
+from national.qa_shared import (QA_TOPIC_GROUPS, SURNAME_PATTERN, excerpt_clean,
                                 is_mismatched_pair, is_substantive,
                                 merge_qa_turns)
 
@@ -182,11 +183,13 @@ def meeting_date(text):
     return found
 
 
-def parse_exchanges(text, dropped=None, unpaired=None, context=False):
+def _page_turns(text):
+    """The MARKER_RE speaker turns of one proceedings page, in order.
+
+    Furniture lines hold no colon, so marker order and turn_index — and the
+    external ids derived from them — are unchanged by the strip."""
     if not isinstance(text, str):
         raise ValueError("text must be a str")
-    # Furniture lines hold no colon, so marker order and turn_index — and the
-    # external ids derived from them — are unchanged by the strip.
     text = strip_page_furniture(text)
     matches = list(MARKER_RE.finditer(text))
     turns = []
@@ -215,6 +218,13 @@ def parse_exchanges(text, dropped=None, unpaired=None, context=False):
                 "text": body,
                 "index": index,
             })
+    return turns
+
+
+def parse_exchanges(text, dropped=None, unpaired=None, context=False):
+    if not isinstance(text, str):
+        raise ValueError("text must be a str")
+    turns = _page_turns(text)
 
     # Consecutive turns of one councilor merge into a single exchange; chairs
     # and other agencies do not end the run (they sit between question and
@@ -243,7 +253,13 @@ def parse_exchanges(text, dropped=None, unpaired=None, context=False):
 
 
 def proceedings_qa_records(pages, url, event_date=None, retracted=None):
-    """Build page-anchored records, completing replies and pairing page breaks."""
+    """Build page-anchored records, completing replies and pairing page breaks.
+
+    After a page's main and unanswered records, one extra record is stored per
+    additional police topic the councilor raises on that page, its external id
+    carrying the topic label. A topic already stored for the same councilor and
+    meeting date is never stored again, so a questioning running over several
+    pages still yields each topic only once."""
     valid = False
     if isinstance(url, str):
         try:
@@ -284,6 +300,7 @@ def proceedings_qa_records(pages, url, event_date=None, retracted=None):
     meeting_types = page_meeting_types(pages)
     url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()
     records = []
+    stored_topics = {}
     current = None
     for n, page_text in enumerate(pages, start=1):
         if event_date is None:
@@ -373,6 +390,10 @@ def proceedings_qa_records(pages, url, event_date=None, retracted=None):
                     "official_url": url + "#page=" + str(n),
                 }
             )
+            covered = stored_topics.setdefault((councilor, page_date), set())
+            covered.update(
+                group[0] for group in QA_TOPIC_GROUPS
+                if any(term in question or term in answer for term in group))
         used = {record["external_id"] for record in records[page_start:]}
         for item in unpaired:
             external_id = "tnn-qa:" + url_hash + ":" + str(n) + ":" + str(item["turn_index"])
@@ -389,6 +410,32 @@ def proceedings_qa_records(pages, url, event_date=None, retracted=None):
                             "proposer": councilor, "authority": "警察局", "outcome": None,
                             "official_url": url + "#page=" + str(n)})
             used.add(external_id)
+        turns = _page_turns(page_input)
+        main_runs = merge_qa_turns(turns, other_breaks=False, context=True)
+        for item in extra_topic_exchanges(turns, main_runs):
+            councilor = item["councilor"].strip()
+            question = item["question"].strip()
+            answer = item["answer"].strip()
+            answerer = item["answerer"].strip()
+            if (not councilor or not question or not answer
+                    or is_page_furniture_answer(answer)):
+                continue
+            external_id = ("tnn-qa:" + url_hash + ":" + str(n) + ":"
+                           + str(item["first_index"]) + ":" + item["topic"])
+            if external_id in used:
+                continue
+            covered = stored_topics.setdefault((councilor, page_date), set())
+            if item["topic"] in covered:
+                continue
+            records.append({"kind": "council_qa", "external_id": external_id,
+                            "title": councilor + "議員問警察局：" + question,
+                            "case_number": qa_case_number(meeting_types[n - 1]),
+                            "event_date": page_date,
+                            "proposer": councilor,
+                            "authority": answerer or "警察局", "outcome": answer,
+                            "official_url": url + "#page=" + str(n)})
+            used.add(external_id)
+            covered.add(item["topic"])
         if isinstance(retracted, list):
             for index in dropped:
                 external_id = "tnn-qa:" + url_hash + ":" + str(n) + ":" + str(index)
