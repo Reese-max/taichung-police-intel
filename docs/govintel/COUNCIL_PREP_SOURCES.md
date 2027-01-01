@@ -260,6 +260,19 @@
 - FileGrpKindSN 格式註記：第09–12屆列（_qry 兩份清單的第 1 頁起）用 16 碼十六進位 SN，第13屆起（大會清單第 13 頁起實測）為 32 碼；list_meetings 的 32 碼檢查會把整頁 16 碼列全部略過，解析結果為 0 列
 - 判定：13 屆市政總質詢速記錄有文字層、格式同第14屆；警察局答詢約半數會議有（抽查 3 份中 1 份出 1 筆）；147 列×每會議 1–7 份，粗估可增數十筆以上
 
+### 臺北第12屆口頭質詢速記錄探測結果
+
+- 探測日期：2027-01-01
+- 請求次數：11（經台灣端橋接 tw-get.mjs 唯讀 GET，間隔 ≥3 秒：_qry 警政衛生清單頁×2（page=4、5）、_qry 大會清單頁×1（page=11）、明細頁×4、速記錄 PDF×4）
+- 清單範圍：`_qry` 警政衛生清單 page=5 共 100 列全為第12屆（104/05/05–106/04/14），其中名稱含警政衛生＋質詢者 85 列；page=4 為第11屆 98 列＋第12屆 2 列（該清單最早的第12屆列 104/04/21、104/04/23 在 page=4 末）；`_qry` 大會清單 page=11 共 100 列全為第12屆，其中市政總質詢 59 列
+- FileGrpKindSN 格式更正：第12屆列實測**全為 32 碼**十六進位 SN（警政衛生 page=5、大會 page=11 各 100/100）；16 碼集中於第11屆及更早（警政衛生 page=4 有 23 列 16 碼、全屬第11屆）——前節「第09–12屆用 16 碼」應修正為「第11屆及更早混用 16/32 碼，第12屆起 32 碼」。_SN_RE 放寬收 16 碼仍需保留：放寬後早屆列可解析、再由日期下限（第12屆起點 2014-12-25）排除
+- 抽查紀錄1：第12屆第01次定期大會警政衛生部門質詢第01組，2015-05-14，https://obasfront.tcc.gov.tw/Agenda/DownloadFile.aspx?FileName=12101%E8%AD%A6%E9%83%A8%E9%96%8001.pdf&FilePath=pdf/&FileGrpKind=3，200562 bytes，文字層：有，警察發言標示：警察局邱局長豐光，oral_qa_records 產出 5 筆
+- 抽查紀錄2：第12屆第03次定期大會警政衛生部門質詢第01組，2016-04-28，https://obasfront.tcc.gov.tw/Agenda/DownloadFile.aspx?FileName=12103%E8%AD%A6%E9%83%A8%E9%96%8001.pdf&FilePath=pdf/&FileGrpKind=3，210061 bytes，文字層：有，警察發言標示：警察局邱局長豐光，oral_qa_records 產出 3 筆
+- 抽查紀錄3：第12屆第05次定期大會警政衛生部門質詢第06組，2017-04-14，https://obasfront.tcc.gov.tw/Agenda/DownloadFile.aspx?FileName=12105%E8%AD%A6%E9%83%A8%E9%96%8006.pdf&FilePath=pdf/&FileGrpKind=3，145246 bytes，文字層：有，警察發言標示：警察局邱局長豐光，oral_qa_records 產出 1 筆
+- 抽查紀錄4：第12屆第06次定期大會市政總質詢第01組，2017-11-03，https://obasfront.tcc.gov.tw/Agenda/DownloadFile.aspx?FileName=12106%E5%B8%82%E6%94%BF01-1.pdf&FilePath=pdf/&FileGrpKind=3，143123 bytes，文字層：有，該份 0 處警察局發言（同明細頁另有 12106市政01-2～01-6 共 6 份），oral_qa_records 產出 0 筆
+- PDF 檔名規律：`121NN警部門GG[-P].pdf`、`121NN市政GG-P.pdf`（121=第12屆、NN=定期大會次數、GG=組別、P=分件），各會議間檔名不重複，part key 不需另補唯一碼
+- 判定：第12屆警政衛生與市政總質詢速記錄皆有文字層、格式同第13/14層（「<姓>議員<名>：」議員標示、「警察局邱局長豐光：」首見帶機關後裸銜、首頁「質詢日期：中華民國 <y>年<m>月<d>日」），list_pdf_links 與 LABEL_RE 無需擴充；4 份明細頁的 DownloadFile 連結皆 .pdf（同頁另有 .doc 連結，list_pdf_links 只取 .pdf）
+
 ## 四、臺南市議會
 
 - 議事錄（每會期一份 PDF＋zip）　已確認：`https://www.tncc.gov.tw/download.asp?orcaid=391D237B-D89E-47F6-8063-23B7B7AE57C3`。例「臺南市議會第4屆第6次定期會議事錄.pdf」（刊登 2026/6/30），**單檔 295,942,383 bytes（約 296 MB）**，本次未下載完，內容是否含質詢問答、是否有文字層**未確認**（檔案極大，推測為掃描檔）。
