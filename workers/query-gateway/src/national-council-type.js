@@ -4,8 +4,8 @@ export const BILL_KINDS = Object.freeze(["bill", "bill_gov", "bill_other", "ly_b
 // Stored case_number labels differ by council: own words identify the named meeting, other words identify
 // a different meeting. Taoyuan holds its police department questioning in the 工作報告 meeting.
 export const COUNCIL_MEETINGS = Object.freeze({
-  general: Object.freeze({ label: "市政總質詢", own: Object.freeze(["總質詢"]), other: Object.freeze(["業務質詢", "警消衛環", "工作報告", "審查議案", "書面質詢"]) }),
-  business: Object.freeze({ label: "業務質詢", own: Object.freeze(["業務質詢", "警消衛環", "工作報告"]), other: Object.freeze(["總質詢", "審查議案", "書面質詢"]) }),
+  general: Object.freeze({ label: "市政總質詢", own: Object.freeze(["總質詢"]), other: Object.freeze(["業務質詢", "警消衛環", "工作報告", "審查議案", "書面質詢", "部門質詢"]) }),
+  business: Object.freeze({ label: "業務質詢", own: Object.freeze(["業務質詢", "警消衛環", "工作報告", "部門質詢"]), other: Object.freeze(["總質詢", "審查議案", "書面質詢"]) }),
 });
 
 // Bill questions and questions preparing for a future meeting name a meeting as context, not as a filter.
