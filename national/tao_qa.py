@@ -29,7 +29,9 @@ MARKER_RE = re.compile(
     r"(?:^|(?<=[。！？；」]))[ 　\t]*"
     r"(?:(?P<sur>" + SURNAME_PATTERN + r")議員(?P<given>[一-鿿]{1,3})問[:：]"
     r"|再問[:：]"
-    r"|(?P<label>[一-鿿]{0,8}(?:局長|隊長|科長|主任|所長))答[:：])",
+    r"|(?P<label>(?:[一-鿿]{0,8}"
+    r"|(?:桃園市政府|桃園市)?[一-鿿]{2,5}[局處會][一-鿿]{0,16})"
+    r"(?:主任秘書|專門委員|督察長|局長|隊長|科長|組長|股長|主任|所長))答[:：])",
     re.MULTILINE,
 )
 # 市政總質詢 marker set: every bureau answer is a turn boundary so police
@@ -42,7 +44,9 @@ GI_MARKER_RE = re.compile(
     r"(?:(?P<sur>" + SURNAME_PATTERN + r"|[豈-﫿])議員"
     r"(?P<given>[一-鿿豈-﫿]{1,3})問[:：]"
     r"|再問[:：]"
-    r"|(?P<label>[一-鿿豈-﫿]{0,8}(?:市長|局長|處長|隊長|科長|主任委員|主任|主委|所長|秘書長|執行長))答[:：])",
+    r"|(?P<label>(?:[一-鿿豈-﫿]{0,8}"
+    r"|(?:桃園市政府|桃園市)?[一-鿿豈-﫿]{2,5}[局處會][一-鿿豈-﫿]{0,16})"
+    r"(?:主任委員|主任秘書|專門委員|秘書長|執行長|督察長|市長|局長|處長|隊長|科長|組長|股長|主委|主任|所長))答[:：])",
     re.MULTILINE,
 )
 
@@ -181,6 +185,20 @@ def parse_exchanges(text, dropped=None, unpaired=None, context=False):
         text, dropped=dropped, unpaired=unpaired, context=context)]
 
 
+def _is_police_label(label):
+    """True when an answerer label is a police speaker.
+
+    Any label containing 警 (許警察局長, 警察局刑事警察大隊大隊長), a
+    派出所/分駐所 head (內壢派出所所長), or a plain <區>分局長 counts — but
+    a 分局長 of another agency's branch does not (地方稅務局中壢分局長,
+    or one whose label names 健保/消防/工程/檢疫)."""
+    return ("警" in label
+            or "派出所" in label or "分駐所" in label
+            or (label.endswith("分局長") and not any(
+                word in label
+                for word in ("稅", "健保", "消防", "工程", "檢疫"))))
+
+
 def _police_turns(text, label_test):
     """GI_MARKER_RE turns where an answer turn is a police turn only when
     `label_test` says so; `other` turns directly before a police turn are
@@ -240,13 +258,14 @@ def _police_turns(text, label_test):
     return kept
 
 
-def _police_segments(text, *, unpaired=None, label_test=lambda label: "警察" in label,
+def _police_segments(text, *, unpaired=None, label_test=_is_police_label,
                      context=False):
     """Exchange dicts (same keys as parse_exchanges) for 市政總質詢 text,
     where one councilor questions many bureaus in a row: only answer turns
-    whose label contains 警察 count as replies, and every other bureau's
-    answer ends the run — unless a police reply follows it directly, which
-    means the official handed the question to the police (請警察局長說明)."""
+    whose label passes `label_test` count as replies, and every other
+    bureau's answer ends the run — unless a police reply follows it
+    directly, which means the official handed the question to the police
+    (請警察局長說明)."""
     kept = _police_turns(text, label_test)
     unpaired_runs = []
     runs = merge_qa_turns(kept, unpaired=unpaired_runs, context=context)
@@ -374,10 +393,6 @@ def is_joint_report(url):
     )
 
 
-def _is_police_label(label):
-    return "警" in label or label.endswith("分局長")
-
-
 def _retract_unused_questions(text, prefix, records, retracted):
     if not isinstance(retracted, list):
         return
@@ -490,14 +505,13 @@ def interpellation_qa_records(text, url, retracted=None):
     prefix = "tao-gi-qa:" + url_hash + ":"
     records = []
     unpaired = []
-    topic_items = _topic_exchanges(
-        _police_turns(text, lambda label: "警察" in label))
+    topic_items = _topic_exchanges(_police_turns(text, _is_police_label))
     for exchange in _police_segments(text, unpaired=unpaired, context=True):
         councilor = exchange["councilor"].strip()
         question = exchange["question_excerpt"].strip()
         answer = exchange["answer_excerpt"].strip()
         answerer = exchange["answerer"].strip()
-        if "警察" not in answerer or not councilor or not question or not answer:
+        if not _is_police_label(answerer) or not councilor or not question or not answer:
             continue
         records.append(
             {
@@ -514,7 +528,7 @@ def interpellation_qa_records(text, url, retracted=None):
         )
     _append_unpaired(records, unpaired, prefix, case_number, event_date, url)
     _append_topics(records, topic_items, prefix, case_number,
-                   event_date, url, lambda answerer: "警察" in answerer)
+                   event_date, url, _is_police_label)
     _retract_unused_questions(text, prefix, records, retracted)
     return records
 
@@ -822,9 +836,9 @@ def volume_qa_records(pages, url, term, session, retracted=None):
 
     The volume text is split into sections at date heading lines and
     _police_segments runs per section, so a question never pairs with a
-    reply of another sitting; only answerers containing 警察 count. Text
-    before the first heading yields records with event_date None. Each
-    external_id is tao-vol-qa:<sha256 of url>:<n> where n is the question
+    reply of another sitting; only answerers _is_police_label accepts
+    count. Text before the first heading yields records with event_date
+    None. Each external_id is tao-vol-qa:<sha256 of url>:<n> where n is the question
     marker's position among all GI_MARKER_RE matches of the whole volume,
     and official_url carries the marker's 1-based #page. When `retracted`
     is a list it receives the ids of question markers no record uses."""
@@ -891,15 +905,15 @@ def volume_qa_records(pages, url, term, session, retracted=None):
             if match.group("label") is None)
         unpaired = []
         topic_items = _topic_exchanges(
-            _police_turns(section_text, lambda label: "警察" in label))
+            _police_turns(section_text, _is_police_label))
         for exchange in _police_segments(section_text, unpaired=unpaired,
                                          context=True):
             councilor = exchange["councilor"].strip()
             question = exchange["question_excerpt"].strip()
             answer = exchange["answer_excerpt"].strip()
             answerer = exchange["answerer"].strip()
-            if ("警察" not in answerer or not councilor or not question
-                    or not answer):
+            if (not _is_police_label(answerer) or not councilor
+                    or not question or not answer):
                 continue
             n = gi_offset + exchange["turn_index"]
             page_no = bisect_right(
@@ -937,7 +951,7 @@ def volume_qa_records(pages, url, term, session, retracted=None):
             used_ids.add(external_id)
             used_questions.add(n)
         for item in topic_items:
-            if "警察" not in item["answerer"].strip():
+            if not _is_police_label(item["answerer"].strip()):
                 continue
             n = gi_offset + item["turn_index"]
             external_id = prefix + str(n) + ":" + item["topic"]

@@ -19,6 +19,7 @@ from national.adapters.html import Document
 from national.adapters.tao_qa import pdf_text
 from national.adapters.tnn_qa import pdf_pages
 from national.qa_shared import unify_ideographs
+from national.tao_qa import _is_police_label
 from national.tcc_dq import parse_dq_reply
 from national.tnn_qa import following_text, strip_page_furniture
 
@@ -27,7 +28,7 @@ ROC_DATE_RE = re.compile(
     r"(?:民國|中華民國)?\s*(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日")
 _QUOTE_LABELS = ("主旨：", "主旨:", "說明：", "說明:")
 _TAO_MARK_RE = re.compile(
-    r"(?:^|(?<=[。！？；」\s]))([一-鿿]{1,16})(?:問|答)[:：]", re.MULTILINE)
+    r"(?:^|(?<=[。！？；」\s]))([一-鿿]{1,28})(?:問|答)[:：]", re.MULTILINE)
 _TNN_MARK_RE = re.compile(r"^\s*([一-鿿]{1,20})[:：]", re.MULTILINE)
 _TAO_DATE_RE = re.compile(
     r"[（(]\s*(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*[）)]")
@@ -38,7 +39,8 @@ _TPE_ITEM_RE = re.compile(r"[一二三四五六七八九十]{1,3}、")
 
 _KEEP_LABEL_KEYWORDS = (
     "議員", "主席", "議長", "市長", "秘書長", "局長", "處長", "隊長",
-    "科長", "主任", "所長", "主委", "警察")
+    "科長", "主任", "所長", "主委", "警察", "督察長", "主任秘書",
+    "專門委員", "組長", "股長")
 _OTHER_AGENCY_KEYWORDS = (
     "其他機關", "衛生", "環保", "環境", "消防", "交通局", "教育", "社會",
     "法務", "法制", "都發", "都市", "工務", "建設", "經濟", "農業",
@@ -197,6 +199,8 @@ def agency_verdict(label):
         if label == "再" or any(
                 keyword in label for keyword in _OTHER_AGENCY_KEYWORDS):
             return "other"
+        if _is_police_label(label):
+            return "police"
     return "unknown"
 
 
