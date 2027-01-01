@@ -271,7 +271,7 @@ def main():
                             and not args.backfill
                             and not args.dry_run and store is not None):
                         options["stored_outcomes"] = store.stored_outcomes(source["national_source_id"])
-                    if adapter_name in ("npa_stats", "npa_news", "ntp_rec", "tpe_oral"):
+                    if adapter_name in ("npa_stats", "npa_news", "ntp_rec", "tpe_oral", "cib_news"):
                         options["today"] = datetime.now(timezone.utc).date()
                     if adapter_name == "tpe_oral" and not args.backfill:
                         options["general"] = True
