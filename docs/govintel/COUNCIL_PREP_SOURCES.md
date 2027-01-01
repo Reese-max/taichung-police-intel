@@ -236,7 +236,7 @@
 - 抽查紀錄1：第13屆第01次定期大會警政衛生部門質詢第01組，2019-05-10，https://obasfront.tcc.gov.tw/Agenda/DownloadFile.aspx?FileName=13101%E8%AD%A6%E9%83%A8%E9%96%8001-1.pdf&FilePath=pdf/&FileGrpKind=3，147788 bytes，文字層：有，警察發言標示：警察局姜大隊長祖培（裸銜姜大隊長祖培由警察局前綴引入），oral_qa_records 產出 2 筆
 - 抽查紀錄2：第13屆第08次定期大會警政衛生部門質詢第18組，2022-08-12，https://obasfront.tcc.gov.tw/Agenda/DownloadFile.aspx?FileName=13108%E8%AD%A6%E9%83%A8%E9%96%8018.pdf&FilePath=pdf/&FileGrpKind=3，196135 bytes，文字層：有，警察發言標示：警察局楊局長源明，oral_qa_records 產出 1 筆
 - 判定：第13屆警政衛生部門質詢速記錄有文字層、發言標示與第14屆同式（議員「<姓>議員<名>：」、警察局「警察局<官銜><名>：」首見後裸銜），LABEL_RE 與 oral_qa_records 無需擴充即可解析
-- 清單覆蓋註記：adapter 目前走訪的預設清單僅第14屆範圍；第13屆列須以 `_qry` 全部範圍（或表單 POST 屆次篩選）才看得到，實際每日同步是否取得取決於網站預設查詢範圍
+- 清單覆蓋註記：adapter 預設清單走訪僅第14屆範圍；`older_terms` 每日同步另走 `_qry` 全部範圍清單（日期正序，≤12 頁，遇全頁 ≥2022-12-25 即停）取第13屆列
 
 ### 臺北市政總質詢速記錄探測結果
 

@@ -11,9 +11,10 @@ from urllib.parse import quote
 
 import requests
 
-from national.adapters.tpe_oral import (LIST_URL, TpeOralAdapter,
-                                        oral_source)
+from national.adapters.tpe_oral import (LIST_URL, OLDER_LIST_URL,
+                                        TpeOralAdapter, oral_source)
 from national.store import ROOT
+from national.tpe_oral import START_DATE
 
 SOURCES = {s["national_source_id"]: s for s in json.loads(
     (ROOT / "docs/govintel/national-sources.v1.json").read_text(encoding="utf-8"))["sources"]}
@@ -107,21 +108,37 @@ class TpeOralOlderTermTests(unittest.TestCase):
     def page_urls(self, mock_response):
         return [call.args[0] for call in mock_response.call_args_list]
 
+    def iso_of(self, date_text):
+        year, month, day = (int(part) for part in date_text.split("/"))
+        if year < 1000:
+            year += 1911
+        return "%04d-%02d-%02d" % (year, month, day)
+
     def build_pages(self, meetings, parts_per_meeting=1):
-        """meetings: [(session, name, roc_date, sn)]; one detail + N pdfs each."""
-        rows = []
+        """meetings: [(session, name, roc_date, sn)]; one detail + N pdfs
+        each. As on the site, only >=START_DATE rows appear on the
+        default list; older rows live on the ascending _qry all-terms
+        list."""
+        rows_cur = []
+        rows_old = []
         pages = {}
         pdf_urls = {}
         for session, name, date_text, sn in meetings:
-            rows.append((session, name, date_text, sn))
+            if self.iso_of(date_text) >= START_DATE:
+                rows_cur.append((session, name, date_text, sn))
+            else:
+                rows_old.append((session, name, date_text, sn))
             names = ["13108警部門%s-%d" % (sn[:4], i + 1)
                      for i in range(parts_per_meeting)]
             pages[self.detail_url(sn)] = self.detail_page(names)
             for i, pdf_name in enumerate(names):
                 pages[self.pdf_url(pdf_name)] = self.transcript()
                 pdf_urls[sn] = self.pdf_url(pdf_name)
-        pages[LIST_URL + "&page=1&PageSize=100"] = self.list_page(rows)
+        pages[LIST_URL + "&page=1&PageSize=100"] = self.list_page(rows_cur)
         pages[LIST_URL + "&page=2&PageSize=100"] = self.list_page([])
+        pages[OLDER_LIST_URL + "&page=1&PageSize=100"] = self.list_page(
+            rows_old)
+        pages[OLDER_LIST_URL + "&page=2&PageSize=100"] = self.list_page([])
         return pages, pdf_urls
 
     def test_older_meeting_read_with_older_terms(self):
@@ -158,6 +175,8 @@ class TpeOralOlderTermTests(unittest.TestCase):
         opened = self.page_urls(mock_response)
         self.assertNotIn(self.detail_url(SN_OLD1), opened)
         self.assertNotIn(pdf_urls[SN_OLD1], opened)
+        self.assertFalse(any(url.startswith(OLDER_LIST_URL)
+                             for url in opened))
         self.assertIn(pdf_urls[SN_CUR], opened)
 
     def test_boundary_dates(self):
@@ -231,30 +250,61 @@ class TpeOralOlderTermTests(unittest.TestCase):
         self.assertEqual(current_pdfs[0], current_pdfs[1])
 
     def test_old_page_does_not_stop_walk_with_older_terms(self):
+        """Ascending _qry walk: a page whose rows all predate
+        OLDER_START_DATE, and one whose rows all predate START_DATE but
+        not OLDER_START_DATE, must not stop it; the 13th-term row on a
+        later page is read."""
         pages = {}
-        rows1 = [("第13屆第08次定期大會", "警政衛生部門質詢第10組",
-                  "111/11/07", SN_OLD1)]
-        rows2 = [("第13屆第08次定期大會", "警政衛生部門質詢第11組",
-                  "111/11/08", SN_OLD2)]
         for sn in (SN_OLD1, SN_OLD2):
             name = "13108警部門%s-1" % sn[:4]
             pages[self.detail_url(sn)] = self.detail_page([name])
             pages[self.pdf_url(name)] = self.transcript()
-        pages[LIST_URL + "&page=1&PageSize=100"] = self.list_page(rows1)
-        pages[LIST_URL + "&page=2&PageSize=100"] = self.list_page(rows2)
-        pages[LIST_URL + "&page=3&PageSize=100"] = self.list_page([])
+        pages[LIST_URL + "&page=1&PageSize=100"] = self.list_page([])
+        pages[OLDER_LIST_URL + "&page=1&PageSize=100"] = self.list_page(
+            [("第12屆第08次定期大會", "警政衛生委員會考察",
+              "104/05/06", "AAC5D276654A0E7C45332E7EE360E8DA")])
+        pages[OLDER_LIST_URL + "&page=2&PageSize=100"] = self.list_page(
+            [("第13屆第08次定期大會", "警政衛生部門質詢第10組",
+              "111/11/07", SN_OLD1)])
+        pages[OLDER_LIST_URL + "&page=3&PageSize=100"] = self.list_page(
+            [("第13屆第08次定期大會", "警政衛生部門質詢第11組",
+              "111/11/08", SN_OLD2)])
+        pages[OLDER_LIST_URL + "&page=4&PageSize=100"] = self.list_page([])
         source, adapter, mock_response = self.adapter(
             pages, today=date.fromordinal(738000), older_terms=True)
         adapter.fetch(source, None)
         self.assertIn(self.pdf_url("13108警部門%s-1" % SN_OLD2[:4]),
                       self.page_urls(mock_response))
 
-        pages2 = dict(pages)
         source, adapter, mock_response = self.adapter(
-            pages2, today=date.fromordinal(738000))
+            pages, today=date.fromordinal(738000))
         adapter.fetch(source, None)
-        self.assertNotIn(LIST_URL + "&page=2&PageSize=100",
-                         self.page_urls(mock_response))
+        self.assertFalse(any(url.startswith(OLDER_LIST_URL)
+                             for url in self.page_urls(mock_response)))
+
+    def test_qry_page_all_current_term_stops_older_walk(self):
+        """On the ascending all-terms list a page whose dated rows are
+        all on or after START_DATE ends the walk: later pages are never
+        requested, and boundary-page rows still count."""
+        meetings = [("第13屆第08次定期大會", "警政衛生部門質詢第10組",
+                     "111/11/07", SN_OLD1)]
+        pages, pdf_urls = self.build_pages(meetings)
+        name = "14101警部門%s-1" % SN_CUR[:4]
+        pages[self.detail_url(SN_CUR)] = self.detail_page([name])
+        pages[self.pdf_url(name)] = self.transcript()
+        pages[OLDER_LIST_URL + "&page=2&PageSize=100"] = self.list_page(
+            [("第14屆第01次定期大會", "警政衛生部門質詢第01組",
+              "112/04/18", SN_CUR)])
+        pages[OLDER_LIST_URL + "&page=3&PageSize=100"] = self.list_page(
+            [("第13屆第08次定期大會", "警政衛生部門質詢第11組",
+              "111/11/09", SN_OLD2)])
+        source, adapter, mock_response = self.adapter(
+            pages, today=date.fromordinal(738000), older_terms=True)
+        adapter.fetch(source, None)
+        opened = self.page_urls(mock_response)
+        self.assertNotIn(OLDER_LIST_URL + "&page=3&PageSize=100", opened)
+        self.assertIn(pdf_urls[SN_OLD1], opened)
+        self.assertIn(self.pdf_url(name), opened)
 
     def test_older_meeting_without_police_yields_no_record(self):
         meetings = [("第13屆第08次定期大會", "警政衛生部門質詢第10組",
@@ -323,6 +373,8 @@ class TpeOralOlderTermTests(unittest.TestCase):
         opened = self.page_urls(mock_response)
         self.assertNotIn(self.detail_url(SN_OLD1), opened)
         self.assertNotIn(pdf_urls[SN_OLD1], opened)
+        self.assertFalse(any(url.startswith(OLDER_LIST_URL)
+                             for url in opened))
 
 
 class NationalSyncOlderTermTests(unittest.TestCase):
