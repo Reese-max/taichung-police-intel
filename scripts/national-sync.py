@@ -31,6 +31,8 @@ from national.adapters.tpe_dq_catalog import (CATALOG_SOURCE_ID as TPE_DQ_CATALO
                                             TpeDqCatalogAdapter, catalog_source as tpe_dq_catalog_source)
 from national.adapters.tpe_dq_qa import (QA_SOURCE_ID as TPE_QA_SOURCE_ID,
                                          TpeDqQaAdapter, qa_source as tpe_qa_source)
+from national.adapters.tpe_oral import (ORAL_SOURCE_ID as TPE_ORAL_SOURCE_ID,
+                                        TpeOralAdapter, oral_source)
 from national.adapters.khh_catalog import (CATALOG_SOURCE_ID as KHH_CATALOG_SOURCE_ID,
                                          KhhCatalogAdapter, catalog_source as khh_catalog_source)
 from national.adapters.tnn_qa import (QA_SOURCE_ID as TNN_QA_SOURCE_ID,
@@ -71,7 +73,7 @@ ADAPTERS = {"txg": TxgAdapter, "kee": KeeAdapter, "tnn": TnnAdapter, "khh": KhhA
             "txg_qa": TxgQaAdapter, "tao_cat": TaoCatalogAdapter, "ntp_cat": NtpCatalogAdapter,
             "khh_cat": KhhCatalogAdapter, "tao_qa": TaoQaAdapter, "tpe_dq": TpeDqCatalogAdapter,
             "tnn_qa": TnnQaAdapter, "ntp_qa": NtpQaAdapter, "ntp_rec": NtpRecordAdapter,
-            "tpe_qa": TpeDqQaAdapter,
+            "tpe_qa": TpeDqQaAdapter, "tpe_oral": TpeOralAdapter,
             "npa_stats": NpaStatsAdapter, "npa_news": NpaNewsAdapter,
             "npa_fraud": NpaFraudAdapter, "npa_law_order": NpaLawOrdersAdapter,
             "npa_law_draft": NpaLawDraftsAdapter,
@@ -88,7 +90,8 @@ SOURCE_ADAPTERS = {**{"N-COUNCIL-" + code.upper(): code for code in ("txg", "kee
                    TAO_QA_SOURCE_ID: "tao_qa", TPE_DQ_CATALOG_SOURCE_ID: "tpe_dq",
                    TNN_QA_SOURCE_ID: "tnn_qa", NTP_QA_SOURCE_ID: "ntp_qa",
                    NTP_RECORD_SOURCE_ID: "ntp_rec",
-                   TPE_QA_SOURCE_ID: "tpe_qa", NPA_STATS_SOURCE_ID: "npa_stats",
+                   TPE_QA_SOURCE_ID: "tpe_qa", TPE_ORAL_SOURCE_ID: "tpe_oral",
+                   NPA_STATS_SOURCE_ID: "npa_stats",
                    NPA_NEWS_SOURCE_ID: "npa_news", NPA_FRAUD_SOURCE_ID: "npa_fraud",
                    NPA_LAW_ORDER_SOURCE_ID: "npa_law_order",
                    NPA_LAW_DRAFT_SOURCE_ID: "npa_law_draft",
@@ -159,7 +162,8 @@ def main():
                    ntp_record_source(nwt)]
     tpe = next((s for s in sources if s["national_source_id"] == "N-COUNCIL-TPE"), None)
     if tpe is not None:
-        sources = [*sources, tpe_dq_catalog_source(tpe), tpe_qa_source(tpe)]
+        sources = [*sources, tpe_dq_catalog_source(tpe), tpe_qa_source(tpe),
+                   oral_source(tpe)]
     tnn = next((s for s in sources if s["national_source_id"] == "N-COUNCIL-TNN"), None)
     if tnn is not None:
         sources = [*sources, tnn_qa_source(tnn)]
@@ -263,11 +267,11 @@ def main():
                             and not args.dry_run and store is not None):
                         options["stored_outcomes"] = store.stored_outcomes(source["national_source_id"])
                         options["stored_titles"] = store.stored_titles(source["national_source_id"])
-                    if (adapter_name == "ntp_rec"
+                    if (adapter_name in ("ntp_rec", "tpe_oral")
                             and not args.backfill
                             and not args.dry_run and store is not None):
                         options["stored_outcomes"] = store.stored_outcomes(source["national_source_id"])
-                    if adapter_name in ("npa_stats", "npa_news", "ntp_rec"):
+                    if adapter_name in ("npa_stats", "npa_news", "ntp_rec", "tpe_oral"):
                         options["today"] = datetime.now(timezone.utc).date()
                     if adapter_name == "ntp_rec" and not args.backfill:
                         options["older_terms"] = True
