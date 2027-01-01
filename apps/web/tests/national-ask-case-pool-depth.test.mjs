@@ -62,6 +62,14 @@ function wangRows(startId) {
   ];
 }
 
+// Live council_qa rows carry long titles and reply excerpts (~1 KB each), so a
+// 250-record pool page exceeds the public response byte budget. Regression for
+// the case where the internal page failed that budget and the pool stayed 20.
+const FILLER_TEXT = "議員追問警察局辦理進度與具體期程，".repeat(16);
+function fatRows(rows) {
+  return rows.map(row => ({ ...row, title: row.title + FILLER_TEXT, outcome: (row.outcome ?? "") + FILLER_TEXT }));
+}
+
 function assertCitations(result) {
   const ids = result.records.map(row => row.id);
   assert.equal(new Set(ids).size, ids.length, "result.records has duplicate ids");
@@ -88,6 +96,22 @@ test("old promise and later re-ask are found beyond the first page", async () =>
     assert.ok(scope, JSON.stringify(result.answer.sentences.map(item => item.text)));
     assert.ok(scope.text.startsWith("以上統計本次查詢 602 筆紀錄"), scope.text);
     assert.ok(!scope.text.includes("更早的紀錄未計入"), scope.text);
+    assertCitations(result);
+  } finally { sqlite.close(); }
+});
+
+test("pool pages larger than the public byte budget still apply", async () => {
+  const rows = [...fatRows(fillerRows(400)), ...wangRows(401)];
+  const sqlite = await seededDb(rows);
+  try {
+    const { status, result } = await ask(REASK_QUESTION, wrapDb(sqlite));
+    assert.equal(status, 200);
+    const sentence = result.answer.sentences.find(item => item.text.startsWith("有。警察局承諾後，同一議員又再問同一主題的"));
+    assert.ok(sentence, JSON.stringify(result.answer.sentences.map(item => item.text)));
+    assert.ok(sentence.text.includes("王小明"), sentence.text);
+    const scope = result.answer.sentences.find(item => item.text.startsWith("以上統計本次查詢"));
+    assert.ok(scope, JSON.stringify(result.answer.sentences.map(item => item.text)));
+    assert.ok(scope.text.startsWith("以上統計本次查詢 402 筆紀錄"), scope.text);
     assertCitations(result);
   } finally { sqlite.close(); }
 });
