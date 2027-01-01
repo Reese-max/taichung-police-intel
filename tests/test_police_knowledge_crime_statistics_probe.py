@@ -1,4 +1,5 @@
 """Tests for the NPA crime and missing-person datasets probe record."""
+import datetime
 import re
 from pathlib import Path
 import unittest
@@ -36,7 +37,8 @@ class CrimeStatisticsProbeTests(unittest.TestCase):
             self.assertTrue(values[label], label)
 
         self.assertRegex(values[LABELS[0]], r"^\d{4}-\d{2}-\d{2}$")
-        self.assertGreaterEqual(values[LABELS[0]], "2027-01-01")
+        probe_date = datetime.date.fromisoformat(values[LABELS[0]])
+        self.assertGreaterEqual(probe_date, datetime.date(2027, 1, 1))
         count = re.match(r"^\d+", values[LABELS[1]])
         self.assertIsNotNone(count)
         self.assertGreaterEqual(int(count.group()), 1)
