@@ -14,6 +14,7 @@ from national.qa_shared import (
     excerpt,
     excerpt_clean,
     merge_qa_turns,
+    promise_qa_turns,
     topic_conflict,
     topic_qa_turns,
     unify_ideographs,
@@ -271,18 +272,25 @@ def followup_exchanges(text):
 
 
 def _topic_exchanges(turns):
-    """One extra exchange per additional police topic inside each run.
+    """Extra exchanges per additional police topic, plus up to two promise
+    items quoting a still-open promise to report back.
 
-    `topic_qa_turns` sees copies whose text has CJK line-wrap spaces removed
-    (PDF line breaks split words such as 監視\n器); the input turns are never
-    mutated. Items whose councilor, question or answer is blank, or whose
-    question and answer are on different topics, are dropped."""
+    `topic_qa_turns`/`promise_qa_turns` see copies whose text has CJK
+    line-wrap spaces removed (PDF line breaks split words such as 監視\n器);
+    the input turns are never mutated. Items whose councilor, question or
+    answer is blank, or whose question and answer are on different topics,
+    are dropped."""
     copies = [
         {**turn, "text": clean_cjk_spaces(" ".join(turn["text"].split()))}
         for turn in turns
     ]
     items = []
-    for run in topic_qa_turns(copies):
+    topics = list(topic_qa_turns(copies))
+    shown = [
+        (run["answer_index"], excerpt_clean(run["answer_text"]))
+        for run in merge_qa_turns(copies)
+    ] + [(item["answer_index"], item["answer_text"]) for item in topics]
+    for run in topics + promise_qa_turns(copies, shown):
         question = excerpt_clean(run["question_text"])
         answer = excerpt_clean(run["answer_text"])
         if (not run["councilor"].strip() or not question.strip()

@@ -12,6 +12,7 @@ from national.qa_shared import (
     excerpt_around,
     is_substantive,
     merge_qa_turns,
+    promise_qa_turns,
     topic_qa_turns,
 )
 
@@ -159,7 +160,14 @@ def pair_police_exchanges(paragraphs, dropped=None, context=False):
 
 
 def topic_exchanges(paragraphs):
-    """One extra exchange per additional police topic inside a questioning."""
+    """Extra exchanges inside a questioning: one per additional police
+    topic, then up to two quoting a promise to report back."""
+    turns = _turns(paragraphs)
+    topics = list(topic_qa_turns(turns))
+    shown = [
+        (run["answer_index"], excerpt(run["answer_text"]))
+        for run in merge_qa_turns(turns)
+    ] + [(item["answer_index"], item["answer_text"]) for item in topics]
     return [
         {
             "councilor": run["councilor"],
@@ -170,7 +178,7 @@ def topic_exchanges(paragraphs):
             "answer_excerpt": run["answer_text"],
             "topic": run["topic"],
         }
-        for run in topic_qa_turns(_turns(paragraphs))
+        for run in topics + promise_qa_turns(turns, shown)
     ]
 
 
