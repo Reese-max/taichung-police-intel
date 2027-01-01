@@ -21,12 +21,11 @@ const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 // Mirrors national-unclear-reply-lead.js
 const ANSWER_FIGURE_RE = /[0-9０-９]+(?:[.,，][0-9０-９]+)*(?:年底|年度|個月|年|月底|月|日|名|人|件|處|支|座|輛|部|萬|億|元|%|％)/;
 const DEFERRED_PHRASES = Object.freeze(["會後提供", "會後補充", "書面資料", "書面答復", "書面回復", "專案報告", "再了解", "再確認", "無法回答", "沒有資料", "手上沒有"]);
-const TRAFFIC_TERMS = ["違停", "違規停車", "酒駕", "酒測", "測速", "拖吊", "闖紅燈", "行人", "科技執法", "車禍", "飆車"];
 
 export function splitCasesByTopic(records, question) {
   const topics = typeof question === "string" ? councilTopicTerms(question.replace(/\s+/g, "")) : [];
   const kept = [], excluded = [];
-  const words = topics.flatMap(topic => [topic, ...councilSynonyms(topic), ...(topic === "交通" ? TRAFFIC_TERMS : [])]);
+  const words = topics.flatMap(topic => [topic, ...councilSynonyms(topic)]);
   const phrases = [...FOLLOWUP_PHRASES, ...IMPROVEMENT_PLEDGE_PHRASES, ...UNCLEAR_REPLY_PHRASES, ...DEFERRED_PHRASES];
   for (const record of records) {
     const marker = "議員問警察局：";
