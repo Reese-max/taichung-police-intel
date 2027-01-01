@@ -45,15 +45,18 @@ export function pendingReplyMatch(outcome) {
       pos += text.length + 1;
     }
     const candidates = [];
-    for (const re of PENDING_RES) {
-      for (const match of sentence.matchAll(new RegExp(re.source, "g"))) {
-        candidates.push({ index: match.index, text: match[0] });
+    // 逐一位置掃描：被擋掉的候選仍讓出內部起點，後面的候選補得上。
+    const collectMatches = (source, flags = {}) => {
+      const re = new RegExp(source, "g");
+      let match;
+      while ((match = re.exec(sentence)) !== null) {
+        candidates.push({ index: match.index, text: match[0], ...flags });
+        re.lastIndex = match.index + 1;
       }
-    }
+    };
+    for (const re of PENDING_RES) collectMatches(re.source);
     for (const { source, marker = false, inquiry = false } of TRACKED_RES) {
-      for (const match of sentence.matchAll(new RegExp(source, "g"))) {
-        candidates.push({ index: match.index, text: match[0], marker, inquiry });
-      }
+      collectMatches(source, { marker, inquiry });
     }
     candidates.sort((a, b) => a.index - b.index);
     for (const candidate of candidates) {
@@ -63,7 +66,7 @@ export function pendingReplyMatch(outcome) {
         const prev = candidate.index > 0 ? sentence[candidate.index - 1] : "";
         if (GUARD_RE.test(before) || GUARD_RE.test(candidate.text)) continue;
         if (candidate.marker === true
-          && ((candidate.text[0] === "會" && HUI_BLOCKERS.includes(prev))
+          && ((candidate.text[0] === "會" && prev !== "" && HUI_BLOCKERS.includes(prev))
             || (candidate.text[0] === "再" && (prev === "一" || prev === "不")))) continue;
         if (candidate.inquiry === true && (prev === "經" || prev === "據")) continue;
       } else if (/已|業經/.test(candidate.text)) continue;
