@@ -47,6 +47,17 @@ export function sessionNeedle(session) {
   return `第${session.term}屆第${session.number}次${session.type === "regular" ? "定期" : "臨時"}`;
 }
 
+// Taipei oral Q&A labels zero-pad session numbers below 10 (第14屆第08次定期大會), so a stored
+// label may spell the same session either way; case_number matching tries both spellings.
+export function sessionNeedles(session) {
+  const needles = [sessionNeedle(session)];
+  if (session.number < 10) {
+    const padded = sessionNeedle({ ...session, number: String(session.number).padStart(2, "0") });
+    if (!needles.includes(padded)) needles.push(padded);
+  }
+  return needles;
+}
+
 export function sessionUrlNeedles(session) {
   const chinese = n => {
     const digits = "一二三四五六七八九";
