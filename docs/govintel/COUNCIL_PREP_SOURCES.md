@@ -227,6 +227,17 @@
 - 判定：臺北有文字版口頭警察局答詢——4 份警政衛生部門質詢速記錄 PDF 皆有文字層，且皆見議員問後警察局局長與所屬官員逐段答復（2023 張局長榮興、2024–2025 李局長西河、2026 林局長炎田，及分局長、大隊長、科長）
 - 建議下一步：清單頁（警政衛生 subkind）逐頁取 `MeetingMinutesDetail.aspx?n=13535&GrpKind=3&FileGrpKindSN=<32hex>`，下載其 `https://obasfront.tcc.gov.tw/Agenda/DownloadFile.aspx?FileName=1410N警部門GG-P.pdf&FilePath=pdf/&FileGrpKind=3`；以「<姓>議員<名>：」切質詢、「警察局…：」首見加其後裸銜「<姓>局長<名>：」等官銜標記切答復；每定期大會約 15–17 組×2 檔，第14屆第2–8次定期大會（2023–2026）預計約 240 份檔、警察局答詢 2,000 段以上；市政總質詢速記錄在大會 subkind 可依同法補抓
 
+### 臺北第13屆口頭質詢速記錄探測結果
+
+- 探測日期：2027-01-01
+- 請求次數：12（經台灣端橋接 tw-get.mjs 唯讀 GET，間隔 ≥3 秒：警政衛生 subkind 預設清單頁×1、MeetExpire GET 篩選嘗試×1、OBAS_Api/OBAS_MeetingMinutes.ashx GET×3、_qry=全部 清單頁×3（page=1、page=8、PageSize=2000 全頁）、明細頁×2、速記錄 PDF×2）
+- 清單範圍關鍵發現：`MeetingMinutes.aspx?n=13535&kind=3&subkind=<警政衛生>` 預設「查詢條件：第14屆大會」共 235 筆、3 頁，最舊列 112/04/18，**第13屆列不在預設範圍內**；帶 GET 參數 `_qry=018587f0-6c2e-42e9-b5c8-93b1f2e4a650` 後查詢條件變「全部」共 1,060 筆（日期正序），第13屆列在第 7–9 頁（PageSize=100）出現。表單屆次下拉（13 可選）走 POST `MeetingMinSearch_MeetExpire`，GET 帶同名參數無效；`OBAS_Api/OBAS_MeetingMinutes.ashx?method=session` 對 GET 一律回 `[]`
+- 命中列數：**170 列**（日期 2019-05-10–2022-08-12，名稱皆含警政衛生＋質詢：第13屆第01–08次定期大會各 22、22、22、22、20、21、21、20 組；第13屆最早列在範圍內，無 2018 年列）
+- 抽查紀錄1：第13屆第01次定期大會警政衛生部門質詢第01組，2019-05-10，https://obasfront.tcc.gov.tw/Agenda/DownloadFile.aspx?FileName=13101%E8%AD%A6%E9%83%A8%E9%96%8001-1.pdf&FilePath=pdf/&FileGrpKind=3，147788 bytes，文字層：有，警察發言標示：警察局姜大隊長祖培（裸銜姜大隊長祖培由警察局前綴引入），oral_qa_records 產出 2 筆
+- 抽查紀錄2：第13屆第08次定期大會警政衛生部門質詢第18組，2022-08-12，https://obasfront.tcc.gov.tw/Agenda/DownloadFile.aspx?FileName=13108%E8%AD%A6%E9%83%A8%E9%96%8018.pdf&FilePath=pdf/&FileGrpKind=3，196135 bytes，文字層：有，警察發言標示：警察局楊局長源明，oral_qa_records 產出 1 筆
+- 判定：第13屆警政衛生部門質詢速記錄有文字層、發言標示與第14屆同式（議員「<姓>議員<名>：」、警察局「警察局<官銜><名>：」首見後裸銜），LABEL_RE 與 oral_qa_records 無需擴充即可解析
+- 清單覆蓋註記：adapter 目前走訪的預設清單僅第14屆範圍；第13屆列須以 `_qry` 全部範圍（或表單 POST 屆次篩選）才看得到，實際每日同步是否取得取決於網站預設查詢範圍
+
 ### 臺北市政總質詢速記錄探測結果
 
 - 探測日期：2027-01-01
