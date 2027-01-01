@@ -3,7 +3,7 @@ import { canonicalName, nameSpellings, proposerMatch } from "./national-name-var
 import { BILL_KINDS, INTERPELLATION_KINDS, COUNCIL_MEETINGS } from "./national-council-type.js";
 import { DISTRICTS_BY_CITY, districtCondition } from "./national-district.js";
 import { PRECINCT_NAMES, precinctSpellings } from "./national-precinct.js";
-import { parseSessionKey, sessionNeedle, sessionUrlNeedles } from "./national-council-session.js";
+import { parseSessionKey, sessionNeedle, sessionNeedles, sessionUrlNeedles } from "./national-council-session.js";
 // Public metadata only. The national store is independent of publication snapshots.
 export const FIELDS = "id source_id kind jurisdiction external_id title case_number event_date authority official_url provider_url license rights_class fetched_at proposer cosigners committee outcome".split(" ");
 const SELECT = FIELDS.map(field => `r.${field}`).join(",");
@@ -165,11 +165,13 @@ function searchQuery(params, feed = false) {
   if (params.has("session")) {
     const sessions = params.getAll("session");
     if (sessions.length !== 1 || !scopeCouncil || parseSessionKey(sessions[0]) === null) throw new Error("invalid session");
-    // The needle (第4屆第8次定期) matches both 定期會 case_number labels and 定期大會
-    // Kaohsiung catalog titles, with whitespace removed the same way on both sides.
-    const needle = sessionNeedle(parseSessionKey(sessions[0]));
-    conditions.push("(instr(replace(COALESCE(r.case_number, ''), ' ', ''), ?) > 0 OR (r.source_id = 'N-COUNCIL-KHH-CAT' AND instr(replace(COALESCE(r.title, ''), ' ', ''), ?) > 0) OR (r.source_id = 'N-COUNCIL-TNN-QA' AND (instr(replace(replace(r.official_url, '%20', ''), '%E3%80%80', ''), ?) > 0 OR instr(replace(replace(r.official_url, '%20', ''), '%E3%80%80', ''), ?) > 0)))");
-    values.push(needle, needle, ...sessionUrlNeedles(parseSessionKey(sessions[0])));
+    // The needles (第4屆第8次定期, and the zero-padded 第14屆第08次定期 spelling Taipei oral Q&A
+    // labels carry) match both 定期會 case_number labels and 定期大會 Kaohsiung catalog titles,
+    // with whitespace removed the same way on both sides.
+    const session = parseSessionKey(sessions[0]);
+    const needles = sessionNeedles(session);
+    conditions.push(`((${needles.map(() => "instr(replace(COALESCE(r.case_number, ''), ' ', ''), ?) > 0").join(" OR ")}) OR (r.source_id = 'N-COUNCIL-KHH-CAT' AND instr(replace(COALESCE(r.title, ''), ' ', ''), ?) > 0) OR (r.source_id = 'N-COUNCIL-TNN-QA' AND (instr(replace(replace(r.official_url, '%20', ''), '%E3%80%80', ''), ?) > 0 OR instr(replace(replace(r.official_url, '%20', ''), '%E3%80%80', ''), ?) > 0)))`);
+    values.push(...needles, sessionNeedle(session), ...sessionUrlNeedles(session));
   }
   if (params.has("bureau")) {
     const bureaus = params.getAll("bureau");
