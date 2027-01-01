@@ -210,6 +210,23 @@
 - 正文字數：1106（主旨＋說明一至六點，不含函首）
 - 建議下一步：解析器取 section.cp 內文、去「主旨：」「說明：」標頭截取前 120 字作答復摘錄，由 div#htitle 函首解析答復日期與發文字號；本例為府授衛健，警察局函格式待驗
 
+### 臺北口頭質詢速記錄探測結果
+
+- 探測日期：2027-01-01
+- 請求次數：14（經台灣端橋接 tw-get.mjs 唯讀 GET，間隔 ≥3 秒：robots.txt×2、速記錄清單頁×3、著作權聲明頁×1、速記錄明細頁×4、速記錄 PDF×4）
+- robots.txt：`www.tcc.gov.tw/robots.txt` 與 `obasfront.tcc.gov.tw/robots.txt` 皆回 HTTP 404（無 robots 檔＝無爬蟲限制）
+- 清單頁網址：`https://www.tcc.gov.tw/MeetingMinutes.aspx?n=13535&kind=3`（速記錄）；分頁 `?page=N&PageSize=10`（PageSize 可用 100）；篩選 `&subkind=<hex>`（警政衛生委員會=110FE92DEFB72F7D213EAB3EB667F990ADE9EF74C96805C4、大會=816652133AE2F06E）；列含屆次會別、類別、名稱、日期 y/m/d；明細頁 `MeetingMinutesDetail.aspx?n=13535&GrpKind=3&FileGrpKindSN=<32hex>`，檔案為 obasfront.tcc.gov.tw 的 doc 與 pdf
+- 檢查會期：第14屆第8次定期大會、第14屆第6次定期大會、第14屆第4次定期大會、第14屆第2次定期大會（各會期皆有「警政衛生部門質詢第NN組」速記錄，市政總質詢另見於大會類別）
+- 抽查紀錄1：第14屆第8次定期大會警政衛生部門質詢第13組，2026-08-14，https://obasfront.tcc.gov.tw/Agenda/DownloadFile.aspx?FileName=14108%e8%ad%a6%e9%83%a8%e9%96%8013-1.pdf&FilePath=pdf/&FileGrpKind=3，160139 bytes，文字層：有，警察局答詢：有，警察發言：10 段
+- 抽查紀錄2：第14屆第6次定期大會警政衛生部門質詢第13組，2025-11-25，https://obasfront.tcc.gov.tw/Agenda/DownloadFile.aspx?FileName=14106%e8%ad%a6%e9%83%a8%e9%96%8013-1.pdf&FilePath=pdf/&FileGrpKind=3，180185 bytes，文字層：有，警察局答詢：有，警察發言：54 段
+- 抽查紀錄3：第14屆第4次定期大會警政衛生部門質詢第15組，2024-10-24，https://obasfront.tcc.gov.tw/Agenda/DownloadFile.aspx?FileName=14104%e8%ad%a6%e9%83%a8%e9%96%8015-1.pdf&FilePath=pdf/&FileGrpKind=3，155986 bytes，文字層：有，警察局答詢：有，警察發言：18 段
+- 抽查紀錄4：第14屆第2次定期大會警政衛生部門質詢第14組，2023-11-07，https://obasfront.tcc.gov.tw/Agenda/DownloadFile.aspx?FileName=14102%e8%ad%a6%e9%83%a8%e9%96%8014-1.pdf&FilePath=pdf/&FileGrpKind=3，178037 bytes，文字層：有，警察局答詢：有，警察發言：56 段
+- 發言標示格式：議員「<姓>議員<名>：」例「張議員志豪：」；警察局官員首見帶機關「警察局<官銜><名>：」例「警察局李局長西河：」，其後省略機關作「李局長西河：」，下屬同式（「警察局文山第一分局洪分局長漢周：」後作「洪分局長漢周：」）；主席作「主席(<姓>議員<名>)：」
+- 日期標示格式：速記錄首頁標題下一行「質詢日期：中華民國 <y>年<m>月<d>日」，質詢議員行後另有「－<y>年<m>月<d>日－  速記：<名>」
+- 授權：頁尾「Copyright ©2021 Taipei City Council」＋著作權聲明頁 `cp.aspx?n=13900`：刊載內容除著作權法第9條不得為標的者外均受保護，得依著作權法為合理使用、引用請註明出處
+- 判定：臺北有文字版口頭警察局答詢——4 份警政衛生部門質詢速記錄 PDF 皆有文字層，且皆見議員問後警察局局長與所屬官員逐段答復（2023 張局長榮興、2024–2025 李局長西河、2026 林局長炎田，及分局長、大隊長、科長）
+- 建議下一步：清單頁（警政衛生 subkind）逐頁取 `MeetingMinutesDetail.aspx?n=13535&GrpKind=3&FileGrpKindSN=<32hex>`，下載其 `https://obasfront.tcc.gov.tw/Agenda/DownloadFile.aspx?FileName=1410N警部門GG-P.pdf&FilePath=pdf/&FileGrpKind=3`；以「<姓>議員<名>：」切質詢、「警察局…：」首見加其後裸銜「<姓>局長<名>：」等官銜標記切答復；每定期大會約 15–17 組×2 檔，第14屆第2–8次定期大會（2023–2026）預計約 240 份檔、警察局答詢 2,000 段以上；市政總質詢速記錄在大會 subkind 可依同法補抓
+
 ## 四、臺南市議會
 
 - 議事錄（每會期一份 PDF＋zip）　已確認：`https://www.tncc.gov.tw/download.asp?orcaid=391D237B-D89E-47F6-8063-23B7B7AE57C3`。例「臺南市議會第4屆第6次定期會議事錄.pdf」（刊登 2026/6/30），**單檔 295,942,383 bytes（約 296 MB）**，本次未下載完，內容是否含質詢問答、是否有文字層**未確認**（檔案極大，推測為掃描檔）。
