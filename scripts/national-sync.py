@@ -276,6 +276,7 @@ def main():
                     if adapter_name == "tpe_oral" and not args.backfill:
                         options["general"] = True
                         options["older_terms"] = True
+                        options["twelfth_term"] = True
                     if adapter_name == "ntp_rec" and not args.backfill:
                         options["older_terms"] = True
                         options["second_term"] = True
