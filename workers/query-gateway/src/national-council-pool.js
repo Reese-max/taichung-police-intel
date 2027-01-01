@@ -18,7 +18,7 @@ const POOL_LEADS = new Map([
   [REPEAT_PREFIX, (records, question, options) => repeatAskerLeadSentence(records, question) ?? catalogEveryMeetingLeadSentence(records, question, options)],
 ]);
 
-// The four follow-up intents answer from up to 220 pooled records with concrete
+// The four follow-up intents answer from up to 1,020 pooled records with concrete
 // cases; their page-level lead stays the fallback when no case is found.
 const CASE_LIST_LEADS = new Map([
   [REASK_PREFIX, reaskLeadSentence],
@@ -27,14 +27,20 @@ const CASE_LIST_LEADS = new Map([
   ["答復中含會後追蹤承諾", followupCommitmentLeadSentence],
 ]);
 
+// The case-list follow-up intents pool the jurisdiction's council records.
+// Latest-meeting follow-up questions already have a latest-meeting answer.
+export function usesCaseListPool(question) {
+  return typeof question === "string" && CASE_LIST_LEADS.has(councilQaIntentPrefix(question))
+    && !asksLatestFollowup(question);
+}
+
 // Pool ranking only pays off for the three single-jurisdiction ranking leads;
 // questions that also ask how the bureau answered keep the page's reply leads.
-// The case-list intents always use the pool, except latest-meeting follow-up
-// questions, which already have a latest-meeting answer.
+// The case-list intents always use the pool.
 export function usesCouncilPool(question) {
+  if (usesCaseListPool(question)) return true;
   if (typeof question !== "string") return false;
   const prefix = councilQaIntentPrefix(question);
-  if (CASE_LIST_LEADS.has(prefix)) return !asksLatestFollowup(question);
   if (!POOL_LEADS.has(prefix)) return false;
   return !asksHowPoliceAnswered(question);
 }

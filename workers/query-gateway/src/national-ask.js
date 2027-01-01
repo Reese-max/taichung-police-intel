@@ -33,7 +33,7 @@ import { applyCouncilorAskedYesNoLead } from "./national-forecast-lead.js";
 import { applyCouncilorAskedCountLead } from "./national-councilor-count-lead.js";
 import { applyEarliestAskedLead } from "./national-earliest-lead.js";
 import { applyCatalogCouncilorLead, applyCatalogCouncilorRankLead, applyCatalogForecastLead } from "./national-catalog-councilor-lead.js";
-import { usesCouncilPool, applyCouncilPool } from "./national-council-pool.js";
+import { usesCouncilPool, usesCaseListPool, applyCouncilPool } from "./national-council-pool.js";
 import { onTopicRecords, usesTopicScope, offTopicNote } from "./national-topic-scope.js";
 import { councilorHistoryLeads, applyCouncilorHistoryPool } from "./national-councilor-history-pool.js";
 import { usesReplyPool, applyReplyPool, replyTermSentences } from "./national-reply-pool-lead.js";
@@ -1677,7 +1677,23 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       || /提案|議案|法案|修法/.test(question) || typeof filters.q !== "string" || result.records.length !== 0) return false;
     const oldQ = filters.q;
     const rescued = await rescueRuleKeyword(filters);
-    if (!rescued) return false;
+    if (!rescued) {
+      // 案件清單類問題比對的是全轄議會紀錄：規則留下的關鍵字（承諾後、中有承諾…）是
+      // 問題用語不是質詢主題，比不到標題時改為不限關鍵字再查，承諾配對才能看到較早的紀錄。
+      if (!usesCaseListPool(question)) return false;
+      const wide = { ...filters };
+      delete wide.q;
+      try {
+        const retry = await searchWith(wide);
+        if (!retry.ok) return false;
+        const found = await retry.json();
+        if (!Array.isArray(found.records) || found.records.length === 0) return false;
+        filters = wide;
+        result = found;
+      } catch { return false; }
+      notice += ` 原關鍵字「${oldQ}」查無結果，已改查本轄全部議會紀錄。`;
+      return true;
+    }
     ({ filters, result } = rescued);
     notice += filters.q !== undefined
       ? ` 原關鍵字「${oldQ}」查無結果，已改為比對單一詞「${filters.q}」。`
@@ -2380,7 +2396,10 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       for (let page = 0; page < 4 && cursor !== null; page++) {
         let data = null;
         try {
-          const res = await searchWith(filters, termSorted ? "term" : undefined, { skipTotals: true, limit: 50, cursor });
+          const res = await searchWith(filters, termSorted ? "term" : undefined,
+            rankingPool && usesCaseListPool(question)
+              ? { skipTotals: true, limit: 250, maxLimit: 250, cursor }
+              : { skipTotals: true, limit: 50, cursor });
           if (res.ok) data = await res.json();
         } catch { data = null; }
         if (data === null || typeof data !== "object") { pageFailed = true; break; }
