@@ -1419,6 +1419,10 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   // retry, or a count retry that dropped the meeting/precinct constraint); an unfiltered recount
   // must repeat the last search actually run, sort and widening options included.
   let finalSearch = { searchFilters: filters, sort: undefined, options: undefined };
+  // Internal pages never leave the worker, so the public response byte budget
+  // (responseJson) must not apply: a 250-record pool page would fail it.
+  const internalJson = (payload, status) => new Response(JSON.stringify(payload),
+    { status, headers: { "Content-Type": "application/json" } });
   const searchWith = async (searchFilters, sort, options) => {
     if (groupProposer) searchFilters = { ...searchFilters, proposer: groupProposer };
     // Pool and prefetch pages (skipTotals) are auxiliary and never produce the listed result.
@@ -1443,7 +1447,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     url.searchParams.set("limit", String(Number.isSafeInteger(options?.limit) && options.limit >= 1 ? options.limit : 20));
     if (typeof options?.cursor === "string") url.searchParams.set("cursor", options.cursor);
     if (!searchFilters.jurisdiction) url.searchParams.set("facet", "jurisdiction");
-    let found = await handleNational(new Request(url), env, responseJson, { ...options, canonicalNames: true });
+    let found = await handleNational(new Request(url), env, internalJson, { ...options, canonicalNames: true });
     // Only a bill question widens to other council records when its own kind finds nothing without a date
     // range (bills are mostly undated: the range is dropped later instead). A 質詢 question keeps
     // council_type=interpellation on every retry and page, so an empty page is never filled with bills.
@@ -1452,7 +1456,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       && !url.searchParams.has("from") && !url.searchParams.has("to")
       && (await found.clone().json()).records.length === 0) {
       url.searchParams.delete("council_type");
-      found = await handleNational(new Request(url), env, responseJson, { ...options, canonicalNames: true });
+      found = await handleNational(new Request(url), env, internalJson, { ...options, canonicalNames: true });
       widened = true;
     }
     if (widened && found.ok) {
