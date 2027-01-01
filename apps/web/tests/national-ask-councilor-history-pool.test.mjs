@@ -29,7 +29,7 @@ function wrapDb(sqlite, { failOnRecordsAll, failExtraPage } = {}) {
       all: async () => {
         if (counted) {
           allCalls += 1;
-          if (allCalls === failOnRecordsAll || (failExtraPage && values.at(-1) === 51)) throw new Error("store down");
+          if (allCalls === failOnRecordsAll || (failExtraPage && values.at(-1) === 251)) throw new Error("store down");
         }
         return { success: true, results: statement.all(...values) };
       } });
@@ -79,11 +79,11 @@ test("count and earliest date use the pool", async () => {
 });
 
 test("pool limit reports older records omitted", async () => {
-  const many = Array.from({ length: 260 }, (_, i) => ({ id: i + 1, proposer: "王小明", title: "王小明議員問警察局：酒駕取締", event_date: dayAfter("2020-01-01", i) }));
+  const many = Array.from({ length: 1100 }, (_, i) => ({ id: i + 1, proposer: "王小明", title: "王小明議員問警察局：酒駕取締", event_date: dayAfter("2020-01-01", i) }));
   const sqlite = await seededDb(many);
   try {
     const { result } = await ask(question, wrapDb(sqlite));
-    assert.ok(result.answer.sentences.some(s => s.text.startsWith("以上統計本次查詢 220 筆紀錄") && s.text.includes("更早的紀錄未計入")));
+    assert.ok(result.answer.sentences.some(s => s.text.startsWith("以上統計本次查詢 1020 筆紀錄") && s.text.includes("更早的紀錄未計入")));
   } finally { sqlite.close(); }
 });
 

@@ -21,7 +21,7 @@ const MODES = new Map([
 ]);
 
 // How-police-answered intents (timeline, term comparison, figures, plain listing)
-// answer from up to 220 pooled records, like the follow-up intents in
+// answer from up to 1,020 pooled records, like the follow-up intents in
 // national-council-pool.js; every other intent keeps the page-level leads.
 export function usesReplyPool(question) {
   return asksHowPoliceAnswered(question) && MODES.has(councilQaIntentPrefix(question));

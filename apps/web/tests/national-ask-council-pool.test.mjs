@@ -58,7 +58,7 @@ function councilQaRows() {
   return rows;
 }
 
-test("national ask council pool ranks councilors over up to 220 records", async (t) => {
+test("national ask council pool ranks councilors over up to 1,020 records", async (t) => {
   await t.test("ranking covers 60 records and reports the query scope", async () => {
     const sqlite = await seededDb(councilQaRows());
     try {
@@ -91,16 +91,16 @@ test("national ask council pool ranks councilors over up to 220 records", async 
     } finally { sqlite.close(); }
   });
 
-  await t.test("with 260 matching rows the pool stops at 220 and says so", async () => {
+  await t.test("with 1,100 matching rows the pool stops at 1,020 and says so", async () => {
     const rows = [];
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < 1100; i++) {
       rows.push({ id: i + 1, title: "陳志強議員問警察局：詐騙車手", event_date: dayAfter("2020-01-01", i), proposer: "陳志強" });
     }
     const sqlite = await seededDb(rows);
     try {
       const { status, result } = await ask(RANK_QUESTION, wrapDb(sqlite));
       assert.equal(status, 200);
-      const scope = result.answer.sentences.find(sentence => sentence.text.startsWith("以上統計本次查詢 220 筆紀錄"));
+      const scope = result.answer.sentences.find(sentence => sentence.text.startsWith("以上統計本次查詢 1020 筆紀錄"));
       assert.ok(scope !== undefined);
       assert.ok(scope.text.includes("更早的紀錄未計入"));
     } finally { sqlite.close(); }
