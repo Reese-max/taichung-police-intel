@@ -273,6 +273,8 @@ def main():
                         options["stored_outcomes"] = store.stored_outcomes(source["national_source_id"])
                     if adapter_name in ("npa_stats", "npa_news", "ntp_rec", "tpe_oral"):
                         options["today"] = datetime.now(timezone.utc).date()
+                    if adapter_name == "tpe_oral" and not args.backfill:
+                        options["general"] = True
                     if adapter_name == "ntp_rec" and not args.backfill:
                         options["older_terms"] = True
                         options["second_term"] = True

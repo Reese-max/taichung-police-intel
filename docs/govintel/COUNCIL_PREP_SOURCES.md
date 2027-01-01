@@ -227,6 +227,19 @@
 - 判定：臺北有文字版口頭警察局答詢——4 份警政衛生部門質詢速記錄 PDF 皆有文字層，且皆見議員問後警察局局長與所屬官員逐段答復（2023 張局長榮興、2024–2025 李局長西河、2026 林局長炎田，及分局長、大隊長、科長）
 - 建議下一步：清單頁（警政衛生 subkind）逐頁取 `MeetingMinutesDetail.aspx?n=13535&GrpKind=3&FileGrpKindSN=<32hex>`，下載其 `https://obasfront.tcc.gov.tw/Agenda/DownloadFile.aspx?FileName=1410N警部門GG-P.pdf&FilePath=pdf/&FileGrpKind=3`；以「<姓>議員<名>：」切質詢、「警察局…：」首見加其後裸銜「<姓>局長<名>：」等官銜標記切答復；每定期大會約 15–17 組×2 檔，第14屆第2–8次定期大會（2023–2026）預計約 240 份檔、警察局答詢 2,000 段以上；市政總質詢速記錄在大會 subkind 可依同法補抓
 
+### 臺北市政總質詢速記錄探測結果
+
+- 探測日期：2027-01-01
+- 請求次數：11（經台灣端橋接 tw-get.mjs 唯讀 GET，間隔 ≥3 秒：大會清單頁×3、明細頁×4、速記錄 PDF×4）
+- 清單頁網址：`https://www.tcc.gov.tw/MeetingMinutes.aspx?n=13535&kind=3&subkind=816652133AE2F06E`（大會類別；分頁、明細頁與 PDF 連結格式同警政衛生 subkind）
+- 2022-12-25 起質詢列：134 筆（第14屆第1–8次定期大會，全為「市政總質詢第NN組」、含「第NN-M組」變體，無警政衛生列；同一 FileGrpKindSN 可涵蓋多組，明細頁 PDF 檔名為 `141NN市政GG-P.pdf`，單明細頁 1–7 份）
+- 抽查紀錄1：第14屆第8次定期大會市政總質詢第13組，2026-09-11，https://obasfront.tcc.gov.tw/Agenda/DownloadFile.aspx?FileName=14108%E5%B8%82%E6%94%BF13.pdf&FilePath=pdf/&FileGrpKind=3，189264 bytes，警察發言：18 段（警察局林局長炎田），oral_qa_records 產出 1 筆
+- 抽查紀錄2：第14屆第6次定期大會市政總質詢第1組（之1），2025-11-27，https://obasfront.tcc.gov.tw/Agenda/DownloadFile.aspx?FileName=14106%E5%B8%82%E6%94%BF01-1.pdf&FilePath=pdf/&FileGrpKind=3，192858 bytes，警察發言：0 段，oral_qa_records 產出 0 筆
+- 抽查紀錄3：第14屆第4次定期大會市政總質詢第1組（之1），2024-11-22，https://obasfront.tcc.gov.tw/Agenda/DownloadFile.aspx?FileName=14104%E5%B8%82%E6%94%BF01-1.pdf&FilePath=pdf/&FileGrpKind=3，210906 bytes，警察發言：15 段（警察局李局長西河），oral_qa_records 產出 1 筆
+- 抽查紀錄4：第14屆第2次定期大會市政總質詢第1組（之1），2023-11-23，https://obasfront.tcc.gov.tw/Agenda/DownloadFile.aspx?FileName=14102%E5%B8%82%E6%94%BF01-1.pdf&FilePath=pdf/&FileGrpKind=3，177355 bytes，警察發言：0 段，oral_qa_records 產出 0 筆
+- 判定：市政總質詢速記錄格式與警政衛生相同——首頁「質詢日期：中華民國 <y>年<m>月<d>日」（含無空格寫法）、質詢對象為「蔣市長萬安」、主席作「主席（戴議長錫欽）：」、發言標示同式；警察局長僅在議員問及警察業務時列席答詢，抽查 4 份中 2 份有警察局答詢、各產出 1 筆；市長及其他局處答復依警察舉證規則不入庫
+- 估計新增記錄：134 場市政總質詢會議、每場 1–7 份速記錄，抽查命中率約一半、每份約 1 筆，粗估新增 100 筆以上
+
 ## 四、臺南市議會
 
 - 議事錄（每會期一份 PDF＋zip）　已確認：`https://www.tncc.gov.tw/download.asp?orcaid=391D237B-D89E-47F6-8063-23B7B7AE57C3`。例「臺南市議會第4屆第6次定期會議事錄.pdf」（刊登 2026/6/30），**單檔 295,942,383 bytes（約 296 MB）**，本次未下載完，內容是否含質詢問答、是否有文字層**未確認**（檔案極大，推測為掃描檔）。

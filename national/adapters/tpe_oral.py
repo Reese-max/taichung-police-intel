@@ -1,4 +1,4 @@
-"""Taipei 警政衛生部門質詢 oral transcripts: read 速記錄 PDFs and emit council_qa records."""
+"""Taipei 警政衛生部門質詢 and 市政總質詢 oral transcripts: read 速記錄 PDFs and emit council_qa records."""
 from datetime import date
 import tempfile
 
@@ -16,6 +16,8 @@ from .tnn_qa import pdf_pages
 ORAL_SOURCE_ID = "N-COUNCIL-TPE-ORAL"
 LIST_URL = (TCC_BASE + "/MeetingMinutes.aspx?n=13535&kind=3"
             "&subkind=110FE92DEFB72F7D213EAB3EB667F990ADE9EF74C96805C4")
+GENERAL_LIST_URL = (TCC_BASE + "/MeetingMinutes.aspx?n=13535&kind=3"
+                    "&subkind=816652133AE2F06E")
 
 
 def oral_source(tpe_source):
@@ -23,7 +25,7 @@ def oral_source(tpe_source):
         raise ValueError("oral_source expects the N-COUNCIL-TPE registry row")
     result = catalog_source(tpe_source)
     result["national_source_id"] = ORAL_SOURCE_ID
-    result["endpoints"] = [LIST_URL]
+    result["endpoints"] = [LIST_URL, GENERAL_LIST_URL]
     result["allowed_hosts"] = [TCC_BASE, FILE_BASE]
     hosts = list(result["official_url_hosts"])
     for host in (TCC_BASE, FILE_BASE):
@@ -44,49 +46,60 @@ def oral_source(tpe_source):
     result["scope"] = {"jurisdiction": tpe_source["scope"]["jurisdiction"],
                        "refresh_days": 1}
     result["notes"] = ["Derived in code from N-COUNCIL-TPE: www.tcc.gov.tw "
-                       "警政衛生部門質詢 速記錄 list rows link to detail pages "
-                       "whose obasfront.tcc.gov.tw transcript PDFs become "
-                       "council_qa records holding only <=120-char "
-                       "question/answer excerpts and the official PDF link; "
-                       "PDF text is parsed in memory/temp file and never "
-                       "stored."]
+                       "警政衛生部門質詢 and 大會 市政總質詢 速記錄 list rows "
+                       "link to detail pages whose obasfront.tcc.gov.tw "
+                       "transcript PDFs become council_qa records holding "
+                       "only <=120-char question/answer excerpts and the "
+                       "official PDF link; PDF text is parsed in memory/"
+                       "temp file and never stored."]
     return result
 
 
 class TpeOralAdapter(HttpAdapter):
-    """Reads Taipei 警政衛生部門質詢 transcript PDFs (MeetingMinutesDetail).
+    """Reads Taipei 警政衛生部門質詢 and, with general=True, 大會
+    市政總質詢 transcript PDFs (MeetingMinutesDetail).
 
-    The list walk reads PageSize=100 list pages (at most LIST_PAGES) and
+    Each list walk reads PageSize=100 list pages (at most LIST_PAGES) and
     stops on an empty page, a page with no new FileGrpKindSN, or a page
-    where every dated row is older than START_DATE; page 1 failing raises,
-    a later page failing warns and stops. Rows whose name contains both
-    警政衛生 and 質詢 and whose date is on or after START_DATE group by
-    (date, session, name) into meetings; each detail page's DownloadFile
-    .pdf links are the meeting's parts. Every run reads the NEWEST meetings
-    plus, with `today`, one rotating window of ROTATION older meetings
-    chosen by today.toordinal() % number_of_windows (the last window may
-    be shorter), so every meeting is reached within days. A failed detail
-    page, PDF or unreadable PDF warns and skips only that one;
-    RobotsDisallowed is re-raised. Records hold only <=120-char excerpts
-    and the official PDF link; PDF text lives only in memory or the
-    temporary file. Each re-read part withdraws its stored rows the new
-    parse no longer produces through stale_document_ids; a parse that lost
-    more than half the part's stored rows is not trusted and withdraws
-    nothing, and a meeting with any failed part withdraws nothing because
-    a missing part can hide the police speaker introduction.
+    where every dated row is older than START_DATE; on the 警政衛生 list
+    page 1 failing raises, a later page failing warns and stops, while
+    the 大會 list warns and stops on any failed page without losing what
+    was already read. 警政衛生 rows whose name contains both 警政衛生 and
+    質詢 and 大會 rows whose name contains 質詢 but not 警政衛生, dated on
+    or after START_DATE, group by (date, session, name) into meetings;
+    each detail page's DownloadFile .pdf links are the meeting's parts.
+    Every run reads the NEWEST (general: GENERAL_NEWEST) meetings plus,
+    with `today`, one rotating window of ROTATION (GENERAL_ROTATION)
+    older meetings chosen by today.toordinal() % number_of_windows (the
+    last window may be shorter), so every meeting is reached within
+    days; a FileGrpKindSN already seen on the 警政衛生 list is skipped on
+    the 大會 list. A failed detail page, PDF or unreadable PDF warns and
+    skips only that one; RobotsDisallowed is re-raised. Records hold
+    only <=120-char excerpts and the official PDF link; PDF text lives
+    only in memory or the temporary file. Each re-read part withdraws
+    its stored rows the new parse no longer produces through
+    stale_document_ids; a parse that lost more than half the part's
+    stored rows is not trusted and withdraws nothing, and a meeting
+    with any failed part withdraws nothing because a missing part can
+    hide the police speaker introduction.
     """
 
     LIST_PAGES = 8
     NEWEST = 6
     ROTATION = 20
+    GENERAL_NEWEST = 2
+    GENERAL_ROTATION = 10
     PAGE_MAX_BYTES = 4 * 1024 * 1024
     PDF_MAX_BYTES = 20 * 1024 * 1024
 
     def __init__(self, source, *, session=None, today=None,
-                 stored_outcomes=None):
+                 stored_outcomes=None, general=False):
         super().__init__(source, session=session)
         if today is not None and type(today) is not date:
             raise ValueError("today must be a date")
+        if not isinstance(general, bool):
+            raise ValueError("general must be a bool")
+        self.general = general
         self.today = today
         self.stored_outcomes = ([] if stored_outcomes is None
                                 else list(stored_outcomes))
@@ -148,25 +161,21 @@ class TpeOralAdapter(HttpAdapter):
                           "text": text})
         return links, parts, ok
 
-    def fetch(self, source, cursor):
-        if cursor is not None:
-            raise ValueError("TPE oral transcripts have no resume cursor")
-        self.warnings = []
-        self.retracted_ids = []
-        self.base_records = 0
+    def _list_rows(self, list_url, warn_prefix, first_raises, seen):
+        """Walk PageSize=100 list pages: (rows, page-1-ok). seen collects
+        every FileGrpKindSN met so a later list skips duplicates."""
         rows = []
-        seen = set()
         for page in range(1, self.LIST_PAGES + 1):
             try:
-                page_html = self._read(LIST_URL + "&page=" + str(page)
+                page_html = self._read(list_url + "&page=" + str(page)
                                        + "&PageSize=100")
             except http_fetch.RobotsDisallowed:
                 raise
             except (requests.RequestException, ValueError) as error:
-                if page == 1:
+                if page == 1 and first_raises:
                     raise
                 self.warnings.append(
-                    "TPE oral list page " + str(page) + " fetch failed: "
+                    warn_prefix + str(page) + " fetch failed: "
                     + type(error).__name__)
                 break
             page_rows = list_meetings(page_html)
@@ -182,12 +191,16 @@ class TpeOralAdapter(HttpAdapter):
             dated = [row for row in page_rows if row["date"]]
             if dated and all(row["date"] < START_DATE for row in dated):
                 break
+        return rows
+
+    def _meetings(self, rows, wanted):
+        """Rows dated on or after START_DATE whose name passes wanted()
+        grouped by (date, session, name), newest first."""
         meetings = []
         grouped = {}
         for row in rows:
             if (not row["date"] or row["date"] < START_DATE
-                    or "警政衛生" not in row["name"]
-                    or "質詢" not in row["name"]):
+                    or not wanted(row["name"])):
                 continue
             group = (row["date"], row["session"], row["name"])
             meeting = grouped.get(group)
@@ -199,14 +212,22 @@ class TpeOralAdapter(HttpAdapter):
             meeting["detail_urls"].append(row["detail_url"])
         meetings.sort(key=lambda item: (item["date"], item["name"]),
                       reverse=True)
-        chosen = meetings[: self.NEWEST]
+        return meetings
+
+    def _chosen(self, meetings, newest, rotation):
+        chosen = meetings[:newest]
         if self.today is not None:
-            older = meetings[self.NEWEST:]
+            older = meetings[newest:]
             if older:
-                windows = -(-len(older) // self.ROTATION)
+                windows = -(-len(older) // rotation)
                 index = self.today.toordinal() % windows
-                chosen = chosen + older[index * self.ROTATION:
-                                        (index + 1) * self.ROTATION]
+                chosen = chosen + older[index * rotation:
+                                        (index + 1) * rotation]
+        return chosen
+
+    def _read_meetings(self, chosen):
+        """Read each chosen meeting's parts: (records, parts read,
+        pdf links seen). base_records counts councilor turns."""
         records = []
         read = 0
         chosen_pdfs = 0
@@ -237,7 +258,36 @@ class TpeOralAdapter(HttpAdapter):
                             if external_id not in self.retracted_ids:
                                 self.retracted_ids.append(external_id)
             records.extend(found)
+        return records, read, chosen_pdfs
+
+    def fetch(self, source, cursor):
+        if cursor is not None:
+            raise ValueError("TPE oral transcripts have no resume cursor")
+        self.warnings = []
+        self.retracted_ids = []
+        self.base_records = 0
+        seen = set()
+        rows = self._list_rows(LIST_URL, "TPE oral list page ", True, seen)
+        meetings = self._meetings(
+            rows, lambda name: "警政衛生" in name and "質詢" in name)
+        records, read, chosen_pdfs = self._read_meetings(
+            self._chosen(meetings, self.NEWEST, self.ROTATION))
         self.warnings.append(
             "TPE oral transcripts read: {} of {}; police Q&A: {}".format(
                 read, chosen_pdfs, len(records)))
+        if self.general:
+            general_rows = self._list_rows(
+                GENERAL_LIST_URL, "TPE oral general list page ",
+                False, seen)
+            general_meetings = self._meetings(
+                general_rows,
+                lambda name: "質詢" in name and "警政衛生" not in name)
+            found, read, chosen_pdfs = self._read_meetings(
+                self._chosen(general_meetings, self.GENERAL_NEWEST,
+                             self.GENERAL_ROTATION))
+            self.warnings.append(
+                "TPE oral general transcripts read: "
+                "{} of {}; police Q&A: {}".format(
+                    read, chosen_pdfs, len(found)))
+            records.extend(found)
         return records, None

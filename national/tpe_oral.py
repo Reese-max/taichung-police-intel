@@ -140,6 +140,25 @@ def list_pdf_links(page_html):
     return results
 
 
+_LABEL_GROUP_RE = re.compile(r"第[0-9０-９零一二三四五六七八九十]+")
+
+
+def meeting_label(name):
+    """case_number label for a meeting row name: 警政衛生部門質詢 rows keep
+    the fixed 警政衛生部門質詢 label, 總質詢 rows are 市政總質詢, and any
+    other name loses whitespace and its trailing 第…組-style group part
+    (or falls back to 大會質詢 when nothing is left)."""
+    if not name or "警政衛生" in name:
+        return "警政衛生部門質詢"
+    if "總質詢" in name:
+        return "市政總質詢"
+    clean = "".join(str(name).split())
+    match = _LABEL_GROUP_RE.search(clean)
+    if match:
+        clean = clean[:match.start()]
+    return clean or "大會質詢"
+
+
 def prepared_text(text):
     """Transcript text with compatibility ideographs unified and lines that
     hold only a page number (12 / - 12 - / 第 12 頁) dropped."""
@@ -218,7 +237,7 @@ def oral_qa_records(meeting, parts):
     texts = [prepared_text(part["text"]) for part in parts]
     names = police_speaker_names(texts)
     case_number = ((meeting.get("session") or "")
-                   + " 警政衛生部門質詢").strip()
+                   + " " + meeting_label(meeting.get("name"))).strip()
     records = []
     used = set()
     for part, text in zip(parts, texts):
