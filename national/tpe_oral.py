@@ -15,9 +15,11 @@ FILE_BASE = "https://obasfront.tcc.gov.tw"
 START_DATE = "2022-12-25"
 # Start of the 13th council term.
 OLDER_START_DATE = "2018-12-25"
+# Start of the 12th council term.
+TWELFTH_START_DATE = "2014-12-25"
 
 _DETAIL_PATH_RE = re.compile(r"/MeetingMinutesDetail\.aspx$", re.IGNORECASE)
-_SN_RE = re.compile(r"[0-9A-Fa-f]{32}")
+_SN_RE = re.compile(r"(?:[0-9A-Fa-f]{16}|[0-9A-Fa-f]{32})")
 _TR_RE = re.compile(r"<tr\b[^>]*>.*?</tr\s*>", re.IGNORECASE | re.DOTALL)
 _TD_RE = re.compile(r"<td\b[^>]*>(.*?)</td\s*>", re.IGNORECASE | re.DOTALL)
 _ROW_DATE_RE = re.compile(
@@ -72,7 +74,8 @@ def _detail_sn(parts):
 
 def list_meetings(page_html):
     """One dict per list row linking to MeetingMinutesDetail.aspx with a
-    32-hex FileGrpKindSN: {"sn", "session", "name", "date", "detail_url"}."""
+    16- or 32-hex FileGrpKindSN: {"sn", "session", "name", "date",
+    "detail_url"}."""
     if not isinstance(page_html, str):
         raise ValueError("page_html must be a str")
     meetings = []
