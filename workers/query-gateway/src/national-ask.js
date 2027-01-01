@@ -33,7 +33,7 @@ import { applyCouncilorAskedYesNoLead } from "./national-forecast-lead.js";
 import { applyCouncilorAskedCountLead } from "./national-councilor-count-lead.js";
 import { applyEarliestAskedLead } from "./national-earliest-lead.js";
 import { applyCatalogCouncilorLead, applyCatalogCouncilorRankLead, applyCatalogForecastLead } from "./national-catalog-councilor-lead.js";
-import { usesCouncilPool, applyCouncilPool } from "./national-council-pool.js";
+import { usesCouncilPool, usesCaseListPool, applyCouncilPool } from "./national-council-pool.js";
 import { onTopicRecords, usesTopicScope, offTopicNote } from "./national-topic-scope.js";
 import { councilorHistoryLeads, applyCouncilorHistoryPool } from "./national-councilor-history-pool.js";
 import { usesReplyPool, applyReplyPool, replyTermSentences } from "./national-reply-pool-lead.js";
@@ -499,6 +499,9 @@ const FOLLOWUP_FILLER = /^(?:的|了|著|得|嗎|呢|吧|啊|嘛|喔|哦|欸|誒
 const COUNT_QUANTIFIER = /^(?:[0-9０-９]{1,2}|[一二兩三四五六七八九十]{1,3})(?:個|項|大)?$/;
 // 只描述答復狀態或泛稱「事情」的詞（事、明確、具體、清楚…），本身不是搜尋主題
 const ANSWER_QUALITY_FILLER = /^(?:事|事情|明確|具體|清楚)$/;
+// 案件清單意圖（承諾後再追問、沒有明確答復、改善承諾、會後追蹤承諾）的用語是問法不是主題；
+// 規則留下的關鍵字只剩這些詞時，它比不到標題內容，只能整個放寬。
+const CASE_LIST_FILLER_WORD = /^(?:承諾|答應|會後|追蹤|追問|再問|又問|明確|具體|含糊|模糊|籠統|改善|加強|改進|列管|結案|辦結|研究辦理|研議|提供|補充資料|補資料|資料|辦理|書面|重複|連續|多次|每次|屢次|反覆|中有|後來|以後|之後|同一|承辦|答辯|情形)$/;
 const segmentWords = text => [...new Intl.Segmenter("zh-Hant", { granularity: "word" }).segment(typeof text === "string" ? text : "")]
   .filter(item => item.isWordLike).map(item => item.segment);
 export function ruleTopicWords(q) {
@@ -1661,7 +1664,11 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       }
       return null;
     }
-    if (words.length === 1 && words[0] === base.q) return null;
+    // 案件清單類問題比對的是全轄議會紀錄：關鍵字只剩意圖用語（承諾、追蹤、中有…）
+    // 時它不是主題，比不到標題只能放寬成全轄紀錄，承諾配對才看得到較早的紀錄。
+    const boilerplateOnly = usesCaseListPool(question) && topics.length === 0
+      && words.every(word => CASE_LIST_FILLER_WORD.test(word));
+    if (words.length === 1 && words[0] === base.q && !boilerplateOnly) return null;
     const bases = /警察|警政|警局|警方|分局|局長/.test(question) && base.topic === undefined
       ? [{ ...base, topic: "police" }, base] : [base];
     for (const candidate of bases) {
@@ -1669,6 +1676,17 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         const found = await retrySingleTerms(candidate, words.join(" "), undefined, options);
         if (!found.error && found.result) return found;
       } catch { /* Try the next candidate. */ }
+    }
+    if (boilerplateOnly) {
+      const wide = { ...base };
+      delete wide.q;
+      try {
+        const retry = await searchWith(wide, undefined, options);
+        if (retry.ok) {
+          const found = await retry.json();
+          if (Array.isArray(found.records) && found.records.length > 0) return { filters: wide, result: found };
+        }
+      } catch { /* A rescue failure must leave the original result intact. */ }
     }
     return null;
   };
@@ -2380,7 +2398,10 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       for (let page = 0; page < 4 && cursor !== null; page++) {
         let data = null;
         try {
-          const res = await searchWith(filters, termSorted ? "term" : undefined, { skipTotals: true, limit: 50, cursor });
+          const res = await searchWith(filters, termSorted ? "term" : undefined,
+            rankingPool && usesCaseListPool(question)
+              ? { skipTotals: true, limit: 250, maxLimit: 250, cursor }
+              : { skipTotals: true, limit: 50, cursor });
           if (res.ok) data = await res.json();
         } catch { data = null; }
         if (data === null || typeof data !== "object") { pageFailed = true; break; }
