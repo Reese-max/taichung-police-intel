@@ -66,8 +66,8 @@ def oral_source(tpe_source):
                        "refresh_days": 1}
     result["notes"] = ["Derived in code from N-COUNCIL-TPE: www.tcc.gov.tw "
                        "警政衛生部門質詢, 警政衛生委員會 meetings "
-                       "(部門工作報告/專案報告/分組審查/專案小組調查) "
-                       "and 大會 "
+                       "(部門工作報告/專案報告/分組審查/專案小組調查, "
+                       "read from 2014-12-25 on) and 大會 "
                        "市政總質詢 速記錄 list rows "
                        "link to detail pages whose obasfront.tcc.gov.tw "
                        "transcript PDFs become council_qa records holding "
@@ -132,7 +132,12 @@ class TpeOralAdapter(HttpAdapter):
     rotating window of COMMITTEE_ROTATION older meetings chosen the
     same way, reported as "TPE oral committee transcripts read";
     records whose external_id an earlier walk already produced in the
-    same run are skipped. A
+    same run are skipped. With older_terms, twelfth_term and `today`
+    as well, the rows the all-terms list already read also yield
+    committee meetings dated from TWELFTH_START_DATE (2014-12-25) up
+    to START_DATE; they read one rotating window of
+    OLDER_COMMITTEE_PER_RUN meetings chosen the same way, reported as
+    "TPE oral older committee", with the same external_id skip rule. A
     failed detail page, PDF or unreadable PDF warns and skips only
     that one; RobotsDisallowed is re-raised.
     Records hold only <=120-char excerpts and the official PDF link;
@@ -173,6 +178,7 @@ class TpeOralAdapter(HttpAdapter):
     # records (5 and 22), the other 2 no police speaker.
     COMMITTEE_NEWEST = 2
     COMMITTEE_ROTATION = 8
+    OLDER_COMMITTEE_PER_RUN = 6
     PAGE_MAX_BYTES = 4 * 1024 * 1024
     PDF_MAX_BYTES = 20 * 1024 * 1024
 
@@ -318,6 +324,22 @@ class TpeOralAdapter(HttpAdapter):
                       reverse=True)
         return meetings
 
+    def _committee_meetings(self, rows, floor):
+        """Rows dated on or after floor passing the committee name test
+        (name holds 警政衛生 or 專案小組調查, and neither 質詢 nor 考察)
+        grouped into meetings; a meeting name without 警政衛生 gains it
+        as a prefix so the stored label stays 警政衛生委員會."""
+        meetings = self._meetings(
+            rows, lambda name: (("警政衛生" in name
+                                 or "專案小組調查" in name)
+                                and "質詢" not in name
+                                and "考察" not in name),
+            floor)
+        for meeting in meetings:
+            if "警政衛生" not in meeting["name"]:
+                meeting["name"] = "警政衛生" + meeting["name"]
+        return meetings
+
     def _chosen(self, meetings, newest, rotation):
         chosen = meetings[:newest]
         if self.today is not None:
@@ -427,15 +449,8 @@ class TpeOralAdapter(HttpAdapter):
                                             twelfth_windows,
                                             len(found12)))
         if self.committee:
-            committee_meetings = self._meetings(
-                rows, lambda name: (("警政衛生" in name
-                                     or "專案小組調查" in name)
-                                    and "質詢" not in name
-                                    and "考察" not in name),
-                START_DATE)
-            for meeting in committee_meetings:
-                if "警政衛生" not in meeting["name"]:
-                    meeting["name"] = "警政衛生" + meeting["name"]
+            committee_meetings = self._committee_meetings(
+                rows, START_DATE)
             chosen = self._chosen(committee_meetings,
                                   self.COMMITTEE_NEWEST,
                                   self.COMMITTEE_ROTATION)
@@ -451,6 +466,29 @@ class TpeOralAdapter(HttpAdapter):
                     "TPE oral committee transcripts read: "
                     "{} of {}; police Q&A: {}".format(
                         cread, cchosen_pdfs, len(found)))
+        if (self.committee and self.older_terms and self.twelfth_term
+                and self.today is not None):
+            older_committee = [
+                meeting for meeting in self._committee_meetings(
+                    rows, TWELFTH_START_DATE)
+                if meeting["date"] < START_DATE]
+            if older_committee:
+                windows = -(-len(older_committee)
+                            // self.OLDER_COMMITTEE_PER_RUN)
+                index = self.today.toordinal() % windows
+                found, _, _ = self._read_meetings(
+                    older_committee[
+                        index * self.OLDER_COMMITTEE_PER_RUN:
+                        (index + 1) * self.OLDER_COMMITTEE_PER_RUN])
+                seen_ids = {record["external_id"] for record in records}
+                for record in found:
+                    if record["external_id"] in seen_ids:
+                        continue
+                    seen_ids.add(record["external_id"])
+                    records.append(record)
+                self.warnings.append(
+                    "TPE oral older committee: window {} of {}; "
+                    "police Q&A: {}".format(index, windows, len(found)))
         if self.general:
             general_rows = self._list_rows(
                 GENERAL_LIST_URL, "TPE oral general list page ",
