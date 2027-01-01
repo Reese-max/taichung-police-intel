@@ -1,4 +1,4 @@
-"""Daily rotation over older Taoyuan meeting-list pages (pn=3..8)."""
+"""Daily rotation over older Taoyuan meeting-list pages (pn=1 and up)."""
 import contextlib
 import copy
 import importlib.util
@@ -55,16 +55,11 @@ def derived_source():
     return qa_source(copy.deepcopy(SOURCES["N-COUNCIL-TAO"]))
 
 
-def expected_pn(day):
-    pages = TaoQaAdapter.OLDER_LIST_PAGES
-    return pages[day.toordinal() % len(pages)]
-
-
 def expected_window(day):
-    windows = -(-len(OLDER_ITEMS) // TaoQaAdapter.OLDER_PAGE_PDFS)
-    index = ((day.toordinal() // len(TaoQaAdapter.OLDER_LIST_PAGES)) % windows)
-    chosen = OLDER_ITEMS[index * TaoQaAdapter.OLDER_PAGE_PDFS:
-                         (index + 1) * TaoQaAdapter.OLDER_PAGE_PDFS]
+    windows = -(-len(OLDER_ITEMS) // TaoQaAdapter.OLDER_PDFS_PER_RUN)
+    index = day.toordinal() % windows
+    chosen = OLDER_ITEMS[index * TaoQaAdapter.OLDER_PDFS_PER_RUN:
+                         (index + 1) * TaoQaAdapter.OLDER_PDFS_PER_RUN]
     return index, windows, chosen
 
 
@@ -90,15 +85,15 @@ class TaoQaOlderPagesTests(unittest.TestCase):
         return [call.args[0] for call in mock_response.call_args_list]
 
     def test_constants(self):
-        self.assertEqual(TaoQaAdapter.OLDER_LIST_PAGES, (3, 4, 5, 6, 7, 8))
-        self.assertEqual(TaoQaAdapter.OLDER_PAGE_PDFS, 4)
+        self.assertEqual(TaoQaAdapter.OLDER_LIST_MAX_PAGES, 20)
+        self.assertEqual(TaoQaAdapter.OLDER_PDFS_PER_RUN, 8)
 
     def test_older_list_url(self):
         self.assertEqual(
-            older_list_url(5),
+            older_list_url(1),
             "https://www.tycc.gov.tw/TC/meeting.aspx"
-            "?pn=5&mid=41&c=20&b=&s=&key=")
-        for bad in (1, True, "3"):
+            "?pn=1&mid=41&c=20&b=&s=&key=")
+        for bad in (0, -1, True, "3"):
             with self.assertRaises(ValueError):
                 older_list_url(bad)
 
@@ -108,20 +103,22 @@ class TaoQaOlderPagesTests(unittest.TestCase):
                          older_pages="yes")
 
     def test_daily_requests_follow_rotation(self):
+        # Every pn serves OLDER_PAGE: pn=1's links are new, pn=2 repeats
+        # them and ends the scan.
         for day in DAYS:
             source, adapter, mock_response = self.adapter(
                 older_pages=True, today=day)
             with patch("national.adapters.tao_qa.pdf_text", return_value=TEXT):
                 records, _ = adapter.fetch(source, None)
-            pn = expected_pn(day)
             index, windows, chosen = expected_window(day)
-            expected = ([MEETING_URL] + FIRST_URLS + [older_list_url(pn)]
+            expected = ([MEETING_URL] + FIRST_URLS
+                        + [older_list_url(1), older_list_url(2)]
                         + [item["url"] for item in chosen])
             self.assertEqual(self.requested(mock_response), expected)
             self.assertIn(
-                f"TAO QA older list page pn={pn}: kept {len(chosen)} of "
-                f"{len(OLDER_ITEMS)} (rotation window {index + 1} of "
-                f"{windows})",
+                f"TAO QA older PDFs: kept {len(chosen)} of "
+                f"{len(OLDER_ITEMS)} from 2 list pages "
+                f"(rotation window {index + 1} of {windows})",
                 adapter.warnings)
             self.assertTrue(any(
                 record["official_url"] in {item["url"] for item in OLDER_ITEMS}
@@ -144,24 +141,19 @@ class TaoQaOlderPagesTests(unittest.TestCase):
             self.assertFalse(any(
                 "pn=" in url for url in self.requested(mock_response)))
 
-    def test_older_page_without_new_pdfs(self):
-        day = DAYS[0]
+    def test_older_pages_without_new_pdfs(self):
         source, adapter, mock_response = self.adapter(
-            older_page=NO_NEW_PAGE, older_pages=True, today=day)
+            older_page=NO_NEW_PAGE, older_pages=True, today=DAYS[0])
         with patch("national.adapters.tao_qa.pdf_text", return_value=TEXT):
             adapter.fetch(source, None)
-        pages = TaoQaAdapter.OLDER_LIST_PAGES
-        pn = expected_pn(day)
-        next_pn = pages[(day.toordinal() + 1) % len(pages)]
         requested = self.requested(mock_response)
-        self.assertIn(older_list_url(pn), requested)
-        self.assertIn(older_list_url(next_pn), requested)
-        self.assertEqual(requested[-1], older_list_url(next_pn))
-        for wanted in (pn, next_pn):
-            self.assertIn(
-                f"TAO QA older list page pn={wanted} "
-                "listed no new police PDFs",
-                adapter.warnings)
+        self.assertEqual(
+            [url for url in requested if "pn=" in url],
+            [older_list_url(1), older_list_url(2)])
+        self.assertIn(
+            "TAO QA older list pages: no police PDFs beyond the newest "
+            "list (2 pages read)",
+            adapter.warnings)
 
 
 def load_cli():

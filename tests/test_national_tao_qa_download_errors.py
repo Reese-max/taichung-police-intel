@@ -42,11 +42,6 @@ def derived_source():
     return qa_source(copy.deepcopy(SOURCES["N-COUNCIL-TAO"]))
 
 
-def expected_pn():
-    pages = TaoQaAdapter.OLDER_LIST_PAGES
-    return pages[TODAY.toordinal() % len(pages)]
-
-
 class TaoQaDownloadErrorTests(unittest.TestCase):
     def adapter(self, fail=None, older_pages=False):
         source = derived_source()
@@ -60,7 +55,7 @@ class TaoQaDownloadErrorTests(unittest.TestCase):
                     raise error
             if url == MEETING_URL:
                 return Mock(content=FIRST_PAGE.encode("utf-8"))
-            if url == older_list_url(expected_pn()):
+            if url == older_list_url(1):
                 return Mock(content=OLDER_PAGE.encode("utf-8"))
             return Mock(content=b"%PDF")
 
@@ -134,10 +129,8 @@ class TaoQaDownloadErrorTests(unittest.TestCase):
             self.fetch(source, adapter)
 
     def test_older_list_page_failure_keeps_first_page_records(self):
-        pn = expected_pn()
-
         def fail(url):
-            if url == older_list_url(pn):
+            if url == older_list_url(1):
                 return requests.ConnectionError("reset")
             return None
 
@@ -145,7 +138,7 @@ class TaoQaDownloadErrorTests(unittest.TestCase):
         records, _ = self.fetch(source, adapter)
         self.assertEqual(self.urls(records), FIRST_URLS)
         self.assertIn(
-            f"TAO QA older list page fetch failed: pn={pn} (ConnectionError)",
+            "TAO QA older list page fetch failed: pn=1 (ConnectionError)",
             adapter.warnings)
 
     def test_older_page_pdf_failure_keeps_first_page_records(self):
