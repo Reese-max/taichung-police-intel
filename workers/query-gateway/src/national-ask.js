@@ -1482,6 +1482,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     if (twin === undefined || searchFilters.jurisdiction !== firstPlace || !found.ok || (await found.clone().json()).records.length > 0) return found;
     return searchWith({ ...searchFilters, jurisdiction: twin }, sort, options);
   };
+  const poolPage = cursor => ({ skipTotals: true, limit: 250, maxLimit: 250, cursor });
   // 問句自己寫出的期間（非裸「最近／近期」、非模型自造）在期間內查不到時不再放寬到不限日期：
   // 後面改為說明期間內無紀錄，另報不限日期時的筆數與最新日期。提案類多半沒日期，維持原放寬。
   const namedPeriod = impliedDateRange(forSearch(question), taipeiDay(), filters.jurisdiction, { vague: false });
@@ -2328,7 +2329,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         for (let page = 0; page < 5; page++) {
           let data = null;
           try {
-            const res = await searchWith({ ...filters, from: window.from, to: window.to }, undefined, { skipTotals: true, limit: 50, cursor });
+            const res = await searchWith({ ...filters, from: window.from, to: window.to }, undefined, poolPage(cursor));
             if (res.ok) data = await res.json();
           } catch { data = null; }
           if (data === null || typeof data !== "object") break;
@@ -2375,7 +2376,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
         for (let page = 0; page < 5; page++) {
           let data = null;
           try {
-            const res = await searchWith({ ...filters, from: term.from, to: term.to }, undefined, { skipTotals: true, limit: 50, cursor });
+            const res = await searchWith({ ...filters, from: term.from, to: term.to }, undefined, poolPage(cursor));
             if (res.ok) data = await res.json();
           } catch { data = null; }
           if (data === null || typeof data !== "object") {
@@ -2438,10 +2439,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       for (let page = 0; page < 4 && cursor !== null; page++) {
         let data = null;
         try {
-          const res = await searchWith(filters, termSorted ? "term" : undefined,
-            rankingPool && usesCaseListPool(question)
-              ? { skipTotals: true, limit: 250, maxLimit: 250, cursor }
-              : { skipTotals: true, limit: 50, cursor });
+          const res = await searchWith(filters, termSorted ? "term" : undefined, poolPage(cursor));
           if (res.ok) data = await res.json();
         } catch { data = null; }
         if (data === null || typeof data !== "object") { pageFailed = true; break; }
@@ -2490,7 +2488,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
       for (let page = 0; page < 4 && cursor !== null; page++) {
         let data = null;
         try {
-          const res = await searchWith(filters, termSorted ? "term" : undefined, { skipTotals: true, limit: 50, cursor });
+          const res = await searchWith(filters, termSorted ? "term" : undefined, poolPage(cursor));
           if (res.ok) data = await res.json();
         } catch { data = null; }
         if (data === null || typeof data !== "object") { pageFailed = true; break; }
