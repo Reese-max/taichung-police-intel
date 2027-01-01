@@ -50,16 +50,65 @@ DQ_OTHER_BUREAU_RE = re.compile(
     "民政局|都市發展局|都發局|勞動局|文化局|產業發展局|地政局|法務局|"
     "觀光傳播局|商業處|建築管理工程處)"
 )
+DQ_CLAUSE_BOUNDARY = frozenset("。．；;：:！!？?，,」）)")
+DQ_LEAD_MARKER_RE = re.compile(
+    r"^(?:[一二三四五六七八九十]{1,3}、|[0-9０-９]{1,2}[、.．])")
+DQ_SUBJECT_CONNECTORS = (
+    "另外", "此外", "另", "又", "爰", "故", "惟", "並", "且", "而",
+    "現", "目前", "為此", "因此", "經查", "次查", "查", "經", "據",
+)
+DQ_TOPIC_LEAD_RE = re.compile(
+    r"^(?:有關|關於|針對|就).{1,40}(?:部分|一節|乙節|一案|乙案)$")
+DQ_PERIOD_LEAD_RE = re.compile(
+    r"^(?:自|截至)?[0-9０-９][0-9０-９年月日至迄起止底間~～－./\s-]*$")
+
+
+def _police_is_subject(before):
+    """True when the text left of 警察局 leaves it the subject of its clause."""
+    before = before.rstrip()
+    for name in ("本府", "臺北市政府", "台北市政府", "市府", "本市"):
+        if before.endswith(name):
+            before = before[:-len(name)]
+            break
+    before = before.rstrip()
+    clause_start = 0
+    boundary = ""
+    i = 0
+    while i < len(before):
+        if before[i] in DQ_CLAUSE_BOUNDARY:
+            clause_start = i + 1
+            boundary = before[i]
+            i += 1
+            continue
+        marker = DQ_POINT_MARKER_RE.match(before, i)
+        if marker is not None and (i == 0 or before[i - 1].isspace()):
+            clause_start = marker.end()
+            boundary = "marker"
+            i = marker.end()
+            continue
+        i += 1
+    lead = DQ_LEAD_MARKER_RE.sub(
+        "", before[clause_start:].strip(), count=1).strip()
+    if not lead or lead in DQ_SUBJECT_CONNECTORS or lead in ("有關", "關於"):
+        return True
+    if DQ_TOPIC_LEAD_RE.match(lead) or DQ_PERIOD_LEAD_RE.match(lead):
+        return True
+    if lead in ("由", "請"):
+        return boundary not in ("，", ",")
+    return False
 
 
 def _police_act_match(reply_text):
     """First DQ_POLICE_ACT_RE match that is not another bureau's cooperation mention."""
     for match in DQ_POLICE_ACT_RE.finditer(reply_text):
         offset = match.group(0).find("警察局")
-        before = reply_text[:match.start() + offset].rstrip()
+        left = reply_text[:match.start() + offset]
+        before = left.rstrip()
         if before.endswith("本府"):
             before = before[:-2].rstrip()
-        if not before.endswith(DQ_COOPERATE_SUFFIXES):
+        if before.endswith(DQ_COOPERATE_SUFFIXES):
+            continue
+        if _police_is_subject(left):
             return match
     return None
 
