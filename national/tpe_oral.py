@@ -13,6 +13,8 @@ TCC_BASE = "https://www.tcc.gov.tw"
 FILE_BASE = "https://obasfront.tcc.gov.tw"
 # Start of the 14th council term.
 START_DATE = "2022-12-25"
+# Start of the 13th council term.
+OLDER_START_DATE = "2018-12-25"
 
 _DETAIL_PATH_RE = re.compile(r"/MeetingMinutesDetail\.aspx$", re.IGNORECASE)
 _SN_RE = re.compile(r"[0-9A-Fa-f]{32}")
