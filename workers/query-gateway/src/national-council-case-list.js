@@ -240,7 +240,7 @@ function reaskSentence(eligible) {
   const promises = eligible
     .filter(entry => entry.outcome !== null)
     .map(entry => {
-      const classified = classifyCommitment(entry.outcome, promisePhrases);
+      const classified = classifyTracked(entry.outcome, promisePhrases);
       return {
         ...entry,
         classified,

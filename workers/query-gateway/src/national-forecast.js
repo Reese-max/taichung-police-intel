@@ -1,5 +1,5 @@
 import { POLICE_SUBTOPIC_TERMS, FOLLOWUP_PHRASES } from "./national-answer.js";
-import { classifyCommitment, excludedCommitmentNote } from "./national-commitment-kind.js";
+import { classifyCommitment, classifyTracked, excludedCommitmentNote } from "./national-commitment-kind.js";
 import { COUNCIL_TOPIC_LABELS, councilTopicLabels, rankCouncilTopics } from "./national-topic-terms.js";
 
 export const FORECAST_NOTE = "排序只依本頁質詢問答的出現次數，不代表一定會被問；請以各紀錄官方連結查證原文。";
@@ -509,7 +509,7 @@ export function councilQaFollowupReaskSentence(records, options = {}) {
     && typeof record.event_date === "string" && DATE_PREFIX.test(record.event_date));
   let commitments = qa
     .map(record => {
-      const classified = classifyCommitment(record.outcome, [...FOLLOWUP_PHRASES, ...IMPROVEMENT_PLEDGE_PHRASES]);
+      const classified = classifyTracked(record.outcome, [...FOLLOWUP_PHRASES, ...IMPROVEMENT_PLEDGE_PHRASES]);
       if (classified === null || classified.kind !== "future") return null;
       return {
         record,
@@ -858,7 +858,7 @@ export function councilQaLatestDayFollowupSentence(records, options = {}) {
   const sameDay = eligible.filter(record => record.event_date.slice(0, 10) === latestDay);
   const classifieds = sameDay
     .filter(record => typeof record.outcome === "string" && record.outcome.trim() !== "")
-    .map(record => ({ record, classified: classifyCommitment(record.outcome, FOLLOWUP_PHRASES) }))
+    .map(record => ({ record, classified: classifyTracked(record.outcome, FOLLOWUP_PHRASES) }))
     .filter(entry => entry.classified !== null);
   const excludedNote = excludedCommitmentNote(
     classifieds.filter(entry => entry.classified.kind === "done").length,

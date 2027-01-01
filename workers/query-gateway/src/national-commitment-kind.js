@@ -2,7 +2,7 @@
 // (future), already-delivered ones (done) and undecidable ones (unclear),
 // so follow-up lists can keep only what the police still owe.
 
-const DELIVERED_RE = /(?<!是否|如果|若)(?:已經|已|業已|業經)(?:有|都|全部|全數|先|陸續|再|正式)*(?:送(?!醫|辦|驗|鑑|法)|提供|交(?!通)|寄|函|回復|回覆|答復|答覆|補送|報告)|(?<!是否|如果|若)(?:已經|已|業已)(?:將|把|在|於).{0,20}?(?:送(?!醫|辦|驗|鑑|法)|提供|交給|交付|寄|函)|(?<!沒|未|會|是否|能否|可否)有(?:再|先)?(?:送(?:到|給|過|件|交|達|去)|提供(?:給|過|到|議員|了)|交給|寄給)|(?:送|寄|交)(?:過去|出去|到|出)了/;
+const DELIVERED_RE = /(?<!是否|如果|若)(?:已經|已|業已|業經)(?:有|都|全部|全數|先|陸續|再|正式)*(?:送(?!醫|辦|驗|鑑|法)|提供|交(?!通)|寄|函|回復|回覆|回報|答復|答覆|補送|報告)|(?<!是否|如果|若)(?:已經|已|業已)(?:將|把|在|於).{0,20}?(?:送(?!醫|辦|驗|鑑|法)|提供|交給|交付|寄|函)|(?<!沒|未|會|是否|能否|可否)有(?:再|先)?(?:送(?:到|給|過|件|交|達|去)|提供(?:給|過|到|議員|了)|交給|寄給)|(?:送|寄|交)(?:過去|出去|到|出)了/;
 const COMPLETED_RE = /(?<!是否|如果|若)(?:已經|已|業已)(?:有|都|全部|全數|陸續|持續|積極|再|大幅)*(?:完成|辦理|辦結|改善|加強|改進|強化|增設|修復)/;
 const FUTURE_RE = /會後(?!已|有)|(?<!已|已經|業已)將(?!近|軍)|(?<!不|議|委員|協|大)會(?:在|於|再|將|把|以|用|請|儘快|儘速)?(?:提供|補|送|給|寄|向|回復|回覆|答復|改善|加強|改進|強化|增設|持續|積極)|(?<!不|沒|已|有)再(?:提供|補|送|給|寄|向|以|用)|另行|另外|預計|馬上|儘速|儘快|盡速|盡快|送市府研究|研究辦理|(?<!已|已經)(?:持續(?:加強|強化|改善)|積極改善)/;
 
@@ -13,6 +13,21 @@ const PENDING_RES = [
   /(?:俟|(?<![期招接對優等不交])待).{0,30}[後再即另].{0,12}(?:回復|回覆|答復|答覆|函復|函覆|提供|說明|報告)/,
   /(?:另案|另行|後續)再?(?:回復|回覆|答復|答覆|函復|函覆)/,
 ];
+
+const INQUIRY_VERBS = "了解|瞭解|確認|查證|查明|研究|研議|評估|討論|會勘|彙整";
+const REPORT_VERBS = "回報|回復|回覆|答復|答覆";
+// 「再了解後回報」與「會再研議」兩族：查過或研議後欠議員一個答復。
+// marker 候選以再/會/將起頭，套用會、再的名詞與否定擋字；
+// inquiry 候選以查證動詞起頭，擋下「經了解」「據了解」這種敘述句。
+const TRACKED_RES = [
+  { source: `(?:再|會|將)(?:再|去|來|進一步)*(?:${INQUIRY_VERBS}).{0,15}?(?:${REPORT_VERBS})`, marker: true },
+  { source: `(?:${INQUIRY_VERBS})(?:之後|以後|後|一下|清楚)再.{0,8}?(?:${REPORT_VERBS}|報告|說明|提供)`, inquiry: true },
+  { source: "會後.{0,6}?回報", marker: true },
+  { source: "(?:會|將|再)(?:向|跟|給|和)(?:議員|貴會|委員|您)回報", marker: true },
+  { source: "(?:會|將|再)(?:再|來|持續|進一步|積極|審慎)*(?:研議|研究(?!所|生|員|報告)|規劃)", marker: true },
+];
+const GUARD_RE = /已|業經|曾|剛|不會|無法|沒有|未/;
+const HUI_BLOCKERS = "不議員協大社機工公";
 
 // A reply that is still being prepared (「彙辦中」「俟彙整後回復」「另案函復」)
 // means the bureau still owes the councilor something; already-delivered
@@ -35,10 +50,23 @@ export function pendingReplyMatch(outcome) {
         candidates.push({ index: match.index, text: match[0] });
       }
     }
+    for (const { source, marker = false, inquiry = false } of TRACKED_RES) {
+      for (const match of sentence.matchAll(new RegExp(source, "g"))) {
+        candidates.push({ index: match.index, text: match[0], marker, inquiry });
+      }
+    }
     candidates.sort((a, b) => a.index - b.index);
     for (const candidate of candidates) {
-      if (/已|業經/.test(candidate.text)) continue;
       const index = clauses.findIndex(clause => candidate.index >= clause.start && candidate.index < clause.end);
+      if (candidate.marker === true || candidate.inquiry === true) {
+        const before = index === -1 ? "" : clauses[index].text.slice(0, candidate.index - clauses[index].start);
+        const prev = candidate.index > 0 ? sentence[candidate.index - 1] : "";
+        if (GUARD_RE.test(before) || GUARD_RE.test(candidate.text)) continue;
+        if (candidate.marker === true
+          && ((candidate.text[0] === "會" && HUI_BLOCKERS.includes(prev))
+            || (candidate.text[0] === "再" && (prev === "一" || prev === "不")))) continue;
+        if (candidate.inquiry === true && (prev === "經" || prev === "據")) continue;
+      } else if (/已|業經/.test(candidate.text)) continue;
       const delivered = index !== -1 && clauses.slice(index + 1).some(clause => DELIVERED_RE.test(clause.text));
       if (!delivered) return candidate.text;
     }
