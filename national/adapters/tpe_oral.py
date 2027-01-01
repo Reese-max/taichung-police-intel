@@ -1,5 +1,6 @@
 """Taipei 警政衛生部門質詢 and 市政總質詢 oral transcripts: read 速記錄 PDFs and emit council_qa records."""
 from datetime import date
+import re
 import tempfile
 
 import requests
@@ -24,6 +25,18 @@ GENERAL_LIST_URL = (TCC_BASE + "/MeetingMinutes.aspx?n=13535&kind=3"
 # (probe: 1,060 rows, 13th-term rows on pages 7-9 at PageSize=100).
 OLDER_LIST_URL = (LIST_URL
                   + "&_qry=018587f0-6c2e-42e9-b5c8-93b1f2e4a650")
+# The same recorded "全部" query id on the 大會 list returns every term,
+# oldest first (probe: 1,785 rows, 18 pages at PageSize=100; 13th-term
+# 市政總質詢 rows on pages 13-15).
+GENERAL_OLDER_LIST_URL = (GENERAL_LIST_URL
+                          + "&_qry=018587f0-6c2e-42e9-b5c8-93b1f2e4a650")
+# A detail-page link marks a real list row. Rows of terms before the
+# 13th carry a 16-hex FileGrpKindSN, which list_meetings' 32-hex check
+# skips, so a page full of them parses to no rows without being the
+# end of the list.
+_DETAIL_LINK_RE = re.compile(
+    r"MeetingMinutesDetail\.aspx[^\"'<>\s]*FileGrpKindSN=[^\"'&<>\s]+",
+    re.IGNORECASE)
 
 
 def oral_source(tpe_source):
@@ -65,12 +78,14 @@ class TpeOralAdapter(HttpAdapter):
     """Reads Taipei 警政衛生部門質詢 and, with general=True, 大會
     市政總質詢 transcript PDFs (MeetingMinutesDetail).
 
-    Each list walk reads PageSize=100 list pages (at most LIST_PAGES, or
-    OLDER_LIST_PAGES for the ascending all-terms list) and stops on an
-    empty page, a page with no new FileGrpKindSN, a page where every
-    dated row is older than the floor — START_DATE, or OLDER_START_DATE
-    when older_terms is set — or, on the ascending all-terms list, a
-    page where every dated row is on or after START_DATE; on the
+    Each list walk reads PageSize=100 list pages (at most LIST_PAGES,
+    or OLDER_LIST_PAGES / GENERAL_OLDER_LIST_PAGES for the ascending
+    all-terms lists) and stops on a page holding no
+    MeetingMinutesDetail link (a page whose rows all carry
+    pre-13th-term 16-hex FileGrpKindSNs parses to no rows and is
+    walked past), a page with no new FileGrpKindSN, or a page where
+    every dated row is older than the floor — START_DATE, or
+    OLDER_START_DATE when older_terms is set; on the
     警政衛生 list page 1 failing raises, a later page failing warns and
     stops, while the 大會 and all-terms lists warn and stop on any
     failed page without losing what was already read. 警政衛生 rows
@@ -89,7 +104,11 @@ class TpeOralAdapter(HttpAdapter):
     START_DATE meetings (the 13th council term); they additionally
     read one rotating window of OLDER_PER_RUN meetings chosen the same
     way, reported in a separate "TPE oral older term" warning;
-    older-term meetings never use the NEWEST/ROTATION windows. A
+    older-term meetings never use the NEWEST/ROTATION windows. With
+    general=True too, the all-terms GENERAL_OLDER_LIST_URL is walked
+    the same way for 大會 meetings; the OLDER_START_DATE through
+    START_DATE ones read one rotating window of GENERAL_OLDER_PER_RUN
+    meetings, reported as "TPE oral general older term". A
     failed detail page, PDF or unreadable PDF warns and skips only
     that one; RobotsDisallowed is re-raised.
     Records hold only <=120-char excerpts and the official PDF link;
@@ -107,10 +126,15 @@ class TpeOralAdapter(HttpAdapter):
     GENERAL_NEWEST = 2
     GENERAL_ROTATION = 10
     OLDER_PER_RUN = 10
-    # The all-terms list holds ~1,060 rows (11 pages at PageSize=100);
-    # the 13th term ends by page 9 and the all->=START_DATE page stops
-    # the walk.
-    OLDER_LIST_PAGES = 12
+    GENERAL_OLDER_PER_RUN = 5
+    # The all-terms 警政衛生 list holds ~1,060 rows (11 pages at
+    # PageSize=100); the walk ends when a page's rows were all seen on
+    # the default list or the list runs out, so the cap only bounds a
+    # changed or re-sorted list.
+    OLDER_LIST_PAGES = 20
+    # The all-terms 大會 list holds 1,785 rows (18 pages at
+    # PageSize=100; 2027-01-01 probe).
+    GENERAL_OLDER_LIST_PAGES = 28
     PAGE_MAX_BYTES = 4 * 1024 * 1024
     PDF_MAX_BYTES = 20 * 1024 * 1024
 
@@ -187,11 +211,14 @@ class TpeOralAdapter(HttpAdapter):
         return links, parts, ok
 
     def _list_rows(self, list_url, warn_prefix, first_raises, seen,
-                   floor=START_DATE, ceiling=None, pages=None):
+                   floor=START_DATE, pages=None):
         """Walk PageSize=100 list pages. seen collects every
         FileGrpKindSN met so a later list skips duplicates. A page whose
-        dated rows are all older than floor (a descending list) or all
-        on or after ceiling (an ascending list) ends the walk."""
+        dated rows are all older than floor (a descending list) ends
+        the walk; a page parsing to no rows ends it only when it holds
+        no MeetingMinutesDetail link — pre-13th-term rows carry 16-hex
+        SNs list_meetings skips, so a page full of them is walked
+        past."""
         rows = []
         for page in range(1, (pages or self.LIST_PAGES) + 1):
             try:
@@ -208,6 +235,8 @@ class TpeOralAdapter(HttpAdapter):
                 break
             page_rows = list_meetings(page_html)
             if not page_rows:
+                if _DETAIL_LINK_RE.search(page_html):
+                    continue
                 break
             fresh = [row for row in page_rows
                      if row["sn"].lower() not in seen]
@@ -219,9 +248,6 @@ class TpeOralAdapter(HttpAdapter):
             dated = [row for row in page_rows if row["date"]]
             if floor and dated and all(row["date"] < floor
                                        for row in dated):
-                break
-            if ceiling and dated and all(row["date"] >= ceiling
-                                         for row in dated):
                 break
         return rows
 
@@ -305,8 +331,7 @@ class TpeOralAdapter(HttpAdapter):
         if self.older_terms and self.today is not None:
             rows += self._list_rows(
                 OLDER_LIST_URL, "TPE oral older list page ", False, seen,
-                floor=None, ceiling=START_DATE,
-                pages=self.OLDER_LIST_PAGES)
+                floor=None, pages=self.OLDER_LIST_PAGES)
         meetings = self._meetings(
             rows, lambda name: "警政衛生" in name and "質詢" in name,
             floor)
@@ -338,15 +363,42 @@ class TpeOralAdapter(HttpAdapter):
             general_rows = self._list_rows(
                 GENERAL_LIST_URL, "TPE oral general list page ",
                 False, seen)
+            general_older = (self.older_terms
+                             and self.today is not None)
+            if general_older:
+                general_rows += self._list_rows(
+                    GENERAL_OLDER_LIST_URL,
+                    "TPE oral general older list page ", False, seen,
+                    floor=None, pages=self.GENERAL_OLDER_LIST_PAGES)
             general_meetings = self._meetings(
                 general_rows,
-                lambda name: "質詢" in name and "警政衛生" not in name)
+                lambda name: "質詢" in name and "警政衛生" not in name,
+                floor=(OLDER_START_DATE if general_older
+                       else START_DATE))
+            general_current = [meeting for meeting in general_meetings
+                               if meeting["date"] >= START_DATE]
+            general_older_meetings = [meeting
+                                      for meeting in general_meetings
+                                      if meeting["date"] < START_DATE]
             found, read, chosen_pdfs = self._read_meetings(
-                self._chosen(general_meetings, self.GENERAL_NEWEST,
+                self._chosen(general_current, self.GENERAL_NEWEST,
                              self.GENERAL_ROTATION))
             self.warnings.append(
                 "TPE oral general transcripts read: "
                 "{} of {}; police Q&A: {}".format(
                     read, chosen_pdfs, len(found)))
             records.extend(found)
+            if general_older_meetings:
+                windows = -(-len(general_older_meetings)
+                            // self.GENERAL_OLDER_PER_RUN)
+                index = self.today.toordinal() % windows
+                older_found, _, _ = self._read_meetings(
+                    general_older_meetings[
+                        index * self.GENERAL_OLDER_PER_RUN:
+                        (index + 1) * self.GENERAL_OLDER_PER_RUN])
+                records.extend(older_found)
+                self.warnings.append(
+                    "TPE oral general older term: window {} of {}; "
+                    "police Q&A: {}".format(index, windows,
+                                            len(older_found)))
         return records, None
