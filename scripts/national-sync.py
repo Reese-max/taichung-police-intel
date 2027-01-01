@@ -277,6 +277,7 @@ def main():
                         options["general"] = True
                         options["older_terms"] = True
                         options["twelfth_term"] = True
+                        options["committee"] = True
                     if adapter_name == "ntp_rec" and not args.backfill:
                         options["older_terms"] = True
                         options["second_term"] = True
