@@ -53,7 +53,7 @@ class InterpellationQaRecordsTests(unittest.TestCase):
                 + hashlib.sha256(URL.encode("utf-8")).hexdigest()
                 + ":2",
                 "title": "李家興議員問警察局：交通事故改善？",
-                "case_number": "市政總質詢",
+                "case_number": "第3屆第8次定期會 市政總質詢",
                 "event_date": "2026-09-30",
                 "proposer": "李家興",
                 "authority": "王警察局長",

@@ -39,7 +39,8 @@ class JointReportTests(unittest.TestCase):
         self.assertEqual(record["proposer"], "陳雅倫")
         self.assertEqual(record["authority"], "廖警察局長")
         self.assertEqual(record["event_date"], "2024-10-16")
-        self.assertEqual(record["case_number"], TAO_QA_CASE_NUMBER)
+        self.assertEqual(record["case_number"],
+                         "第3屆第4次定期會 " + TAO_QA_CASE_NUMBER)
         self.assertEqual(record["title"], "陳雅倫議員問警察局：請問警察局，酒駕取締件數是多少？")
         self.assertEqual(record["outcome"], "今年酒駕取締共一千二百件，較去年增加一成。")
         for value in (record["title"], record["outcome"]):

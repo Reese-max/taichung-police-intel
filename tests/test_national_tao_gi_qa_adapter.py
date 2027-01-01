@@ -69,7 +69,7 @@ class TaoGiQaAdapterTests(unittest.TestCase):
         for record in records:
             self.assertEqual(record["kind"], "council_qa")
             self.assertTrue(record["external_id"].startswith("tao-gi-qa:"))
-            self.assertEqual(record["case_number"], "市政總質詢")
+            self.assertEqual(record["case_number"], "第3屆第8次定期會 市政總質詢")
             self.assertEqual(record["event_date"], "2026-09-30")
             self.assertEqual(record["proposer"], "王小明")
             self.assertEqual(record["authority"], "李警察局長")

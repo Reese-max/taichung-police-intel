@@ -85,7 +85,7 @@ class TaoQaAdapterTests(unittest.TestCase):
         for record in records[:2]:
             self.assertTrue(record["external_id"].startswith("tao-qa:"))
         self.assertTrue(records[2]["external_id"].startswith("tao-gi-qa:"))
-        self.assertEqual(records[2]["case_number"], "市政總質詢")
+        self.assertEqual(records[2]["case_number"], "第3屆第8次定期會 市政總質詢")
         self.assertEqual(mock_response.call_count, 4)
         urls = [call.args[0] for call in mock_response.call_args_list]
         self.assertEqual(urls, [MEETING_URL, PDF_NEW, PDF_OLD, PDF_GI])
