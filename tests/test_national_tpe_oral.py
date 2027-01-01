@@ -492,8 +492,9 @@ class NationalSyncTpeOralTests(unittest.TestCase):
              "N-COUNCIL-TPE-ORAL", "--dry-run"])
         self.assertEqual(code, 0)
         kwargs = constructor.call_args.kwargs
-        self.assertEqual(set(kwargs), {"today"})
+        self.assertEqual(set(kwargs), {"today", "general"})
         self.assertIs(type(kwargs["today"]), date)
+        self.assertIs(kwargs["general"], True)
         self.assertNotIn("N-COUNCIL-TPE-ORAL", self.cli.PAUSED_SOURCES)
         self.assertIs(self.cli.ADAPTERS["tpe_oral"], TpeOralAdapter)
 
