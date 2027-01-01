@@ -50,6 +50,13 @@ test("law question without law-kind records keeps the old disclaimer", () => {
   );
 });
 
+test("law question with only council records names the collected MOI police laws", () => {
+  const out = uncoveredSourceSentence("社會秩序維護法的罰則與函釋", [{ id: 1, kind: "council_qa" }]);
+  assert.equal(out.text, UNCOVERED_LAW_ORDER_NOTE + UNCOVERED_RECORDS_NOTE);
+  assert.ok(out.text.includes("內政部警政類法規"));
+  assert.deepEqual(out.record_ids, []);
+});
+
 test("stats-only question with a law order record keeps the stats disclaimer", () => {
   assert.deepEqual(
     uncoveredSourceSentence("去年詐騙統計", [{ id: 3, kind: "police_law_order" }]),
