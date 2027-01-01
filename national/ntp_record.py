@@ -452,7 +452,8 @@ def record_qa_records(meeting, page_html, attendance_text=""):
         case_number = session_label
     url = meeting.get("url") or (
         NTPBOOK_BASE + RECORD_PATH + "?cBookAgendaID=" + str(meeting.get("agenda_id")))
-    main_runs = merge_qa_turns(turns, other_breaks=False)
+    plain_runs = merge_qa_turns(turns, other_breaks=False)
+    main_runs = merge_qa_turns(turns, other_breaks=False, context=True)
     records = []
     for run in main_runs:
         question = excerpt_clean(run["question_text"])
@@ -472,7 +473,7 @@ def record_qa_records(meeting, page_html, attendance_text=""):
             "official_url": url,
         })
     used = {record["external_id"] for record in records}
-    for item in extra_topic_exchanges(turns, main_runs):
+    for item in extra_topic_exchanges(turns, plain_runs):
         external_id = ("ntp-rec:" + str(meeting.get("agenda_id")) + ":"
                        + str(item["first_index"]) + ":" + item["topic"])
         if external_id in used:
