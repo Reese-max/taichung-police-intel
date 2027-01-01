@@ -283,12 +283,15 @@ class TpeOralOlderTermTests(unittest.TestCase):
                              for url in self.page_urls(mock_response)))
 
     def test_qry_page_all_current_term_stops_older_walk(self):
-        """On the ascending all-terms list a page whose dated rows are
-        all on or after START_DATE ends the walk: later pages are never
+        """On the ascending all-terms list a page whose rows were all
+        seen on the default list ends the walk: later pages are never
         requested, and boundary-page rows still count."""
         meetings = [("第13屆第08次定期大會", "警政衛生部門質詢第10組",
                      "111/11/07", SN_OLD1)]
         pages, pdf_urls = self.build_pages(meetings)
+        pages[LIST_URL + "&page=1&PageSize=100"] = self.list_page(
+            [("第14屆第01次定期大會", "警政衛生部門質詢第01組",
+              "112/04/18", SN_CUR)])
         name = "14101警部門%s-1" % SN_CUR[:4]
         pages[self.detail_url(SN_CUR)] = self.detail_page([name])
         pages[self.pdf_url(name)] = self.transcript()
