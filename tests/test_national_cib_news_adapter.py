@@ -1,5 +1,6 @@
 """Tests for the CIB 刑事警察局破案快訊 list adapter."""
 import contextlib
+from datetime import date
 import importlib.util
 import io
 from pathlib import Path
@@ -180,7 +181,9 @@ class NationalSyncCibNewsTests(unittest.TestCase):
         self.assertEqual(
             constructor.call_args.args[0]["national_source_id"],
             "N-CIB-CASE-NEWS")
-        self.assertEqual(constructor.call_args.kwargs, {})
+        self.assertEqual(set(constructor.call_args.kwargs), {"today"})
+        self.assertIs(
+            type(constructor.call_args.kwargs["today"]), date)
         load_call.assert_called_once()
 
 
