@@ -49,6 +49,7 @@ import { namedCouncilors, replaceCouncilorLists } from "./national-named-council
 import { councilorTraits, stripCouncilorTraits, councilorTraitNote } from "./national-councilor-trait.js";
 import { namedCouncilTopics, replaceTopicLists } from "./national-named-topics.js";
 import { asksTopicGrowth, topicGrowthWindows, topicGrowthSentences } from "./national-topic-growth.js";
+import { storedPoliceLawTitle, asksAboutNamedLaw, asksPoliceLawList, policeLawLeadSentence, policeLawCoverageSentence } from "./national-police-law.js";
 
 export const MODEL = "MiniMax-M2.7";
 export const ENDPOINT = "https://api.minimax.io/v1/chat/completions";
@@ -1398,6 +1399,21 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     return filters;
   };
   filters = plainTopicFilters(policeUnitFilters(traitFilters(filters)));
+  // 點名內政部警政法規清單裡的法規時直接查 police_law 一類、標題作為關鍵字，
+  // 模型自造或「最近」隱含的主題、轄區與日期範圍都不留；規則與 LLM 解析都走這裡。
+  // 「內政部主管的警政法規有哪些」整類問法在清單有收錄時也改查 police_law。
+  if (councilScope !== true && (ruleJurisdiction === undefined || ruleJurisdiction === "全國") && env.NATIONAL_DB) {
+    if (filters.kind === undefined) {
+      const namedLaw = await storedPoliceLawTitle(env.NATIONAL_DB, question);
+      if (namedLaw !== null && asksAboutNamedLaw(question, namedLaw)) filters = { kind: "police_law", q: namedLaw };
+    }
+    if ((filters.kind === undefined || filters.kind === "police_law_order") && asksPoliceLawList(question)) {
+      try {
+        const stored = await env.NATIONAL_DB.prepare("SELECT id FROM records WHERE kind = 'police_law' LIMIT 1").bind().first();
+        if (stored != null) filters = { kind: "police_law" };
+      } catch { /* 查庫失敗維持原行為。 */ }
+    }
+  }
   // Where the user's words leave open which 嘉義 or 新竹, a search that finds nothing in the one is repeated in the other.
   const bareName = parser.kind === "llm" ? /^(?:嘉義|新竹)/.exec(filters.jurisdiction)?.[0] : undefined;
   let firstPlace, twin, rulesQuestion = question;
@@ -1609,6 +1625,21 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     search = await searchWith(filters);
     if (!search.ok) return search;
     result = await search.json();
+  }
+  // 「某辦法最近修正」先查法規命令；命令查無而清單收有同名法規時改答清單那一筆，
+  // 命令查到紀錄時維持原樣，不重查。
+  if (filters.kind === "police_law_order" && result.records.length === 0 && councilScope !== true
+    && (ruleJurisdiction === undefined || ruleJurisdiction === "全國") && env.NATIONAL_DB) {
+    const namedLaw = await storedPoliceLawTitle(env.NATIONAL_DB, question);
+    if (namedLaw !== null && asksAboutNamedLaw(question, namedLaw)) {
+      const retry = await searchWith({ kind: "police_law", q: namedLaw });
+      if (!retry.ok) return retry;
+      const found = await retry.json();
+      if (Array.isArray(found.records) && found.records.length > 0) {
+        filters = { kind: "police_law", q: namedLaw };
+        result = found;
+      }
+    }
   }
   if (councilorName !== null && !result.records.some(record => typeof record?.proposer === "string" && record.proposer.includes(councilorName))) {
     const byName = { ...(filters.jurisdiction ? { jurisdiction: filters.jurisdiction } : {}), ...(filters.from !== undefined ? { from: filters.from } : {}), ...(filters.to !== undefined ? { to: filters.to } : {}), proposer: councilorName };
@@ -2110,7 +2141,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     const hint = emptyResultHintSentence({ ...filters, ...(councilScope ? { scope: "council" } : {}) }, question, councilorName);
     if (hint !== null) answer.sentences.push(hint);
   } else {
-    const uncovered = uncoveredSourceSentence(question, result.records);
+    const uncovered = uncoveredSourceSentence(question, result.records) ?? policeLawCoverageSentence(filters, result.records);
     uncoveredNote = uncovered;
     if (uncovered !== null) answer.sentences.unshift(uncovered);
     const cibTitleOnly = cibCaseNewsTitleOnlySentence(filters, result.records);
@@ -2236,6 +2267,8 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
     answer.sentences = applyEarlierReplies(answer.sentences, result.records, question, filters);
     answer.sentences = applyEarlierFigures(answer.sentences, result.records, question);
     answer.sentences = applyOfficialLatestLead(answer.sentences, result.records);
+    const policeLawLead = policeLawLeadSentence(result.records, filters);
+    if (policeLawLead !== null) answer.sentences = [policeLawLead, ...answer.sentences.slice(1)];
     answer.sentences = applyProcurementLatestLead(answer.sentences, result.records);
     answer.sentences = applyLyInterpLatestLead(answer.sentences, result.records);
     answer.sentences = applyLyBillLatestLead(answer.sentences, result.records);

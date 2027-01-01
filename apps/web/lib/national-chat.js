@@ -331,7 +331,7 @@ export function chatArrivalAnnouncement(data) {
   return message;
 }
 
-const NATIONAL_ONLY_KINDS = new Set(["stats_bulletin", "fraud_statistic", "police_press_release", "dataset", "police_law_order", "police_law_draft", "cib_case_news"]);
+const NATIONAL_ONLY_KINDS = new Set(["stats_bulletin", "fraud_statistic", "police_press_release", "dataset", "police_law_order", "police_law_draft", "police_law", "cib_case_news"]);
 
 export const CHAT_NO_ANSWER_FALLBACK = "查不到可直接回答的官方紀錄，請換個關鍵字或指定縣市再問一次。";
 
@@ -460,8 +460,8 @@ const CHAT_FORECAST_INTENT = /常問|可能被問|會被問|可能會問|預測|
 const LY_KINDS = new Set(["ly_bill", "ly_interp"]);
 const PRESS_KINDS = new Set(["police_press_release"]);
 const PROCUREMENT_KINDS = new Set(["tender", "award"]);
-const LAW_KINDS = new Set(["police_law_order", "police_law_draft"]);
-const NATIONAL_FOLLOW_UP_KINDS = new Set(["stats_bulletin", "fraud_statistic", "police_press_release", "dataset", "police_law_order", "police_law_draft"]);
+const LAW_KINDS = new Set(["police_law_order", "police_law_draft", "police_law"]);
+const NATIONAL_FOLLOW_UP_KINDS = new Set(["stats_bulletin", "fraud_statistic", "police_press_release", "dataset", "police_law_order", "police_law_draft", "police_law"]);
 const COUNCIL_RETRY_KINDS = new Set(["stats_bulletin", "fraud_statistic", "dataset"]);
 const NATIONAL_FOLLOW_UP_CANDIDATES = [
   { label: "警政統計", kinds: new Set(["stats_bulletin"]), question: CHAT_STARTER_QUESTIONS.find(item => item.label === "警政統計").question },

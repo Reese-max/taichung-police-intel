@@ -1,6 +1,7 @@
 export const OFFICIAL_LEAD_LABELS = Object.freeze({
   police_law_order: "警政署法規命令",
   police_law_draft: "警政署法規草案預告",
+  police_law: "內政部警政類法規",
   stats_bulletin: "警政統計通報",
   police_press_release: "警政署新聞稿",
   fraud_statistic: "打詐執行成效",
