@@ -57,6 +57,52 @@ def report_date(text):
         return None
 
 
+def regular_session_on(event_date):
+    """(term, session) of the regular session `event_date` sits in, else None.
+
+    Taoyuan holds two regular sessions a year — the March-to-July sitting is
+    the odd one and the August-to-November sitting, plus December 1-24, is
+    the even one — so a four-year term has eight, the same pattern
+    VOLUME_SESSIONS and OLDER_VOLUME_SESSIONS record. Days outside a sitting
+    (January, February, December 25 onward, where a new term opens on 12-25)
+    and anything that is not a valid ISO date string return None."""
+    if not isinstance(event_date, str):
+        return None
+    try:
+        day = date.fromisoformat(event_date)
+    except ValueError:
+        return None
+    if day.isoformat() != event_date or day.year < 2015:
+        return None
+    term = (day.year - 2015) // 4 + 1
+    offset = (day.year - 2015) % 4
+    if 3 <= day.month <= 7:
+        return term, offset * 2 + 1
+    if 8 <= day.month <= 11 or (day.month == 12 and day.day <= 24):
+        return term, offset * 2 + 2
+    return None
+
+
+def _session_case_number(base, event_date, url):
+    """`第{term}屆第{session}次定期會 {base}` for a dated daily-PDF record.
+
+    `base` is kept when the date falls outside a regular sitting, and when
+    the PDF's own file name says 臨時會/臨時大會 — those meetings are not
+    part of the numbered regular sessions."""
+    found = regular_session_on(event_date)
+    if found is None:
+        return base
+    filename = ""
+    if isinstance(url, str):
+        try:
+            filename = unquote(urlsplit(url).path.rsplit("/", 1)[-1])
+        except ValueError:
+            filename = ""
+    if "臨時會" in filename or "臨時大會" in filename:
+        return base
+    return f"第{found[0]}屆第{found[1]}次定期會 {base}"
+
+
 def _report_turns(text):
     if not isinstance(text, str):
         raise ValueError("text must be a str")
@@ -367,6 +413,7 @@ def report_qa_records(text, url, retracted=None):
         raise ValueError("text must be a str")
     text = unify_ideographs(text)
     event_date = report_date(text)
+    case_number = _session_case_number(TAO_QA_CASE_NUMBER, event_date, url)
     url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()
     prefix = "tao-qa:" + url_hash + ":"
     dropped = []
@@ -393,7 +440,7 @@ def report_qa_records(text, url, retracted=None):
                 "kind": "council_qa",
                 "external_id": prefix + str(exchange["turn_index"]),
                 "title": councilor + "議員問警察局：" + question,
-                "case_number": TAO_QA_CASE_NUMBER,
+                "case_number": case_number,
                 "event_date": event_date,
                 "proposer": councilor,
                 "authority": answerer or "警察局",
@@ -401,8 +448,8 @@ def report_qa_records(text, url, retracted=None):
                 "official_url": url,
             }
         )
-    _append_unpaired(records, unpaired, prefix, TAO_QA_CASE_NUMBER, event_date, url)
-    _append_topics(records, topic_items, prefix, TAO_QA_CASE_NUMBER,
+    _append_unpaired(records, unpaired, prefix, case_number, event_date, url)
+    _append_topics(records, topic_items, prefix, case_number,
                    event_date, url,
                    _is_police_label if joint else lambda answerer: True)
     if joint:
@@ -430,6 +477,7 @@ def interpellation_qa_records(text, url, retracted=None):
         raise ValueError("text must be a str")
     text = unify_ideographs(text)
     event_date = report_date(text)
+    case_number = _session_case_number(TAO_GI_QA_CASE_NUMBER, event_date, url)
     url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()
     prefix = "tao-gi-qa:" + url_hash + ":"
     records = []
@@ -448,7 +496,7 @@ def interpellation_qa_records(text, url, retracted=None):
                 "kind": "council_qa",
                 "external_id": prefix + str(exchange["turn_index"]),
                 "title": councilor + "議員問警察局：" + question,
-                "case_number": TAO_GI_QA_CASE_NUMBER,
+                "case_number": case_number,
                 "event_date": event_date,
                 "proposer": councilor,
                 "authority": answerer,
@@ -456,8 +504,8 @@ def interpellation_qa_records(text, url, retracted=None):
                 "official_url": url,
             }
         )
-    _append_unpaired(records, unpaired, prefix, TAO_GI_QA_CASE_NUMBER, event_date, url)
-    _append_topics(records, topic_items, prefix, TAO_GI_QA_CASE_NUMBER,
+    _append_unpaired(records, unpaired, prefix, case_number, event_date, url)
+    _append_topics(records, topic_items, prefix, case_number,
                    event_date, url, lambda answerer: "警察" in answerer)
     _retract_unused_questions(text, prefix, records, retracted)
     return records

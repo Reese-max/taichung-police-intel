@@ -49,7 +49,7 @@ class ReportQaRecordsTests(unittest.TestCase):
                 + hashlib.sha256(URL.encode("utf-8")).hexdigest()
                 + ":0",
                 "title": "陳雅倫議員問警察局：請說明詐騙案件統計。…請提供各分局數據。",
-                "case_number": TAO_QA_CASE_NUMBER,
+                "case_number": "第3屆第8次定期會 " + TAO_QA_CASE_NUMBER,
                 "event_date": "2026-09-03",
                 "proposer": "陳雅倫",
                 "authority": "廖警察局長",

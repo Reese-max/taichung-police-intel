@@ -45,7 +45,8 @@ class ReportTopicRecordsTests(unittest.TestCase):
         self.assertIn("監視器", records[2]["outcome"])
         for record in records:
             self.assertEqual(record["kind"], "council_qa")
-            self.assertEqual(record["case_number"], TAO_QA_CASE_NUMBER)
+            self.assertEqual(record["case_number"],
+                             "第3屆第8次定期會 " + TAO_QA_CASE_NUMBER)
             self.assertEqual(record["event_date"], "2026-09-03")
             self.assertEqual(record["proposer"], "陳雅倫")
             self.assertEqual(record["authority"], "廖警察局長")
@@ -117,7 +118,8 @@ class InterpellationTopicRecordsTests(unittest.TestCase):
         self.assertIn("違規停車", records[1]["outcome"])
         self.assertIn("監視器", records[2]["outcome"])
         for record in records:
-            self.assertEqual(record["case_number"], TAO_GI_QA_CASE_NUMBER)
+            self.assertEqual(record["case_number"],
+                             "第3屆第8次定期會 " + TAO_GI_QA_CASE_NUMBER)
             self.assertEqual(record["official_url"], GI_URL)
 
     def test_other_bureau_followup_yields_no_record(self):
