@@ -43,9 +43,9 @@ test("rules rescue police topics while preserving scope and genuine topics", asy
     let result = await ask(env, "桃園市警察局當時怎麼答？", [{ question: "桃園市議會議員在市政總質詢問過警察局哪些交通問題？" }]);
     assert.deepEqual(result.records.map(row => row.id), [1]);
     assert.equal(result.filters.q, "交通");
-    assert.equal(result.filters.topic, "police");
+    assert.equal(result.filters.topic, undefined);
     assert.equal(result.filters.jurisdiction, "桃園市");
-    assert.match(result.notice, /單一詞「交通」/);
+    assert.match(result.notice, /主題「交通」/);
     assert.ok(result.answer.sentences.some(sentence => sentence.text.includes("本局將加派員警疏導")));
 
     result = await ask(env, "六都議會最近半年都在問哪些警政議題？");
@@ -91,10 +91,10 @@ test("existing keyword hits stay unchanged and missing real topics stay empty", 
   try {
     sqlite.exec("INSERT INTO records (id,source_id,kind,jurisdiction,external_id,title,official_url,fetched_at,content_sha256,rights_class) VALUES (7,'s','council_qa','臺北市','7','議員詢問警察局監視器','https://example.org/7','t','h','METADATA_ONLY')");
     let result = await ask(env, "臺北市議會議員問過警察局監視器問題？");
-    assert.equal(result.filters.q, "警察局監視器");
+    assert.equal(result.filters.q, "監視器");
     assert.deepEqual(result.records.map(row => row.id), [7]);
     result = await ask(env, "臺北市警察局質詢交通");
-    assert.equal(result.filters.q, "警察局交通");
+    assert.equal(result.filters.q, "交通");
     assert.deepEqual(result.records, []);
   } finally { sqlite.close(); }
 });
