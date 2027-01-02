@@ -22,6 +22,7 @@ export const KIND_LABELS = Object.freeze({
   stats_bulletin: "警政統計通報", police_press_release: "警政署新聞稿", fraud_statistic: "打詐執行成效",
   police_law_order: "警政署法規命令", police_law_draft: "警政署法規草案預告", constitutional_judgment: "憲法法庭判決",
   constitutional_interpretation: "大法官解釋", cib_case_news: "刑事局破案快訊",
+  crime_statistic: "每週犯罪初步統計",
 });
 
 export function siteRecordLines(records, { limit = 20 } = {}) {

@@ -43,6 +43,9 @@ from national.adapters.npa_news import (NEWS_SOURCE_ID as NPA_NEWS_SOURCE_ID,
                                         NpaNewsAdapter, news_source as npa_news_source)
 from national.adapters.npa_fraud import (FRAUD_SOURCE_ID as NPA_FRAUD_SOURCE_ID,
                                          NpaFraudAdapter, fraud_source as npa_fraud_source)
+from national.adapters.npa_crime_weekly import (CRIME_SOURCE_ID as NPA_CRIME_SOURCE_ID,
+                                                NpaCrimeWeeklyAdapter,
+                                                crime_source as npa_crime_source)
 from national.adapters.npa_law_orders import (LAW_ORDER_SOURCE_ID as NPA_LAW_ORDER_SOURCE_ID,
                                               NpaLawOrdersAdapter, law_order_source as npa_law_order_source)
 from national.adapters.npa_law_drafts import (LAW_DRAFT_SOURCE_ID as NPA_LAW_DRAFT_SOURCE_ID,
@@ -80,7 +83,8 @@ ADAPTERS = {"txg": TxgAdapter, "kee": KeeAdapter, "tnn": TnnAdapter, "khh": KhhA
             "cons_judgment": ConsJudgmentsAdapter,
             "cons_interp": ConsInterpretationsAdapter,
             "cib_news": CibNewsAdapter,
-            "moi_police_law": MoiPoliceLawsAdapter}
+            "moi_police_law": MoiPoliceLawsAdapter,
+            "npa_crime_weekly": NpaCrimeWeeklyAdapter}
 SOURCE_ADAPTERS = {**{"N-COUNCIL-" + code.upper(): code for code in ("txg", "kee", "tnn", "khh", "hua", "hsz", "ila", "tpe")},
                    "N-LY-ID20-BILLS": "ly20", "N-LY-ID6-INTERP": "ly6",
                    "N-PCC-GPA": "pcc_gpa", "N-PCC-WEB": "pcc_web",
@@ -98,7 +102,8 @@ SOURCE_ADAPTERS = {**{"N-COUNCIL-" + code.upper(): code for code in ("txg", "kee
                    CONS_JUDGMENT_SOURCE_ID: "cons_judgment",
                    CONS_INTERPRETATION_SOURCE_ID: "cons_interp",
                    CIB_NEWS_SOURCE_ID: "cib_news",
-                   MOI_LAW_SOURCE_ID: "moi_police_law"}
+                   MOI_LAW_SOURCE_ID: "moi_police_law",
+                   NPA_CRIME_SOURCE_ID: "npa_crime_weekly"}
 # Reported as SKIPPED/PAUSED by the default sync; an explicit --source still runs them.
 PAUSED_SOURCES = {
     # 2026-12-24: of 88 sampled reply PDFs, 83 were page scans without a text layer; no run ever stored a row.
@@ -169,7 +174,8 @@ def main():
         sources = [*sources, tnn_qa_source(tnn)]
     sources = [*sources, npa_stats_source(), npa_news_source(), npa_fraud_source(),
                npa_law_order_source(), npa_law_draft_source(), cons_judgment_source(),
-               cons_interpretation_source(), cib_news_source(), moi_law_source()]
+               cons_interpretation_source(), cib_news_source(), moi_law_source(),
+               npa_crime_source()]
     if args.source:
         sources = [source for source in sources if source["national_source_id"] == args.source]
         if not sources:
@@ -271,7 +277,8 @@ def main():
                             and not args.backfill
                             and not args.dry_run and store is not None):
                         options["stored_outcomes"] = store.stored_outcomes(source["national_source_id"])
-                    if adapter_name in ("npa_stats", "npa_news", "ntp_rec", "tpe_oral", "cib_news"):
+                    if adapter_name in ("npa_stats", "npa_news", "ntp_rec", "tpe_oral", "cib_news",
+                                        "npa_crime_weekly"):
                         options["today"] = datetime.now(timezone.utc).date()
                     if adapter_name == "tpe_oral" and not args.backfill:
                         options["general"] = True
