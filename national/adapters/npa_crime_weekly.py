@@ -96,8 +96,12 @@ def _cell_value(cell):
     return "".join("".join(p.itertext()) for p in cell.iter("{%s}p" % TEXT_NS))
 
 
-def sheet_rows(ods_bytes):
-    """Return the rows (lists of str) of the first table named 20192*."""
+def sheet_rows(ods_bytes, name_part="20192", max_rows=MAX_ROWS):
+    """Return the rows (lists of str) of the first table named 20192*.
+
+    With the default name_part the match is a prefix; any other name_part
+    matches the first table whose whitespace-free name contains it.
+    """
     try:
         archive = zipfile.ZipFile(io.BytesIO(ods_bytes))
     except zipfile.BadZipFile:
@@ -111,7 +115,8 @@ def sheet_rows(ods_bytes):
     table = None
     for candidate in root.iter("{%s}table" % TABLE_NS):
         name = _plain(candidate.get("{%s}name" % TABLE_NS) or "")
-        if name.startswith("20192"):
+        if (name.startswith(name_part) if name_part == "20192"
+                else name_part in name):
             table = candidate
             break
     if table is None:
@@ -134,10 +139,10 @@ def sheet_rows(ods_bytes):
             for _ in range(min(count, MAX_COLUMNS - len(cells))):
                 cells.append(value)
         for _ in range(repeat):
-            if len(rows) >= MAX_ROWS:
+            if len(rows) >= max_rows:
                 break
             rows.append(list(cells))
-        if len(rows) >= MAX_ROWS:
+        if len(rows) >= max_rows:
             break
     return rows
 

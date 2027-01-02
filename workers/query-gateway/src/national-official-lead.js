@@ -90,11 +90,37 @@ export function crimeStatisticLeadSentence(records) {
   return { text: best.title.trim() + "。這是警政署每週初步統計，正式數字以年度刑案統計為準。", record_ids: [best.id] };
 }
 
+export function missingPersonLeadSentence(records) {
+  if (!Array.isArray(records)) return null;
+  const eligible = [];
+  for (const record of records) {
+    if (record === null || typeof record !== "object") continue;
+    if (!Number.isSafeInteger(record.id)) continue;
+    if (record.kind !== "missing_person_statistic") continue;
+    if (typeof record.title !== "string" || !record.title.trim()) continue;
+    if (typeof record.event_date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(record.event_date)) continue;
+    const day = new Date(record.event_date + "T00:00:00Z");
+    if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== record.event_date) continue;
+    eligible.push(record);
+  }
+  if (!eligible.length) return null;
+  const newest = eligible.reduce((max, record) => record.event_date > max ? record.event_date : max, eligible[0].event_date);
+  const onNewest = eligible.filter(record => record.event_date === newest);
+  const jurisdiction = onNewest.some(record => record.jurisdiction === "全國") ? "全國" : onNewest[0].jurisdiction;
+  const shown = eligible.filter(record => record.jurisdiction === jurisdiction)
+    .sort((a, b) => b.event_date.localeCompare(a.event_date))
+    .slice(0, 3);
+  return {
+    text: shown.map(record => record.title.trim()).join("；") + "。這是警政署公布的年度統計，請以官方原文為準。",
+    record_ids: shown.map(record => record.id),
+  };
+}
+
 export function applyOfficialLatestLead(sentences, records) {
   if (!Array.isArray(sentences)) return sentences;
   const first = sentences[0]?.text;
   if (typeof first !== "string" || !first.startsWith("相關紀錄包括")) return sentences;
-  const lead = crimeStatisticLeadSentence(records) ?? officialLatestLeadSentence(records) ?? fraudLatestLeadSentence(records);
+  const lead = crimeStatisticLeadSentence(records) ?? missingPersonLeadSentence(records) ?? officialLatestLeadSentence(records) ?? fraudLatestLeadSentence(records);
   if (lead === null) return sentences;
   return [lead, ...sentences.slice(1)];
 }
