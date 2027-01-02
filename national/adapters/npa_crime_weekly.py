@@ -202,12 +202,14 @@ def weekly_counts(rows):
     if any(key not in required for _, key in SUB_HEADINGS):
         raise ValueError("20192週 sheet is missing a 全般刑案 column")
     result = {}
+    seen = set()
     for row in rows[data_start:]:
         label = _plain(row[0]) if row else ""
         label = label.replace("台", "臺")
         jurisdiction = "全國" if label == "總計" else label if label in JURISDICTIONS else None
-        if jurisdiction is None or jurisdiction in result:
+        if jurisdiction is None or jurisdiction in seen:
             continue
+        seen.add(jurisdiction)
         counts = {}
         for sheet_name, shown in CATEGORIES:
             _, slots = wanted[sheet_name]

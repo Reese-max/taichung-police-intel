@@ -206,6 +206,15 @@ class WeeklyCountsTests(unittest.TestCase):
         self.assertEqual(set(counts), {"全國", "臺中市"})
         self.assertEqual(counts["臺中市"]["全般刑案"]["total"], 1)
 
+    def test_duplicate_name_first_row_wins_even_when_invalid(self):
+        rows = sheet("全般刑案")
+        rows.append(data_row("總計", [[1, 1, 0, 1, 0, 0, 0, "0"]]))
+        rows.append(data_row("臺中市", [[1, "", 0, 1, 0, 0, 0, "0"]]))
+        rows.append(data_row("台中市", [[9, 9, 9, 9, 0, 0, 0, "0"]]))
+        counts = weekly_counts(sheet_rows(ods([("20192週", rows)])))
+        self.assertNotIn("臺中市", counts)
+        self.assertEqual(counts["全國"]["全般刑案"]["total"], 1)
+
     def test_swapped_category_blocks_same_result(self):
         def make(first, second):
             rows = sheet(first, second)
