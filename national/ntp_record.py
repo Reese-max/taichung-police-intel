@@ -8,6 +8,9 @@ from national.ntp_annex import GUID_RE, LINK_RE, NTPBOOK_BASE, TAG_RE
 from national.qa_shared import (
     QA_TOPIC_GROUPS,
     SURNAME_PATTERN,
+    _LABEL_BAD_GIVEN_CHARS,
+    _LABEL_BAD_GIVEN_WORDS,
+    _LABEL_BAD_SURNAME,
     clean_cjk_spaces,
     excerpt_clean,
     merge_qa_turns,
@@ -28,7 +31,13 @@ CONFIRMED_CHIEFS = (("方仰寧", "2026-06-03"),)
 _GIVEN = r"[一-鿿]{1,3}(?:[．·‧・.]?[A-Za-z][A-Za-z．·‧・.]{0,30})?"
 _TITLES = ("議員", "副議長", "議長", "副市長", "市長", "秘書長", "副局長",
            "局長", "處長", "主任委員", "主委", "主任", "執行長", "區長", "科長")
-_TITLE_RE = "|".join(sorted(_TITLES, key=len, reverse=True))
+_UNIT_TITLES = ("副分局長", "分局長", "副大隊長", "大隊長", "副隊長",
+                "分隊長", "中隊長", "隊長", "督察長", "主任秘書",
+                "專門委員", "副秘書長", "副處長", "副主任委員", "副主委",
+                "副主任", "副執行長", "副區長", "副總經理", "總經理",
+                "董事長", "組長", "股長", "所長", "院長", "校長")
+_TITLE_RE = "|".join(
+    sorted(_TITLES + _UNIT_TITLES, key=len, reverse=True))
 LABEL_RE = re.compile(
     r"(?P<label>主\s*席|(?P<sur>" + SURNAME_PATTERN + r")(?P<title>" + _TITLE_RE
     + r")(?P<given>" + _GIVEN + r"))[：:]")
@@ -292,14 +301,91 @@ def _label_boundary(text, pos):
     return pos == 0 or text[pos - 1].isspace() or text[pos - 1] in _BOUNDARY
 
 
-def transcript_turns(text, chiefs, deputies=()):
+def _speaker_matches(text):
+    """LABEL_RE matches that open a speaker turn: each sits at a label
+    boundary. A unit-title candidate (分局長, 大隊長, ...) is additionally
+    dropped when it is prose, not a label — the surname is one of
+    _LABEL_BAD_SURNAME except 謝 (a real surname), or the given name holds
+    a _LABEL_BAD_GIVEN_CHARS character or a _LABEL_BAD_GIVEN_WORDS word —
+    so 請分局長說明： keeps its text inside the surrounding turn."""
+    matches = []
+    for match in LABEL_RE.finditer(text):
+        if not _label_boundary(text, match.start()):
+            continue
+        if match.group("title") in _UNIT_TITLES:
+            surname = match.group("sur")
+            given = match.group("given")
+            if ((surname != "謝" and surname in _LABEL_BAD_SURNAME)
+                    or any(char in given for char in _LABEL_BAD_GIVEN_CHARS)
+                    or any(word in given for word in _LABEL_BAD_GIVEN_WORDS)):
+                continue
+        matches.append(match)
+    return matches
+
+
+# In the New Taipei city government only the police have 分局 (the tax
+# office uses 分處), so these labels always count.
+_ALWAYS_POLICE_TITLES = ("分局長", "副分局長")
+# The fire and environment bureaus carry these titles too, so a label
+# counts only when _police_unit_proven finds a police-prefix proof.
+_PROVABLE_TITLES = ("大隊長", "副大隊長", "隊長", "副隊長", "督察長", "科長")
+_POLICE_PREFIX = r"(?:警察局|(?:刑事|交通|保安|婦幼|少年|捷運)警察)"
+
+
+def _police_unit_proven(haystacks, title, name, label):
+    """A police prefix — 警察局 or 刑事/交通/保安/婦幼/少年/捷運+警察 —
+    then 0-10 Han characters holding no 局/處/會/消防/環保, then title+full
+    name (大隊長王大明) or the label itself (王大隊長大明)."""
+    proof_re = re.compile(
+        _POLICE_PREFIX + r"([一-鿿]{0,10})(?:" + re.escape(title + name)
+        + "|" + re.escape(label) + r")")
+    for haystack in haystacks:
+        for match in proof_re.finditer(haystack):
+            middle = match.group(1)
+            if (any(char in "局處會" for char in middle)
+                    or "消防" in middle or "環保" in middle):
+                continue
+            return True
+    return False
+
+
+def police_unit_head_labels(text, attendance_text=""):
+    """Speaker labels (<姓><職稱><名>, e.g. 江分局長振茂) this page proves to
+    be police unit heads. 分局長 and 副分局長 always count; 大隊長,
+    副大隊長, 隊長, 副隊長, 督察長 and 科長 count only when the
+    whitespace-free transcript — or the day's 摘要紀錄 attendance text —
+    proves them (a police prefix, up to 10 clean Han characters, then
+    title+name or the label itself). Every other title never counts.
+    Candidate labels only ever come from transcript speaker labels, never
+    from the attendance text."""
+    if not isinstance(text, str):
+        raise ValueError("text must be a str")
+    if not isinstance(attendance_text, str):
+        raise ValueError("attendance_text must be a str")
+    squashed = "".join(text.split())
+    attendance = "".join(attendance_text.split())
+    labels = set()
+    for match in _speaker_matches(text):
+        title = match.group("title")
+        if title in _ALWAYS_POLICE_TITLES:
+            labels.add(match.group("label"))
+        elif title in _PROVABLE_TITLES:
+            name = match.group("sur") + match.group("given")
+            if _police_unit_proven(
+                    (squashed, attendance), title, name,
+                    match.group("label")):
+                labels.add(match.group("label"))
+    return labels
+
+
+def transcript_turns(text, chiefs, deputies=(), unit_heads=()):
     """Split the transcript at speaker labels into merge_qa_turns turn dicts."""
     if not isinstance(text, str):
         raise ValueError("text must be a str")
     chiefs = set(chiefs or ())
     deputies = set(deputies or ())
-    matches = [match for match in LABEL_RE.finditer(text)
-               if _label_boundary(text, match.start())]
+    unit_heads = set(unit_heads or ())
+    matches = _speaker_matches(text)
     turns = []
     for index, match in enumerate(matches):
         end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
@@ -311,7 +397,8 @@ def transcript_turns(text, chiefs, deputies=()):
             turns.append({"key": ("councilor", name), "speaker": name,
                           "text": body, "index": index})
         elif (title == "局長" and name in chiefs
-              or title == "副局長" and name in deputies):
+              or title == "副局長" and name in deputies
+              or label in unit_heads):
             turns.append({"key": ("police", label),
                           "speaker": "警察局" + label,
                           "text": body, "index": index})
@@ -457,7 +544,8 @@ def record_qa_records(meeting, page_html, attendance_text=""):
         return []
     chiefs = police_chief_names(text, event_date, attendance_text)
     deputies = police_deputy_names(text, attendance_text)
-    turns = transcript_turns(text, chiefs, deputies)
+    unit_heads = police_unit_head_labels(text, attendance_text)
+    turns = transcript_turns(text, chiefs, deputies, unit_heads)
     session_label = meeting.get("session_label") or ""
     meeting_title = meeting.get("title") or ""
     if "總質詢" in meeting_title:
