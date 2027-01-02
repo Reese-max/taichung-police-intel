@@ -72,11 +72,29 @@ export function fraudLatestLeadSentence(records) {
   return { text, record_ids: shown.map(entry => entry.record.id) };
 }
 
+export function crimeStatisticLeadSentence(records) {
+  if (!Array.isArray(records)) return null;
+  let best = null;
+  for (const record of records) {
+    if (record === null || typeof record !== "object") continue;
+    if (!Number.isSafeInteger(record.id)) continue;
+    if (record.kind !== "crime_statistic") continue;
+    if (typeof record.title !== "string" || !record.title.trim()) continue;
+    if (typeof record.event_date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(record.event_date)) continue;
+    const day = new Date(record.event_date + "T00:00:00Z");
+    if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== record.event_date) continue;
+    if (best !== null && record.event_date <= best.event_date) continue;
+    best = record;
+  }
+  if (best === null) return null;
+  return { text: best.title.trim() + "。這是警政署每週初步統計，正式數字以年度刑案統計為準。", record_ids: [best.id] };
+}
+
 export function applyOfficialLatestLead(sentences, records) {
   if (!Array.isArray(sentences)) return sentences;
   const first = sentences[0]?.text;
   if (typeof first !== "string" || !first.startsWith("相關紀錄包括")) return sentences;
-  const lead = officialLatestLeadSentence(records) ?? fraudLatestLeadSentence(records);
+  const lead = crimeStatisticLeadSentence(records) ?? officialLatestLeadSentence(records) ?? fraudLatestLeadSentence(records);
   if (lead === null) return sentences;
   return [lead, ...sentences.slice(1)];
 }
