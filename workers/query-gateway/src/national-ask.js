@@ -1,6 +1,6 @@
 import { askedExclusions, withExclusions } from "./national-exclusions.js";
 import { councilSynonyms } from "./national-synonyms.js";
-import { plainCouncilTopic } from "./national-topic-modifier.js";
+import { plainCouncilTopic, policeBureauTopic } from "./national-topic-modifier.js";
 import { titleStoredCouncilors } from "./national-untitled-councilor.js";
 import { canonicalName, nameSpellings } from "./national-name-variants.js";
 import { billSessionRequest, fetchTxgPoliceBills, billSessionSentences } from "./national-bill-session.js";
@@ -1370,7 +1370,7 @@ export async function handleNationalAsk(request, env, responseJson, { singleCity
   let plainTopicKeyword = null;
   const plainTopicFilters = filters => {
     if (councilScope !== true || filters.kind !== undefined || /提案|議案|法案|修法/.test(question)) return filters;
-    const topic = plainCouncilTopic(filters.q);
+    const topic = plainCouncilTopic(filters.q) ?? policeBureauTopic(filters.q);
     if (topic === null) return filters;
     plainTopicKeyword = { original: filters.q, topic };
     return { ...filters, q: topic };

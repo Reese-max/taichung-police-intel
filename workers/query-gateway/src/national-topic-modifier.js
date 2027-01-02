@@ -1,3 +1,5 @@
+import { COUNCIL_TOPIC_TERMS } from "./national-topic-terms.js";
+
 // 議員質詢關鍵字常是「主題＋泛稱動作詞」（反詐騙、詐騙防制、酒駕取締）；
 // 字面查詢會漏掉同義寫法的紀錄。整個關鍵字正好是「修飾詞＋單一主題」時收斂成主題本身，
 // 兩個主題並存（毒品詐騙）或非清單主題（交通執法）則保持原樣。
@@ -17,4 +19,16 @@ export function plainCouncilTopic(q) {
   // 沒有修飾詞可去掉（前後綴至少一個）就不是複合關鍵字。
   if (match === null || match[1] === compact) return null;
   return match[1];
+}
+
+const POLICE_BUREAU = /^(?:市政府|縣政府|政府)?(?:警察局長|警察局|市警局|縣警局|警局|警方)(?:對於|針對|對|的)?/;
+
+export function policeBureauTopic(q) {
+  if (typeof q !== "string") return null;
+  const compact = q.replace(/\s+/g, "");
+  const match = POLICE_BUREAU.exec(compact);
+  if (match === null) return null;
+  const rest = compact.slice(match[0].length);
+  if (COUNCIL_TOPIC_TERMS.includes(rest)) return rest;
+  return plainCouncilTopic(rest);
 }
