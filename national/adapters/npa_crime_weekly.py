@@ -27,7 +27,7 @@ MAX_ROWS = 300
 
 WEEK_NAME_RE = re.compile(
     r"^(\d{2,3})年(\d{1,2})月(\d{1,2})日至(?:(\d{2,3})年)?(\d{1,2})月(\d{1,2})日資料\.ods$")
-NUMBER_RE = re.compile(r"^-?[\d,]+(?:\.\d+)?$")
+NUMBER_RE = re.compile(r"^-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$")
 
 CATEGORIES = (
     ("全般刑案", "全般刑案"),
@@ -151,13 +151,10 @@ def _count(text):
         return 0
     if not NUMBER_RE.match(value):
         return None
-    try:
-        number = float(value.replace(",", ""))
-    except ValueError:
+    integer, dot, fraction = value.replace(",", "").partition(".")
+    if int(integer) < 0 or (dot and fraction.strip("0")):
         return None
-    if number < 0 or number != int(number):
-        return None
-    return int(number)
+    return int(integer)
 
 
 def weekly_counts(rows):
@@ -295,7 +292,7 @@ class NpaCrimeWeeklyAdapter(HttpAdapter):
                 if rows is None:
                     raise ValueError("no 20192 sheet")
                 counts = weekly_counts(rows)
-            except (ValueError, KeyError, zipfile.BadZipFile, ET.ParseError) as error:
+            except Exception as error:
                 self.warnings.append(
                     "NPA weekly crime file skipped: {} ({})".format(
                         name, type(error).__name__))

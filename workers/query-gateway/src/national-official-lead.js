@@ -80,8 +80,10 @@ export function crimeStatisticLeadSentence(records) {
     if (!Number.isSafeInteger(record.id)) continue;
     if (record.kind !== "crime_statistic") continue;
     if (typeof record.title !== "string" || !record.title.trim()) continue;
-    if (typeof record.event_date !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(record.event_date)) continue;
-    if (best !== null && record.event_date.slice(0, 10) <= best.event_date.slice(0, 10)) continue;
+    if (typeof record.event_date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(record.event_date)) continue;
+    const day = new Date(record.event_date + "T00:00:00Z");
+    if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== record.event_date) continue;
+    if (best !== null && record.event_date <= best.event_date) continue;
     best = record;
   }
   if (best === null) return null;

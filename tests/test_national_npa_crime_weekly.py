@@ -95,6 +95,43 @@ def weeks_zip(members):
     return buf.getvalue()
 
 
+def _patch_member_method(data, raw_name, method):
+    """Rewrite the compression-method field for raw_name in local and
+    central headers so reading the member hits the wrong decompressor."""
+    pos = 0
+    while True:
+        pos = data.find(b"PK\x03\x04", pos)
+        if pos < 0:
+            raise AssertionError("local header not found for " + repr(raw_name))
+        length = int.from_bytes(data[pos + 26:pos + 28], "little")
+        if data[pos + 30:pos + 30 + length] == raw_name:
+            data[pos + 8:pos + 10] = method.to_bytes(2, "little")
+            break
+        pos += 4
+    pos = 0
+    while True:
+        pos = data.find(b"PK\x01\x02", pos)
+        if pos < 0:
+            raise AssertionError("central header not found for " + repr(raw_name))
+        length = int.from_bytes(data[pos + 28:pos + 30], "little")
+        if data[pos + 46:pos + 46 + length] == raw_name:
+            data[pos + 10:pos + 12] = method.to_bytes(2, "little")
+            break
+        pos += 4
+
+
+def weeks_zip_damaged_member(members, damaged_name):
+    """A ZIP whose damaged_name member has deflate bytes labelled as
+    bzip2, so ZipFile.read raises OSError on the damaged stream."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, data in members:
+            archive.writestr(name, data)
+    data = bytearray(buf.getvalue())
+    _patch_member_method(data, damaged_name.encode("utf-8"), 12)
+    return bytes(data)
+
+
 WEEK_NAME = "115年12月21日至115年12月27日資料.ods"
 TAICHUNG_VALUES = [1266, 547, 719, 962, 70, 300, 592, "12.80"]
 
@@ -249,6 +286,19 @@ class FetchTests(unittest.TestCase):
         source = crime_source()
         for record in records:
             normalize(source, record)
+
+    def test_damaged_compressed_member_warns_and_keeps_other_weeks(self):
+        damaged = "115年12月26日至116年1月1日資料.ods"
+        members = [(WEEK_NAME, taichung_sheet()),
+                   (damaged, taichung_sheet())]
+        body = weeks_zip_damaged_member(members, damaged)
+        adapter = self.fetch_adapter(body)
+        records, cursor = adapter.fetch(SOURCE, None)
+        self.assertIsNone(cursor)
+        self.assertEqual(len(adapter.warnings), 1)
+        self.assertIn(damaged, adapter.warnings[0])
+        self.assertEqual({record["event_date"] for record in records},
+                         {"2026-12-27"})
 
     def test_cursor_raises(self):
         adapter = self.fetch_adapter(weeks_zip([]))
