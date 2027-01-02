@@ -61,6 +61,24 @@ DIALOGUE_PROMISE = (
     + "陳地政局長答：地目變更案已送都市計畫委員會審議，預計明年六月核定。\n"
     + "廖警察局長答：相關統計資料會後提供給議員。\n"
 )
+# The same police chief speaks before AND after the land bureau's answer:
+# dropping the bureau answer makes the two same-key police turns adjacent,
+# so merge_qa_turns coalesces them into one block whose flag sits on the
+# second member.
+DIALOGUE_5 = (
+    HEADER
+    + LAND_QUESTION + "\n"
+    + "廖警察局長答：地目的部分先請地政局長說明。\n"
+    + LAND_ANSWER + "\n"
+    + POLICE_ANSWER + "\n"
+)
+DIALOGUE_6 = (
+    HEADER
+    + LAND_QUESTION + "\n"
+    + "廖警察局長答：地目的部分先請地政局長說明。\n"
+    + "陳地政局長答：地目變更案已送都市計畫委員會審議，預計明年六月核定。\n"
+    + "廖警察局長答：相關統計資料會後提供給議員。\n"
+)
 
 NTP_G1 = "1fe86a82-deb8-4e2d-8cdd-b666262d4def"
 NTP_URL = ("https://ntpbook.ntp.gov.tw/Home/BookAgenda/ViewRecord"
@@ -172,6 +190,20 @@ class TaoyuanAfterOtherBureauTests(unittest.TestCase):
         self.assertFalse(any(
             external_id.endswith((":承諾", ":承諾2"))
             for external_id in retracted))
+
+    def test_flag_survives_same_speaker_turn_merge(self):
+        retracted = []
+        records = interpellation_qa_records(
+            DIALOGUE_5, TAO_URL, retracted=retracted)
+        self.assertEqual(records, [])
+        self.assertIn(TAO_PREFIX + "0", retracted)
+
+    def test_flag_survives_merge_for_promise_reply(self):
+        retracted = []
+        records = interpellation_qa_records(
+            DIALOGUE_6, TAO_URL, retracted=retracted)
+        self.assertEqual(records, [])
+        self.assertIn(TAO_PREFIX + "0", retracted)
 
 
 class NewTaipeiAfterOtherBureauTests(unittest.TestCase):

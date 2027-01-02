@@ -445,9 +445,11 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None, unpaired=None,
 
     A police reply is "after another answer" when an is_other_answer block
     comes before it in the run with no councilor turn between them — several
-    police blocks in a row after that block all count — or when its first
-    turn dict carries "after_other": True (set by callers that drop the
-    other bureau's answer before merging, e.g. Taoyuan). For such a reply
+    police blocks in a row after that block all count — or when any of its
+    member turn dicts carries "after_other": True (set by callers that drop
+    the other bureau's answer before merging, e.g. Taoyuan; coalescing same
+    police key turns can put the flag on a member after the first). For
+    such a reply
     the question chosen by the rules above is kept only when it is addressed
     to the police (_police_addressed_terms non-empty); otherwise the same
     councilor's nearest earlier addressed turn in the run is used, and when
@@ -523,7 +525,8 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None, unpaired=None,
                         reply_index < member["index"] < police_index
                         for turn in question_turns for member in turn):
                     boundary = reply_index
-            after_other = bool(answer_turn[0].get("after_other")) or any(
+            after_other = any(
+                member.get("after_other") for member in answer_turn) or any(
                 other_index < police_index and not any(
                     other_index < member["index"] < police_index
                     for turn in question_turns for member in turn)
@@ -911,7 +914,7 @@ def promise_qa_turns(turns, shown=()):
                       if is_substantive(member["text"])), None))
             if question_turn is None:
                 continue
-            if (block_members[0].get("after_other")
+            if (any(member.get("after_other") for member in block_members)
                     and not _police_addressed_terms(question_turn["text"])):
                 question_turn = next(
                     (member for member in reversed(before)
