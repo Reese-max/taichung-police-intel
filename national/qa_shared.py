@@ -305,6 +305,23 @@ def _is_other_reply(members):
     return is_substantive("".join(member["text"] for member in members))
 
 
+def is_police_handoff(members):
+    """An `other` block only hands the question to the police — it does not
+    answer it — when its joined text, whitespace removed, is not substantive
+    (a chair remark or 這個部分請警察局長說明) or when it names 警察/警局/警方
+    (監視器維護由警察局負責，請警察局長說明), however long."""
+    squashed = "".join(
+        "".join(member["text"] for member in members).split())
+    return (not is_substantive(squashed)
+            or any(word in squashed for word in ("警察", "警局", "警方")))
+
+
+def is_other_answer(members):
+    """A real answer by another bureau — `_is_other_reply` minus the blocks
+    that merely hand the question to the police (is_police_handoff)."""
+    return _is_other_reply(members) and not is_police_handoff(members)
+
+
 POLICE_QUESTION_WORDS = ("警察", "警局", "警方", "員警", "分局", "派出所", "分駐所", "警力")
 
 
@@ -326,6 +343,22 @@ def _police_topic_terms(text):
         for term in group
         if term in squashed
     ]
+
+
+# Policing subjects that belong to no topic group; a councilor turn naming
+# one is still a question addressed to the police.
+_POLICE_SUBJECT_WORDS = ("治安", "交通管制", "交通疏導", "取締", "執法")
+
+
+def _police_addressed_terms(text):
+    """The words marking `text` as addressed to the police (all matched with
+    whitespace removed): POLICE_QUESTION_WORDS, every police topic term and
+    _POLICE_SUBJECT_WORDS. An empty result means the question was not
+    addressed to the police."""
+    squashed = "".join(text.split())
+    return ([word for word in POLICE_QUESTION_WORDS if word in squashed]
+            + _police_topic_terms(text)
+            + [word for word in _POLICE_SUBJECT_WORDS if word in squashed])
 
 
 def _with_question_context(question_text, earlier, answer_text):
@@ -410,6 +443,21 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None, unpaired=None,
     only turns after the boundary. With no such boundary (e.g. a mayor hands
     the same question on to the police) pairing is unchanged.
 
+    A police reply is "after another answer" when an is_other_answer block
+    comes before it in the run with no councilor turn between them — several
+    police blocks in a row after that block all count — or when its first
+    turn dict carries "after_other": True (set by callers that drop the
+    other bureau's answer before merging, e.g. Taoyuan). For such a reply
+    the question chosen by the rules above is kept only when it is addressed
+    to the police (_police_addressed_terms non-empty); otherwise the same
+    councilor's nearest earlier addressed turn in the run is used, and when
+    there is none the reply is skipped and the next ranked reply is tried —
+    the question is never an unaddressed one, and a skipped question is not
+    added to `unpaired`. When the accepted turn's excerpt_clean text shows
+    none of the matched words, the question starts at the sentence holding
+    the earliest matched word via _from_term. _repair_pairing then sees only
+    addressed turns for that reply.
+
     With context=True a paired question that is a short follow-up (at most 30
     characters, not substantive, naming no topic term) gains the councilor's
     nearest earlier usable turn as a "…"-joined prefix via
@@ -437,6 +485,7 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None, unpaired=None,
         question_turns = [members]
         answer_turns = []
         other_replies = []
+        other_answers = []
         while index < len(blocks):
             next_key, next_members = blocks[index]
             if next_key == key or next_key[0] == "police":
@@ -445,6 +494,8 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None, unpaired=None,
             elif next_key[0] == "other" and not other_breaks:
                 if _is_other_reply(next_members):
                     other_replies.append(next_members[-1]["index"])
+                if is_other_answer(next_members):
+                    other_answers.append(next_members[-1]["index"])
             else:
                 break
             index += 1
@@ -472,6 +523,11 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None, unpaired=None,
                         reply_index < member["index"] < police_index
                         for turn in question_turns for member in turn):
                     boundary = reply_index
+            after_other = bool(answer_turn[0].get("after_other")) or any(
+                other_index < police_index and not any(
+                    other_index < member["index"] < police_index
+                    for turn in question_turns for member in turn)
+                for other_index in other_answers)
             question_index = None
             if boundary is None:
                 preceding = [member for member in candidates
@@ -512,9 +568,28 @@ def merge_qa_turns(turns, *, other_breaks=True, dropped=None, unpaired=None,
                     continue
                 question_text = _skip_courtesy(question_member["text"])
                 question_index = question_member["index"]
+            if after_other:
+                if not _police_addressed_terms(question_text):
+                    fallback = next(
+                        (member for member in reversed(before)
+                         if _police_addressed_terms(member["text"])),
+                        None)
+                    if fallback is None:
+                        continue
+                    question_text = _skip_courtesy(fallback["text"])
+                    question_index = fallback["index"]
+                matched = _police_addressed_terms(question_text)
+                if not any(
+                        mark in excerpt_clean(question_text)
+                        for mark in matched):
+                    question_text = _from_term(question_text, matched)
             answer_text = answer_body
+            repair_before = (
+                [member for member in before
+                 if _police_addressed_terms(member["text"])]
+                if after_other else before)
             if _conflict(question_text, answer_body):
-                repaired = _repair_pairing(before, answer_body)
+                repaired = _repair_pairing(repair_before, answer_body)
                 if repaired is None:
                     if rejected_question is None:
                         rejected_question = question_text
@@ -836,6 +911,14 @@ def promise_qa_turns(turns, shown=()):
                       if is_substantive(member["text"])), None))
             if question_turn is None:
                 continue
+            if (block_members[0].get("after_other")
+                    and not _police_addressed_terms(question_turn["text"])):
+                question_turn = next(
+                    (member for member in reversed(before)
+                     if _police_addressed_terms(member["text"])),
+                    None)
+                if question_turn is None:
+                    continue
             start = max(
                 body.rfind(mark, 0, found[0])
                 for mark in _SENTENCE_ENDS) + 1
