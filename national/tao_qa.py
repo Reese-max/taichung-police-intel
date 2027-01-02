@@ -204,12 +204,12 @@ def _police_turns(text, label_test):
     """GI_MARKER_RE turns where an answer turn is a police turn only when
     `label_test` says so; `other` turns directly before a police turn are
     dropped (the official handed the question to the police). When the
-    dropped group is a real other-bureau answer (is_other_answer), the
-    police turns it precedes — that turn and the police turns directly
-    following it, up to the next councilor turn — are flagged with
+    dropped group is a real other-bureau answer (is_other_answer), every
+    police turn up to the next councilor turn is flagged with
     "after_other": True so merge_qa_turns re-checks that the paired
-    question was actually addressed to the police. Turn `index` values do
-    not change."""
+    question was actually addressed to the police — dropped groups in
+    between (a mayor's handoff, another bureau answering again) do not
+    stop the flagging. Turn `index` values do not change."""
     if not isinstance(text, str):
         raise ValueError("text must be a str")
     matches = list(GI_MARKER_RE.finditer(text))
@@ -251,22 +251,25 @@ def _police_turns(text, label_test):
 
     kept = []
     index = 0
+    after_other = False
     while index < len(turns):
-        if turns[index]["key"][0] != "other":
-            kept.append(turns[index])
-            index += 1
+        role = turns[index]["key"][0]
+        if role == "other":
+            end = index
+            while end < len(turns) and turns[end]["key"][0] == "other":
+                end += 1
+            if end >= len(turns) or turns[end]["key"][0] != "police":
+                kept.extend(turns[index:end])
+            elif is_other_answer(turns[index:end]):
+                after_other = True
+            index = end
             continue
-        end = index
-        while end < len(turns) and turns[end]["key"][0] == "other":
-            end += 1
-        if end >= len(turns) or turns[end]["key"][0] != "police":
-            kept.extend(turns[index:end])
-        elif is_other_answer(turns[index:end]):
-            mark = end
-            while mark < len(turns) and turns[mark]["key"][0] == "police":
-                turns[mark]["after_other"] = True
-                mark += 1
-        index = end
+        if role == "councilor":
+            after_other = False
+        elif after_other:
+            turns[index]["after_other"] = True
+        kept.append(turns[index])
+        index += 1
     return kept
 
 

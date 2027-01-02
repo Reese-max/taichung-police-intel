@@ -79,6 +79,18 @@ DIALOGUE_6 = (
     + "陳地政局長答：地目變更案已送都市計畫委員會審議，預計明年六月核定。\n"
     + "廖警察局長答：相關統計資料會後提供給議員。\n"
 )
+# A mayor's handoff between two different police speakers after the land
+# bureau's answer: the dropped handoff group must not stop flagging, so
+# the second police block still carries "after_other".
+DIALOGUE_7 = (
+    HEADER
+    + LAND_QUESTION + "\n"
+    + LAND_ANSWER + "\n"
+    + "廖警察局長答：好。\n"
+    + "張市長答：這個部分請警察局長說明。\n"
+    + "游警察局副局長答：員警保險的部分今年已編列預算，"
+    "全體外勤同仁都有投保意外險。\n"
+)
 
 NTP_G1 = "1fe86a82-deb8-4e2d-8cdd-b666262d4def"
 NTP_URL = ("https://ntpbook.ntp.gov.tw/Home/BookAgenda/ViewRecord"
@@ -202,6 +214,13 @@ class TaoyuanAfterOtherBureauTests(unittest.TestCase):
         retracted = []
         records = interpellation_qa_records(
             DIALOGUE_6, TAO_URL, retracted=retracted)
+        self.assertEqual(records, [])
+        self.assertIn(TAO_PREFIX + "0", retracted)
+
+    def test_flag_carries_through_dropped_mayor_handoff(self):
+        retracted = []
+        records = interpellation_qa_records(
+            DIALOGUE_7, TAO_URL, retracted=retracted)
         self.assertEqual(records, [])
         self.assertIn(TAO_PREFIX + "0", retracted)
 
