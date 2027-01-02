@@ -9,7 +9,7 @@ test("KIND_LABELS keeps constitutional_judgment right before constitutional_inte
   const keys = Object.keys(KIND_LABELS);
   assert.equal(keys.at(-1), "constitutional_interpretation");
   assert.equal(keys.at(-2), "constitutional_judgment");
-  assert.equal(keys.at(-3), "crime_statistic");
+  assert.equal(keys.at(-3), "missing_person_statistic");
 });
 
 test("filtersFromQuery accepts constitutional_judgment and rejects look-alike kinds", () => {
