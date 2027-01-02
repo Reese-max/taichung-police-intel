@@ -85,6 +85,78 @@ _NEXT_SPEAKER_RE = re.compile(
     r"|[" + _SURNAME + r"][\u4e00-\u9fff]{1,2}"
     r"(?:答|問|表示))[:：]"
 )
+
+# Full speaker labels _NEXT_SPEAKER_RE cannot split because the title does
+# not sit directly before the colon: <姓><職稱><名><問|再問|追問|答>：,
+# <姓><職稱><名>：, <姓名>議員：, 主席（…）：and bare 再問：/追問：.
+# Whitespace — line breaks included — may sit between all characters of a
+# label and before the colon.
+_LABEL_TITLES = (
+    "議員", "議長", "副議長", "市長", "副市長", "秘書長", "局長",
+    "副局長", "分局長", "大隊長", "處長", "主任", "科長", "所長", "隊長",
+)
+
+
+def _spaced(word):
+    """A literal pattern with \\s* between every two characters."""
+    return r"\s*".join(word)
+
+
+_LABEL_TITLE_RE = "|".join(
+    _spaced(title) for title in sorted(_LABEL_TITLES, key=len, reverse=True))
+_SURNAME_SPACED = ("(?:" + "|".join(_spaced(name) for name in COMPOUND_SURNAMES)
+                   + r"|[一-鿿])")
+
+# 主席（<名>）：and bare 再問：/追問： — these cut wherever they appear.
+_NEXT_LABEL_RE = re.compile(
+    r"主\s*席\s*[（(][^）)]{1,40}[）)]\s*[:：]"
+    r"|(?:再\s*問|追\s*問)\s*[:：]")
+# Named speaker labels checked by _speaker_label_ok before they cut:
+# (a) surname + title + 1-3 Han given + 問/再問/追問/答 + colon;
+# (b) surname + title + 2-3 Han given + colon;
+# (c) a 2-4 Han name starting with a real surname + 議員 + colon.
+_NEXT_LABEL_ABC_RE = re.compile(
+    r"(?P<sa>" + _SURNAME_SPACED + r")\s*(?:" + _LABEL_TITLE_RE + r")\s*"
+    r"(?P<ga>[一-鿿](?:\s*[一-鿿]){0,2})\s*"
+    r"(?:再\s*問|追\s*問|問|答)\s*[:：]"
+    r"|(?P<sb>" + _SURNAME_SPACED + r")\s*(?:" + _LABEL_TITLE_RE + r")\s*"
+    r"(?P<gb>[一-鿿]\s*[一-鿿](?:\s*[一-鿿])?)\s*[:：]"
+    r"|(?:(?P<sc1>" + "|".join(_spaced(name) for name in COMPOUND_SURNAMES)
+    + r")(?P<gc1>(?:\s*[一-鿿]){0,2})"
+    r"|(?P<sc2>[" + _SURNAME + r"])(?P<gc2>(?:\s*[一-鿿]){1,3}))"
+    r"\s*議\s*員\s*[:：]")
+
+# A candidate is prose, not a speaker label, when the surname position
+# holds one of these characters or the given-name part holds one of these
+# characters or words (請議員說明：, 李議員指出：, 剛才議員提到：).
+_LABEL_BAD_SURNAME = "請各該本貴這那位由向跟對和與及給是像謝感"
+_LABEL_BAD_GIVEN_CHARS = "說講問提答詢指您的所這那"
+_LABEL_BAD_GIVEN_WORDS = ("表示", "認為", "建議", "報告", "關心", "要求", "謝謝")
+_LABEL_BEFORE = "。！？!?；;」）)"
+
+
+def _speaker_label_ok(text, match):
+    """A _NEXT_LABEL_ABC_RE match is a real speaker label: the surname
+    position is none of _LABEL_BAD_SURNAME and the given name holds none of
+    _LABEL_BAD_GIVEN_CHARS/_LABEL_BAD_GIVEN_WORDS. Forms ending in a bare
+    colon also need the character before the label to be whitespace or one
+    of _LABEL_BEFORE; the 問/答-ending form cuts wherever it appears."""
+    surname = "".join((
+        match.group("sa") or match.group("sb") or match.group("sc1")
+        or match.group("sc2") or "").split())
+    given = "".join((
+        match.group("ga") or match.group("gb") or match.group("gc1")
+        or match.group("gc2") or "").split())
+    if len(surname) == 1 and surname in _LABEL_BAD_SURNAME:
+        return False
+    if (any(char in given for char in _LABEL_BAD_GIVEN_CHARS)
+            or any(word in given for word in _LABEL_BAD_GIVEN_WORDS)):
+        return False
+    if match.group("sa") is not None:
+        return True
+    pos = match.start()
+    return (pos == 0 or text[pos - 1].isspace()
+            or text[pos - 1] in _LABEL_BEFORE)
 _QUESTION_RE = re.compile(r"警察局|局長|分局|[？?](?=\s*(?:[。！!；;]|$))|[嗎呢](?:[。！!？?]|$)")
 _COURTESY_RE = re.compile(
     r"^(?:謝謝主席|市長(?:先)?請坐|市長好|副市長好|局長好|辛苦了|"
@@ -114,7 +186,28 @@ def _is_question_turn(text):
 
 
 def _answer_body(turn):
-    return _NEXT_SPEAKER_RE.split(turn, maxsplit=1)[0]
+    """Reply text up to the next speaker label: the earliest of
+    _NEXT_SPEAKER_RE, a 主席（…）：/再問：/追問：label, or a
+    <姓><職稱><名>：-style label passing _speaker_label_ok. A rejected
+    candidate only moves the search past it. Trailing whitespace is
+    stripped only when one of the new forms made the cut."""
+    pos = 0
+    while True:
+        best = None
+        for kind, regex in enumerate(
+                (_NEXT_SPEAKER_RE, _NEXT_LABEL_RE, _NEXT_LABEL_ABC_RE)):
+            match = regex.search(turn, pos)
+            if match is not None and (
+                    best is None or (match.start(), kind) < best[:2]):
+                best = (match.start(), kind, match)
+        if best is None:
+            return turn
+        start, kind, match = best
+        if kind == 0:
+            return turn[:start]
+        if kind == 1 or _speaker_label_ok(turn, match):
+            return turn[:start].rstrip()
+        pos = start + 1
 
 
 # Topic families used only to keep a question paired with a reply on the same
@@ -721,6 +814,10 @@ _PROMISE_ENDERS = "，,、。！？；!?;"
 # counts only when not followed by 來, so 未來會後提供 stays a promise.
 _PROMISE_GIVEN = ("已", "業經", "曾", "剛", "不會", "無法", "沒有")
 _PROMISE_UNMET = re.compile(r"未(?!來)")
+# Words marking a councilor's own request, never a police promise: 本席,
+# 請你, 請您 and 給我 not followed by 們 (會後提供給我們的議員 still is).
+_PROMISE_COUNCILOR_WORDS = ("本席", "請你", "請您")
+_PROMISE_COUNCILOR_ME_RE = re.compile(r"給我(?!們)")
 
 
 def promise_match(text):
@@ -731,7 +828,9 @@ def promise_match(text):
     and the next one tried — when the clause holding it, from the last
     ，,、。！？；!?; before it up to its end, says the thing is already
     done, refused or denied (已, 業經, 曾, 剛, 不會, 無法, 沒有, 未 not
-    followed by 來). A non-str or blank value returns None.
+    followed by 來), or when the clause from that boundary to the next
+    sentence end is a councilor's own words (本席, 請你, 請您, 給我 not
+    followed by 們). A non-str or blank value returns None.
     """
     if not isinstance(text, str) or not text.strip():
         return None
@@ -744,8 +843,17 @@ def promise_match(text):
             text.rfind(mark, 0, match.start())
             for mark in _PROMISE_ENDERS) + 1
         window = text[boundary:match.end()]
+        end = len(text)
+        for mark in _SENTENCE_ENDS:
+            at = text.find(mark, match.end())
+            if 0 <= at < end:
+                end = at
+        clause = text[boundary:end]
         if (not any(word in window for word in _PROMISE_GIVEN)
-                and _PROMISE_UNMET.search(window) is None):
+                and _PROMISE_UNMET.search(window) is None
+                and not any(word in clause
+                            for word in _PROMISE_COUNCILOR_WORDS)
+                and _PROMISE_COUNCILOR_ME_RE.search(clause) is None):
             return match.start(), match.end()
         pos = match.start() + 1
 
